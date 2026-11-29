@@ -746,9 +746,15 @@ export const AdminSocialPanel: React.FC = () => {
           </h2>
           <p className="text-[13px] text-[#575653]">AI posts tayyar karta hai. Aap dekh kar "Yes" karte hain, phir woh Facebook / Instagram par chali jati hai.</p>
         </div>
-        <button className={btnSoft} onClick={load} disabled={loading}>
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {/* the separate 4th app (ai-marketing/) */}
+          <a className={btnGold} href="https://marketing.anokhashopinghub.shop/" target="_blank" rel="noreferrer">
+            <Sparkles className="w-4 h-4" /> Nayi AI Marketing app ↗
+          </a>
+          <button className={btnSoft} onClick={load} disabled={loading}>
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* account strip */}

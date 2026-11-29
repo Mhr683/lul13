@@ -65,9 +65,9 @@ Legend: ✅ implemented and tested · 🟡 implemented, not yet tested end to en
 
 | Feature | Status | Notes |
 |---|---|---|
-| Separate app: own server, dashboard, database, worker | ✅ | Running on this laptop: http://localhost:3003 |
+| Separate app: own server, dashboard, database, worker | ✅ | Live at https://marketing.anokhashopinghub.shop (laptop, Cloudflare tunnel); started at sign-in by the "Anokha Store" task (`run-marketing.ps1`) |
 | Signed read-only product feed from the store | ✅ | Self-test: wrong key refused; 715 postable products, prices, discounts, pictures (bytes), links, description |
-| Single sign-on (same Firebase account) | 🟡 | Sign-in page works. Owner must sign in once to confirm. `marketing.` subdomain must be added to Firebase *Authorized domains* |
+| Single sign-on (same Firebase account) | 🟡 | Sign-in page works; `marketing.anokhashopinghub.shop` added to Firebase authorized domains. Owner must sign in once to confirm |
 | Workspaces, roles, invitations, Super Admin, plans, usage limits | ✅ / 🟡 | Limits tested by the self-test; screens not yet used by a person |
 | Token encryption (AES-256-GCM) | ✅ | Self-test: round trip and tamper detection |
 | Persistent queue, retries, pause, crash recovery | ✅ | Self-test: lease, retry wait, pause, lease expiry recovery |
@@ -89,7 +89,7 @@ Legend: ✅ implemented and tested · 🟡 implemented, not yet tested end to en
 | X, LinkedIn pages | ⛔ | Paid X API plan / LinkedIn partner approval |
 | Subscription payments (billing) | ⏳ Phase 4 | Tables ready. Needs a payment provider account (e.g. card gateway) |
 | Cloud server (runs with laptop off) | ⛔ | Docker files ready (`deploy/`), **not tested** (no Docker here). Needs a cloud server bought by the owner |
-| `marketing.anokhashopinghub.shop` | ⏳ | Needs the owner's OK to add a tunnel route + DNS name, and the Firebase authorized domain |
+| `marketing.anokhashopinghub.shop` | ✅ | Tunnel route + DNS added; https health check answers |
 
 ## 4. Roadmap
 

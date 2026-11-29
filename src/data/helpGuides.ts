@@ -623,6 +623,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       '"Settings": kaunse accounts jure hain, AI roz 11 baje post banaye ya nahi, post ka waqt, aur "Hamesha ki hidayat" (jo har post mein maani jaye, jaise "Emoji kam lagao").',
       '"Social apps": TikTok, YouTube, Instagram, Facebook, Threads, X, Pinterest, LinkedIn, Snapchat. Yeh page usi Chrome mein kholein jis mein Claude laga hai. "Login" ya "Naya account" dabayein, login khud karein, phir "Main ne login kar liya" dabayein. Claude kaam se pehle app khol kar check karta hai: ✔ = login mila, ✖ = nahi mila (dobara login karein). "AI ko kaam dein" mein likhein kya karna hai (post saath chun sakte hain), phir Claude ki chat mein "apps ka kaam karo" likhein. Claude post karne se pehle aap se poochta hai.',
       'Ya khud: har post ke neeche "Likhai copy" aur "Download" se app mein lagayein.',
+      'Upar "Nayi AI Marketing app" button alag app kholta hai (marketing.anokhashopinghub.shop): wahan ek hi post kai accounts par, calendar, analytics aur team. Usi Google account se sign in karein.',
       'Instagram jorne ke liye: Instagram ko Business/Creator account banayein, phir Facebook Page → Settings → Linked accounts → Instagram → Connect. Accounts kabhi password se nahi jurte.',
     ],
     tips: [
