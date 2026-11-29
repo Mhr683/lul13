@@ -7,6 +7,7 @@ import { env } from './env';
 import { NeedsUser, Permanent } from './queue';
 import type { Media } from './media';
 import { mediaUrl } from './media';
+import { publishUploadPost } from './uploadpost';
 
 export type Platform = 'FACEBOOK' | 'INSTAGRAM' | 'YOUTUBE' | 'TIKTOK' | 'THREADS' | 'X' | 'PINTEREST' | 'LINKEDIN' | 'SNAPCHAT' | 'WHATSAPP_CHANNEL';
 
@@ -14,19 +15,20 @@ export type Platform = 'FACEBOOK' | 'INSTAGRAM' | 'YOUTUBE' | 'TIKTOK' | 'THREAD
 export const PLATFORMS: Record<Platform, { name: string; api: 'READY' | 'PLANNED' | 'BLOCKED'; apiNote: string; home: string }> = {
   FACEBOOK: { name: 'Facebook Page', api: 'READY', apiNote: 'Official Graph API (Page token).', home: 'https://www.facebook.com/' },
   INSTAGRAM: { name: 'Instagram', api: 'READY', apiNote: 'Official Graph API; the Instagram account must be Business and linked to the Facebook Page.', home: 'https://www.instagram.com/' },
-  YOUTUBE: { name: 'YouTube', api: 'PLANNED', apiNote: 'Official YouTube Data API needs a Google Cloud OAuth client (phase 2). Until then: assisted.', home: 'https://studio.youtube.com/' },
-  TIKTOK: { name: 'TikTok', api: 'BLOCKED', apiNote: 'TikTok Content Posting API needs a TikTok developer app and TikTok\'s audit. Until then: assisted.', home: 'https://www.tiktok.com/tiktokstudio/upload' },
-  THREADS: { name: 'Threads', api: 'PLANNED', apiNote: 'Official Threads API needs a Meta app (phase 3). Until then: assisted.', home: 'https://www.threads.net/' },
-  X: { name: 'X (Twitter)', api: 'BLOCKED', apiNote: 'X API posting needs a paid X developer plan. Assisted.', home: 'https://x.com/compose/post' },
+  YOUTUBE: { name: 'YouTube', api: 'READY', apiNote: 'Automatic through Upload-Post (connect it there with Google). Otherwise assisted.', home: 'https://studio.youtube.com/' },
+  TIKTOK: { name: 'TikTok', api: 'READY', apiNote: 'Automatic through Upload-Post (paid Upload-Post plan; connect it there with TikTok). Otherwise assisted.', home: 'https://www.tiktok.com/tiktokstudio/upload' },
+  THREADS: { name: 'Threads', api: 'READY', apiNote: 'Automatic through Upload-Post. Otherwise assisted.', home: 'https://www.threads.net/' },
+  X: { name: 'X (Twitter)', api: 'READY', apiNote: 'Automatic through Upload-Post. Otherwise assisted.', home: 'https://x.com/compose/post' },
   PINTEREST: { name: 'Pinterest', api: 'PLANNED', apiNote: 'Official Pinterest API needs app approval (phase 3). Assisted.', home: 'https://www.pinterest.com/pin-creation-tool/' },
-  LINKEDIN: { name: 'LinkedIn', api: 'BLOCKED', apiNote: 'LinkedIn page posting API needs LinkedIn partner approval. Assisted.', home: 'https://www.linkedin.com/' },
+  LINKEDIN: { name: 'LinkedIn', api: 'READY', apiNote: 'Automatic through Upload-Post. Otherwise assisted.', home: 'https://www.linkedin.com/' },
   SNAPCHAT: { name: 'Snapchat', api: 'BLOCKED', apiNote: 'No public posting API. Assisted.', home: 'https://my.snapchat.com/' },
   WHATSAPP_CHANNEL: { name: 'WhatsApp Channel', api: 'BLOCKED', apiNote: 'No public posting API for Channels. Assisted.', home: 'https://web.whatsapp.com/' },
 };
 
 export type Account = { id: string; platform: Platform; mode: 'API' | 'ASSISTED'; external_id: string | null; name: string };
-export type Secret = { pageToken?: string; pageId?: string; igUserId?: string };
-export type PublishInput = { caption: string; link: string | null; media: Media[] };
+/** Meta: Page token. Upload-Post: the owner's API key and profile name (see uploadpost.ts) */
+export type Secret = { pageToken?: string; pageId?: string; igUserId?: string; upKey?: string; upUser?: string };
+export type PublishInput = { caption: string; link: string | null; media: Media[]; requestId?: string };
 export type PublishResult = { externalId: string; url: string | null };
 
 // ------------------------------------------------------------------ Meta Graph API
@@ -125,6 +127,10 @@ async function publishInstagram(acc: Account, s: Secret, input: PublishInput): P
 export async function publish(acc: Account, secret: Secret | null, input: PublishInput): Promise<PublishResult> {
   if (acc.mode === 'ASSISTED') {
     throw new NeedsUser(`${PLATFORMS[acc.platform].name}: post this one yourself (assisted). Open it in the app, download the media, copy the caption, then press "Posted".`);
+  }
+  if (secret?.upKey && secret.upUser) {
+    if (!input.requestId) throw new Permanent('Missing request id.');
+    return publishUploadPost(acc.platform, PLATFORMS[acc.platform].name, { upKey: secret.upKey, upUser: secret.upUser }, { ...input, requestId: input.requestId });
   }
   if (!secret?.pageToken) throw new NeedsUser('The account has no valid connection: connect it again.');
   if (acc.platform === 'FACEBOOK') return publishFacebook(acc, secret, input);

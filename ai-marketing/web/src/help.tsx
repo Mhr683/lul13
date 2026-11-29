@@ -69,10 +69,18 @@ export const GUIDES: Record<string, Guide> = {
     what: 'Aap ke social media accounts. "Automatic" accounts official API se khud post hote hain; "Assisted" accounts ke liye app post tayar kar ke aap ko yaad dilati hai.',
     steps: [
       'Facebook Page + Instagram: "Connect" se official tareeqe se jurte hain (password kabhi nahi).',
-      'TikTok, YouTube, Threads, X, Pinterest, LinkedIn, Snapchat, WhatsApp Channel: "Add (assisted)" dabayein. "Open / log in" se app khol kar khud login karein.',
+      'Tareeqa 1, poora automatic (Upload-Post): upload-post.com par account banayein (TikTok ke liye paid plan) → wahan "API keys" se key copy karein → yahan "Paste the API key" mein daal kar "Save key".',
+      'Phir "Connect accounts" dabayein: Upload-Post ka safha khulega, wahan TikTok, YouTube, Instagram waghera unke apne login se jodein (password yahan kabhi nahi aata).',
+      'Wapas aa kar "Refresh" dabayein: jude hue accounts list mein "Automatic (Upload-Post)" ban jate hain, aur Autopilot / posts un par khud jati hain.',
+      'Tareeqa 2, aap ke login se (assisted): "Add (assisted)" dabayein, "Open / log in" se app khol kar khud login karein. Post tayar ho kar "Needs you" mein aati hai: khud post karein, ya Claude ko kahein "apps ka kaam karo", woh aap ke browser mein aap ki ijazat se post kar dega. Phir "Posted".',
       '"Check" se connection check hota hai (har 6 ghante khud bhi hota hai; kharabi par email aati hai).',
     ],
-    tips: ['Instagram ke liye: Instagram ko Business account banayein aur Facebook Page se link karein, phir Facebook dobara "Connect" karein.'],
+    tips: [
+      'Instagram ke liye: Instagram ko Business account banayein aur Facebook Page se link karein, phir Facebook dobara "Connect" karein (ya Upload-Post se jodein).',
+      'YouTube par sirf video jati hai; sirf tasveeron wali post YouTube par nahi jati.',
+      'Koi post do dafa nahi jati: Upload-Post ki har post ka number pehle mehfooz hota hai, dobara koshish se pehle us ka haal poocha jata hai.',
+      'Upload-Post ki key hata dein to us ke accounts "Assisted" ho jate hain.',
+    ],
   },
   products: {
     title: 'Store products',

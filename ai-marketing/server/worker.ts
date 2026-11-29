@@ -6,6 +6,7 @@ import { openDb, q, now } from './db';
 import { claim, complete, fail, heartbeat, enqueue, NeedsUser, WORKER_ID, type Job } from './queue';
 import { publish, stats, meta, PLATFORMS, type Account, type Secret } from './publishers';
 import { open } from './vault';
+import { uploadPost } from './uploadpost';
 import { mediaOf } from './media';
 import { refreshPostStatus } from './posts';
 import { log, notify } from './activity';
@@ -23,15 +24,20 @@ async function publishTarget(job: Job) {
   const post = q.get<any>('SELECT * FROM posts WHERE id = ?', t.post_id);
   const acc = accountOf(t.account_id);
   if (!post || !acc) return;
-  if (t.status === 'PUBLISHING') {
+  const secret = open<Secret>(acc.secret_enc);
+  // Upload-Post: the request id is saved BEFORE sending, so a later try asks Upload-Post what happened
+  // to that request instead of posting twice (uploadpost.ts)
+  const viaUploadPost = acc.mode === 'API' && !!secret?.upKey;
+  const requestId = viaUploadPost ? (String(t.external_id || '').startsWith('up:') ? String(t.external_id).slice(3) : `${t.id}-${Date.now().toString(36)}`) : undefined;
+  if (t.status === 'PUBLISHING' && !viaUploadPost) {
     // the last try stopped half-way (server restart): it may already be on the platform, so a person
     // checks first instead of posting it twice
     throw new NeedsUser(`${PLATFORMS[acc.platform].name}: the last try was cut off. Check the account: if the post is there press "Posted", otherwise "Retry".`);
   }
-  q.run("UPDATE post_targets SET status = 'PUBLISHING', error = NULL WHERE id = ?", t.id);
+  q.run("UPDATE post_targets SET status = 'PUBLISHING', error = NULL, external_id = COALESCE(?, external_id) WHERE id = ?", requestId ? `up:${requestId}` : null, t.id);
   refreshPostStatus(post.id);
   const media = mediaOf(post.workspace_id, JSON.parse(post.media_ids));
-  const r = await publish(acc, open<Secret>(acc.secret_enc), { caption: post.caption, link: post.link, media });
+  const r = await publish(acc, secret, { caption: post.caption, link: post.link, media, requestId });
   q.run("UPDATE post_targets SET status = 'PUBLISHED', external_id = ?, external_url = ?, published_at = ?, error = NULL WHERE id = ?", r.externalId, r.url, now(), t.id);
   refreshPostStatus(post.id);
   log({ workspaceId: post.workspace_id, actor: 'worker', action: 'post.published', target: post.id, detail: { platform: acc.platform, url: r.url } });
@@ -54,6 +60,18 @@ async function checkAccount(job: Job) {
   const acc = accountOf(accountId);
   if (!acc || acc.mode !== 'API') return;
   const s = open<Secret>(acc.secret_enc);
+  if (s?.upKey && s.upUser) {
+    // Upload-Post account: still linked there, and no new login needed
+    try {
+      const a = (await uploadPost.linked(s.upKey, s.upUser)).find((x) => x.platform === acc.platform);
+      const problem = !a ? 'Not connected on Upload-Post any more' : a.reauth ? 'Upload-Post asks to connect it again' : '';
+      q.run('UPDATE social_accounts SET status = ?, status_detail = ?, checked_at = ? WHERE id = ?', problem ? 'NEEDS_ATTENTION' : 'CONNECTED', problem || null, now(), acc.id);
+      if (problem && acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect it again`, body: `${problem}. Accounts → Upload-Post → Connect accounts.`, link: '/#/accounts' });
+    } catch (e: any) {
+      q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
+    }
+    return;
+  }
   try {
     const page = await meta.checkPage(acc.platform === 'FACEBOOK' ? acc.external_id! : String(s?.pageId || ''), String(s?.pageToken || ''));
     const ok = acc.platform === 'FACEBOOK' || !!page.ig;

@@ -87,8 +87,9 @@ Legend: ✅ implemented and tested · 🟡 implemented, not yet tested end to en
 | Statistics refresh (FB / IG likes, comments, shares) | 🟡 | Runs 1 h and 24 h after publishing |
 | Account health checks every 6 h | 🟡 | Notifies when a token expires |
 | AI video generation in this app | ⏳ Phase 2 | Move the store's canvas video renderer (headless Chrome) into the worker |
-| YouTube official upload (OAuth) | ⏳ Phase 2 / ⛔ | Needs a Google Cloud OAuth client. Unverified apps upload as **private** until Google's audit |
-| TikTok official posting | ⛔ | Needs a TikTok developer app and TikTok's audit. Unaudited apps can only post privately |
+| TikTok, YouTube, Instagram, Threads, X, LinkedIn through Upload-Post (approved posting service) | 🟡 | `server/uploadpost.ts`, Accounts → Upload-Post card (API key encrypted, accounts linked on Upload-Post's page with each platform's own OAuth login). Tested against a stand-in server (`scripts/uploadpost-test.ts`, 7/7: sends once, never twice on retry, expired login → Needs you, wrong key, YouTube needs video); the real API answered a wrong key with "Invalid API key". **No real post yet**: needs the owner's Upload-Post account (TikTok only on paid plans) |
+| YouTube own Google OAuth upload | ⏳ | Not needed while Upload-Post is used. Unverified apps upload as **private** until Google's audit |
+| TikTok own developer app | ⛔ | Not needed while Upload-Post is used; needs TikTok's audit |
 | Facebook Login button (instead of pasting a token) | ⛔ | Needs a Meta app (App ID / secret) with App Review for `pages_manage_posts`, `instagram_content_publish` |
 | Threads, Pinterest official APIs | ⏳ Phase 3 | App approvals needed |
 | X, LinkedIn pages | ⛔ | Paid X API plan / LinkedIn partner approval |
@@ -133,6 +134,7 @@ node --import tsx ai-marketing/scripts/selftest.ts         # tests (uses a throw
 node --import tsx ai-marketing/scripts/import-store-meta.ts # one-time: connect the store's Facebook Page
 node --import tsx ai-marketing/scripts/apitest.ts https://marketing.anokhashopinghub.shop  # live API test (no publishing)
 node --import tsx ai-marketing/scripts/fbcheck.ts           # Facebook permission check (unpublished photo, deleted)
+node --import tsx ai-marketing/scripts/uploadpost-test.ts   # Upload-Post publishing against a local stand-in (posts nothing)
 ```
 
 On this laptop, `deploy/run-local.ps1` keeps both running. Settings are in `ai-marketing/.env`

@@ -109,6 +109,8 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (workspace_id, kind, ref)
   );
   `,
+  // 5: Upload-Post connection (the owner's API key, encrypted, and the profile name)
+  `ALTER TABLE workspaces ADD COLUMN uploadpost_enc TEXT;`,
 ];
 
 const SEED_PLANS = [

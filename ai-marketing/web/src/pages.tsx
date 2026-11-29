@@ -5,7 +5,7 @@ import { go, type Me } from './App';
 import { HelpDot } from './help';
 
 type WS = Me['workspaces'][number];
-type Account = { id: string; platform: string; platformName: string; mode: 'API' | 'ASSISTED'; name: string; handle: string | null; status: string; statusDetail: string | null; checkedAt: string | null };
+type Account = { id: string; platform: string; platformName: string; mode: 'API' | 'ASSISTED'; name: string; handle: string | null; status: string; statusDetail: string | null; checkedAt: string | null; viaUploadPost?: boolean };
 type PlatformInfo = { name: string; api: 'READY' | 'PLANNED' | 'BLOCKED'; apiNote: string; home: string };
 type MediaItem = { id: string; kind: 'IMAGE' | 'VIDEO'; url: string };
 type Target = { id: string; accountName: string; platform: string; mode: string; status: string; error: string | null; url: string | null; publishedAt: string | null; likes: number | null; comments: number | null; shares: number | null; home: string };
@@ -542,6 +542,95 @@ export const PostDetail: React.FC<{ id: string }> = ({ id }) => {
 };
 
 // ---------------------------------------------------------------- accounts
+// Upload-Post: one service with the official TikTok / YouTube / Instagram / Threads / X / LinkedIn
+// approvals. 1) save its API key  2) link the accounts on its page (each platform's own login)  3) Refresh
+const UploadPostCard: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
+  const { data, reload } = useLoad<{ connected: boolean; profile: string | null }>('/integrations/uploadpost');
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const run = (k: string, f: () => Promise<void>) => async () => {
+    setBusy(k);
+    setErr('');
+    setMsg('');
+    try {
+      await f();
+    } catch (e: any) {
+      setErr(e.message);
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <div className="card p-4 mb-8 border-[#C5A059]/60">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="font-extrabold">🎵▶️📸 TikTok, YouTube, Instagram, Threads, X, LinkedIn: automatic (Upload-Post)</div>
+          <p className="text-xs text-stone-600 mt-1 max-w-2xl">
+            Upload-Post already has these platforms' official approvals. You link each account on its page with that platform's own login (no password comes here); then posts go out by themselves.
+            TikTok needs a paid Upload-Post plan.
+          </p>
+        </div>
+        {data?.connected && <span className="pill bg-emerald-50 text-emerald-800">Key saved</span>}
+      </div>
+      <ol className="mt-3 space-y-3 text-sm">
+        <li>
+          <div className="font-semibold">1 · Upload-Post API key</div>
+          {data?.connected ? (
+            <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-stone-600">
+              Saved (encrypted). Profile: <code>{data.profile}</code>
+              <button className="btn btn-soft !py-1 text-rose-700" disabled={!!busy} onClick={() => confirm('Remove the Upload-Post key? Its accounts stop posting by themselves.') && run('del', async () => { await api('/integrations/uploadpost', { method: 'DELETE' }); reload(); onChanged(); })()}>
+                Remove key
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2 mt-1">
+              <input className="input max-w-sm" type="password" autoComplete="off" placeholder="Paste the API key" value={key} onChange={(e) => setKey(e.target.value.trim())} />
+              <button className="btn btn-dark" disabled={!!busy || key.length < 20} onClick={run('key', async () => { await api('/integrations/uploadpost', { method: 'PUT', body: { apiKey: key } }); setKey(''); reload(); setMsg('Key saved. Now step 2.'); })}>
+                {busy === 'key' ? 'Checking…' : 'Save key'}
+              </button>
+              <a className="btn btn-soft" href="https://app.upload-post.com/" target="_blank" rel="noreferrer">
+                Open Upload-Post <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
+        </li>
+        <li className={data?.connected ? '' : 'opacity-50 pointer-events-none'}>
+          <div className="font-semibold">2 · Link your accounts there</div>
+          <button
+            className="btn btn-dark mt-1"
+            disabled={!!busy}
+            onClick={run('connect', async () => {
+              const r = await api<{ url: string }>('/integrations/uploadpost/connect', { body: {} });
+              if (r.url) window.open(r.url, '_blank', 'noopener');
+              setMsg('Upload-Post opened in a new tab: connect TikTok, YouTube… with their own login, then come back and press Refresh.');
+            })}
+          >
+            {busy === 'connect' ? 'Opening…' : 'Connect accounts'} <ExternalLink className="w-3.5 h-3.5" />
+          </button>
+        </li>
+        <li className={data?.connected ? '' : 'opacity-50 pointer-events-none'}>
+          <div className="font-semibold">3 · Bring them into this app</div>
+          <button
+            className="btn btn-soft mt-1"
+            disabled={!!busy}
+            onClick={run('sync', async () => {
+              const r = await api<{ accounts: string[] }>('/integrations/uploadpost/sync', { body: {} });
+              setMsg(r.accounts.length ? `Automatic now: ${r.accounts.join(', ')}` : 'No account is linked on Upload-Post yet (step 2).');
+              onChanged();
+            })}
+          >
+            <RefreshCw className="w-4 h-4" /> {busy === 'sync' ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </li>
+      </ol>
+      {msg && <p className="text-xs text-emerald-800 mt-3">{msg}</p>}
+      {err && <p className="text-xs text-rose-700 mt-3">{err}</p>}
+    </div>
+  );
+};
+
 export const Accounts: React.FC<{ role: string }> = ({ role }) => {
   const { data, error, reload, setError } = useLoad<{ accounts: Account[]; platforms: Record<string, PlatformInfo> }>('/accounts');
   const [adding, setAdding] = useState<string | null>(null);
@@ -577,7 +666,7 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
             <div className="flex-1 min-w-0">
               <div className="font-bold text-sm">{a.name}</div>
               <div className="text-xs text-stone-500">
-                {a.platformName} · {a.mode === 'API' ? 'Automatic (official API)' : 'Assisted'}
+                {a.platformName} · {a.mode === 'API' ? (a.viaUploadPost ? 'Automatic (Upload-Post)' : 'Automatic (official API)') : 'Assisted'}
                 {a.checkedAt && ` · checked ${when(a.checkedAt)}`}
                 {a.statusDetail && <span className="text-amber-800"> · {a.statusDetail}</span>}
               </div>
@@ -596,6 +685,7 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
           </div>
         ))}
       </div>
+      {canEdit && <UploadPostCard onChanged={reload} />}
       {canEdit && (
         <>
           <h2 className="font-extrabold mb-3">Add an account</h2>

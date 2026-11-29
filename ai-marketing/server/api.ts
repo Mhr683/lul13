@@ -4,7 +4,9 @@ import express from 'express';
 import { q, newId, now, month } from './db';
 import { member, signedIn, superAdminOnly, ctxOf, type Role } from './auth';
 import { PLATFORMS, meta, type Platform } from './publishers';
-import { seal } from './vault';
+import { seal, open } from './vault';
+import { uploadPost, UP_PLATFORM } from './uploadpost';
+import { env } from './env';
 import { store } from './store';
 import { saveImage, saveVideo, linkVideo, mediaUrl, mediaOf, type Media } from './media';
 import { createPost, schedulePost, cancelPost, refreshPostStatus, spend, used, limitsOf } from './posts';
@@ -41,6 +43,7 @@ const accountView = (a: any) => ({
   statusDetail: a.status_detail,
   checkedAt: a.checked_at,
   clientId: a.client_id,
+  viaUploadPost: String(a.external_id || '').startsWith('up:'),
 });
 const postView = (p: any) => {
   const targets = q.all<any>(
@@ -252,6 +255,100 @@ export function api(): express.Router {
     log({ workspaceId, userId: user.id, actor: user.email, action: 'account.connected', detail: { platform: 'META', page: page.name, instagram: page.ig?.username || null } });
     res.json({ ids: out, page: page.name, instagram: page.ig?.username || null });
   }));
+  // ---------------------------------------------------------------- Upload-Post (TikTok, YouTube, ...)
+  // The owner's own Upload-Post account: he pastes its API key here (kept encrypted, never shown again),
+  // links TikTok / YouTube... on Upload-Post's page with each platform's own login, then "Refresh".
+  const upOf = (wsId: string) => {
+    const enc = workspace(wsId)?.uploadpost_enc;
+    return enc ? open<{ key: string; user: string }>(enc) : null;
+  };
+  r.get('/integrations/uploadpost', ...member(), wrap((req, res) => {
+    const up = upOf(ctxOf(req).workspaceId);
+    res.json({ connected: !!up, profile: up?.user || null });
+  }));
+  r.put('/integrations/uploadpost', ...member('ADMIN'), limit(10), wrap(async (req, res) => {
+    const { workspaceId, user } = ctxOf(req);
+    const key = s(req.body?.apiKey, 400);
+    if (key.length < 20 || /\s/.test(key)) throw bad('Paste the API key from your Upload-Post dashboard (API keys).');
+    let info;
+    try {
+      info = await uploadPost.check(key);
+    } catch (e: any) {
+      throw bad(`Upload-Post did not accept this key: ${e.message}`);
+    }
+    const ws = workspace(workspaceId);
+    const profile = `anokha-${String(ws.slug || workspaceId).replace(/[^a-z0-9_-]/gi, '').slice(0, 30)}`;
+    try {
+      await uploadPost.ensureProfile(key, profile, String(ws.brand_name || ws.name || 'Shop').slice(0, 80));
+    } catch (e: any) {
+      throw bad(`Could not make the Upload-Post profile: ${e.message}`);
+    }
+    q.run('UPDATE workspaces SET uploadpost_enc = ? WHERE id = ?', seal({ key, user: profile }), workspaceId);
+    log({ workspaceId, userId: user.id, actor: user.email, action: 'integration.uploadpost.connected', detail: { plan: info.plan } });
+    res.json({ ok: true, profile, plan: info.plan });
+  }));
+  r.delete('/integrations/uploadpost', ...member('ADMIN'), wrap((req, res) => {
+    const { workspaceId, user } = ctxOf(req);
+    q.run('UPDATE workspaces SET uploadpost_enc = NULL WHERE id = ?', workspaceId);
+    // its accounts stop posting automatically; they stay as assisted
+    q.run("UPDATE social_accounts SET mode = 'ASSISTED', secret_enc = NULL, status_detail = 'Upload-Post key removed' WHERE workspace_id = ? AND external_id LIKE 'up:%'", workspaceId);
+    log({ workspaceId, userId: user.id, actor: user.email, action: 'integration.uploadpost.removed' });
+    res.json({ ok: true });
+  }));
+  r.post('/integrations/uploadpost/connect', ...member('ADMIN'), limit(20), wrap(async (req, res) => {
+    const up = upOf(ctxOf(req).workspaceId);
+    if (!up) throw bad('Save the Upload-Post API key first.');
+    try {
+      res.json({ url: await uploadPost.connectUrl(up.key, up.user, `${env.publicUrl}/#/accounts`) });
+    } catch (e: any) {
+      throw bad(`Upload-Post: ${e.message}`);
+    }
+  }));
+  // Brings the accounts linked on Upload-Post into this app as automatic accounts
+  r.post('/integrations/uploadpost/sync', ...member('ADMIN'), limit(20), wrap(async (req, res) => {
+    const { workspaceId, user } = ctxOf(req);
+    const up = upOf(workspaceId);
+    if (!up) throw bad('Save the Upload-Post API key first.');
+    let linked;
+    try {
+      linked = await uploadPost.linked(up.key, up.user);
+    } catch (e: any) {
+      throw bad(`Upload-Post: ${e.message}`);
+    }
+    const added: string[] = [];
+    for (const a of linked) {
+      // Instagram already connected through the Facebook Page stays on that direct connection
+      if (a.platform === 'INSTAGRAM' && q.get("SELECT 1 FROM social_accounts WHERE workspace_id = ? AND platform = 'INSTAGRAM' AND mode = 'API' AND (external_id IS NULL OR external_id NOT LIKE 'up:%')", workspaceId)) continue;
+      const externalId = `up:${UP_PLATFORM[a.platform]}`;
+      const secret = seal({ upKey: up.key, upUser: up.user });
+      const status = a.reauth ? 'NEEDS_ATTENTION' : 'CONNECTED';
+      const detail = a.reauth ? 'Upload-Post asks to connect it again' : null;
+      const old = q.get<any>('SELECT id FROM social_accounts WHERE workspace_id = ? AND platform = ? AND external_id = ?', workspaceId, a.platform, externalId);
+      if (old) {
+        q.run("UPDATE social_accounts SET mode = 'API', name = ?, handle = ?, secret_enc = ?, status = ?, status_detail = ?, checked_at = ? WHERE id = ?", a.name, a.handle || null, secret, status, detail, now(), old.id);
+      } else {
+        roomForAccount(workspaceId);
+        q.run(
+          "INSERT INTO social_accounts (id,workspace_id,platform,mode,external_id,name,handle,secret_enc,status,status_detail,checked_at,created_at) VALUES (?,?,?, 'API', ?,?,?,?,?,?,?,?)",
+          newId('acc'),
+          workspaceId,
+          a.platform,
+          externalId,
+          a.name,
+          a.handle || null,
+          secret,
+          status,
+          detail,
+          now(),
+          now()
+        );
+      }
+      added.push(PLATFORMS[a.platform as Platform]?.name || a.platform);
+    }
+    log({ workspaceId, userId: user.id, actor: user.email, action: 'integration.uploadpost.synced', detail: { platforms: added } });
+    res.json({ accounts: added });
+  }));
+
   r.post('/accounts/:id/check', ...member('ADMIN'), wrap((req, res) => {
     const { workspaceId } = ctxOf(req);
     const a = q.get<any>('SELECT id FROM social_accounts WHERE id = ? AND workspace_id = ?', req.params.id, workspaceId);
@@ -474,7 +571,8 @@ export function api(): express.Router {
     const { workspaceId, user } = ctxOf(req);
     const t = q.get<any>("SELECT * FROM post_targets WHERE id = ? AND workspace_id = ? AND status IN ('NEEDS_USER','FAILED')", req.params.id, workspaceId);
     if (!t) throw bad('Not found.', 404);
-    q.run("UPDATE post_targets SET status = 'QUEUED', error = NULL WHERE id = ?", t.id);
+    // an Upload-Post request that failed or needed the owner is sent as a new request
+    q.run("UPDATE post_targets SET status = 'QUEUED', error = NULL, external_id = CASE WHEN external_id LIKE 'up:%' THEN NULL ELSE external_id END WHERE id = ?", t.id);
     const job = q.get<any>('SELECT id FROM jobs WHERE dedupe_key = ?', `pub:${t.id}`);
     if (job) resume(job.id, workspaceId);
     refreshPostStatus(t.post_id);
