@@ -104,10 +104,10 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
   const handoff = () => env('DAILY_VIDEO_HANDOFF').toLowerCase() === 'marketing';
 
   // ------------------------------------------------------------------ choosing the product
-  // Owner's rule: a product gets a video only once its 9 pictures are complete, and it is never posted
+  // Owner's rule: a product gets a video only when it has at least 8 pictures, and it is never posted
   // twice. Products already posted, approved or turned down ("No") are never chosen again; one whose
   // video was only made (no answer) or failed may be tried again another day.
-  const FULL_PICTURES = 9;
+  const FULL_PICTURES = 8;
   const usedBefore = () => {
     const used = new Set(Object.keys(state.postedProducts));
     for (const j of state.jobs) if (['APPROVED', 'POSTED', 'REJECTED', 'HANDED_OFF'].includes(j.status)) used.add(j.productId);
@@ -256,8 +256,8 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
           'Aaj ki video nahi bani',
           [
             'Aaj Facebook video ke liye koi naya product nahi mila.',
-            'Video sirf un products ki banti hai jin ki 9 tasveerein poori hon, jo pehle post na hue hon, aur jin par kisi brand ka naam ya logo na ho.',
-            'ChatGPT se mazeed products ki 9 tasveerein poori karwayein; agla product milte hi video khud ban jayegi.',
+            'Video sirf un products ki banti hai jin ki kam az kam 8 tasveerein hon, jo pehle post na hue hon, aur jin par kisi brand ka naam ya logo na ho.',
+            'ChatGPT se mazeed products ki kam az kam 8 tasveerein banwayein; agla product milte hi video khud ban jayegi.',
           ],
           'Seller Center kholein',
           `${d.publicOrigin().replace('://', '://seller.')}/`

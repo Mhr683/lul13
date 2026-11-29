@@ -176,7 +176,7 @@ export async function runAutopilot(ws: string, o: { force?: boolean } = {}) {
       }
       claimItem(ws, 'PRODUCT', product.id);
       const mediaIds: string[] = [];
-      for (let n = 0; n < Math.min(4, product.imageCount); n++) {
+      for (let n = 0; n < Math.min(10, product.imageCount); n++) {
         const img = await store.image(product.id, n).catch(() => null);
         if (img) mediaIds.push((await saveImage(ws, img.buf, { source: 'STORE', productId: product.id })).id);
       }

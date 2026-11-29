@@ -10,7 +10,7 @@ type PlatformInfo = { name: string; api: 'READY' | 'PLANNED' | 'BLOCKED'; apiNot
 type MediaItem = { id: string; kind: 'IMAGE' | 'VIDEO'; url: string };
 type Target = { id: string; accountName: string; platform: string; mode: string; status: string; error: string | null; url: string | null; publishedAt: string | null; likes: number | null; comments: number | null; shares: number | null; home: string };
 type Post = { id: string; title: string | null; caption: string; link: string | null; status: string; scheduledAt: string | null; createdAt: string; aiGenerated: boolean; media: MediaItem[]; targets: Target[] };
-type Product = { id: string; name: string; price: number; compareAtPrice: number | null; discountPercent: number; images: (string | null)[]; imageCount: number; videoUrl: string | null; url: string; postable: boolean; notPostableReason: string; category: string };
+type Product = { id: string; name: string; price: number; compareAtPrice: number | null; discountPercent: number; images: (string | null)[]; imageCount: number; videoUrl: string | null; url: string; postable: boolean; notPostableReason: string; category: string; shortDescription?: string; description?: string };
 
 // ---------------------------------------------------------------- small parts
 const Status: React.FC<{ s: string }> = ({ s }) => <span className={`pill ${STATUS_STYLE[s] || ''}`}>{STATUS_LABEL[s] || s.charAt(0) + s.slice(1).toLowerCase().replace('_', ' ')}</span>;
@@ -142,7 +142,9 @@ export const Compose: React.FC<{ ws: WS; preset?: string }> = ({ ws, preset }) =
   const addProduct = (p: Product) =>
     run('product', async () => {
       if (products.some((x) => x.id === p.id)) return;
-      const r = await api<{ media: MediaItem[]; product: Product }>(`/products/${encodeURIComponent(p.id)}/media`, { body: { images: Array.from({ length: Math.min(4, p.imageCount) }, (_, i) => i), video: false } });
+      // all of the product's pictures, up to the 10 a post can carry (remove any with ×)
+      const room = Math.max(1, 10 - media.length);
+      const r = await api<{ media: MediaItem[]; product: Product }>(`/products/${encodeURIComponent(p.id)}/media`, { body: { images: Array.from({ length: Math.min(room, p.imageCount) }, (_, i) => i), video: false } });
       setProducts((l) => [...l, r.product]);
       setMedia((m) => [...m, ...r.media].slice(0, 10));
       if (!link) setLink(r.product.url);
@@ -663,7 +665,73 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
 };
 
 // ---------------------------------------------------------------- products
+// one product opened from the list: all pictures, video, price, description, store link
+const ProductView: React.FC<{ id: string; onClose: () => void }> = ({ id, onClose }) => {
+  const { data, error } = useLoad<{ product: Product }>(`/products/${encodeURIComponent(id)}`, [id]);
+  const [big, setBig] = useState(0);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, [onClose]);
+  const p = data?.product;
+  const text = (p?.description || p?.shortDescription || '').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').trim();
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onClick={onClose}>
+      <div className="card bg-white w-full max-w-3xl max-h-[92vh] overflow-y-auto p-4 sm:p-5 relative" onClick={(e) => e.stopPropagation()}>
+        <button className="absolute top-3 right-3 w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-lg leading-none" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
+        <Err e={error} />
+        {!p && !error && <p className="text-sm text-stone-500">Loading…</p>}
+        {p && (
+          <div className="grid sm:grid-cols-2 gap-5">
+            <div>
+              <div className="aspect-square rounded-xl overflow-hidden bg-stone-100 border border-black/10">
+                {p.images[big] ? <img src={p.images[big]!} alt="" className="w-full h-full object-contain bg-white" /> : <div className="w-full h-full flex items-center justify-center text-xs text-stone-500">Picture {big + 1} (store ke andar)</div>}
+              </div>
+              {p.imageCount > 1 && (
+                <div className="grid grid-cols-5 gap-1.5 mt-2">
+                  {Array.from({ length: p.imageCount }, (_, i) => (
+                    <button key={i} onClick={() => setBig(i)} className={`aspect-square rounded-lg overflow-hidden border-2 bg-stone-100 ${i === big ? 'border-[#141413]' : 'border-transparent'}`}>
+                      {p.images[i] ? <img src={p.images[i]!} alt="" className="w-full h-full object-cover" loading="lazy" /> : <span className="text-[10px] text-stone-500">{i + 1}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {p.videoUrl && <video src={p.videoUrl} controls className="w-full rounded-xl mt-2 bg-black" />}
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-lg font-extrabold pr-8">{p.name}</h2>
+              {p.category && <div className="text-xs text-stone-500 mt-0.5">{p.category}</div>}
+              <div className="mt-2 flex items-baseline gap-2 flex-wrap">
+                <span className="text-xl font-black">Rs {p.price.toLocaleString()}</span>
+                {p.compareAtPrice ? <span className="text-sm text-stone-400 line-through">Rs {p.compareAtPrice.toLocaleString()}</span> : null}
+                {p.discountPercent ? <span className="pill bg-emerald-50 text-emerald-800">−{p.discountPercent}%</span> : null}
+              </div>
+              <div className="text-xs text-stone-600 mt-1">
+                {p.imageCount} pictures{p.videoUrl ? ' · video' : ''}
+              </div>
+              {!p.postable && <div className="text-xs text-rose-700 mt-2">{p.notPostableReason}</div>}
+              <div className="flex flex-wrap gap-2 mt-4">
+                <button className="btn btn-dark" disabled={!p.postable} onClick={() => go(`compose/${encodeURIComponent(p.id)}`)}>
+                  Create post
+                </button>
+                <a className="btn btn-soft" href={p.url} target="_blank" rel="noreferrer">
+                  Store par dekhein ↗
+                </a>
+              </div>
+              {text && <p className="text-sm text-stone-700 mt-4 whitespace-pre-line max-h-72 overflow-y-auto">{text}</p>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 export const Products: React.FC = () => {
+  const [open, setOpen] = useState('');
   const [q, setQ] = useState('');
   const [offset, setOffset] = useState(0);
   const [postable, setPostable] = useState(true);
@@ -681,9 +749,13 @@ export const Products: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {data?.products.map((p) => (
           <div key={p.id} className="card overflow-hidden flex flex-col">
-            {p.images[0] ? <img src={p.images[0]} alt="" className="aspect-square object-cover" loading="lazy" /> : <div className="aspect-square bg-stone-100" />}
+            <button className="text-left" onClick={() => setOpen(p.id)} title="Open product">
+              {p.images[0] ? <img src={p.images[0]} alt="" className="aspect-square object-cover w-full" loading="lazy" /> : <div className="aspect-square bg-stone-100" />}
+            </button>
             <div className="p-3 flex-1 flex flex-col">
-              <div className="text-sm font-semibold line-clamp-2">{p.name}</div>
+              <button className="text-left text-sm font-semibold line-clamp-2 hover:underline" onClick={() => setOpen(p.id)}>
+                {p.name}
+              </button>
               <div className="text-xs text-stone-600 mt-1">
                 Rs {p.price.toLocaleString()} {p.discountPercent ? <span className="text-emerald-700 font-bold">−{p.discountPercent}%</span> : null} · {p.imageCount} pics{p.videoUrl ? ' · video' : ''}
               </div>
@@ -708,6 +780,7 @@ export const Products: React.FC = () => {
           </button>
         </div>
       )}
+      {open && <ProductView id={open} onClose={() => setOpen('')} />}
     </>
   );
 };

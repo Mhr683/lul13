@@ -17,7 +17,7 @@ export const GUIDES: Record<string, Guide> = {
   },
   autopilot: {
     title: 'Autopilot (rozana khud-ba-khud posts)',
-    what: 'Autopilot rozana khud posts banata hai: store ki AI video (shaam 3 baje banti hai) aur din mein 1 se 4 product posts. AI product chunta hai, tasveerein leta hai aur likhai likhta hai.',
+    what: 'Autopilot rozana khud posts banata hai: store ki AI video (shaam 3 baje banti hai, sirf us product ki jis ki kam az kam 8 tasveerein hon; pehle jaisi hi video) aur din mein 1 se 4 product posts. AI product chunta hai, tasveerein leta hai aur likhai likhta hai.',
     steps: [
       '"Autopilot on" ka switch on karein.',
       'Tareeqa chunein: "Manzoori ke baad" = har post pehle aap ke "Approve" ka intezar karegi (email bhi aati hai). "Poora automatic" = khud waqt par post ho jayegi.',
@@ -36,7 +36,7 @@ export const GUIDES: Record<string, Guide> = {
     title: 'Create post (nayi post)',
     what: 'Ek post banayein aur ek hi click mein kai accounts par bhejein: abhi, baad mein, ya draft.',
     steps: [
-      '1 · Store ka product dhoondein (us ki tasveerein khud aa jati hain), ya apni photo / video upload karein (mobile ya PC se).',
+      '1 · Store ka product dhoondein (us ki saari tasveerein, 10 tak, khud aa jati hain; jo na chahiye us par × dabayein), ya apni photo / video upload karein (mobile ya PC se).',
       'Chahein to "AI picture" mein likh kar nayi tasveer banwayein (har tasveer par AI ka kharcha hota hai).',
       '2 · AI ko hidayat likhein (jaise "Roman Urdu, chhoti, free delivery likho") aur "Write with AI" dabayein. Likhai khud bhi badal sakte hain.',
       '3 · Accounts chunein. "Auto" = khud post hoga, "Assisted" = aap ko tayar post milegi.',
@@ -77,7 +77,7 @@ export const GUIDES: Record<string, Guide> = {
   products: {
     title: 'Store products',
     what: 'Store ke products: naam, tasveerein, video, qeemat, discount aur link (sirf parhne ke liye, store mein kuch nahi badalta).',
-    steps: ['Dhoondein, phir "Create post" dabayein.', '"Only products that may be advertised" on rakhein taake mana products na aayein.'],
+    steps: ['Product ki tasveer ya naam par click karein: poori detail khulti hai (saari tasveerein, video, qeemat, tafseel, store ka link).', 'Dhoondein, phir "Create post" dabayein.', '"Only products that may be advertised" on rakhein taake mana products na aayein.'],
   },
   media: {
     title: 'Media library',

@@ -40,10 +40,13 @@ export function registerMarketingInternal(app: express.Express, d: Deps) {
     if (famousBrandIn(`${p.name} ${p.shortDescription || ''}`) || LOCAL_BRANDS.test(`${p.name} ${p.shortDescription || ''}`)) return 'Shows another brand name';
     return '';
   };
+  // the same pictures the product page shows: the main picture first, then the others (no repeats)
+  const allPictures = (p: any): string[] =>
+    [...new Set([p.primaryImage, ...(Array.isArray(p.images) ? p.images : []), ...d.picturesOf(p)].filter((u: unknown): u is string => typeof u === 'string' && !!u))].slice(0, 10);
   const view = (p: any, full: boolean) => {
     const price = d.priceOf(p);
     const was = Math.max(Number(p.compareAtPrice) || 0, Number(p.price) || 0);
-    const pics = d.picturesOf(p);
+    const pics = allPictures(p);
     const origin = d.publicOrigin();
     const stock = Number(p.stock) - Number(p.reservedStock || 0);
     const why = blockedReason(p);
@@ -99,7 +102,7 @@ export function registerMarketingInternal(app: express.Express, d: Deps) {
   // A product picture's bytes (also pictures kept inside the product itself)
   app.get('/api/internal/marketing/products/:id/images/:n', guard, async (req, res) => {
     const p = d.product(String(req.params.id).slice(0, 128));
-    const u = p && p.status === 'ACTIVE' ? d.picturesOf(p)[Number(req.params.n) || 0] : '';
+    const u = p && p.status === 'ACTIVE' ? allPictures(p)[Number(req.params.n) || 0] : '';
     if (!u) return res.status(404).end();
     if (u.startsWith('data:')) {
       const m = /^data:(image\/[a-z+]+);base64,(.*)$/s.exec(u);
