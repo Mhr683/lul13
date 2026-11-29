@@ -564,9 +564,14 @@ const SocialApps: React.FC<{
                   {t.note && <div className="text-[12px] text-emerald-800 mt-1">Claude: {t.note}</div>}
                 </div>
                 {t.status === 'WAITING' && (
-                  <button className={`${btnSoft} text-rose-700`} onClick={() => setTask(t.id, 'CANCELLED')}>
-                    <X className="w-4 h-4" /> Band karein
-                  </button>
+                  <div className="flex gap-2">
+                    <button className={btnMain} onClick={() => setTask(t.id, 'DONE')}>
+                      <Check className="w-4 h-4" /> Ho gaya
+                    </button>
+                    <button className={`${btnSoft} text-rose-700`} onClick={() => setTask(t.id, 'CANCELLED')}>
+                      <X className="w-4 h-4" /> Band karein
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
