@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { LayoutDashboard, PenSquare, CalendarDays, ListChecks, Users2, Package, Image as ImageIcon, BarChart3, ScrollText, Cog, Bell, Shield, LogOut, Workflow, Bot } from 'lucide-react';
+import { LayoutDashboard, PenSquare, CalendarDays, ListChecks, Users2, Package, Image as ImageIcon, BarChart3, ScrollText, Cog, Bell, Shield, LogOut, Workflow, Bot, Menu, X } from 'lucide-react';
 import { AutopilotPage } from './autopilot';
 import { auth, google, api, setWorkspace, currentWorkspace } from './lib';
 import { Overview, Compose, Calendar, Posts, PostDetail, Accounts, Products, MediaLibrary, Analytics, Activity, Jobs, Settings, Notifications, SuperAdmin } from './pages';
@@ -42,7 +42,9 @@ export const App: React.FC = () => {
   const [error, setError] = useState('');
   const [ws, setWs] = useState('');
   const [unread, setUnread] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
   const hash = useHash();
+  useEffect(() => setMenuOpen(false), [hash]);
 
   useEffect(() => onAuthStateChanged(auth, setUser), []);
   const loadMe = useCallback(async () => {
@@ -136,19 +138,36 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen md:flex" style={{ ['--brand' as any]: w.brand.color }}>
-      <aside className="md:w-60 md:min-h-screen md:sticky md:top-0 bg-[#141413] text-white flex md:flex-col">
-        <div className="p-4 flex items-center gap-2 min-w-0">
+      {/* Phone: a small top bar with the three-line menu button; the menu opens as a drawer. */}
+      <div className="md:hidden sticky top-0 z-30 flex items-center gap-2 px-3 py-2.5 bg-[#141413] text-white">
+        <button className="p-1.5 rounded-lg hover:bg-white/10" aria-label="Menu" onClick={() => setMenuOpen(true)}>
+          <Menu className="w-6 h-6" />
+        </button>
+        <div className="flex-1 min-w-0 text-sm font-extrabold truncate">{w.brand.name}</div>
+        <a href="#/notifications" className="relative p-1.5 rounded-lg hover:bg-white/10" title="Notifications">
+          <Bell className="w-5 h-5" />
+          {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-rose-600 text-white text-[11px] flex items-center justify-center">{unread}</span>}
+        </a>
+      </div>
+      {menuOpen && <div className="md:hidden fixed inset-0 z-40 bg-black/50" onClick={() => setMenuOpen(false)} />}
+      <aside
+        className={`fixed md:sticky inset-y-0 left-0 z-50 w-64 md:w-60 h-screen md:top-0 bg-[#141413] text-white flex flex-col overflow-y-auto transition-transform md:translate-x-0 ${menuOpen ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        <button className="md:hidden absolute top-3 right-3 p-1.5 rounded-lg hover:bg-white/10" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
+          <X className="w-5 h-5" />
+        </button>
+        <div className="p-4 pr-12 md:pr-4 flex items-center gap-2 min-w-0">
           {w.brand.logo ? (
             <img src={w.brand.logo} alt="" className="w-8 h-8 rounded-lg object-cover" />
           ) : (
             <div className="w-8 h-8 rounded-lg bg-[var(--brand)] text-[#141413] font-black flex items-center justify-center">{w.brand.name[0]}</div>
           )}
-          <div className="min-w-0 hidden md:block">
+          <div className="min-w-0">
             <div className="text-sm font-extrabold truncate">{w.brand.name}</div>
             <div className="text-[11px] text-white/50">AI Marketing</div>
           </div>
         </div>
-        <nav className="flex md:flex-col overflow-x-auto md:overflow-visible px-2 pb-2 gap-0.5 flex-1">
+        <nav className="flex flex-col px-2 pb-2 gap-0.5 flex-1">
           {nav.map((n) => (
             <a
               key={n.id}
@@ -164,9 +183,17 @@ export const App: React.FC = () => {
             </a>
           )}
         </nav>
+        <div className="md:hidden border-t border-white/10 p-3 text-xs text-white/60">
+          <div className="truncate mb-2">
+            {me.user.email} · {w.role}
+          </div>
+          <button className="flex items-center gap-2 text-white/80 hover:text-white font-semibold" onClick={() => signOut(auth)}>
+            <LogOut className="w-4 h-4" /> Sign out
+          </button>
+        </div>
       </aside>
       <main className="flex-1 min-w-0">
-        <header className="flex items-center justify-between gap-3 px-4 md:px-8 py-3 border-b border-black/10 bg-white">
+        <header className="hidden md:flex items-center justify-between gap-3 px-4 md:px-8 py-3 border-b border-black/10 bg-white">
           {me.workspaces.length > 1 ? (
             <select
               className="input max-w-xs"
