@@ -22,3 +22,7 @@ dev-dist/
 
 # Ads made for marketing (videos / posters), kept out of git
 marketing-ads/
+
+# AI Marketing app: its database, uploads and build (ai-marketing/.env is covered by .env*)
+ai-marketing/data/
+ai-marketing/dist/

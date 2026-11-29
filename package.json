@@ -9,7 +9,11 @@
     "start": "node server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "marketing:build": "vite build --config ai-marketing/vite.config.ts",
+    "marketing:dev": "vite --config ai-marketing/vite.config.ts",
+    "marketing:server": "node --import tsx ai-marketing/server/index.ts",
+    "marketing:worker": "node --import tsx ai-marketing/server/worker.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

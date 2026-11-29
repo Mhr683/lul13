@@ -1,0 +1,32 @@
+# Cloud server: web + worker, restarted automatically (after a crash or a server reboot).
+# 1) copy ai-marketing/.env to the server as ./marketing.env (set MARKETING_PUBLIC_URL to the https
+#    address, STORE_INTERNAL_URL to https://anokhashopinghub.shop, and the service-account path below)
+# 2) docker compose -f ai-marketing/deploy/docker-compose.yml up -d --build
+services:
+  web:
+    build: { context: ../.., dockerfile: ai-marketing/deploy/Dockerfile }
+    env_file: ./marketing.env
+    environment:
+      FIREBASE_SERVICE_ACCOUNT_FILE: /run/secrets/firebase.json
+    volumes: [marketing-data:/data]
+    secrets: [firebase.json]
+    ports: ['127.0.0.1:3003:3003']
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3003/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      retries: 3
+  worker:
+    build: { context: ../.., dockerfile: ai-marketing/deploy/Dockerfile }
+    command: ['node', '--import', 'tsx', 'ai-marketing/server/worker.ts']
+    env_file: ./marketing.env
+    environment:
+      FIREBASE_SERVICE_ACCOUNT_FILE: /run/secrets/firebase.json
+    volumes: [marketing-data:/data]
+    secrets: [firebase.json]
+    restart: unless-stopped
+volumes:
+  marketing-data:
+secrets:
+  firebase.json:
+    file: ./firebase-service-account.json

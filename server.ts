@@ -57,6 +57,7 @@ import { registerPolicyRoutes } from './server/policy';
 import { registerSellerAiRoutes } from './server/sellerAi';
 import { registerDailyVideo } from './server/dailyVideo';
 import { registerSocialManager } from './server/socialManager';
+import { registerMarketingInternal } from './server/marketingInternal';
 import { registerGrowthRoutes, referralCreditOf, phoneKey } from './server/growth';
 import { createAnalytics } from './server/analytics';
 import { createAds } from './server/ads';
@@ -5382,6 +5383,18 @@ registerSocialManager(app, {
   publicOrigin: storePublicOrigin,
   localOrigin: `http://127.0.0.1:${Number(process.env.PORT) || 3000}`,
   emailOwner: emailStoreOwner,
+});
+
+// Read-only, signed product feed for the separate AI Marketing app (ai-marketing/)
+registerMarketingInternal(app, {
+  liveProducts,
+  product: (id) => (catalogStore.ready ? catalogStore.product(id) : null),
+  priceOf,
+  picturesOf: sellerAi.picturesOf,
+  publicOrigin: storePublicOrigin,
+  mediaDir: MEDIA_DIR,
+  localOrigin: `http://127.0.0.1:${Number(process.env.PORT) || 3000}`,
+  storeName: () => String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub'),
 });
 
 // Courier accounts (PostEx, Leopards, Trax): booking, labels and automatic delivery tracking
