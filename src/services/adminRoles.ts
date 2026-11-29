@@ -18,11 +18,11 @@ export type AdminTab =
   | 'RETURNS'
   | 'GROWTH'
   | 'TRAFFIC'
-  | 'SOCIAL'
   | 'QUESTIONS';
 
+// Social media marketing is a separate app now (ai-marketing/, marketing.<domain>)
 export const ADMIN_TABS: AdminTab[] = [
-  'DASHBOARD', 'CATALOG', 'ORDERS', 'RETURNS', 'GROWTH', 'TRAFFIC', 'SOCIAL', 'COUPONS', 'REVIEWS', 'QUESTIONS',
+  'DASHBOARD', 'CATALOG', 'ORDERS', 'RETURNS', 'GROWTH', 'TRAFFIC', 'COUPONS', 'REVIEWS', 'QUESTIONS',
   'AI_COMMAND_CENTER', 'AI_TASKS', 'AUDIT_LOGS', 'NOTIFICATIONS', 'SETTINGS', 'SELLERS', 'SELLER_INBOX',
 ];
 
@@ -60,7 +60,7 @@ const API_AREAS: Array<[RegExp, AdminTab]> = [
   [/^\/api\/admin\/(seller-threads|seller-notices)(\/|$)/, 'SELLER_INBOX'],
   [/^\/api\/admin\/(ads|analytics)(\/|$)/, 'TRAFFIC'],
   [/^\/api\/admin\/(carts|flash-deal)(\/|$)/, 'GROWTH'],
-  [/^\/api\/admin\/(social|daily-video)(\/|$)/, 'SOCIAL'],
+  [/^\/api\/admin\/daily-video(\/|$)/, 'GROWTH'],
   [/^\/api\/admin\/returns(\/|$)/, 'RETURNS'],
   [/^\/api\/admin\/questions(\/|$)/, 'QUESTIONS'],
   [/^\/api\/admin\/feedback(\/|$)/, 'REVIEWS'],

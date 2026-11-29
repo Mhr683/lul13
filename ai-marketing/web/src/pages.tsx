@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Sparkles, Upload, Send, Clock, Check, X, RefreshCw, ExternalLink, Copy, Download, Plus, Trash2, Wand2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api, when, STATUS_STYLE, STATUS_LABEL } from './lib';
 import { go, type Me } from './App';
+import { HelpDot } from './help';
 
 type WS = Me['workspaces'][number];
 type Account = { id: string; platform: string; platformName: string; mode: 'API' | 'ASSISTED'; name: string; handle: string | null; status: string; statusDetail: string | null; checkedAt: string | null };
@@ -13,10 +14,12 @@ type Product = { id: string; name: string; price: number; compareAtPrice: number
 
 // ---------------------------------------------------------------- small parts
 const Status: React.FC<{ s: string }> = ({ s }) => <span className={`pill ${STATUS_STYLE[s] || ''}`}>{STATUS_LABEL[s] || s.charAt(0) + s.slice(1).toLowerCase().replace('_', ' ')}</span>;
-const Title: React.FC<{ t: string; sub?: string; right?: React.ReactNode }> = ({ t, sub, right }) => (
+const Title: React.FC<{ t: string; sub?: string; right?: React.ReactNode; help?: string }> = ({ t, sub, right, help }) => (
   <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
     <div>
-      <h1 className="text-xl font-extrabold">{t}</h1>
+      <h1 className="text-xl font-extrabold flex items-center gap-2">
+        {t} {help && <HelpDot id={help} />}
+      </h1>
       {sub && <p className="text-sm text-stone-600 mt-0.5">{sub}</p>}
     </div>
     {right}
@@ -40,13 +43,13 @@ export const Overview: React.FC<{ ws: WS }> = ({ ws }) => {
   const info = useLoad<any>('/ws');
   const posts = useLoad<{ posts: Post[] }>('/posts');
   const health = useLoad<any>('/health');
-  const needs = (posts.data?.posts || []).filter((p) => p.targets.some((t) => t.status === 'NEEDS_USER' || t.status === 'FAILED'));
+  const needs = (posts.data?.posts || []).filter((p) => (p.status === 'DRAFT' && p.scheduledAt) || p.targets.some((t) => t.status === 'NEEDS_USER' || t.status === 'FAILED'));
   const upcoming = (posts.data?.posts || []).filter((p) => p.status === 'SCHEDULED').slice(0, 6);
   const u = info.data?.usage;
   const l = info.data?.limits;
   return (
     <>
-      <Title t={`Welcome to ${ws.brand.name}`} sub="Create posts with AI, publish to many accounts at once, and see what works." right={<button className="btn btn-dark" onClick={() => go('compose')}><Plus className="w-4 h-4" /> Create post</button>} />
+      <Title t={`Welcome to ${ws.brand.name}`} help="overview" sub="Create posts with AI, publish to many accounts at once, and see what works." right={<button className="btn btn-dark" onClick={() => go('compose')}><Plus className="w-4 h-4" /> Create post</button>} />
       <Err e={info.error || posts.error} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         {[
@@ -67,7 +70,9 @@ export const Overview: React.FC<{ ws: WS }> = ({ ws }) => {
           {needs.slice(0, 8).map((p) => (
             <a key={p.id} href={`#/posts/${p.id}`} className="flex items-center justify-between gap-3 py-2 border-t border-black/5 text-sm">
               <span className="truncate">{p.caption.split('\n')[0]}</span>
-              <span className="shrink-0 text-xs text-amber-800 font-bold">{p.targets.filter((t) => t.status === 'NEEDS_USER' || t.status === 'FAILED').map((t) => t.platform).join(', ')}</span>
+              <span className="shrink-0 text-xs text-amber-800 font-bold">
+                {p.status === 'DRAFT' ? 'Approve' : p.targets.filter((t) => t.status === 'NEEDS_USER' || t.status === 'FAILED').map((t) => t.platform).join(', ')}
+              </span>
             </a>
           ))}
         </div>
@@ -183,7 +188,7 @@ export const Compose: React.FC<{ ws: WS; preset?: string }> = ({ ws, preset }) =
 
   return (
     <>
-      <Title t="Create post" sub="Pick what to post, let the AI write it, choose accounts, publish now or later." />
+      <Title t="Create post" help="compose" sub="Pick what to post, let the AI write it, choose accounts, publish now or later." />
       <Err e={error || acc.error} />
       <div className="grid lg:grid-cols-[1fr_340px] gap-5">
         <div className="space-y-5">
@@ -321,7 +326,7 @@ export const Calendar: React.FC = () => {
   return (
     <>
       <Title
-        t="Content calendar"
+        t="Content calendar" help="calendar"
         right={
           <div className="flex items-center gap-2">
             <button className="btn btn-soft !px-2" onClick={() => setBase(new Date(base.getFullYear(), base.getMonth() - 1, 1))}>
@@ -363,7 +368,7 @@ export const Posts: React.FC = () => {
   const { data, error } = useLoad<{ posts: Post[] }>(`/posts${status ? `?status=${status}` : ''}`, [status]);
   return (
     <>
-      <Title t="Posts" right={<button className="btn btn-dark" onClick={() => go('compose')}><Plus className="w-4 h-4" /> Create post</button>} />
+      <Title t="Posts" help="posts" right={<button className="btn btn-dark" onClick={() => go('compose')}><Plus className="w-4 h-4" /> Create post</button>} />
       <div className="flex flex-wrap gap-1.5 mb-4">
         {['', 'DRAFT', 'SCHEDULED', 'PUBLISHED', 'PARTIAL', 'FAILED', 'CANCELLED'].map((s) => (
           <button key={s} className={`btn ${status === s ? 'btn-dark' : 'btn-soft'} !py-1`} onClick={() => setStatus(s)}>
@@ -423,7 +428,7 @@ export const PostDetail: React.FC<{ id: string }> = ({ id }) => {
       <a href="#/posts" className="text-sm text-stone-500">
         ← Posts
       </a>
-      <Title t={p.caption.split('\n')[0].slice(0, 80)} sub={`${p.scheduledAt ? `Scheduled ${when(p.scheduledAt)}` : `Created ${when(p.createdAt)}`}${p.aiGenerated ? ' · written with AI' : ''}`} right={<Status s={p.status} />} />
+      <Title t={p.caption.split('\n')[0].slice(0, 80)} help="post" sub={`${p.scheduledAt ? `Scheduled ${when(p.scheduledAt)}` : `Created ${when(p.createdAt)}`}${p.aiGenerated ? ' · written with AI' : ''}`} right={<Status s={p.status} />} />
       <Err e={error} />
       <div className="grid lg:grid-cols-[1fr_380px] gap-5">
         <div className="card p-5">
@@ -451,6 +456,11 @@ export const PostDetail: React.FC<{ id: string }> = ({ id }) => {
           )}
           {p.link && <div className="text-sm mt-2 truncate">🔗 {p.link}</div>}
           <div className="flex flex-wrap gap-2 mt-4">
+            {p.status === 'DRAFT' && p.scheduledAt && edit === null && (
+              <button className="btn btn-green" disabled={!!busy} onClick={() => act('approve', `/posts/${p.id}/approve`)}>
+                <Check className="w-4 h-4" /> Approve{new Date(p.scheduledAt).getTime() > Date.now() ? ` (goes ${when(p.scheduledAt)})` : ' (goes now)'}
+              </button>
+            )}
             {['DRAFT', 'SCHEDULED'].includes(p.status) && edit === null && (
               <button className="btn btn-soft" onClick={() => setEdit(p.caption)}>
                 Edit text
@@ -555,7 +565,7 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
   const P = data?.platforms || {};
   return (
     <>
-      <Title t="Social accounts" sub="Automatic (official API) accounts publish by themselves. Assisted accounts get a ready post and a reminder; you post it and press “Posted”." />
+      <Title t="Social accounts" help="accounts" sub="Automatic (official API) accounts publish by themselves. Assisted accounts get a ready post and a reminder; you post it and press “Posted”." />
       <Err e={error} />
       <div className="space-y-2 mb-8">
         {data && !data.accounts.length && <p className="text-sm text-stone-500">No accounts yet.</p>}
@@ -660,7 +670,7 @@ export const Products: React.FC = () => {
   const { data, error } = useLoad<{ total: number; products: Product[] }>(`/products?q=${encodeURIComponent(q)}&offset=${offset}${postable ? '&postable=1' : ''}`, [q, offset, postable]);
   return (
     <>
-      <Title t="Store products" sub="Read from the store (names, pictures, videos, prices, discounts, links). Pick one to make a post." />
+      <Title t="Store products" help="products" sub="Read from the store (names, pictures, videos, prices, discounts, links). Pick one to make a post." />
       <div className="flex flex-wrap gap-3 mb-4 items-center">
         <input className="input max-w-sm" placeholder="Search…" value={q} onChange={(e) => (setQ(e.target.value), setOffset(0))} />
         <label className="text-sm flex items-center gap-2">
@@ -707,7 +717,7 @@ export const MediaLibrary: React.FC<{ ws: WS }> = () => {
   const { data, error } = useLoad<{ media: (MediaItem & { source: string })[] }>('/media');
   return (
     <>
-      <Title t="Media library" sub="Uploads, store pictures and AI pictures used in posts." />
+      <Title t="Media library" help="media" sub="Uploads, store pictures and AI pictures used in posts." />
       <Err e={error} />
       <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2">
         {data?.media.map((m) => (
@@ -730,7 +740,7 @@ export const Analytics: React.FC = () => {
   return (
     <>
       <Title
-        t="Analytics"
+        t="Analytics" help="analytics"
         sub="Likes, comments and shares come from the official APIs (refreshed 1 hour and 1 day after posting). Assisted posts count as posted only."
         right={
           <select className="input w-36" value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -790,7 +800,7 @@ export const Jobs: React.FC = () => {
   const { data, error, reload } = useLoad<any>('/jobs');
   return (
     <>
-      <Title t="Automation" sub="Background jobs run on the server even when this page is closed. Paused jobs wait for you." right={<button className="btn btn-soft" onClick={reload}><RefreshCw className="w-4 h-4" /> Refresh</button>} />
+      <Title t="Automation" help="jobs" sub="Background jobs run on the server even when this page is closed. Paused jobs wait for you." right={<button className="btn btn-soft" onClick={reload}><RefreshCw className="w-4 h-4" /> Refresh</button>} />
       <Err e={error} />
       <div className="flex flex-wrap gap-2 mb-4">
         {(data?.counts || []).map((c: any) => (
@@ -837,7 +847,7 @@ export const Activity: React.FC = () => {
   const { data, error } = useLoad<any>('/activity');
   return (
     <>
-      <Title t="Activity log" sub="Everything people and the worker did in this workspace." />
+      <Title t="Activity log" help="activity" sub="Everything people and the worker did in this workspace." />
       <Err e={error} />
       <div className="card divide-y divide-black/5">
         {(data?.activity || []).map((a: any) => (
@@ -865,7 +875,7 @@ export const Notifications: React.FC<{ onRead: () => void }> = ({ onRead }) => {
   const color: Record<string, string> = { ACTION: 'border-l-amber-500', ERROR: 'border-l-rose-600', SUCCESS: 'border-l-emerald-600', INFO: 'border-l-stone-400' };
   return (
     <>
-      <Title t="Notifications" />
+      <Title t="Notifications" help="notifications" />
       <Err e={error} />
       <div className="space-y-2">
         {data && !data.notifications.length && <p className="text-sm text-stone-500">No notifications.</p>}
@@ -897,7 +907,7 @@ export const Settings: React.FC<{ role: string; me: Me }> = ({ role }) => {
   const save = (body: unknown, ok: string) => api('/ws', { method: 'PATCH', body }).then(() => (setMsg(ok), ws.reload()), (e) => setMsg(e.message));
   return (
     <>
-      <Title t="Settings & team" />
+      <Title t="Settings & team" help="settings" />
       {msg && <div className="card p-3 mb-4 text-sm">{msg}</div>}
       <Err e={ws.error || team.error} />
       {w && (
@@ -997,7 +1007,7 @@ export const SuperAdmin: React.FC = () => {
   const [f, setF] = useState({ name: '', plan: 'starter', ownerEmail: '' });
   return (
     <>
-      <Title t="Super Admin" sub="All business workspaces on this platform, plans, workers and the queue." />
+      <Title t="Super Admin" help="admin" sub="All business workspaces on this platform, plans, workers and the queue." />
       <Err e={error} />
       {data && (
         <>

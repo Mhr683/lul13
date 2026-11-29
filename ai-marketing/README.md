@@ -74,7 +74,12 @@ Legend: ✅ implemented and tested · 🟡 implemented, not yet tested end to en
 | Background worker as a separate process | ✅ | Self-test runs a real second worker process |
 | Assisted publishing (TikTok, YouTube, Threads, X, Pinterest, LinkedIn, Snapchat, WhatsApp Channel) | ✅ | Self-test: TikTok job paused, target "Needs you", notification made |
 | Facebook Page connection (official API) | ✅ | Read-only check passed: Page "Anokha Shopping Hub" connected in the marketing DB |
-| Facebook publishing (text, photos, video) | 🟡 | Code done; **not claimed working until a real post is made with the owner's OK** |
+| Facebook publishing (text, photos, video) | 🟡 | Permission verified without a public post (`scripts/fbcheck.ts`: unpublished photo uploaded, read, deleted). **Not claimed working until a real post is made** |
+| Autopilot (daily store video + 1-4 product posts a day, approval or fully automatic) | ✅ / 🟡 | Self-test: approval-mode draft with store pictures, AI text and product link, never made twice. Real daily run: from the next day after the owner switches it on |
+| Daily video hand-off from the store (`DAILY_VIDEO_HANDOFF=marketing`) | 🟡 | Store feed tested (0 videos so far); first handed-off video at the next 3 pm run |
+| Admin's old AI Social Manager | ✅ removed | Admin now shows an "AI Marketing app" link; old drafts in `.cache/social-manager.json` are no longer used |
+| "?" help guides on every page | ✅ | Roman Urdu, 15 guides (`web/src/help.tsx`) |
+| End-to-end API test on the live domain | ✅ | `scripts/apitest.ts`: 16/16 (sign-in, roles, products, media, upload, AI text, drafts, validation, all lists, Super Admin); publishes nothing |
 | Instagram publishing (picture, carousel, Reel) | ⛔ | Instagram is not linked to the Facebook Page (checked). Owner must link it |
 | AI captions (Gemini) | 🟡 | Same model the store already uses; first real use will confirm |
 | AI pictures (Gemini image model) | 🟡 | Code done; not run yet (it costs money per picture) |
@@ -126,6 +131,8 @@ npm run marketing:server                # API + dashboard on :3003
 npm run marketing:worker                # background worker (separate process)
 node --import tsx ai-marketing/scripts/selftest.ts         # tests (uses a throw-away database)
 node --import tsx ai-marketing/scripts/import-store-meta.ts # one-time: connect the store's Facebook Page
+node --import tsx ai-marketing/scripts/apitest.ts https://marketing.anokhashopinghub.shop  # live API test (no publishing)
+node --import tsx ai-marketing/scripts/fbcheck.ts           # Facebook permission check (unpublished photo, deleted)
 ```
 
 On this laptop, `deploy/run-local.ps1` keeps both running. Settings are in `ai-marketing/.env`

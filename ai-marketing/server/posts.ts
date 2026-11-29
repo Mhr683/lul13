@@ -82,6 +82,8 @@ export function cancelPost(workspaceId: string, postId: string) {
       q.run("UPDATE post_targets SET status = 'CANCELLED' WHERE id = ?", t.id);
       q.run("UPDATE jobs SET status = 'CANCELLED', updated_at = ? WHERE dedupe_key = ? AND status IN ('QUEUED','PAUSED','FAILED')", now(), `pub:${t.id}`);
     }
+    // a draft has nothing published: it is simply cancelled
+    q.run("UPDATE posts SET status = 'CANCELLED', updated_at = ? WHERE id = ? AND workspace_id = ? AND status = 'DRAFT'", now(), postId, workspaceId);
     refreshPostStatus(postId);
   });
 }

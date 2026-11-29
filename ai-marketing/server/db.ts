@@ -101,6 +101,14 @@ const MIGRATIONS: string[] = [
   `,
   // 3: the business's standing instructions for the AI
   `ALTER TABLE workspaces ADD COLUMN standing_rules TEXT;`,
+  // 4: autopilot (daily automatic posts) and what it already used, so nothing repeats
+  `
+  ALTER TABLE workspaces ADD COLUMN autopilot TEXT;
+  CREATE TABLE autopilot_items (
+    workspace_id TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, post_id TEXT, at TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, kind, ref)
+  );
+  `,
 ];
 
 const SEED_PLANS = [

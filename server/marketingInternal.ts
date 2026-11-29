@@ -16,6 +16,8 @@ type Deps = {
   mediaDir: string;
   localOrigin: string;
   storeName: () => string;
+  /** the store's daily product videos handed to the marketing app (server/dailyVideo.ts) */
+  dailyVideos: () => { id: string; day: string; productId: string; productName: string; videoUrl: string; caption: string; createdAt: string }[];
 };
 
 function signedByMarketing(req: express.Request): boolean {
@@ -71,6 +73,11 @@ export function registerMarketingInternal(app: express.Express, d: Deps) {
 
   app.get('/api/internal/marketing/store', guard, (_req, res) => {
     res.json({ name: d.storeName(), url: d.publicOrigin(), currency: 'PKR' });
+  });
+  // The store's daily AI videos (made at 3 pm) for the marketing app to post
+  app.get('/api/internal/marketing/daily-videos', guard, (_req, res) => {
+    const origin = d.publicOrigin();
+    res.json({ videos: d.dailyVideos().map((v) => ({ ...v, videoUrl: v.videoUrl.startsWith('/') ? `${origin}${v.videoUrl}` : v.videoUrl })) });
   });
   app.get('/api/internal/marketing/products', guard, (req, res) => {
     const words = String(req.query.q || '').toLowerCase().slice(0, 80).split(/\s+/).filter(Boolean);

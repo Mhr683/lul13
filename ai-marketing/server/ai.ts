@@ -43,19 +43,22 @@ Platforms: ${o.platforms.join(', ') || 'FACEBOOK'}. For TIKTOK and INSTAGRAM kee
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,
-        properties: {
-          caption: { type: Type.STRING },
-          hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
-          perPlatform: { type: Type.ARRAY, items: { type: Type.OBJECT, properties: { platform: { type: Type.STRING }, text: { type: Type.STRING } }, required: ['platform', 'text'] } },
-        },
+        properties: { caption: { type: Type.STRING }, hashtags: { type: Type.ARRAY, items: { type: Type.STRING } } },
         required: ['caption', 'hashtags'],
       },
+      // a stuck answer must not hold the page (the web address cuts requests at 100 seconds)
+      maxOutputTokens: 1500,
+      abortSignal: AbortSignal.timeout(45_000),
     },
   });
-  const j = JSON.parse(r.text || '{}');
-  const perPlatform: Record<string, string> = {};
-  for (const x of j.perPlatform || []) if (o.platforms.includes(String(x.platform).toUpperCase())) perPlatform[String(x.platform).toUpperCase()] = String(x.text).slice(0, 2200);
-  return { caption: String(j.caption || '').slice(0, 3000), hashtags: (j.hashtags || []).map(String).slice(0, 8), perPlatform };
+  let j: any;
+  try {
+    j = JSON.parse(r.text || '{}');
+  } catch {
+    throw new Error('The AI answer was cut off. Press "Write with AI" again.');
+  }
+  if (!j.caption) throw new Error('The AI wrote nothing. Press "Write with AI" again.');
+  return { caption: String(j.caption).slice(0, 3000), hashtags: (j.hashtags || []).map(String).slice(0, 8), perPlatform: {} };
 }
 
 /** A marketing picture from a description (optionally starting from a product picture) */
@@ -65,7 +68,7 @@ export async function makeImage(o: { prompt: string; base?: { buf: Buffer; type:
   parts.push({
     text: `${o.prompt}\nSquare 1:1 advertising picture for social media. Keep the product exactly as it is (shape, colours, details). No text, no logos, no brand names, no watermarks.`,
   });
-  const r = await ai().models.generateContent({ model: IMAGE_MODEL, contents: [{ role: 'user', parts }] });
+  const r = await ai().models.generateContent({ model: IMAGE_MODEL, contents: [{ role: 'user', parts }], config: { abortSignal: AbortSignal.timeout(90_000) } });
   const img = r.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData?.data);
   if (!img?.inlineData?.data) throw new Error('The AI did not return a picture. Try other words.');
   return Buffer.from(img.inlineData.data, 'base64');

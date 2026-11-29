@@ -25,7 +25,8 @@ type Job = {
   day: string;
   productId: string;
   productName: string;
-  status: 'MAKING' | 'READY' | 'APPROVED' | 'REJECTED' | 'POSTED' | 'FAILED';
+  /** HANDED_OFF: given to the AI Marketing app, which asks the owner and posts it (DAILY_VIDEO_HANDOFF=marketing) */
+  status: 'MAKING' | 'READY' | 'APPROVED' | 'REJECTED' | 'POSTED' | 'FAILED' | 'HANDED_OFF';
   videoUrl?: string;
   caption?: string;
   error?: string;
@@ -100,6 +101,7 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
   };
   const job = (id: string) => state.jobs.find((j) => j.id === id);
   const env = (k: string) => String(process.env[k] || '').trim();
+  const handoff = () => env('DAILY_VIDEO_HANDOFF').toLowerCase() === 'marketing';
 
   // ------------------------------------------------------------------ choosing the product
   // Owner's rule: a product gets a video only once its 9 pictures are complete, and it is never posted
@@ -108,7 +110,7 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
   const FULL_PICTURES = 9;
   const usedBefore = () => {
     const used = new Set(Object.keys(state.postedProducts));
-    for (const j of state.jobs) if (['APPROVED', 'POSTED', 'REJECTED'].includes(j.status)) used.add(j.productId);
+    for (const j of state.jobs) if (['APPROVED', 'POSTED', 'REJECTED', 'HANDED_OFF'].includes(j.status)) used.add(j.productId);
     return used;
   };
   const pictureCount = (p: any) => new Set([p.primaryImage, ...(Array.isArray(p.images) ? p.images : [])].filter(Boolean)).size;
@@ -283,10 +285,12 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
         j.videoUrl = await recordInBrowser(j.id);
       }
       j.caption = captionFor(p);
-      j.status = 'READY';
+      // The AI Marketing app (ai-marketing/) takes the video from here, asks the owner and posts it to
+      // every account; the store then neither asks nor posts it itself
+      j.status = handoff() ? 'HANDED_OFF' : 'READY';
       save();
-      console.log(`[daily-video] ready: ${j.productName} (${j.videoUrl})`);
-      await askOwner(j).catch((e) => console.warn('[daily-video] could not reach the owner:', e?.message));
+      console.log(`[daily-video] ${j.status === 'HANDED_OFF' ? 'handed to AI Marketing' : 'ready'}: ${j.productName} (${j.videoUrl})`);
+      if (!handoff()) await askOwner(j).catch((e) => console.warn('[daily-video] could not reach the owner:', e?.message));
       return j;
     } catch (err: any) {
       j.status = 'FAILED';
@@ -459,7 +463,9 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
             ? `<p class="ok">✅ Post ho gayi.${j.posted?.facebook ? ' Facebook ✔' : ''}${j.posted?.instagram ? ' Instagram ✔' : ''}</p>`
             : j.status === 'REJECTED'
               ? '<p class="no-t">❌ Aaj ki video post nahi hogi.</p>'
-              : `<p class="no-t">${esc(j.status)} ${esc(j.error || '')}</p>`;
+              : j.status === 'HANDED_OFF'
+                ? '<p class="ok">Yeh video AI Marketing app mein hai: marketing.anokhashopinghub.shop par dekh kar post karein.</p>'
+                : `<p class="no-t">${esc(j.status)} ${esc(j.error || '')}</p>`;
     const errs = j.posted?.errors?.length ? `<p class="no-t">${j.posted.errors.map(esc).join('<br>')}</p>` : '';
     // WhatsApp Channel, TikTok and X have no posting API for us: after "Yes" the owner shares the video
     // by hand. On a phone the share sheet gets the video file + caption (the caption is also copied,
@@ -549,6 +555,16 @@ ${note ? `<p class="ok">${esc(note)}</p>` : ''}
     if (k.length !== secret.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(secret))) return res.status(404).json({ error: 'Not found' });
     // ?new=1: make a new video even when the product has its own
     const j = await makeVideo(true, req.query.new === '1');
-    res.json({ success: Boolean(j && j.status === 'READY'), job: j && { ...j, link: approveUrl(j) } });
+    res.json({ success: Boolean(j && (j.status === 'READY' || j.status === 'HANDED_OFF')), job: j && { ...j, link: approveUrl(j) } });
   });
+
+  /** Videos given to the AI Marketing app in the last few days (read by server/marketingInternal.ts) */
+  return {
+    handedOff: (days = 3) => {
+      const since = Date.now() - days * 86400_000;
+      return state.jobs
+        .filter((j) => j.status === 'HANDED_OFF' && j.videoUrl && Date.parse(j.createdAt) >= since)
+        .map((j) => ({ id: j.id, day: j.day, productId: j.productId, productName: j.productName, videoUrl: j.videoUrl!, caption: j.caption || '', createdAt: j.createdAt }));
+    },
+  };
 }

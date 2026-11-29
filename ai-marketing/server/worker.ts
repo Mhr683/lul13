@@ -9,6 +9,7 @@ import { open } from './vault';
 import { mediaOf } from './media';
 import { refreshPostStatus } from './posts';
 import { log, notify } from './activity';
+import { autopilotOf, runAutopilot } from './autopilot';
 
 requireEnv();
 openDb();
@@ -71,10 +72,21 @@ function scheduleChecks() {
   }
 }
 
+/** Every 5 minutes each workspace with Autopilot on gets one round (made posts are never made twice) */
+function scheduleAutopilot() {
+  const slot = Math.floor(Date.now() / (5 * 60_000));
+  for (const w of q.all<{ id: string; autopilot: string | null }>("SELECT id, autopilot FROM workspaces WHERE status = 'ACTIVE' AND store_link = 1 AND autopilot IS NOT NULL")) {
+    if (autopilotOf(w.id).enabled) enqueue('AUTOPILOT', {}, { workspaceId: w.id, dedupeKey: `ap:${w.id}:${slot}`, maxAttempts: 2 });
+  }
+}
+
 const HANDLERS: Partial<Record<Job['type'], (j: Job) => Promise<void>>> = {
   PUBLISH_TARGET: publishTarget,
   REFRESH_STATS: refreshStats,
   CHECK_ACCOUNT: checkAccount,
+  AUTOPILOT: async (j) => {
+    await runAutopilot(j.workspace_id!, { force: !!JSON.parse(j.payload).force });
+  },
 };
 
 async function afterFailure(job: Job, status: string, err: any) {
@@ -102,11 +114,16 @@ let stopping = false;
 async function loop() {
   console.log(`[marketing-worker] ${WORKER_ID} started (data: ${env.dataDir})`);
   let lastChecks = 0;
+  let lastAutopilot = 0;
   while (!stopping) {
     heartbeat(done);
     if (Date.now() - lastChecks > 30 * 60_000) {
       scheduleChecks();
       lastChecks = Date.now();
+    }
+    if (Date.now() - lastAutopilot > 5 * 60_000) {
+      scheduleAutopilot();
+      lastAutopilot = Date.now();
     }
     const job = claim();
     if (!job) {

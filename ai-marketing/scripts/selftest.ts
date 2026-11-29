@@ -9,6 +9,7 @@ import { spawn } from 'child_process';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mkt-test-'));
 process.env.MARKETING_DATA_DIR = tmp;
+process.env.RESEND_API_KEY = ''; // the tests send no e-mail
 
 const results: { name: string; ok: boolean; note?: string }[] = [];
 const check = async (name: string, f: () => Promise<string | void> | string | void) => {
@@ -131,6 +132,27 @@ await check('Usage limits: a plan limit stops new posts', async () => {
     blocked = e.status === 402;
   }
   assert(blocked, 'limit not enforced');
+});
+await check("Store daily-video feed (videos handed to this app)", async () => {
+  const v = await store.dailyVideos();
+  return `${v.length} video(s) handed over in the last 3 days`;
+});
+await check('Autopilot (approval mode): makes a product draft with store pictures and text; never twice', async () => {
+  const { runAutopilot } = await import('../server/autopilot');
+  const ws2 = newId('ws');
+  q.run("INSERT INTO workspaces (id,name,slug,plan_id,store_link,autopilot,created_at) VALUES (?, 'AP test', ?, 'internal', 1, ?, ?)", ws2, `ap-${ws2}`, JSON.stringify({ enabled: true, mode: 'APPROVAL', dailyVideo: false, productPosts: 1 }), now());
+  q.run("INSERT INTO memberships VALUES (?,?, 'OWNER', ?)", ws2, user, now());
+  q.run("INSERT INTO social_accounts (id,workspace_id,platform,mode,name,status,created_at) VALUES (?,?, 'TIKTOK', 'ASSISTED', 'AP TikTok', 'CONNECTED', ?)", newId('acc'), ws2, now());
+  const r1 = await runAutopilot(ws2, { force: true });
+  assert(r1.made === 1, `made ${r1.made}`);
+  const p = q.get<any>('SELECT * FROM posts WHERE workspace_id = ?', ws2);
+  assert(p.status === 'DRAFT' && p.scheduled_at, 'draft with planned time expected');
+  assert(JSON.parse(p.media_ids).length >= 1, 'no pictures');
+  assert(/https?:\/\/\S+\/p\//.test(p.caption), 'product link missing in text');
+  const r2 = await runAutopilot(ws2, { force: true });
+  assert(r2.made === 0, 'made again');
+  assert(q.get<any>("SELECT COUNT(*) n FROM notifications WHERE workspace_id = ? AND level = 'ACTION'", ws2).n === 1, 'approval notification missing');
+  return `draft "${p.caption.split('\n')[0].slice(0, 50)}" with ${JSON.parse(p.media_ids).length} picture(s), AI text: ${p.ai_generated ? 'yes' : 'no (plain)'}`;
 });
 await check('Facebook Page connection (read-only check with the store Page token)', async () => {
   const storeEnv = fs.readFileSync(path.join(APP_DIR, '..', '.env'), 'utf8');

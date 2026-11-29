@@ -4,7 +4,7 @@
 import os from 'os';
 import { q, newId, now, tx } from './db';
 
-export type JobType = 'PUBLISH_TARGET' | 'REFRESH_STATS' | 'CHECK_ACCOUNT' | 'GENERATE_CAPTION' | 'SWEEP';
+export type JobType = 'PUBLISH_TARGET' | 'REFRESH_STATS' | 'CHECK_ACCOUNT' | 'AUTOPILOT' | 'SWEEP';
 export type Job = {
   id: string;
   workspace_id: string | null;

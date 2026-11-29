@@ -55,6 +55,12 @@ export const store = {
     if (!r.ok) throw new Error(`Store product: HTTP ${r.status}`);
     return (await r.json()).product;
   },
+  /** The store's daily AI product videos handed to this app (last 3 days) */
+  async dailyVideos(): Promise<{ id: string; day: string; productId: string; productName: string; videoUrl: string; caption: string; createdAt: string }[]> {
+    const r = await call('/api/internal/marketing/daily-videos');
+    if (!r.ok) throw new Error(`Store daily videos: HTTP ${r.status}`);
+    return (await r.json()).videos || [];
+  },
   async image(id: string, n: number): Promise<{ buf: Buffer; type: string } | null> {
     const r = await call(`/api/internal/marketing/products/${encodeURIComponent(id)}/images/${n}`);
     if (!r.ok) return null;

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { LayoutDashboard, PenSquare, CalendarDays, ListChecks, Users2, Package, Image as ImageIcon, BarChart3, ScrollText, Cog, Bell, Shield, LogOut, Workflow } from 'lucide-react';
+import { LayoutDashboard, PenSquare, CalendarDays, ListChecks, Users2, Package, Image as ImageIcon, BarChart3, ScrollText, Cog, Bell, Shield, LogOut, Workflow, Bot } from 'lucide-react';
+import { AutopilotPage } from './autopilot';
 import { auth, google, api, setWorkspace, currentWorkspace } from './lib';
 import { Overview, Compose, Calendar, Posts, PostDetail, Accounts, Products, MediaLibrary, Analytics, Activity, Jobs, Settings, Notifications, SuperAdmin } from './pages';
 
@@ -11,6 +12,7 @@ export type Me = {
 
 const NAV = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'autopilot', label: 'Autopilot', icon: Bot, store: true },
   { id: 'compose', label: 'Create post', icon: PenSquare },
   { id: 'calendar', label: 'Calendar', icon: CalendarDays },
   { id: 'posts', label: 'Posts', icon: ListChecks },
@@ -101,6 +103,8 @@ export const App: React.FC = () => {
   const nav = NAV.filter((n) => !n.store || w.storeLinked);
   const body = (() => {
     switch (page || 'overview') {
+      case 'autopilot':
+        return <AutopilotPage role={w.role} />;
       case 'compose':
         return <Compose ws={w} preset={sub} />;
       case 'calendar':

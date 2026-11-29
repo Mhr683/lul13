@@ -11,6 +11,7 @@ import { createPost, schedulePost, cancelPost, refreshPostStatus, spend, used, l
 import { writeCaptions, makeImage } from './ai';
 import { resume, enqueue } from './queue';
 import { log } from './activity';
+import { autopilotOf, cleanAutopilot } from './autopilot';
 
 const s = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const ids = (v: unknown, max = 20) => (Array.isArray(v) ? v.map((x) => s(x, 64)).filter(Boolean).slice(0, max) : []);
@@ -416,6 +417,47 @@ export function api(): express.Router {
     log({ workspaceId, userId: user.id, actor: user.email, action: 'post.cancelled', target: req.params.id });
     res.json({ ok: true });
   }));
+  // Autopilot drafts: "Approve" sends it at its planned time (or now, if that time has passed)
+  r.post('/posts/:id/approve', ...member('EDITOR'), wrap((req, res) => {
+    const { workspaceId, user } = ctxOf(req);
+    const p = q.get<any>("SELECT * FROM posts WHERE id = ? AND workspace_id = ? AND status = 'DRAFT'", req.params.id, workspaceId);
+    if (!p) throw bad('This post is not waiting for approval.', 409);
+    const planned = p.scheduled_at ? new Date(p.scheduled_at) : new Date();
+    schedulePost(workspaceId, p.id, planned.getTime() > Date.now() ? planned : new Date());
+    log({ workspaceId, userId: user.id, actor: user.email, action: 'post.approved', target: p.id });
+    res.json({ post: postView(q.get('SELECT * FROM posts WHERE id = ?', p.id)) });
+  }));
+
+  // ---------------------------------------------------------------- autopilot
+  r.get('/autopilot', ...member(), wrap((req, res) => {
+    const { workspaceId } = ctxOf(req);
+    const since = new Date(Date.now() - 3 * 86400_000).toISOString();
+    const items = q.all<any>(
+      "SELECT i.kind, i.ref, i.at, p.id post_id FROM autopilot_items i LEFT JOIN posts p ON p.id = i.post_id WHERE i.workspace_id = ? AND i.kind IN ('VIDEO','SLOT') AND i.at >= ? ORDER BY i.at DESC",
+      workspaceId,
+      since
+    );
+    const posts = items.filter((i) => i.post_id).map((i) => postView(q.get('SELECT * FROM posts WHERE id = ?', i.post_id)));
+    res.json({ autopilot: autopilotOf(workspaceId), storeLinked: !!workspace(workspaceId)?.store_link, posts });
+  }));
+  r.put('/autopilot', ...member('ADMIN'), wrap((req, res) => {
+    const { workspaceId, user } = ctxOf(req);
+    storeLinked(workspaceId);
+    const ap = cleanAutopilot(req.body || {});
+    q.run('UPDATE workspaces SET autopilot = ? WHERE id = ?', JSON.stringify(ap), workspaceId);
+    log({ workspaceId, userId: user.id, actor: user.email, action: 'autopilot.saved', detail: { enabled: ap.enabled, mode: ap.mode, video: ap.dailyVideo, posts: ap.productPosts } });
+    if (ap.enabled) enqueue('AUTOPILOT', {}, { workspaceId, maxAttempts: 2 });
+    res.json({ autopilot: ap });
+  }));
+  // "Make today's posts now" (whatever the hour)
+  r.post('/autopilot/run', ...member('ADMIN'), limit(5), wrap((req, res) => {
+    const { workspaceId, user } = ctxOf(req);
+    storeLinked(workspaceId);
+    enqueue('AUTOPILOT', { force: true }, { workspaceId, maxAttempts: 2 });
+    log({ workspaceId, userId: user.id, actor: user.email, action: 'autopilot.run_now' });
+    res.json({ ok: true });
+  }));
+
   // assisted platforms: the owner posted it himself
   r.post('/targets/:id/posted', ...member('EDITOR'), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);

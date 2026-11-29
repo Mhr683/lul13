@@ -70,7 +70,6 @@ import { AdminReturnsPanel } from './AdminReturnsPanel';
 import { AdminGrowthPanel } from './AdminGrowthPanel';
 import { QuestionsInbox } from './QuestionsInbox';
 import { AdminTrafficPanel } from './AdminTrafficPanel';
-import { AdminSocialPanel } from './AdminSocialPanel';
 import { AdminPaymentKeysPanel } from './AdminPaymentKeysPanel';
 import { AdminShippingZonesEditor } from './AdminShippingZonesEditor';
 import { ADMIN_TABS, ROLE_LABELS, tabsForRole, type AdminTab } from '../services/adminRoles';
@@ -2568,6 +2567,18 @@ export const AdminDashboardView: React.FC<{
               {allowedTabs.length < ADMIN_TABS.length && <span className="text-[#575653]"> · {allowedTabs.length} sections</span>}
             </div>
           )}
+          {/* Social media marketing: the separate AI Marketing app (same Google account) */}
+          <a
+            href="https://marketing.anokhashopinghub.shop/"
+            target="_blank"
+            rel="noreferrer"
+            className="mb-2 flex items-center justify-between gap-2 px-3 py-2.5 text-xs font-extrabold rounded-sm bg-[#141413] text-[#C5A059] hover:bg-black"
+          >
+            <span className="flex items-center gap-2.5">
+              <Megaphone className="w-4 h-4 shrink-0" /> AI Marketing app
+            </span>
+            <span>↗</span>
+          </a>
           <nav className="space-y-1 text-xs">
             {(
               [
@@ -2578,7 +2589,6 @@ export const AdminDashboardView: React.FC<{
                 { id: 'RETURNS', label: 'Returns & Complaints', icon: RotateCcw },
                 { id: 'GROWTH', label: 'Marketing & Growth', icon: Rocket },
                 { id: 'TRAFFIC', label: 'Traffic & Conversion', icon: Activity },
-                { id: 'SOCIAL', label: 'AI Social Manager', icon: Megaphone },
                 { id: 'COUPONS', label: 'Promotions & Coupons', icon: Tag },
                 { id: 'REVIEWS', label: 'Client Reviews', icon: MessageSquare },
                 { id: 'QUESTIONS', label: 'Product Questions', icon: MessageCircleQuestion },
@@ -4080,7 +4090,6 @@ export const AdminDashboardView: React.FC<{
           {activeTab === 'GROWTH' && <AdminGrowthPanel />}
           {activeTab === 'QUESTIONS' && <QuestionsInbox mode="admin" />}
           {activeTab === 'TRAFFIC' && <AdminTrafficPanel />}
-          {activeTab === 'SOCIAL' && <AdminSocialPanel />}
           {activeTab === 'SELLER_INBOX' && <AdminSellerInbox onUnreadChange={setSellerUnread} />}
 
           {activeTab === 'SETTINGS' && (

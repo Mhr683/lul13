@@ -56,7 +56,6 @@ import { ALL_WORLD_COUNTRIES } from './src/services/addressAndPaymentVerificatio
 import { registerPolicyRoutes } from './server/policy';
 import { registerSellerAiRoutes } from './server/sellerAi';
 import { registerDailyVideo } from './server/dailyVideo';
-import { registerSocialManager } from './server/socialManager';
 import { registerMarketingInternal } from './server/marketingInternal';
 import { registerGrowthRoutes, referralCreditOf, phoneKey } from './server/growth';
 import { createAnalytics } from './server/analytics';
@@ -5325,7 +5324,7 @@ const emailStoreOwner = async (subject: string, paragraphs: string[], button: st
 };
 
 // The store's daily social video: made at 3 pm, sent to the owner, posted at 5 pm on a "Yes"
-registerDailyVideo(app, {
+const dailyVideo = registerDailyVideo(app, {
   requireAdmin,
   liveProducts,
   priceOf,
@@ -5370,20 +5369,6 @@ registerDailyVideo(app, {
   emailOwner: emailStoreOwner,
 });
 
-// AI Social Manager: the AI's picture posts for the store's Facebook Page / Instagram, posted on the owner's approval
-registerSocialManager(app, {
-  requireAdmin,
-  liveProducts,
-  priceOf,
-  settings: () => catalogStore.settings(),
-  getAI: () => getGenAIClient(),
-  picturesOf: sellerAi.picturesOf,
-  storeMedia,
-  mediaDir: MEDIA_DIR,
-  publicOrigin: storePublicOrigin,
-  localOrigin: `http://127.0.0.1:${Number(process.env.PORT) || 3000}`,
-  emailOwner: emailStoreOwner,
-});
 
 // Read-only, signed product feed for the separate AI Marketing app (ai-marketing/)
 registerMarketingInternal(app, {
@@ -5395,6 +5380,7 @@ registerMarketingInternal(app, {
   mediaDir: MEDIA_DIR,
   localOrigin: `http://127.0.0.1:${Number(process.env.PORT) || 3000}`,
   storeName: () => String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub'),
+  dailyVideos: () => dailyVideo.handedOff(),
 });
 
 // Courier accounts (PostEx, Leopards, Trax): booking, labels and automatic delivery tracking
