@@ -2483,6 +2483,33 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       earningsOf,
       applyProductPatches,
       supplierOf: d.supplierOf,
+      // Supplier price (and the supplier's link / SKU / picture, to find the product again) from the
+      // seller's price-list sync; only the seller's own products, private (product_private)
+      saveSupplierCosts: async (uid: string, items: { id: string; cost: number; supplierName?: string; supplierProductUrl?: string; supplierSku?: string; supplierImageUrl?: string }[]) => {
+        const mine = new Set((await productsOf(uid)).map((p: any) => p.id));
+        const now = new Date().toISOString();
+        let batch = adminDb.batch();
+        let inBatch = 0;
+        let saved = 0;
+        for (const it of items) {
+          const cost = money(it.cost);
+          if (!mine.has(it.id) || !(cost > 0)) continue;
+          const doc: Record<string, any> = { productId: it.id, supplierCostPrice: cost, costPrice: cost, costCheckedAt: now, updatedAt: now };
+          if (it.supplierName) doc.supplierName = normalizeSource(it.supplierName);
+          if (it.supplierProductUrl && /^https:\/\//i.test(it.supplierProductUrl)) doc.supplierProductUrl = str(it.supplierProductUrl, 980);
+          if (it.supplierSku) doc.supplierSku = str(it.supplierSku, 80);
+          if (it.supplierImageUrl && /^https:\/\//i.test(it.supplierImageUrl)) doc.supplierImageUrl = str(it.supplierImageUrl, 980);
+          batch.set(adminDb.collection('product_private').doc(it.id), doc, { merge: true });
+          saved++;
+          if (++inBatch >= 400) {
+            await batch.commit();
+            batch = adminDb.batch();
+            inBatch = 0;
+          }
+        }
+        if (inBatch) await batch.commit();
+        return saved;
+      },
       coachOf,
       setSellerFields: async (uid: string, fields: Record<string, any>) => {
         await sellersCol().doc(uid).set(fields, { merge: true });

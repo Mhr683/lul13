@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Send, Check, X, Sparkles, Paperclip, FileText } from 'lucide-react';
+import { Bot, Send, Check, X, Sparkles, Paperclip, FileText, Tags } from 'lucide-react';
+import { SupplierPriceSync } from './SupplierPriceSync';
 import { ShopCoachReport, type Coach } from './ShopCoachReport';
 import { shrinkImage } from './ProductMediaEditor';
 
@@ -60,6 +61,7 @@ export const SellerAiAssistant: React.FC<{
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [fileNote, setFileNote] = useState('');
+  const [priceSync, setPriceSync] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -162,13 +164,26 @@ export const SellerAiAssistant: React.FC<{
             <div className="text-[10px] text-[#575653]">Works only on your own shop. Changes need your “Apply”.</div>
           </div>
         </div>
-        {messages.length > 0 && (
-          <button type="button" onClick={() => setMessages([])} className="text-[11px] text-[#575653] underline cursor-pointer">
-            New chat
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setPriceSync((v) => !v)}
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer border ${priceSync ? 'bg-[#0E7A43] text-white border-[#0E7A43]' : 'border-[#0E7A43] text-[#0E7A43] hover:bg-emerald-50'}`}
+          >
+            <Tags className="w-3.5 h-3.5" /> Supplier prices
           </button>
-        )}
+          {messages.length > 0 && !priceSync && (
+            <button type="button" onClick={() => setMessages([])} className="text-[11px] text-[#575653] underline cursor-pointer">
+              New chat
+            </button>
+          )}
+        </div>
       </div>
 
+      {priceSync ? (
+        <SupplierPriceSync call={call} onChanged={onChanged} onClose={() => setPriceSync(false)} />
+      ) : (
+      <>
       <div className="flex-1 overflow-y-auto p-4 space-y-3 text-sm">
         {messages.length === 0 && (
           <div className="space-y-3">
@@ -318,6 +333,8 @@ export const SellerAiAssistant: React.FC<{
         </div>
         <p className="text-[10px] text-[#8A8780]">📎 Picture, screenshot, PDF or text file (up to 3). Only the assistant reads them for this answer; they are not saved or shared.</p>
       </form>
+      </>
+      )}
     </div>
   );
 };

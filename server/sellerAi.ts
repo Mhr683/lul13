@@ -2,6 +2,7 @@ import type express from 'express';
 import crypto from 'crypto';
 import { Type, type FunctionDeclaration, type GoogleGenAI } from '@google/genai';
 import { brandFixFor, famousBrandIn, hasBrandNameProblem, notOriginalNote } from '../src/services/brandRules';
+import { cleanSupplierRow, matchSupplierPrices, type CostItem, type SupRow } from './supplierPriceMatch';
 
 // Seller AI Command Center: every seller has their own assistant that works only on their own shop.
 //
@@ -33,6 +34,8 @@ export interface SellerAiDeps {
     earningsOf: (uid: string) => Promise<Record<string, number>>;
     applyProductPatches: (uid: string, patches: Array<Record<string, any> & { id: string }>) => Promise<{ updated: number; skipped: { id: string; name?: string; reason: string }[] }>;
     supplierOf: (productId: string) => any | null | undefined;
+    /** Saves what the seller pays the supplier (product_private), only for the seller's own products */
+    saveSupplierCosts: (uid: string, items: { id: string; cost: number; supplierName?: string; supplierProductUrl?: string; supplierSku?: string; supplierImageUrl?: string }[]) => Promise<number>;
     coachOf: (uid: string, seller: any, fresh?: boolean) => Promise<any>;
     setSellerFields: (uid: string, fields: Record<string, any>) => Promise<void>;
     notify: (uid: string, shopName: string, title: string, body: string) => Promise<void>;
@@ -578,6 +581,85 @@ Be the seller's coach and partner: when they ask about performance, details or a
     } catch (err) {
       console.error('[seller ai apply] failed:', err);
       res.status(503).json({ error: 'Could not apply the change. Please try again.' });
+    }
+  });
+
+  // ---------------------------------------------------------------- supplier price sync
+  // The seller uploads the price lists (CSV) of the suppliers they buy from (HHC, Oshi, YourMart...);
+  // server/supplierPriceMatch.ts finds each product in them and works out supplier price + profit %.
+  // Nothing changes until the seller presses "Apply" on the preview.
+  const SYNC_MAX_ROWS = 40000;
+  const syncUploads = new Map<string, { at: number; rows: SupRow[] }>();
+  const syncPending = new Map<string, { uid: string; at: number; patches: Array<{ id: string; price: number }>; costs: CostItem[] }>();
+
+  app.post('/api/seller/ai/supplier-prices', d.requireSeller, async (req, res) => {
+    const uid = (req as any).user.uid as string;
+    const b = req.body || {};
+    // the rows come in parts (big supplier files); the first part starts a new upload
+    const now = Date.now();
+    for (const [k, v] of syncUploads) if (now - v.at > 20 * 60_000) syncUploads.delete(k);
+    const up = Number(b.part) === 0 || !syncUploads.has(uid) ? { at: now, rows: [] as SupRow[] } : syncUploads.get(uid)!;
+    for (const r of Array.isArray(b.rows) ? b.rows.slice(0, 5000) : []) {
+      const row = cleanSupplierRow(r);
+      if (row && up.rows.length < SYNC_MAX_ROWS) up.rows.push(row);
+    }
+    up.at = now;
+    syncUploads.set(uid, up);
+    if (b.last !== true) return res.json({ received: up.rows.length });
+    syncUploads.delete(uid);
+    const rows = up.rows;
+    if (!rows.length) return res.status(400).json({ error: 'No supplier prices were found in the file(s). Check the price column.' });
+    const profit = Math.max(0, Math.min(300, Number(b.profitPercent) || 0));
+
+    try {
+      const products = (await d.sellerData.productsOf(uid)).filter((p) => p.status !== 'ARCHIVED');
+      const { changes, costs, unsure, notFound, withVariants, unchanged } = matchSupplierPrices(rows, products, d.sellerData.supplierOf, profit);
+      for (const [k, v] of syncPending) if (now - v.at > 30 * 60_000) syncPending.delete(k);
+      const actionId = crypto.randomBytes(9).toString('hex');
+      syncPending.set(actionId, { uid, at: now, patches: changes.map((c) => ({ id: c.id, price: c.price })), costs });
+      res.json({
+        actionId,
+        supplierRows: rows.length,
+        products: products.length,
+        profitPercent: profit,
+        changes,
+        unchanged,
+        unsure: unsure.slice(0, 200),
+        notFound: notFound.slice(0, 300),
+        notFoundCount: notFound.length,
+        withVariants,
+      });
+    } catch (err) {
+      console.error('[seller supplier prices] failed:', err);
+      res.status(503).json({ error: 'Could not check the prices. Please try again.' });
+    }
+  });
+
+  app.post('/api/seller/ai/supplier-prices/apply', d.requireSeller, async (req, res) => {
+    const uid = (req as any).user.uid as string;
+    const id = str(req.body?.actionId, 40);
+    const action = syncPending.get(id);
+    if (!action || action.uid !== uid || Date.now() - action.at > 30 * 60_000) {
+      return res.status(404).json({ error: 'This check has expired. Upload the file(s) again.' });
+    }
+    syncPending.delete(id);
+    // the seller may untick some products in the preview
+    const keep = Array.isArray(req.body?.skip) ? new Set(req.body.skip.map((x: unknown) => String(x))) : new Set<string>();
+    const patches = action.patches.filter((p) => !keep.has(p.id));
+    try {
+      let updated = 0;
+      const skipped: { id: string; name?: string; reason: string }[] = [];
+      for (let i = 0; i < patches.length; i += 300) {
+        const r = await d.sellerData.applyProductPatches(uid, patches.slice(i, i + 300));
+        updated += r.updated;
+        skipped.push(...r.skipped);
+      }
+      const costsSaved = await d.sellerData.saveSupplierCosts(uid, action.costs);
+      d.sellerData.forgetCoach(uid);
+      res.json({ success: true, updated, skipped, costsSaved });
+    } catch (err) {
+      console.error('[seller supplier prices apply] failed:', err);
+      res.status(503).json({ error: 'Could not change the prices. Please try again.' });
     }
   });
 
