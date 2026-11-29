@@ -614,14 +614,15 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   },
   'admin.tab.SOCIAL': {
     title: 'AI Social Manager',
-    what: 'AI aap ke Facebook Page aur Instagram ke liye posts tayyar karta hai. Aap dekh kar "Yes" karte hain; aap ki manzoori ke baghair kuch post nahi hota. Upar 5 tabs hain.',
+    what: 'AI aap ke Facebook Page aur Instagram ke liye posts tayyar karta hai. Aap dekh kar "Yes" karte hain; aap ki manzoori ke baghair kuch post nahi hota. Upar 6 tabs hain.',
     steps: [
       '"Aaj ka kaam": sirf woh posts aur rozana video jin par aap ki "Yes" chahiye. "Yes, post karein" = chune hue waqt par (jaise 8 baje raat), "Abhi foran" = isi waqt, "Nahi" = nahi jayegi. "Likhai badlein" se khud likhein, ya "AI dobara likhe".',
       '"Nayi post" 3 qadam: (1) post kis ki ho: store ke products, apni photo / video (mobile ya PC se, 4 photos ya 1 MP4 video 100 MB se kam), ya AI khud chune; (2) AI ko hidayat likhein, jaise "10% off code WINTER10, chhoti post"; (3) "AI se post banao". Post pehle "Aaj ka kaam" mein aati hai.',
       '"Sab posts": purani aur aane wali posts, aur rozana videos ki list.',
       '"Report": pichle 7 din ke likes, comments aur shares.',
       '"Settings": kaunse accounts jure hain, AI roz 11 baje post banaye ya nahi, post ka waqt, aur "Hamesha ki hidayat" (jo har post mein maani jaye, jaise "Emoji kam lagao").',
-      'TikTok, WhatsApp Channel, X, YouTube: har post ke neeche "Likhai copy" aur "Download" se khud lagayein.',
+      '"Social apps": TikTok, YouTube, Instagram, Facebook, Threads, X, Pinterest, LinkedIn, Snapchat. Yeh page usi Chrome mein kholein jis mein Claude laga hai. "Login" ya "Naya account" dabayein, login khud karein, phir "Login ho gaya" dabayein. "AI ko kaam dein" mein likhein kya karna hai (post saath chun sakte hain), phir Claude ki chat mein "apps ka kaam karo" likhein. Claude post karne se pehle aap se poochta hai.',
+      'Ya khud: har post ke neeche "Likhai copy" aur "Download" se app mein lagayein.',
       'Instagram jorne ke liye: Instagram ko Business/Creator account banayein, phir Facebook Page → Settings → Linked accounts → Instagram → Connect. Accounts kabhi password se nahi jurte.',
     ],
     tips: [

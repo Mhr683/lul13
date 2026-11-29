@@ -38,7 +38,19 @@ type Post = {
 };
 /** rules: the owner's standing instructions, followed in every post the AI writes */
 type Settings = { autoDaily: boolean; postHourPk: number; rules: string };
-type State = { posts: Post[]; settings: Settings; postedProducts: Record<string, string> };
+/**
+ * Social apps the owner logs in to himself in Chrome (TikTok, YouTube...). Claude, working in that
+ * Chrome, does the jobs he writes here and asks him before posting. No password is ever kept here.
+ */
+const APP_IDS = ['tiktok', 'youtube', 'instagram', 'facebook', 'threads', 'x', 'pinterest', 'linkedin', 'snapchat'] as const;
+type AppTask = { id: string; app: string; text: string; postId?: string; status: 'WAITING' | 'DONE' | 'CANCELLED'; createdAt: string; doneAt?: string; note?: string };
+type State = {
+  posts: Post[];
+  settings: Settings;
+  postedProducts: Record<string, string>;
+  apps: Record<string, { loggedIn: boolean; at: string }>;
+  tasks: AppTask[];
+};
 
 export type SocialManagerDeps = {
   requireAdmin: express.RequestHandler;
@@ -60,7 +72,7 @@ const str = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').tr
 
 export function registerSocialManager(app: express.Express, d: SocialManagerDeps) {
   const stateFile = path.join(process.cwd(), '.cache', 'social-manager.json');
-  let state: State = { posts: [], settings: { autoDaily: true, postHourPk: 20, rules: '' }, postedProducts: {} };
+  let state: State = { posts: [], settings: { autoDaily: true, postHourPk: 20, rules: '' }, postedProducts: {}, apps: {}, tasks: [] };
   try {
     const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
     state = { ...state, ...saved, settings: { ...state.settings, ...(saved.settings || {}) } };
@@ -69,6 +81,7 @@ export function registerSocialManager(app: express.Express, d: SocialManagerDeps
   }
   const save = () => {
     state.posts = state.posts.slice(-80);
+    state.tasks = state.tasks.slice(-60);
     fs.mkdirSync(path.dirname(stateFile), { recursive: true });
     fs.writeFileSync(stateFile, JSON.stringify(state, null, 1));
   };
@@ -425,7 +438,42 @@ Also give "tags": 3 to 5 hashtag words (English letters, no # sign) that suit th
   // ------------------------------------------------------------------ routes (admin)
   const view = (p: Post) => p;
   app.get('/api/admin/social', d.requireAdmin, async (_req, res) => {
-    res.json({ success: true, settings: state.settings, posts: state.posts.slice(-30).reverse().map(view), connections: await connections().catch(() => null) });
+    res.json({
+      success: true,
+      settings: state.settings,
+      posts: state.posts.slice(-30).reverse().map(view),
+      connections: await connections().catch(() => null),
+      apps: state.apps,
+      tasks: state.tasks.slice(-30).reverse(),
+    });
+  });
+  // Social apps: the owner marks one as logged in (in Chrome) and gives it jobs for Claude
+  const appOf = (v: unknown) => (APP_IDS as readonly string[]).includes(String(v)) ? String(v) : '';
+  app.post('/api/admin/social/apps', d.requireAdmin, (req, res) => {
+    const a = appOf(req.body?.app);
+    if (!a) return res.status(400).json({ error: 'Unknown app.' });
+    state.apps[a] = { loggedIn: req.body?.loggedIn === true, at: new Date().toISOString() };
+    save();
+    res.json({ success: true, apps: state.apps });
+  });
+  app.post('/api/admin/social/tasks', d.requireAdmin, (req, res) => {
+    const a = appOf(req.body?.app);
+    const text = String(req.body?.text ?? '').replace(/\r/g, '').trim().slice(0, 1200);
+    if (!a || !text) return res.status(400).json({ error: 'Write what to do.' });
+    const postId = state.posts.some((p) => p.id === req.body?.postId) ? String(req.body.postId) : undefined;
+    state.tasks.push({ id: crypto.randomBytes(6).toString('hex'), app: a, text, postId, status: 'WAITING', createdAt: new Date().toISOString() });
+    save();
+    res.json({ success: true, tasks: state.tasks.slice(-30).reverse() });
+  });
+  app.post('/api/admin/social/tasks/:id', d.requireAdmin, (req, res) => {
+    const t = state.tasks.find((x) => x.id === String(req.params.id));
+    if (!t) return res.status(404).json({ error: 'Not found.' });
+    const status = req.body?.status;
+    if (status === 'DONE' || status === 'CANCELLED' || status === 'WAITING') t.status = status;
+    if (typeof req.body?.note === 'string') t.note = req.body.note.trim().slice(0, 300);
+    t.doneAt = t.status === 'WAITING' ? undefined : new Date().toISOString();
+    save();
+    res.json({ success: true, tasks: state.tasks.slice(-30).reverse() });
   });
   // The owner's own photo or video (from the phone or computer) for a post. Only files uploaded here can
   // be put in a post. Cloudflare takes at most 100 MB in one upload.

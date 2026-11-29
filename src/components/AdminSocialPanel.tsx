@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Sparkles, Check, X, Send, Copy, Download, Search, Film, BarChart3, Settings2, Inbox, PlusCircle, ListChecks, Package, ImagePlus, Wand2, Pencil, ChevronRight } from 'lucide-react';
+import { RefreshCw, Sparkles, Check, X, Send, Copy, Download, Search, Film, BarChart3, Settings2, Inbox, PlusCircle, ListChecks, Package, ImagePlus, Wand2, Pencil, ChevronRight, Smartphone } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { useStore } from '../context/StoreContext';
 import { HelpDot } from './HelpDot';
@@ -30,7 +30,24 @@ type Conn = { facebook: { connected: boolean; name?: string; error?: string }; i
 type VideoJob = { id: string; day: string; productName: string; status: string; link: string; error?: string };
 type Report = { rows: { kind: string; name: string; postedAt: string; facebook: boolean; instagram: boolean; likes: number; comments: number; shares: number }[]; total: { likes: number; comments: number; shares: number }; posts: number };
 type Pick = { id: string; name: string; price: number; image: string };
-type Tab = 'TODAY' | 'NEW' | 'ALL' | 'REPORT' | 'SETTINGS';
+type Tab = 'TODAY' | 'NEW' | 'APPS' | 'ALL' | 'REPORT' | 'SETTINGS';
+type AppTask = { id: string; app: string; text: string; postId?: string; status: 'WAITING' | 'DONE' | 'CANCELLED'; createdAt: string; doneAt?: string; note?: string };
+type AppsState = Record<string, { loggedIn: boolean; at: string }>;
+
+// Social apps the owner opens and logs in to himself (in the Chrome that has Claude). The ids match
+// APP_IDS in server/socialManager.ts.
+const SOCIAL_APPS: { id: string; name: string; icon: string; color: string; login: string; signup: string; signupLabel?: string }[] = [
+  { id: 'tiktok', name: 'TikTok', icon: '🎵', color: '#000000', login: 'https://www.tiktok.com/login', signup: 'https://www.tiktok.com/signup' },
+  { id: 'youtube', name: 'YouTube', icon: '▶️', color: '#FF0000', login: 'https://studio.youtube.com', signup: 'https://www.youtube.com/create_channel', signupLabel: 'Naya channel' },
+  { id: 'instagram', name: 'Instagram', icon: '📸', color: '#C13584', login: 'https://www.instagram.com/accounts/login/', signup: 'https://www.instagram.com/accounts/emailsignup/' },
+  { id: 'facebook', name: 'Facebook', icon: '📘', color: '#1877F2', login: 'https://www.facebook.com/login', signup: 'https://www.facebook.com/pages/create' , signupLabel: 'Naya Page' },
+  { id: 'threads', name: 'Threads', icon: '🧵', color: '#000000', login: 'https://www.threads.net/login', signup: 'https://www.threads.net/login' },
+  { id: 'x', name: 'X (Twitter)', icon: '✖️', color: '#000000', login: 'https://x.com/i/flow/login', signup: 'https://x.com/i/flow/signup' },
+  { id: 'pinterest', name: 'Pinterest', icon: '📌', color: '#E60023', login: 'https://www.pinterest.com/login/', signup: 'https://www.pinterest.com/business/create/' },
+  { id: 'linkedin', name: 'LinkedIn', icon: '💼', color: '#0A66C2', login: 'https://www.linkedin.com/login', signup: 'https://www.linkedin.com/signup' },
+  { id: 'snapchat', name: 'Snapchat', icon: '👻', color: '#FFFC00', login: 'https://accounts.snapchat.com/accounts/v2/login', signup: 'https://accounts.snapchat.com/accounts/v2/signup' },
+];
+const appName = (id: string) => SOCIAL_APPS.find((a) => a.id === id)?.name || id;
 
 async function api<T = any>(path: string, body?: unknown): Promise<T> {
   await auth.authStateReady();
@@ -333,12 +350,12 @@ const ConnectAccounts: React.FC<{ conn: Conn; onConn: (c: Conn) => void }> = ({ 
       icon: '🎵',
       ok: false,
       manual: true,
-      detail: 'Abhi khud share karein',
+      detail: 'Upar "Social apps" tab se login karein, Claude kaam karega',
       how: (
         <Steps
           items={[
-            'In ko jorne ke liye un companiyon ki manzoori (approval) chahiye hoti hai. Woh hum baad mein karenge.',
-            'Tab tak: har post ke neeche "Likhai copy" aur "Download" dabayein, phir app mein post kar ke likhai Paste kar dein.',
+            'Upar "Social apps" tab kholein: har app ka Login / Naya account button wahan hai. Login khud karein, phir "Login ho gaya" dabayein aur AI ko kaam dein.',
+            'Ya khud: har post ke neeche "Likhai copy" aur "Download" dabayein, phir app mein post kar ke likhai Paste kar dein.',
             'Rozana video ke page par bhi TikTok / WhatsApp / X ke share buttons hain.',
           ]}
         />
@@ -377,6 +394,189 @@ const ConnectAccounts: React.FC<{ conn: Conn; onConn: (c: Conn) => void }> = ({ 
   );
 };
 
+// ---------------------------------------------------------------- social apps (Claude works in Chrome)
+// The owner opens each app, logs in or makes a new account himself, then presses "Login ho gaya".
+// He writes jobs here; Claude, working in that same Chrome, does them and asks before posting.
+const SocialApps: React.FC<{
+  apps: AppsState;
+  tasks: AppTask[];
+  posts: Post[];
+  onApps: (a: AppsState) => void;
+  onTasks: (t: AppTask[]) => void;
+}> = ({ apps, tasks, posts, onApps, onTasks }) => {
+  const { showToast } = useStore();
+  const [jobFor, setJobFor] = useState<string | null>(null);
+  const [job, setJob] = useState('');
+  const [postId, setPostId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const mark = async (app: string, loggedIn: boolean) => {
+    try {
+      const r = await api<{ apps: AppsState }>('/api/admin/social/apps', { app, loggedIn });
+      onApps(r.apps);
+      showToast(loggedIn ? `${appName(app)}: theek hai. Ab neeche kaam likhein.` : `${appName(app)}: login hata diya.`);
+      if (loggedIn) setJobFor(app);
+    } catch (e: any) {
+      showToast(e.message);
+    }
+  };
+  const addJob = async () => {
+    if (!jobFor || !job.trim()) return;
+    setBusy(true);
+    try {
+      const r = await api<{ tasks: AppTask[] }>('/api/admin/social/tasks', { app: jobFor, text: job, postId: postId || undefined });
+      onTasks(r.tasks);
+      setJob('');
+      setPostId('');
+      setJobFor(null);
+      showToast('Kaam save ho gaya. Ab Claude ko chat mein likhein: "apps ka kaam karo".');
+    } catch (e: any) {
+      showToast(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setTask = async (id: string, status: AppTask['status']) => {
+    try {
+      const r = await api<{ tasks: AppTask[] }>(`/api/admin/social/tasks/${id}`, { status });
+      onTasks(r.tasks);
+    } catch (e: any) {
+      showToast(e.message);
+    }
+  };
+  const usable = posts.filter((p) => p.status !== 'REJECTED').slice(0, 15);
+  const waiting = tasks.filter((t) => t.status === 'WAITING');
+
+  return (
+    <div className="space-y-5">
+      {/* how it works */}
+      <div className={`${box} p-4 bg-[#FFFBF2] border-[#C5A059]/40`}>
+        <div className="text-[14px] font-extrabold mb-2">Yeh kaise chalta hai</div>
+        <ol className="space-y-1.5 text-[13px] list-decimal pl-5">
+          <li>
+            Yeh page <b>Chrome</b> mein kholein: wahi Chrome jis mein <b>Claude</b> ka extension laga hai.
+          </li>
+          <li>
+            App ke saamne <b>"Login"</b> ya <b>"Naya account"</b> dabayein. App khulegi: login ya naya account <b>aap khud</b> banayein. Password kabhi kisi ko na dein.
+          </li>
+          <li>
+            Wapas aa kar <b>"Login ho gaya ✔"</b> dabayein, phir <b>"AI ko kaam dein"</b> mein likhein ke kya karna hai.
+          </li>
+          <li>
+            Claude ki chat mein likhein: <b>"apps ka kaam karo"</b>. Claude Chrome mein kaam karega, aur <b>post karne se pehle aap se poochega</b>.
+          </li>
+        </ol>
+      </div>
+
+      {/* the apps */}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {SOCIAL_APPS.map((a) => {
+          const on = !!apps[a.id]?.loggedIn;
+          const jobs = waiting.filter((t) => t.app === a.id).length;
+          return (
+            <div key={a.id} className={`${box} p-4 flex flex-col`}>
+              <div className="flex items-center gap-3 mb-3">
+                <span className="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style={{ background: `${a.color}18` }}>
+                  {a.icon}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[15px] font-extrabold">{a.name}</div>
+                  <div className={`text-[11px] font-bold ${on ? 'text-emerald-700' : 'text-[#575653]'}`}>
+                    {on ? '✔ Login hai: AI kaam kar sakta hai' : 'Abhi login nahi'}
+                    {jobs ? ` · ${jobs} kaam baqi` : ''}
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <a className={btnDark} href={a.login} target="_blank" rel="noreferrer">
+                  Login ↗
+                </a>
+                <a className={btnSoft} href={a.signup} target="_blank" rel="noreferrer">
+                  {a.signupLabel || 'Naya account'} ↗
+                </a>
+              </div>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                {on ? (
+                  <button className={`${btnSoft} text-[12px]`} onClick={() => mark(a.id, false)}>
+                    Login hata dein
+                  </button>
+                ) : (
+                  <button className={btnMain} onClick={() => mark(a.id, true)}>
+                    <Check className="w-4 h-4" /> Login ho gaya
+                  </button>
+                )}
+                <button className={btnGold} disabled={!on} title={on ? '' : 'Pehle login karein'} onClick={() => setJobFor(jobFor === a.id ? null : a.id)}>
+                  <Wand2 className="w-4 h-4" /> AI ko kaam dein
+                </button>
+              </div>
+              {jobFor === a.id && (
+                <div className="mt-3 pt-3 border-t border-black/5">
+                  <textarea
+                    value={job}
+                    onChange={(e) => setJob(e.target.value)}
+                    rows={4}
+                    autoFocus
+                    placeholder={`Masalan: aaj ki video ${a.name} par is likhai ke saath daal do, aur bio mein website ka link laga do.`}
+                    className="w-full text-[13px] border border-[#C5A059] rounded-lg p-2.5 focus:outline-none"
+                  />
+                  {!!usable.length && (
+                    <select value={postId} onChange={(e) => setPostId(e.target.value)} className="w-full mt-2 text-[12px] border border-black/15 rounded-lg p-2 bg-white">
+                      <option value="">Koi post saath nahi (sirf meri hidayat)</option>
+                      {usable.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.video ? '🎬 ' : '🖼 '}
+                          {(p.productNames[0] || p.idea || 'Aap ki post').slice(0, 60)} · {pkTime(p.createdAt)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button className={`${btnMain} w-full mt-2`} disabled={busy || !job.trim()} onClick={addJob}>
+                    <Send className="w-4 h-4" /> Kaam save karein
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* the jobs */}
+      <div className={`${box} p-4`}>
+        <div className="text-[15px] font-extrabold mb-1">AI ke kaam</div>
+        <p className="text-[12px] text-[#575653] mb-3">Jo kaam aap ne diye. Claude kaam kar ke yahan "Ho gaya" laga deta hai.</p>
+        {!tasks.length ? (
+          <p className="text-[13px] text-[#575653]">Abhi koi kaam nahi diya.</p>
+        ) : (
+          <div className="space-y-2">
+            {tasks.map((t) => (
+              <div key={t.id} className="flex flex-wrap items-start gap-3 border border-black/10 rounded-lg p-3">
+                <span
+                  className={`shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                    t.status === 'WAITING' ? 'bg-amber-100 text-amber-800' : t.status === 'DONE' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-500'
+                  }`}
+                >
+                  {t.status === 'WAITING' ? '⏳ Baqi' : t.status === 'DONE' ? '✅ Ho gaya' : 'Band'}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[12px] font-bold">
+                    {appName(t.app)} · {pkTime(t.createdAt)}
+                  </div>
+                  <div className="text-[13px] whitespace-pre-wrap">{t.text}</div>
+                  {t.note && <div className="text-[12px] text-emerald-800 mt-1">Claude: {t.note}</div>}
+                </div>
+                {t.status === 'WAITING' && (
+                  <button className={`${btnSoft} text-rose-700`} onClick={() => setTask(t.id, 'CANCELLED')}>
+                    <X className="w-4 h-4" /> Band karein
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 // ---------------------------------------------------------------- the panel
 export const AdminSocialPanel: React.FC = () => {
   const { showToast } = useStore();
@@ -386,6 +586,8 @@ export const AdminSocialPanel: React.FC = () => {
   const [settings, setSettings] = useState({ autoDaily: true, postHourPk: 20, rules: '' });
   const [rules, setRules] = useState('');
   const [videos, setVideos] = useState<VideoJob[]>([]);
+  const [apps, setApps] = useState<AppsState>({});
+  const [tasks, setTasks] = useState<AppTask[]>([]);
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'ALL' | 'DRAFT' | 'APPROVED' | 'POSTED' | 'REJECTED'>('ALL');
@@ -408,6 +610,8 @@ export const AdminSocialPanel: React.FC = () => {
       setConn(s.connections);
       setSettings(s.settings);
       setRules(s.settings?.rules || '');
+      setApps(s.apps || {});
+      setTasks(s.tasks || []);
       setVideos((v.jobs || []).slice(0, 10));
     } catch (e: any) {
       showToast(e.message);
@@ -511,6 +715,7 @@ export const AdminSocialPanel: React.FC = () => {
   const TABS: { id: Tab; label: string; icon: React.ReactNode; count?: number }[] = [
     { id: 'TODAY', label: 'Aaj ka kaam', icon: <Inbox className="w-4 h-4" />, count: waiting.length + videoWaiting.length },
     { id: 'NEW', label: 'Nayi post', icon: <PlusCircle className="w-4 h-4" /> },
+    { id: 'APPS', label: 'Social apps', icon: <Smartphone className="w-4 h-4" />, count: tasks.filter((t) => t.status === 'WAITING').length },
     { id: 'ALL', label: 'Sab posts', icon: <ListChecks className="w-4 h-4" /> },
     { id: 'REPORT', label: 'Report', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'SETTINGS', label: 'Settings', icon: <Settings2 className="w-4 h-4" /> },
@@ -761,6 +966,8 @@ export const AdminSocialPanel: React.FC = () => {
       )}
 
       {/* ------------------------------------------------ ALL POSTS */}
+      {tab === 'APPS' && <SocialApps apps={apps} tasks={tasks} posts={posts} onApps={setApps} onTasks={setTasks} />}
+
       {tab === 'ALL' && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
