@@ -32,7 +32,7 @@ type Report = { rows: { kind: string; name: string; postedAt: string; facebook: 
 type Pick = { id: string; name: string; price: number; image: string };
 type Tab = 'TODAY' | 'NEW' | 'APPS' | 'ALL' | 'REPORT' | 'SETTINGS';
 type AppTask = { id: string; app: string; text: string; postId?: string; status: 'WAITING' | 'DONE' | 'CANCELLED'; createdAt: string; doneAt?: string; note?: string };
-type AppsState = Record<string, { loggedIn: boolean; at: string }>;
+type AppsState = Record<string, { loggedIn: boolean; at: string; checked?: 'YES' | 'NO'; checkedAt?: string; account?: string }>;
 
 // Social apps the owner opens and logs in to himself (in the Chrome that has Claude). The ids match
 // APP_IDS in server/socialManager.ts.
@@ -413,7 +413,7 @@ const SocialApps: React.FC<{
     try {
       const r = await api<{ apps: AppsState }>('/api/admin/social/apps', { app, loggedIn });
       onApps(r.apps);
-      showToast(loggedIn ? `${appName(app)}: theek hai. Ab neeche kaam likhein.` : `${appName(app)}: login hata diya.`);
+      showToast(loggedIn ? `${appName(app)}: Claude kaam se pehle Chrome mein khol kar check karega ke login waqai hai.` : `${appName(app)}: login hata diya.`);
       if (loggedIn) setJobFor(app);
     } catch (e: any) {
       showToast(e.message);
@@ -459,7 +459,7 @@ const SocialApps: React.FC<{
             App ke saamne <b>"Login"</b> ya <b>"Naya account"</b> dabayein. App khulegi: login ya naya account <b>aap khud</b> banayein. Password kabhi kisi ko na dein.
           </li>
           <li>
-            Wapas aa kar <b>"Login ho gaya ✔"</b> dabayein, phir <b>"AI ko kaam dein"</b> mein likhein ke kya karna hai.
+            Wapas aa kar <b>"Main ne login kar liya"</b> dabayein, phir <b>"AI ko kaam dein"</b> mein likhein ke kya karna hai. Website khud doosri app ka login nahi dekh sakti: Claude kaam se pehle app khol kar <b>check karta hai</b>, phir yahan ✔ ya ✖ lagata hai.
           </li>
           <li>
             Claude ki chat mein likhein: <b>"apps ka kaam karo"</b>. Claude Chrome mein kaam karega, aur <b>post karne se pehle aap se poochega</b>.
@@ -470,8 +470,18 @@ const SocialApps: React.FC<{
       {/* the apps */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {SOCIAL_APPS.map((a) => {
-          const on = !!apps[a.id]?.loggedIn;
+          const st = apps[a.id];
+          const on = !!st?.loggedIn;
           const jobs = waiting.filter((t) => t.app === a.id).length;
+          // Only Claude, opening the app in Chrome, can tell if the login is real
+          const status =
+            st?.checked === 'YES' && on
+              ? { text: `✔ Claude ne check kiya: login hai${st.account ? ` (${st.account})` : ''}`, cls: 'text-emerald-700' }
+              : st?.checked === 'NO' && !on
+                ? { text: '✖ Claude ko login nahi mila: "Login" daba kar dobara karein', cls: 'text-rose-700' }
+                : on
+                  ? { text: '⏳ Aap ne bataya: Claude abhi check karega', cls: 'text-amber-700' }
+                  : { text: 'Abhi login nahi', cls: 'text-[#575653]' };
           return (
             <div key={a.id} className={`${box} p-4 flex flex-col`}>
               <div className="flex items-center gap-3 mb-3">
@@ -480,8 +490,8 @@ const SocialApps: React.FC<{
                 </span>
                 <div className="flex-1 min-w-0">
                   <div className="text-[15px] font-extrabold">{a.name}</div>
-                  <div className={`text-[11px] font-bold ${on ? 'text-emerald-700' : 'text-[#575653]'}`}>
-                    {on ? '✔ Login hai: AI kaam kar sakta hai' : 'Abhi login nahi'}
+                  <div className={`text-[11px] font-bold ${status.cls}`}>
+                    {status.text}
                     {jobs ? ` · ${jobs} kaam baqi` : ''}
                   </div>
                 </div>
@@ -501,7 +511,7 @@ const SocialApps: React.FC<{
                   </button>
                 ) : (
                   <button className={btnMain} onClick={() => mark(a.id, true)}>
-                    <Check className="w-4 h-4" /> Login ho gaya
+                    <Check className="w-4 h-4" /> Main ne login kar liya
                   </button>
                 )}
                 <button className={btnGold} disabled={!on} title={on ? '' : 'Pehle login karein'} onClick={() => setJobFor(jobFor === a.id ? null : a.id)}>

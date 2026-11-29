@@ -48,7 +48,8 @@ type State = {
   posts: Post[];
   settings: Settings;
   postedProducts: Record<string, string>;
-  apps: Record<string, { loggedIn: boolean; at: string }>;
+  /** loggedIn: what the owner said; checked: what Claude saw when it opened the app in Chrome */
+  apps: Record<string, { loggedIn: boolean; at: string; checked?: 'YES' | 'NO'; checkedAt?: string; account?: string }>;
   tasks: AppTask[];
 };
 
@@ -452,7 +453,15 @@ Also give "tags": 3 to 5 hashtag words (English letters, no # sign) that suit th
   app.post('/api/admin/social/apps', d.requireAdmin, (req, res) => {
     const a = appOf(req.body?.app);
     if (!a) return res.status(400).json({ error: 'Unknown app.' });
-    state.apps[a] = { loggedIn: req.body?.loggedIn === true, at: new Date().toISOString() };
+    const now = new Date().toISOString();
+    if (typeof req.body?.checked === 'boolean') {
+      // Claude's check in Chrome (a website cannot see another site's login by itself)
+      const yes = req.body.checked;
+      state.apps[a] = { ...(state.apps[a] || { at: now }), loggedIn: yes, checked: yes ? 'YES' : 'NO', checkedAt: now, account: str(req.body?.account, 80) || undefined };
+    } else {
+      // the owner says he logged in (or out): waits for Claude's check
+      state.apps[a] = { loggedIn: req.body?.loggedIn === true, at: now };
+    }
     save();
     res.json({ success: true, apps: state.apps });
   });
