@@ -32,6 +32,7 @@ import { validateAIToolArgs } from './src/validation/validators';
 import { UserRole, Order, OrderItem, OrderStatus, PaymentStatus, OrderShipment } from './src/types/store';
 import { ShippingCalculationService, generateCourierTrackingUrl } from './src/services/shippingService';
 import { shipsToCountry } from './src/services/productShipping';
+import { walletQrReady } from './src/services/walletQr';
 import { setupCardPayments } from './server/cardPayments';
 import { ROLE_LABELS, adminAreaOfPath, roleCanUseTab } from './src/services/adminRoles';
 import { CANCEL_POLICY, CANCEL_REASONS, cancelOptionFor, codPausedUntil, recentStrikes, type CancelOption, type CancelRequest } from './src/services/cancelPolicy';
@@ -3573,7 +3574,7 @@ app.post('/api/orders/create', async (req, res) => {
     }
 
     // 5. Validate payment method (card only for international orders, once the gateway keys are set)
-    const allowedPaymentMethods = ['COD', 'NAYAPAY', 'RAAST_IBAN', 'MANUAL_QUOTE', ...(cardPayments.ready() ? ['CARD'] : [])];
+    const allowedPaymentMethods = ['COD', 'NAYAPAY', 'RAAST_IBAN', 'MANUAL_QUOTE', ...(walletQrReady(catalogStore.settings()) ? ['WALLET_QR'] : []), ...(cardPayments.ready() ? ['CARD'] : [])];
     if (!allowedPaymentMethods.includes(paymentMethod)) {
       return res.status(400).json({
         error: `Invalid payment method "${paymentMethod}". Allowed options: ${allowedPaymentMethods.join(', ')}.`,
@@ -3616,7 +3617,7 @@ app.post('/api/orders/create', async (req, res) => {
     const cardGateways = cardPayments.enabledIds();
     const cardGateway = cardGateways.includes(String(req.body.cardGateway || '') as any) ? String(req.body.cardGateway) : cardGateways[0];
 
-    if (['NAYAPAY', 'RAAST_IBAN'].includes(paymentMethod) && (!tid || !String(tid).trim())) {
+    if (['NAYAPAY', 'RAAST_IBAN', 'WALLET_QR'].includes(paymentMethod) && (!tid || !String(tid).trim())) {
       return res.status(400).json({
         error: 'Transaction reference (TID) is required for advance manual transfer.',
         code: 'MISSING_TID',
@@ -4045,7 +4046,7 @@ app.post('/api/orders/create', async (req, res) => {
         if (paymentMethod === 'MANUAL_QUOTE') {
           initialStatus = 'QUOTE_REQUESTED';
           initialPaymentStatus = 'PENDING';
-        } else if (['NAYAPAY', 'RAAST_IBAN'].includes(paymentMethod)) {
+        } else if (['NAYAPAY', 'RAAST_IBAN', 'WALLET_QR'].includes(paymentMethod)) {
           initialStatus = 'PENDING_CONFIRMATION';
           initialPaymentStatus = 'PENDING_VERIFICATION';
         } else if (paymentMethod === 'CARD') {
@@ -6793,7 +6794,7 @@ ${storeOverview}
 Stay inside the store: never mention other websites or shops outside ${storeName}, sellers' phone numbers, or any way to buy outside ${storeName}. (The shops selling on ${storeName} are part of the store.)
 
 Store facts (only use these, never invent others):
-- Payment: Cash on Delivery, bank transfer${raastDetails ? ', Raast' : ''}${nayapayDetails ? ', NayaPay' : ''}. For transfers the customer enters the Transaction ID (TID) at checkout and the store verifies it.
+- Payment: Cash on Delivery, bank transfer${raastDetails ? ', Raast' : ''}${nayapayDetails ? ', NayaPay' : ''}${walletQrReady(store) ? ', JazzCash / Easypaisa (the QR code and numbers are shown on the checkout page)' : ''}. For transfers the customer enters the Transaction ID (TID) at checkout and the store verifies it.
 ${bankDetails ? `- Bank: ${bankDetails}` : ''}
 ${raastDetails ? `- ${raastDetails}` : ''}
 ${nayapayDetails ? `- ${nayapayDetails}` : ''}

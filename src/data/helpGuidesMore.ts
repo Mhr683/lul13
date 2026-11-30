@@ -110,6 +110,23 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
     ],
     tips: [SAVES_ITSELF, 'Checkout par yeh tareeqa tab hi dikhta hai jab Active ho aur title + number bhare hon.'],
   },
+  'admin.settings.walletQr': {
+    title: 'JazzCash / Easypaisa QR',
+    steps: [
+      'JazzCash Business (ya Easypaisa) app mein apna QR kholein aur us ka screenshot le lein.',
+      '"Upload QR" dabayein aur woh screenshot chunein.',
+      '"Account title": wallet par jo naam hai. JazzCash / Easypaisa number bhi likh dein (zaroori nahi).',
+      'Tick laga kar "Active" karein. Ab Pakistan ke customers ko checkout par "JazzCash / Easypaisa" dikhega.',
+      'Customer QR scan karke poori raqam bhejta hai aur TID likhta hai; order "payment verification" mein aata hai.',
+      'Apni JazzCash / Easypaisa app mein raqam aur TID check karein, phir order ki payment "Approve" karein.',
+    ],
+    tips: [
+      SAVES_ITSELF,
+      'Checkout par yeh tab hi dikhta hai jab Active ho aur QR ya number mojood ho.',
+      'Raqam aane se pehle kabhi Approve na karein: sirf TID dekh kar nahi, apni app mein paise dekh kar.',
+      'Raast QR har bank app se scan ho jata hai, is liye customer ke paas JazzCash hona zaroori nahi.',
+    ],
+  },
   'admin.settings.raast': {
     title: 'Raast / Bank transfer',
     steps: [

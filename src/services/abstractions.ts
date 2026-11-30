@@ -54,6 +54,15 @@ export class PaymentGatewayService {
           debitedAt,
           providerMessage: `NayaPay manual transfer Transaction ID (${tid}) recorded. Order is PENDING admin verification.`,
         };
+      case 'WALLET_QR':
+        return {
+          success: true,
+          transactionId: tid,
+          paymentStatus: 'PENDING_VERIFICATION',
+          isGatewayConfigured: true,
+          debitedAt,
+          providerMessage: `JazzCash / Easypaisa Transaction ID (${tid}) recorded. Order is PENDING admin verification.`,
+        };
       case 'RAAST_IBAN':
       case 'BANK_TRANSFER':
       case 'HBL_BANK':

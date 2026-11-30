@@ -247,6 +247,8 @@ export type PaymentMethod =
   | 'RAAST_IBAN'
   | 'BANK_TRANSFER'
   | 'NAYAPAY'
+  /** JazzCash / Easypaisa: the customer scans the store's QR (or sends to its number) and enters the TID */
+  | 'WALLET_QR'
   | 'HBL_BANK'
   | 'BANK_ACCOUNT'
   | 'MANUAL'
@@ -573,6 +575,13 @@ export interface StoreSettings {
   nayapayAccountTitle?: string;
   nayapayNumber?: string;
   nayapayInstructions?: string;
+  /** JazzCash / Easypaisa QR payment (manual TID check), shown at checkout once a QR or number is set */
+  walletQrEnabled?: boolean;
+  walletQrTitle?: string;
+  walletQrImage?: string;
+  walletJazzcashNumber?: string;
+  walletEasypaisaNumber?: string;
+  walletQrInstructions?: string;
   raastEnabled: boolean;
   raastAccountTitle?: string;
   raastIban?: string;

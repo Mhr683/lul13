@@ -989,6 +989,23 @@ export function verifyPaymentInstrument(input: {
     };
   }
 
+  // 2b. JazzCash / Easypaisa (store QR or number) with TID
+  if (input.paymentMethod === 'WALLET_QR') {
+    const tid = (input.wireReferenceNumber || '').trim();
+    if (tid.length < 6) {
+      return {
+        valid: false,
+        message: 'Pay with JazzCash / Easypaisa, then enter the Transaction ID (TID) from your payment message (6+ digits).',
+        fraudScore: 50,
+      };
+    }
+    return {
+      valid: true,
+      message: `JazzCash / Easypaisa TID submitted (${tid}). The store checks the payment, then confirms your order.`,
+      fraudScore: 3,
+    };
+  }
+
   // 3. Bank Transfer / RAAST Instant Transfer with TID
   if (
     input.paymentMethod === 'RAAST_IBAN' ||

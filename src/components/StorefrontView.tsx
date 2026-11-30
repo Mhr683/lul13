@@ -41,7 +41,10 @@ import {
   Menu,
   Loader2,
   Store,
+  QrCode,
 } from 'lucide-react';
+import { walletQrReady } from '../services/walletQr';
+import { WalletQrPanel } from './WalletQrPayment';
 import { findShops, listShops } from '../services/shopCode';
 import { useStore } from '../context/StoreContext';
 import { auth } from '../lib/firebase';
@@ -657,7 +660,7 @@ export const StorefrontView: React.FC = () => {
   }, [addressBook]);
   const [shippingMethodId, setShippingMethodId] = useState(SHIPPING_METHODS[0].id);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
-  const [paymentSubMethod, setPaymentSubMethod] = useState<'RAAST' | 'RAAST_SWIFT' | 'NAYAPAY' | 'BANK'>('RAAST');
+  const [paymentSubMethod, setPaymentSubMethod] = useState<'RAAST' | 'RAAST_SWIFT' | 'NAYAPAY' | 'BANK' | 'JAZZCASH_EASYPAISA'>('RAAST');
 
   // Customer TID & Manual Transfer Submission States
   const [bankAccountName, setBankAccountName] = useState('Meezan Bank');
@@ -777,6 +780,8 @@ export const StorefrontView: React.FC = () => {
   const isCodAvailable = Boolean(isNationalPakistan && (settings.codEnabled ?? true) && cartPayFirst.length === 0);
   const isRaastAvailable = Boolean((settings.raastEnabled ?? true) || isNationalPakistan);
   const isNayaPayAvailable = Boolean(settings.nayapayEnabled ?? true);
+  // JazzCash / Easypaisa QR (Pakistan only; src/services/walletQr.ts)
+  const isWalletQrAvailable = Boolean(isNationalPakistan && walletQrReady(settings));
   const isManualQuoteAvailable = Boolean(!isNationalPakistan && settings.allowInternationalManualQuotes);
   // International card payment, offered once the store has set up the gateway (one request per visit)
   type CardGatewayInfo = { id: string; label: string; note: string; sandbox: boolean };
@@ -983,6 +988,7 @@ export const StorefrontView: React.FC = () => {
       (paymentMethod === 'COD' && isCodAvailable) ||
       ((paymentMethod === 'RAAST_IBAN' || paymentMethod === 'BANK_TRANSFER') && isRaastAvailable) ||
       (paymentMethod === 'NAYAPAY' && isNayaPayAvailable) ||
+      (paymentMethod === 'WALLET_QR' && isWalletQrAvailable) ||
       (paymentMethod === 'MANUAL_QUOTE' && isManualQuoteAvailable) ||
       (paymentMethod === 'CARD' && isCardAvailable);
 
@@ -1015,6 +1021,7 @@ export const StorefrontView: React.FC = () => {
     isCodAvailable,
     isRaastAvailable,
     isNayaPayAvailable,
+    isWalletQrAvailable,
     isManualQuoteAvailable,
     isCardAvailable,
   ]);
@@ -1412,7 +1419,7 @@ export const StorefrontView: React.FC = () => {
         ? 'Cash on Delivery at Destination Address'
         : isCard
         ? 'Card payment on the payment page'
-        : `Manual ${paymentMethod === 'NAYAPAY' ? 'NayaPay' : 'Bank/RAAST'} Transfer · TID: ${effectiveTid}`;
+        : `Manual ${paymentMethod === 'NAYAPAY' ? 'NayaPay' : paymentMethod === 'WALLET_QR' ? 'JazzCash/Easypaisa' : 'Bank/RAAST'} Transfer · TID: ${effectiveTid}`;
 
       const order = await placeOrder({
         customerName: customerName || userProfile?.name || 'Guest Customer',
@@ -3172,6 +3179,8 @@ export const StorefrontView: React.FC = () => {
                   ? 'Advance RAAST Instant Transfer'
                   : paymentMethod === 'NAYAPAY'
                   ? 'Advance NayaPay Digital Wallet'
+                  : paymentMethod === 'WALLET_QR'
+                  ? 'Advance JazzCash / Easypaisa (QR)'
                   : paymentMethod === 'BANK_TRANSFER'
                   ? 'Advance Bank Wire Transfer'
                   : paymentMethod === 'COD'
@@ -4385,6 +4394,33 @@ export const StorefrontView: React.FC = () => {
                         </button>
                       )}
 
+                      {/* 4. JazzCash / Easypaisa QR */}
+                      {isWalletQrAvailable && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaymentMethod('WALLET_QR');
+                            setPaymentSubMethod('JAZZCASH_EASYPAISA');
+                          }}
+                          className={`p-3.5 text-center border rounded flex flex-col items-center justify-center gap-2 transition-all cursor-pointer relative ${
+                            paymentMethod === 'WALLET_QR'
+                              ? 'border-[#F85606] bg-[#FFF8F5] shadow-xs ring-1 ring-[#F85606]'
+                              : 'border-black/15 bg-white hover:border-black/30'
+                          }`}
+                        >
+                          <div className="w-9 h-9 rounded-full bg-[#B91C1C] flex items-center justify-center text-white shadow-xs">
+                            <QrCode className="w-5 h-5" />
+                          </div>
+                          <div className="leading-tight">
+                            <span className="block text-xs font-bold text-[#141413]">JazzCash / Easypaisa</span>
+                            <span className="block text-[10px] text-[#787774] mt-0.5">Scan QR · Submit TID</span>
+                          </div>
+                          {paymentMethod === 'WALLET_QR' && (
+                            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#F85606]" />
+                          )}
+                        </button>
+                      )}
+
                       {/* International card (Visa / Mastercard), paid on the gateway's secure page */}
                       {isCardAvailable &&
                         cardShippingKnown &&
@@ -4674,6 +4710,18 @@ export const StorefrontView: React.FC = () => {
                       </div>
                     )}
 
+                    {/* 3b. JAZZCASH / EASYPAISA QR PANEL */}
+                    {paymentMethod === 'WALLET_QR' && isWalletQrAvailable && (
+                      <WalletQrPanel
+                        settings={settings}
+                        amount={formatPKR(grandTotal)}
+                        tid={wireReferenceNumber}
+                        onTid={setWireReferenceNumber}
+                        senderNumber={walletMobileNumber}
+                        onSenderNumber={setWalletMobileNumber}
+                      />
+                    )}
+
                     {/* 4. INTERNATIONAL CONCIERGE QUOTE PANEL */}
                     {paymentMethod === 'MANUAL_QUOTE' && !isNationalPakistan && (
                       <div className="p-5 bg-white border border-[#C5A059]/40 rounded space-y-3 text-xs">
@@ -4776,7 +4824,7 @@ export const StorefrontView: React.FC = () => {
                                 ? `Confirm Order (Cash on Delivery) · ${formatPKR(grandTotal)}`
                                 : paymentMethod === 'CARD'
                                 ? `Place Order & Pay by Card · ${formatPKR(grandTotal)}`
-                                : `Submit Order with TID (${paymentMethod === 'NAYAPAY' ? 'NayaPay' : 'Bank/RAAST'}) · ${formatPKR(grandTotal)}`}
+                                : `Submit Order with TID (${paymentMethod === 'NAYAPAY' ? 'NayaPay' : paymentMethod === 'WALLET_QR' ? 'JazzCash/Easypaisa' : 'Bank/RAAST'}) · ${formatPKR(grandTotal)}`}
                             </span>
                           </>
                         )}

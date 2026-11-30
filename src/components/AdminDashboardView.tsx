@@ -64,6 +64,7 @@ import { AdminCouriersPanel } from './AdminCouriersPanel';
 import { AdminAiKeysPanel } from './AdminAiKeysPanel';
 import { StoreTextsPanel } from './StoreTextsPanel';
 import { StoreLogoUploader } from './StoreLogoUploader';
+import { WalletQrSettings } from './WalletQrPayment';
 import { BackupRestorePanel } from './BackupRestorePanel';
 import { AdminSellersPanel } from './AdminSellersPanel';
 import { AdminReturnsPanel } from './AdminReturnsPanel';
@@ -4386,6 +4387,9 @@ export const AdminDashboardView: React.FC<{
                     </div>
                   )}
                 </div>
+
+                {/* 3D-2. JazzCash / Easypaisa QR (manual TID check) */}
+                <WalletQrSettings />
 
                 {/* 3E. NayaPay Configuration */}
                 <div className="p-4 sm:p-5 bg-[#F9F9F7] border-2 border-black/20 space-y-3 rounded-xs">

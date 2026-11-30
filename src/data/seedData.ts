@@ -47,6 +47,7 @@ export const INITIAL_SETTINGS: StoreSettings = {
   nayapayAccountTitle: '',
   nayapayNumber: '',
   nayapayInstructions: 'Transfer order amount via NayaPay and submit your Transaction ID (TID) below.',
+  walletQrEnabled: false,
   raastEnabled: true,
   raastAccountTitle: '',
   raastIban: '',
