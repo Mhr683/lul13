@@ -599,6 +599,10 @@ export interface StoreSettings {
   welcomeOffer?: import('../services/promotions').WelcomeOffer;
   referral?: import('../services/promotions').ReferralSettings;
   socialProofEnabled?: boolean;
+  /** One automatic reminder e-mail for an unfinished checkout (default on; server/growth.ts) */
+  abandonedCartEmailEnabled?: boolean;
+  /** Minutes after the last checkout activity before that e-mail (30 to 1440, default 60) */
+  abandonedCartEmailDelayMin?: number;
   campaigns?: import('../services/promotions').Campaign[];
   googleMapsApiKey?: string;
   aiTone?: 'Professional' | 'Premium' | 'Friendly' | 'Minimal' | 'Luxury' | 'Persuasive';

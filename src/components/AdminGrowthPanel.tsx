@@ -111,7 +111,10 @@ export const AdminGrowthPanel: React.FC = () => {
   const remind = async (c: any) => {
     const digits = String(c.phone).replace(/\D/g, '').replace(/^0/, '92');
     const items = (c.items || []).map((it: any) => it.name).slice(0, 3).join(', ');
-    const msg = `Assalam-o-Alaikum ${c.name || ''}! You left ${items} in your bag at ${settings.storeName || 'our store'}. Your items are still available — complete your order here: ${window.location.origin}/  (Cash on Delivery available)`;
+    // The store's own address (this page runs on admin.), with the link that puts the items back in the cart
+    const storeOrigin = window.location.origin.replace('://admin.', '://');
+    const link = /^[a-f0-9]{32}$/.test(String(c.token || '')) ? `${storeOrigin}/?cart=${c.token}` : `${storeOrigin}/`;
+    const msg = `Assalam-o-Alaikum ${c.name || ''}! You left ${items} in your bag at ${settings.storeName || 'our store'}. Your items are still available — complete your order here: ${link}  (Cash on Delivery available)`;
     window.open(`https://wa.me/${digits}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     try {
       await api(`/api/admin/carts/${encodeURIComponent(c.id)}/reminded`, { method: 'POST', body: '{}' });
@@ -337,9 +340,46 @@ export const AdminGrowthPanel: React.FC = () => {
           </button>
         </div>
         <p className="text-[#575653]">
-          Customers who entered their phone at checkout, agreed to a reminder, and did not order within 30 minutes. "Send WhatsApp" opens WhatsApp
+          Customers who entered their phone or e-mail at checkout, agreed to a reminder, and did not order within 30 minutes. "Send WhatsApp" opens WhatsApp
           with a ready message; you press send.
         </p>
+        <div className="p-3 bg-[#F7F6F2] border border-black/10 space-y-2">
+          <label className="flex items-center gap-2 font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              checked={settings.abandonedCartEmailEnabled !== false}
+              onChange={(e) => updateStoreSettings({ abandonedCartEmailEnabled: e.target.checked })}
+            />
+            Send one reminder e-mail by itself <HelpDot id="admin.growth.cartEmail" />
+          </label>
+          <label className="flex flex-wrap items-center gap-2 text-[#575653]">
+            Send it
+            <select
+              className={input}
+              value={String(settings.abandonedCartEmailDelayMin ?? 60)}
+              onChange={(e) => updateStoreSettings({ abandonedCartEmailDelayMin: Number(e.target.value) })}
+              disabled={settings.abandonedCartEmailEnabled === false}
+            >
+              {[
+                [30, '30 minutes'],
+                [60, '1 hour'],
+                [120, '2 hours'],
+                [240, '4 hours'],
+                [720, '12 hours'],
+                [1440, '24 hours'],
+              ].map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            after the customer leaves the checkout.
+          </label>
+          <p className="text-[11px] text-[#575653]">
+            Only to customers who left the reminder box ticked. It shows their items with today's prices and a "Finish my order" button that puts the
+            same items back in their cart. One e-mail per cart (never more than one a week); each e-mail has a link to stop cart e-mails.
+          </p>
+        </div>
         {carts === null ? (
           <p>Loading...</p>
         ) : carts.length === 0 ? (
@@ -349,15 +389,23 @@ export const AdminGrowthPanel: React.FC = () => {
             {carts.map((c) => (
               <li key={c.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  <strong>{c.name || 'Customer'}</strong> · <span className="font-mono">{c.phone}</span> · {formatPKR(c.total)} ·{' '}
+                  <strong>{c.name || 'Customer'}</strong> · <span className="font-mono">{c.phone || c.email || ''}</span> · {formatPKR(c.total)} ·{' '}
                   {(c.items || []).map((it: any) => `${String(it.name).slice(0, 30)} ×${it.quantity}`).join(', ')}
                   <span className="text-[#787774]"> · {new Date(c.updatedAt).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
                   {c.status === 'REMINDED' && <span className="ml-1 text-emerald-700 font-bold">· reminded</span>}
+                  {c.emailedAt && <span className="ml-1 text-sky-700 font-bold">· e-mail sent</span>}
+                  {!c.emailedAt && c.emailDueAt && settings.abandonedCartEmailEnabled !== false && (
+                    <span className="ml-1 text-[#787774]">
+                      · e-mail at {new Date(c.emailDueAt).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' })}
+                    </span>
+                  )}
                 </span>
                 <span className="flex gap-1">
-                  <button type="button" onClick={() => remind(c)} className="px-2.5 py-1 bg-emerald-600 text-white font-bold flex items-center gap-1 cursor-pointer">
-                    <MessageCircle className="w-3.5 h-3.5" /> Send WhatsApp
-                  </button>
+                  {c.phone && (
+                    <button type="button" onClick={() => remind(c)} className="px-2.5 py-1 bg-emerald-600 text-white font-bold flex items-center gap-1 cursor-pointer">
+                      <MessageCircle className="w-3.5 h-3.5" /> Send WhatsApp
+                    </button>
+                  )}
                   <button type="button" onClick={() => removeCart(c)} aria-label="Remove" className="px-2 py-1 border border-black/20 cursor-pointer">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

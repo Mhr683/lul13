@@ -226,6 +226,22 @@ function storeRouteUrl(view: StoreSubView, arg: string): string {
 }
 
 
+// Secret of this device's "finish my order" link in the cart reminder e-mail (a new one every 7 days)
+function cartLinkToken(): string {
+  const KEY = 'cart_link_token_v1';
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved && /^[a-f0-9]{32}$/.test(saved.t) && Date.now() - saved.at < 7 * 86400_000) return saved.t;
+  } catch {}
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const t = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ t, at: Date.now() }));
+  } catch {}
+  return t;
+}
+
 // The customer store. The admin console (/admin) and Seller Center (/seller) are separate apps with
 // their own links, so nothing here leads to the admin console.
 export const StorefrontView: React.FC = () => {
@@ -1193,14 +1209,18 @@ export const StorefrontView: React.FC = () => {
     return 0;
   }, [cartSubtotal, appliedCoupon]);
 
-  // Abandoned checkout: with the customer's consent, the cart and phone are saved (at most once a
-  // minute) so the store can send one WhatsApp reminder if the order is not finished
+  // Abandoned checkout: with the customer's consent, the cart, phone and e-mail are saved (at most once
+  // a minute) so the store can send one reminder (e-mail by itself, WhatsApp by the admin) if the
+  // order is not finished (server/growth.ts)
   const [cartReminderConsent, setCartReminderConsent] = useState(true);
   const lastCartSave = useRef(0);
   useEffect(() => {
     if (subView !== 'CHECKOUT' || !cartReminderConsent || !cart.length) return;
     const phone = String(customerPhone || '').replace(/[^\d+]/g, '');
-    if (!/^(\+?92|0)3\d{9}$/.test(phone)) return;
+    const email = String(customerEmail || userProfile?.email || '').trim().toLowerCase();
+    const phoneOk = /^(\+?92|0)3\d{9}$/.test(phone);
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+    if (!phoneOk && !emailOk) return;
     const t = setTimeout(() => {
       if (Date.now() - lastCartSave.current < 60_000) return;
       lastCartSave.current = Date.now();
@@ -1208,15 +1228,45 @@ export const StorefrontView: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          phone,
+          ...(phoneOk ? { phone } : {}),
+          ...(emailOk ? { email } : {}),
+          token: cartLinkToken(),
           name: customerName,
           consent: true,
-          items: cart.map((i) => ({ productId: i.productId, name: i.name, quantity: i.quantity, price: i.price })),
+          items: cart.map((i) => ({ productId: i.productId, name: i.name, quantity: i.quantity, price: i.price, variantLabel: i.variantLabel })),
         }),
       }).catch(() => {});
     }, 4000);
     return () => clearTimeout(t);
-  }, [subView, cartReminderConsent, cart, customerPhone, customerName]);
+  }, [subView, cartReminderConsent, cart, customerPhone, customerEmail, userProfile?.email, customerName]);
+
+  // "Finish my order" link of the reminder e-mail (/?cart=<token>): the saved items go back in the cart
+  const cartRestoreDone = useRef(false);
+  useEffect(() => {
+    if (cartRestoreDone.current || typeof window === 'undefined') return;
+    const token = new URLSearchParams(window.location.search).get('cart') || '';
+    if (!/^[a-f0-9]{32}$/.test(token)) return;
+    if (!catalogProducts.length) return; // waits for the catalog
+    cartRestoreDone.current = true;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('cart');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    fetch(`/api/carts/restore/${token}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const items: { productId: string; quantity: number; variantLabel?: string }[] = Array.isArray(d.items) ? d.items : [];
+        let added = 0;
+        for (const it of items) {
+          const p = catalogProducts.find((x) => x.id === it.productId);
+          if (!p || cart.some((c) => c.productId === it.productId && (c.variantLabel || '') === (it.variantLabel || ''))) continue;
+          addToCart(p, it.quantity, it.variantLabel || undefined);
+          added++;
+        }
+        if (added || cart.length) setCartDrawerOpen(true);
+        if (!items.length) showToast(d.error || 'This cart is no longer saved.');
+      })
+      .catch(() => showToast('Could not load your saved cart.'));
+  }, [catalogProducts]);
 
   // Refer & Earn credit the signed-in customer can use (the server applies the same cap)
   const [referral, setReferral] = useState<ReferralInfo | null>(null);
@@ -4089,7 +4139,7 @@ export const StorefrontView: React.FC = () => {
                         </span>
                         <label className="mt-1.5 flex items-start gap-1.5 text-[10px] text-[#575653] cursor-pointer">
                           <input type="checkbox" checked={cartReminderConsent} onChange={(e) => setCartReminderConsent(e.target.checked)} className="mt-0.5" />
-                          If I don't finish my order, you may send me one reminder on WhatsApp / SMS.
+                          If I don't finish my order, you may send me one reminder by e-mail and on WhatsApp / SMS.
                         </label>
                       </div>
 

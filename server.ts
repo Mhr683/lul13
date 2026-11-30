@@ -33,6 +33,7 @@ import { UserRole, Order, OrderItem, OrderStatus, PaymentStatus, OrderShipment }
 import { ShippingCalculationService, generateCourierTrackingUrl } from './src/services/shippingService';
 import { shipsToCountry } from './src/services/productShipping';
 import { walletQrReady } from './src/services/walletQr';
+import { startImportedPictureCopier } from './server/importedPictures';
 import { setupCardPayments } from './server/cardPayments';
 import { ROLE_LABELS, adminAreaOfPath, roleCanUseTab } from './src/services/adminRoles';
 import { CANCEL_POLICY, CANCEL_REASONS, cancelOptionFor, codPausedUntil, recentStrikes, type CancelOption, type CancelRequest } from './src/services/cancelPolicy';
@@ -58,7 +59,7 @@ import { registerPolicyRoutes } from './server/policy';
 import { registerSellerAiRoutes } from './server/sellerAi';
 import { registerDailyVideo } from './server/dailyVideo';
 import { registerMarketingInternal } from './server/marketingInternal';
-import { registerGrowthRoutes, referralCreditOf, phoneKey } from './server/growth';
+import { registerGrowthRoutes, referralCreditOf, phoneKey, emailKey } from './server/growth';
 import { createAnalytics } from './server/analytics';
 import { createAds } from './server/ads';
 import { effectivePrice, isFlashActive, welcomeOf, referralOf, DEFAULT_NEW_SELLER_FREE_DAYS } from './src/services/promotions';
@@ -4274,6 +4275,7 @@ app.post('/api/orders/create', async (req, res) => {
       if (!isCard) ads.onPurchase(result.created.map((c) => c.order as any), attribution, req);
       // The checkout is done: drop the saved "abandoned cart" of this phone (no reminder needed)
       adminDb.collection('abandoned_carts').doc(phoneKey(cleanPhone)).delete().catch(() => {});
+      if (customerEmail) adminDb.collection('abandoned_carts').doc(emailKey(String(customerEmail))).delete().catch(() => {});
       // A signed-in customer's new delivery address joins their saved addresses (My Account)
       if (userId) rememberOrderAddress(adminDb, userId, deliveryAddress, String(customerName || '')).catch(() => {});
       if (!isCard) (async () => {
@@ -4913,6 +4915,15 @@ async function storeMedia(buffer: Buffer, ext: string, contentType: string): Pro
   return `/media/${name}`;
 }
 app.use('/media', express.static(MEDIA_DIR, { maxAge: '365d', immutable: true, fallthrough: false }));
+
+// Pictures of products moved from Shopify are copied here, a few every 5 minutes (server/importedPictures.ts)
+startImportedPictureCopier({
+  adminDb,
+  allProducts: () => catalogStore.allProducts() as any[],
+  catalogReady: () => catalogStore.ready,
+  storeMedia,
+  isQuotaHit: firestoreQuotaHit,
+});
 
 // Small WebP copies of product pictures for phones: /img/w480/<source address in base64url>.webp
 // (src/services/imageUrl.ts). Most pictures are big originals on the supplier's site (often 0.2-1.4 MB

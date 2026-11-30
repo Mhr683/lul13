@@ -331,6 +331,22 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
     title: 'Refer & Earn',
     steps: ['On karein aur reward ki raqam (PKR) likhein.', 'Customer ko My Account mein share link milta hai.', 'Dost ka pehla order deliver ho to customer ko credit milta hai, jo agle order par katta hai.', '"Save these settings".'],
   },
+  'admin.growth.cartEmail': {
+    title: 'Adhoore order ki email (abandoned cart)',
+    steps: [
+      'Customer checkout par email / phone likhta hai aur "reminder" wala tick laga rehta hai (pehle se laga hota hai).',
+      'Woh order poora kiye baghair chala jaye to yahan list mein aata hai.',
+      '"Send one reminder e-mail by itself" on ho to chuna hua waqt (jaise 1 hour) guzarne par usay khud ek email jati hai.',
+      'Email mein us ke products, aaj ki qeemat aur "Finish my order" ka button hota hai. Button dabane par wahi products dobara us ke cart mein aa jate hain.',
+      'Phone ho to "Send WhatsApp" se aap khud bhi yaad dila sakte hain; WhatsApp message mein bhi cart wapas laane wala link hota hai.',
+    ],
+    tips: [
+      'Ek cart par sirf ek email, aur ek customer ko hafte mein ek se zyada nahi.',
+      'Jo product band ho chuka ya stock khatam ho, woh email mein nahi aata.',
+      'Customer email ke neeche "Do not email me cart reminders" dabaye to us ko phir kabhi cart ki email nahi jati.',
+      'Order ho jaye to cart list se khud hat jata hai.',
+    ],
+  },
   'admin.growth.flash': {
     title: 'Flash deals (Anokhi Daily Deals)',
     steps: ['Product ka naam / SKU dhoondein.', 'Deal price aur waqt likhein.', '"Start deal": home page par countdown ke saath aata hai.', 'Pehle band karni ho to "End deal".'],

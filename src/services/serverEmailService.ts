@@ -13,6 +13,7 @@ export interface EmailLogEntry {
     | 'RECEIPT_RESEND'
     | 'SUPPORT_REPLY'
     | 'BACK_IN_STOCK'
+    | 'ABANDONED_CART'
     | 'QUESTION_ANSWERED'
     | 'FOLLOWED_SHOP_NEW_PRODUCTS'
     | 'LOGIN_CHECK'
@@ -630,6 +631,65 @@ export async function sendBackInStockEmail(
   });
   const text = `Assalam o Alaikum,\n\n${params.productName} is back in stock${priceLine ? ` (${priceLine})` : ''}.\n${params.productUrl}\n\n${storeName}`;
   return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'BACK_IN_STOCK', metadata: { productName: params.productName } });
+}
+
+// ============================================================================
+// ABANDONED CHECKOUT (one reminder, only with the customer's consent at checkout)
+// ============================================================================
+export async function sendAbandonedCartEmail(
+  adminDb: FirebaseFirestore.Firestore | null | undefined,
+  params: {
+    to: string;
+    customerName?: string;
+    items: { name: string; quantity: number; price: number; image?: string; variant?: string }[];
+    total: number;
+    resumeUrl: string;
+    stopUrl: string;
+    storeName?: string;
+    supportEmail?: string;
+  }
+): Promise<SendEmailResult> {
+  const storeName = params.storeName || 'Store';
+  const first = String(params.customerName || '').trim().split(/\s+/)[0] || '';
+  const n = params.items.length;
+  const subject = `${first ? `${first}, your` : 'Your'} order is waiting | ${storeName}`;
+  const pkr = (v: number) => `PKR ${Math.round(Number(v) || 0).toLocaleString('en-PK')}`;
+  const rows = params.items
+    .slice(0, 6)
+    .map(
+      (it) => `
+      <tr>
+        <td width="72" style="padding: 8px 0;">${
+          it.image && /^https:\/\//i.test(it.image)
+            ? `<img src="${escapeHtml(it.image)}" width="64" height="64" alt="" style="display:block; width:64px; height:64px; object-fit:cover; border:1px solid #E5E7EB;">`
+            : ''
+        }</td>
+        <td style="padding: 8px 0 8px 10px; font-size: 13px;">
+          <strong style="color:#111827;">${escapeHtml(it.name)}</strong>${it.variant ? `<span style="display:block; color:#6B7280; font-size:12px;">${escapeHtml(it.variant)}</span>` : ''}
+          <span style="display:block; color:#374151; font-family: monospace;">${pkr(it.price)} × ${Number(it.quantity) || 1}</span>
+        </td>
+      </tr>`
+    )
+    .join('');
+  const html = wrapEmailHtml({
+    storeName,
+    bannerTitle: 'You left something in your cart',
+    bannerSubtitle: n === 1 ? params.items[0].name : `${n} items are waiting for you`,
+    bannerColor: 'amber',
+    supportEmail: params.supportEmail,
+    contentHtml: `
+      <p style="margin: 0 0 12px 0; font-size: 14px;">Assalam o Alaikum${first ? ` ${escapeHtml(first)}` : ''},</p>
+      <p style="margin: 0 0 12px 0; font-size: 14px;">You started an order but did not finish it. Your items are saved: one tap and you are back at checkout. Stock is limited.</p>
+      <table width="100%" cellpadding="0" cellspacing="0">${rows}</table>
+      <p style="margin: 12px 0 0 0; font-size: 14px;">Total: <strong>${pkr(params.total)}</strong> (before delivery)</p>
+      <p style="margin: 18px 0 0 0;"><a href="${escapeHtml(params.resumeUrl)}" style="display: inline-block; padding: 12px 22px; background-color: #F85606; color: #FFFFFF; text-decoration: none; font-weight: 700; font-size: 14px; border-radius: 4px;">Finish my order</a></p>
+      <p style="margin: 18px 0 0 0; font-size: 11px; color: #6B7280;">You agreed at checkout to one reminder. We will not send another one for this cart. <a href="${escapeHtml(params.stopUrl)}" style="color: #6B7280;">Do not email me cart reminders</a></p>`,
+  });
+  const text = `Assalam o Alaikum${first ? ` ${first}` : ''},\n\nYou started an order on ${storeName} but did not finish it:\n${params.items
+    .slice(0, 6)
+    .map((it) => `- ${it.name}${it.variant ? ` (${it.variant})` : ''}: ${pkr(it.price)} x ${it.quantity}`)
+    .join('\n')}\nTotal: ${pkr(params.total)}\n\nFinish your order: ${params.resumeUrl}\n\nNo more cart reminders: ${params.stopUrl}`;
+  return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'ABANDONED_CART', metadata: { items: n } });
 }
 
 // ============================================================================
