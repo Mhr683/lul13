@@ -4,6 +4,7 @@ import {
   parseNumericPrice,
   parseNumericStock,
 } from '../validation/validators';
+import { suggestCategories } from '../data/productCategories';
 
 // Reads a seller's product sheet (CSV / TSV from Excel, Google Sheets, Daraz, Shopify or WooCommerce
 // exports) into rows for POST /api/seller/products/bulk. Column names are matched loosely.
@@ -27,6 +28,11 @@ export interface SellerCsvRow {
   supplierProductUrl: string;
   supplierSku: string;
   imageName: string;
+  /** All pictures (first = main), when the file has more than one per product (Shopify export) */
+  images?: string[];
+  /** Colour / size choices (Shopify export); the server checks them (cleanVariants) */
+  variants?: { name: string; price?: number; stock: number; sku?: string }[];
+  variantTitle?: string;
   problem: string;
 }
 
@@ -86,13 +92,15 @@ const cleanText = (s: string) =>
     .replace(/&amp;/g, '&')
     .replace(/&nbsp;/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
     .trim();
 
-export function parseSellerCsv(raw: string, usdToPkrRate: number): { rows: SellerCsvRow[]; error?: string } {
+export function parseSellerCsv(raw: string, usdToPkrRate: number): { rows: SellerCsvRow[]; error?: string; shopify?: boolean } {
   const { rows: all } = parseCsvRFC4180(raw);
   if (all.length < 2) return { rows: [], error: 'The file needs column names on the first line and at least one product below it.' };
 
   const headers = all[0].map(norm);
+  if (isShopifyExport(headers)) return { ...parseShopifyRows(all, headers, raw, usdToPkrRate), shopify: true };
   // Supplier columns (supplier_cost, supplier_sku, ...) never count as the product's own price / SKU / name
   // (source_price / source_link: where the product is sourced from, e.g. Oshi)
   const isSupplierHeader = (h: string) => h.startsWith('supplier') || h.startsWith('source') || h.includes('cost') || h.includes('wholesale');
@@ -197,6 +205,157 @@ export function parseSellerCsv(raw: string, usdToPkrRate: number): { rows: Selle
         .pop()!
         .slice(0, 120),
       problem,
+    });
+  }
+  return { rows };
+}
+
+// ---------------------------------------------------------------- Shopify export (moving from Shopify)
+// Shopify → Products → Export → "All products" → "CSV for Excel". One product is many lines with the same
+// Handle: the first line has the title, the next ones add a colour / size (Option1..3 Value) and/or a
+// picture (Image Src). Here they become one product with all its pictures and choices.
+
+const SHOPIFY_MAX_IMAGES = 9;
+const SHOPIFY_MAX_VARIANTS = 30;
+
+function isShopifyExport(headers: string[]): boolean {
+  return headers.includes('handle') && (headers.includes('variantprice') || headers.includes('option1value'));
+}
+
+function parseShopifyRows(all: string[][], headers: string[], raw: string, usdToPkrRate: number): { rows: SellerCsvRow[]; error?: string } {
+  const at = (n: string) => headers.indexOf(n);
+  const c = {
+    handle: at('handle'),
+    title: at('title'),
+    body: at('bodyhtml'),
+    vendor: at('vendor'),
+    productCategory: at('productcategory'),
+    type: at('type'),
+    published: at('published'),
+    status: at('status'),
+    opt: [1, 2, 3].map((n) => ({ name: at(`option${n}name`), value: at(`option${n}value`) })),
+    sku: at('variantsku'),
+    grams: at('variantgrams'),
+    qty: at('variantinventoryqty'),
+    price: at('variantprice'),
+    compare: at('variantcompareatprice'),
+    image: at('imagesrc'),
+    imagePos: at('imageposition'),
+    variantImage: at('variantimage'),
+    seoDesc: at('seodescription'),
+  };
+  if (c.title === -1) return { rows: [], error: 'This Shopify file has no Title column. Export again with "CSV for Excel".' };
+
+  const usd = detectPriceCurrency(raw.slice(0, 5000), all[0]) === 'USD';
+  const toPkr = (n: number) => (usd && n > 0 ? Math.round(n * (usdToPkrRate || 278.5)) : n);
+  const cell = (cells: string[], i: number) => (i === -1 ? '' : (cells[i] || '').trim());
+  const num = (s: string) => {
+    const v = parseNumericPrice(s);
+    return isNaN(v) ? 0 : v;
+  };
+
+  type Group = {
+    firstRow: number;
+    cells: string[];
+    images: { pos: number; url: string }[];
+    variants: { name: string; price: number; compare: number; stock: number; sku: string; grams: number; tracked: boolean }[];
+    optionNames: string[];
+  };
+  const groups = new Map<string, Group>();
+  for (let r = 1; r < all.length; r++) {
+    const cells = all[r];
+    const handle = cell(cells, c.handle).toLowerCase();
+    if (!handle) continue;
+    let g = groups.get(handle);
+    if (!g) {
+      g = { firstRow: r + 1, cells, images: [], variants: [], optionNames: [] };
+      groups.set(handle, g);
+    }
+    // The line with the title holds the product's own details (it is normally the first)
+    if (!cell(g.cells, c.title) && cell(cells, c.title)) g.cells = cells;
+    for (const [i, o] of c.opt.entries()) {
+      const n = cleanText(cell(cells, o.name));
+      if (n && !g.optionNames[i]) g.optionNames[i] = n;
+    }
+    for (const src of [cell(cells, c.image), cell(cells, c.variantImage)]) {
+      const url = directImageLink(src);
+      if (url && !g.images.some((x) => x.url === url)) g.images.push({ pos: Number(cell(cells, c.imagePos)) || 999, url });
+    }
+    const price = num(cell(cells, c.price));
+    if (price > 0) {
+      const values = c.opt.map((o) => cleanText(cell(cells, o.value))).filter((v) => v && v.toLowerCase() !== 'default title');
+      const qtyText = cell(cells, c.qty);
+      g.variants.push({
+        name: values.join(' / ').slice(0, 60),
+        price: toPkr(price),
+        compare: toPkr(num(cell(cells, c.compare))),
+        stock: parseNumericStock(qtyText, 10).stock,
+        sku: cell(cells, c.sku),
+        grams: num(cell(cells, c.grams)),
+        tracked: qtyText !== '',
+      });
+    }
+  }
+
+  const rows: SellerCsvRow[] = [];
+  for (const [handle, g] of groups) {
+    const cells = g.cells;
+    const name = cleanText(cell(cells, c.title)).slice(0, 190);
+    const named = g.variants.filter((v) => v.name);
+    const first = g.variants[0];
+    // The product's price is the lowest choice's price; a choice that costs more keeps its own price
+    const price = g.variants.length ? Math.min(...g.variants.map((v) => v.price)) : 0;
+    const cheapest = g.variants.find((v) => v.price === price) || first;
+    const compareAtPrice = cheapest && cheapest.compare > price ? cheapest.compare : 0;
+
+    const type = cleanText(cell(cells, c.type));
+    const shopifyCategory = cleanText(cell(cells, c.productCategory)).split('>').map((s) => s.trim()).filter(Boolean).pop() || '';
+    // This store's own category when the name / type fits one, otherwise Shopify's type
+    const category = (suggestCategories(`${name} ${type} ${shopifyCategory}`, 1)[0] || type || shopifyCategory).slice(0, 75);
+
+    const images = g.images.sort((a, b) => a.pos - b.pos).map((x) => x.url).slice(0, SHOPIFY_MAX_IMAGES);
+    const description = cleanText(cell(cells, c.body)).slice(0, 4800);
+    const shortDescription = (cleanText(cell(cells, c.seoDesc)) || description).slice(0, 480);
+    const statusText = cell(cells, c.status).toLowerCase();
+    const publishedText = cell(cells, c.published).toLowerCase();
+    const hidden = ['draft', 'archived'].includes(statusText) || publishedText === 'false';
+    const grams = first?.grams || 0;
+
+    const variants =
+      named.length > 1
+        ? named.slice(0, SHOPIFY_MAX_VARIANTS).map((v) => ({
+            name: v.name,
+            ...(v.price !== price ? { price: v.price } : {}),
+            stock: v.stock,
+            ...(v.sku ? { sku: v.sku.replace(/[^a-zA-Z0-9_.-]/g, '-').slice(0, 60) } : {}),
+          }))
+        : undefined;
+    // Duplicate choice names (e.g. two "Red") would be refused: keep the first
+    const uniqueVariants = variants?.filter((v, i, list) => list.findIndex((x) => x.name.toLowerCase() === v.name.toLowerCase()) === i);
+
+    rows.push({
+      row: g.firstRow,
+      sku: (first?.sku || handle).replace(/[^a-zA-Z0-9_.-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 60),
+      name,
+      price,
+      compareAtPrice,
+      stock: uniqueVariants ? uniqueVariants.reduce((s, v) => s + v.stock, 0) : first?.stock ?? 10,
+      category,
+      primaryImage: images[0] || '',
+      images: images.length > 1 ? images : undefined,
+      variants: uniqueVariants,
+      variantTitle: uniqueVariants ? g.optionNames.filter((n) => n && n.toLowerCase() !== 'title').join(' / ').slice(0, 40) || 'Option' : undefined,
+      shortDescription,
+      description,
+      weightKg: grams > 0 ? Math.round(grams) / 1000 : 0.5,
+      brand: cleanText(cell(cells, c.vendor)).slice(0, 75),
+      status: hidden ? 'DRAFT' : 'ACTIVE',
+      supplierName: '',
+      supplierCostPrice: 0,
+      supplierProductUrl: '',
+      supplierSku: '',
+      imageName: '',
+      problem: name.length < 3 ? 'No name' : !(price > 0) ? 'No price' : category.length < 2 ? 'No category' : '',
     });
   }
   return { rows };

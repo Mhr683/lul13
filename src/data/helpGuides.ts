@@ -373,6 +373,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Upload button batata hai kitne products bina tasveer ke ja rahe hain. Sab ki tasveer lag jaye, phir upload karein.',
     ],
     tips: [
+      'Shopify se aa rahe hain? Shopify mein Products → Export → "All products" → "CSV for Excel" chunein aur woh file yahan daal dein. Saari tasveerein, rang / size, qeematein, purani qeemat, stock, brand aur tafseel khud aa jayengi; category is store ki category se mila di jati hai. Draft / archived products draft ban kar aate hain.',
       'AI se file banwani ho: "Copy AI prompt" dabayein. ChatGPT ya Gemini kholein, prompt paste karein, us ke neeche apne products ki tafseel (ya WhatsApp catalogue ka text) aur tasveerein daal kar bhejein. AI jo .csv file de, woh download kar ke yahan chunein.',
       'AI wali file mein yeh khane hone chahiye: sku, name, price, old_price, stock, category, image_url, short_description, description, weight_kg, brand. Copy AI prompt mein yeh sab pehle se likha hai, khud kuch likhne ki zaroorat nahi.',
       'AI ki file upload karne se pehle check list zaroor dekhein: qeemat, category aur naam sahi hon. AI kabhi ghalti kar deta hai.',

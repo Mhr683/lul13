@@ -3575,6 +3575,13 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
     setPhotos([]);
     setManual(new Map());
     setRows(parsed.rows);
+    if (parsed.shopify) {
+      const withChoices = parsed.rows.filter((r) => r.variants?.length).length;
+      const pictures = parsed.rows.reduce((s, r) => s + (r.images?.length || (r.primaryImage ? 1 : 0)), 0);
+      showToast(
+        `Shopify file found: ${parsed.rows.length} products, ${pictures} pictures${withChoices ? `, ${withChoices} with colour / size choices` : ''}. Check the list, then upload.`
+      );
+    }
   };
 
   // Instructions the seller pastes into ChatGPT / Gemini / Claude with their product details
@@ -3651,7 +3658,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
           const urls = pictures.get(r.row);
           if (!urls?.length) return r;
           // A link already in the file stays the main picture, the chosen photos follow it
-          const images = Array.from(new Set([r.primaryImage, ...urls].filter(Boolean))).slice(0, MAX_IMAGES);
+          const images = Array.from(new Set([...(r.images || [r.primaryImage]), ...urls].filter(Boolean))).slice(0, MAX_IMAGES);
           return { ...r, primaryImage: images[0], images };
         });
         const d = await api('/api/seller/products/bulk', {
@@ -3715,6 +3722,11 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
       <HowItWorks title="How to make the file">
         <p>
           Make a product list in Excel or Google Sheets and save it as <strong>CSV</strong>. Export files from Daraz, Shopify or WooCommerce also work.
+        </p>
+        <p>
+          <strong>Moving from Shopify?</strong> In Shopify open <strong>Products → Export → All products → CSV for Excel</strong> and choose that file
+          here. All pictures, colour / size choices, prices, old prices, stock, brand and descriptions come over; categories are matched to this store's.
+          Draft or archived Shopify products come as drafts.
         </p>
         <p>
           Required columns: <strong>name, price, category</strong>. Optional: sku, old_price, stock, image_url, short_description, description,
@@ -3922,9 +3934,9 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                         ) : (
                           <span className="w-9 h-9 rounded-md border-2 border-dashed border-amber-400 bg-amber-50 flex items-center justify-center text-[14px]">📷</span>
                         )}
-                        {(photoMatch.byRow.get(r.row)?.length || 0) > 1 && (
+                        {(photoMatch.byRow.get(r.row)?.length || r.images?.length || 0) > 1 && (
                           <span className="absolute -top-1 -right-1 px-1 rounded bg-[#141413] text-white text-[9px] font-bold">
-                            {photoMatch.byRow.get(r.row)!.length}
+                            {photoMatch.byRow.get(r.row)?.length || r.images!.length}
                           </span>
                         )}
                         <input
@@ -3939,7 +3951,15 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                         />
                       </label>
                     </td>
-                    <td className="p-2 max-w-[220px] truncate">{r.name || '—'}</td>
+                    <td className="p-2 max-w-[220px]">
+                      <span className="block truncate">{r.name || '—'}</span>
+                      {r.variants?.length ? (
+                        <span className="block truncate text-[10.5px] text-[#575653]" title={r.variants.map((v) => v.name).join(', ')}>
+                          {r.variants.length} choices: {r.variants.slice(0, 4).map((v) => v.name).join(', ')}
+                          {r.variants.length > 4 ? '…' : ''}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="p-2 font-mono">{r.price ? formatPKR(r.price) : '—'}</td>
                     <td className="p-2 font-mono">{r.stock}</td>
                     <td className="p-2">{r.category || '—'}</td>
