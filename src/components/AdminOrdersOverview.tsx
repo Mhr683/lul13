@@ -278,6 +278,7 @@ export const AdminOrdersOverview: React.FC = () => {
                         orderId={o.id}
                         couriers={couriers.list}
                         defaultCourier={couriers.def}
+                        preferredCourier={(o as any).deliveryCourier}
                         apiBase="/api/couriers"
                         defaultWeightKg={o.shippingCalculationSnapshot?.billableWeightKg}
                         booking={o.courierBooking}

@@ -1296,6 +1296,44 @@ export const StorefrontView: React.FC = () => {
     });
   }, [countryIso, cart, products, settings, shippingMethodId, appliedCoupon, discountAmount]);
 
+  // Pakistan: each connected courier's real delivery charge (+ store margin) for this cart and city;
+  // the customer picks one. Without any (no courier connected / courier not answering) the fixed
+  // charge above is used, and the server does the same.
+  const [courierRates, setCourierRates] = useState<Array<{ id: string; label: string; fee: number }>>([]);
+  const [courierRatesLoading, setCourierRatesLoading] = useState(false);
+  const [chosenCourier, setChosenCourier] = useState('');
+  const rateCartKey = cart.map((c) => `${c.productId}x${c.quantity}`).join(',');
+  useEffect(() => {
+    if (subView !== 'CHECKOUT' || !isNationalPakistan || !district || !cart.length) {
+      setCourierRates([]);
+      return;
+    }
+    let stop = false;
+    setCourierRatesLoading(true);
+    const t = setTimeout(() => {
+      fetch('/api/checkout/courier-rates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ city: district, items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })) }),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (stop) return;
+          const list = Array.isArray(d?.couriers) ? d.couriers : [];
+          setCourierRates(list);
+          setChosenCourier((cur) => (list.some((c: any) => c.id === cur) ? cur : list[0]?.id || ''));
+        })
+        .catch(() => !stop && setCourierRates([]))
+        .finally(() => !stop && setCourierRatesLoading(false));
+    }, 400);
+    return () => {
+      stop = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subView, isNationalPakistan, district, rateCartKey]);
+  const chosenRate = courierRates.find((c) => c.id === chosenCourier) || null;
+
   // A card can only pay a known total: without a shipping rate for this country the quote is needed first
   const cardShippingKnown = !liveShippingCalc.requiresManualQuote;
   useEffect(() => {
@@ -1306,8 +1344,9 @@ export const StorefrontView: React.FC = () => {
   // Shipping fee in PKR (same unit as product prices and the server-side order total)
   const shippingFee = useMemo(() => {
     if (isQuoteFlow) return 0;
+    if (chosenRate && !liveShippingCalc.freeShippingApplied) return chosenRate.fee;
     return Number(liveShippingCalc.finalShippingFee.toFixed(2));
-  }, [isQuoteFlow, liveShippingCalc.finalShippingFee]);
+  }, [isQuoteFlow, liveShippingCalc.finalShippingFee, liveShippingCalc.freeShippingApplied, chosenRate]);
 
   // Tax: Sales tax applies to domestic Pakistan orders; international is export (0% PK sales tax, customs handled at destination DAP)
   const taxAmount = useMemo(() => {
@@ -1484,8 +1523,9 @@ export const StorefrontView: React.FC = () => {
         stateProvince: isNationalPakistan || hasStateList ? stateProvince : '',
         postalCode: postalRule.used ? postalCode.trim() : '',
         countryName: country,
-        shippingMethodId: liveShippingCalc.carrier,
-        shippingFee: liveShippingCalc.finalShippingFee,
+        shippingMethodId: chosenRate ? chosenRate.label : liveShippingCalc.carrier,
+        shippingFee: shippingFee,
+        ...({ deliveryCourier: chosenRate && !isQuoteFlow ? chosenRate.id : undefined } as any),
         paymentMethod,
         paymentSubMethod,
         paymentReference: isCod || isCard ? undefined : effectiveTid,
@@ -4948,13 +4988,36 @@ export const StorefrontView: React.FC = () => {
                         <span className="font-mono tabular-nums">{creditAmount > 0 ? `-${formatMoney(creditAmount)}` : '—'}</span>
                       </label>
                     )}
+                    {!isQuoteFlow && courierRates.length > 0 && (
+                      <div className="space-y-1.5">
+                        <span className="block font-medium text-[#141413]">Choose courier</span>
+                        {courierRates.map((c) => (
+                          <label
+                            key={c.id}
+                            className={`flex items-center justify-between gap-2 px-2.5 py-2 border cursor-pointer ${
+                              chosenCourier === c.id ? 'border-black bg-[#F7F6F2]' : 'border-black/[0.12]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <input type="radio" name="delivery-courier" checked={chosenCourier === c.id} onChange={() => setChosenCourier(c.id)} />
+                              <span className="text-[#141413]">{c.label}</span>
+                            </span>
+                            <span className="font-mono tabular-nums">
+                              {liveShippingCalc.freeShippingApplied ? <span className="text-emerald-700">FREE</span> : formatMoney(c.fee)}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
                     <div className="flex justify-between items-start text-[#575653]">
                       <div>
                         <span className="block font-medium text-[#141413]">
-                          {liveShippingCalc.carrier}
+                          {chosenRate && !isQuoteFlow ? `Delivery · ${chosenRate.label}` : liveShippingCalc.carrier}
                         </span>
                         <span className="block text-[10px] text-[#787774]">
-                          {liveShippingCalc.zoneName} · {liveShippingCalc.billableWeightKg}kg billable
+                          {chosenRate && !isQuoteFlow ? `${district} · ` : `${liveShippingCalc.zoneName} · `}
+                          {liveShippingCalc.billableWeightKg}kg billable
+                          {courierRatesLoading && isNationalPakistan ? ' · checking courier rates…' : ''}
                         </span>
                       </div>
                       <span className="font-mono tabular-nums font-semibold text-right">

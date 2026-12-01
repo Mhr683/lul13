@@ -704,6 +704,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Key paste karke "Save & connect" dabayein; usi waqt check hoti hai.',
       'Trax: pickup address ID pehli dafa khali chhor dein. Connect ke baad list aa jati hai; ek hi address ho to khud chun liya jata hai.',
       '"Courier chosen first" mein pehla courier chunein.',
+      '"Customers choose the courier..." par tick: checkout par customer jure hue courier chunta hai; delivery charge = courier ka asal rate (wazan + shehar, Trax API se) + aap ka margin (shuru mein 15%).',
       'Sellers ko ijazat dena ho to "Sellers can book..." par tick.',
       'Trax: seller pehli dafa book kare to us ka address (seller profile se) khud aap ke Trax account mein pickup address ban jata hai; rider seller ke paas jata hai. Seller address badle to naya khud ban jata hai.',
       'Doosre courier: "Seller pickup addresses" mein har seller ka pickup address chunein (courier portal mein pehle banayein).',

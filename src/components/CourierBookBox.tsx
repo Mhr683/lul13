@@ -14,13 +14,17 @@ export const CourierBookBox: React.FC<{
   orderId: string;
   couriers: Array<{ id: string; label: string }>;
   defaultCourier?: string | null;
+  /** The courier the customer chose (and paid for) at checkout: chosen first when connected */
+  preferredCourier?: string | null;
   /** '/api/couriers' (admin) or '/api/seller/couriers' */
   apiBase: string;
   defaultWeightKg?: number;
   booking?: { courier?: string; trackingNumber?: string } | null;
   onBooked: (p: BookedParcel) => void | Promise<void>;
-}> = ({ orderId, couriers, defaultCourier, apiBase, defaultWeightKg, booking, onBooked }) => {
-  const [courier, setCourier] = useState(defaultCourier || couriers[0]?.id || '');
+}> = ({ orderId, couriers, defaultCourier, preferredCourier, apiBase, defaultWeightKg, booking, onBooked }) => {
+  const [courier, setCourier] = useState(
+    (preferredCourier && couriers.some((c) => c.id === preferredCourier) ? preferredCourier : '') || defaultCourier || couriers[0]?.id || ''
+  );
   const [weight, setWeight] = useState(String(defaultWeightKg && defaultWeightKg > 0 ? defaultWeightKg : 0.5));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

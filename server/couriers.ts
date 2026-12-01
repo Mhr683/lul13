@@ -30,6 +30,10 @@ interface CourierConfig {
   sellerPickup?: Record<string, Partial<Record<CourierId, string>>>;
   /** Pickup addresses the store made from the seller's own details: "<code>|<address fingerprint>" */
   sellerPickupAuto?: Record<string, Partial<Record<CourierId, string>>>;
+  /** Added on top of the courier's own rate for the customer's delivery charge (default 15) */
+  deliveryMarkupPercent?: number;
+  /** false: checkout keeps the fixed delivery charge from Settings */
+  liveDeliveryRates?: boolean;
   lastSyncAt?: string;
   lastSyncNote?: string;
 }
@@ -153,6 +157,10 @@ interface Adapter {
   book(acc: CourierAccount, input: BookInput): Promise<BookResult>;
   track(acc: CourierAccount, trackingNumber: string): Promise<TrackResult>;
   label?(acc: CourierAccount, trackingNumber: string): Promise<{ pdf?: Buffer; url?: string }>;
+  /** What the courier charges the store for one parcel (all its charges and tax), in PKR */
+  quote?(acc: CourierAccount, p: { originCity: string; destCity: string; weightKg: number; codAmount: number }): Promise<number>;
+  /** City of the account's default pickup address (where the store's own parcels leave from) */
+  homeCity?(acc: CourierAccount): Promise<string>;
   /** Cancels a booked parcel (only works before the courier picks it up) */
   cancel?(acc: CourierAccount, trackingNumber: string): Promise<void>;
   /** Registers a seller's address as a pickup address in the store's courier account; returns its code */
@@ -369,6 +377,41 @@ const trax: Adapter = {
     if (!r.ok) throw new CourierError(`Trax did not return the label (HTTP ${r.status}).`);
     return { pdf: Buffer.from(await r.arrayBuffer()) };
   },
+  async quote(acc, p) {
+    const cities = await cachedCities('trax', async () => {
+      const r = await call(`${TRAX_API}/cities`, { headers: traxHeaders(acc) });
+      return Array.isArray(r.json?.cities) ? r.json.cities : [];
+    });
+    const from = matchCity(cities, p.originCity, (c: any) => c.name || '');
+    const to = matchCity(cities, p.destCity, (c: any) => c.name || '');
+    if (!from) throw new CourierError(`Trax does not pick up from "${p.originCity}".`);
+    if (!to) throw new CourierError(`Trax does not deliver to "${p.destCity}".`);
+    const r = await call(`${TRAX_API}/charges_calculate`, {
+      method: 'POST',
+      headers: { ...traxHeaders(acc), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        service_type_id: Number(acc.options?.serviceTypeId) || 1,
+        origin_city_id: Number((from as any).id),
+        destination_city_id: Number((to as any).id),
+        estimated_weight: Math.max(0.1, Number(p.weightKg.toFixed(2))),
+        shipping_mode_id: 1,
+        amount: Math.max(0, Math.round(p.codAmount)),
+      }),
+      timeoutMs: 12_000,
+    });
+    const c = r.json?.information?.charges;
+    if (!traxOk(r.json) || !c) throw new CourierError(r.json?.message || `Trax did not give a rate (HTTP ${r.status}).`);
+    // Everything Trax takes for the parcel: weight, cash handling, fuel and FAF surcharges, and GST
+    const total = Number(c.total_charges) + (Number(c.gst) || 0);
+    if (!(total > 0)) throw new CourierError('Trax gave no rate for this parcel.');
+    return total;
+  },
+  async homeCity(acc) {
+    const r = await call(`${TRAX_API}/pickup_addresses`, { headers: traxHeaders(acc) });
+    const list: any[] = Array.isArray(r.json?.pickup_addresses) ? r.json.pickup_addresses : Array.isArray(r.json?.data) ? r.json.data : [];
+    const a = list.find((x) => String(x.id) === String(acc.options?.pickupAddressId)) || list[0];
+    return String(a?.city?.name || a?.city_name || (typeof a?.city === 'string' ? a.city : '') || '');
+  },
   async cancel(acc, tn) {
     const r = await call(`${TRAX_API}/shipment/cancel`, {
       method: 'POST',
@@ -445,6 +488,7 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
     return res.status(503).json({ error: 'Something went wrong. Please try again.' });
   };
   const mask = (v: string) => (v ? `saved ••••${v.slice(-4)}` : '');
+  const markupOf = (cfg: CourierConfig) => (Number.isFinite(Number(cfg.deliveryMarkupPercent)) ? Number(cfg.deliveryMarkupPercent) : 15);
 
   // What the admin screen shows (keys masked)
   const publicConfig = (cfg: CourierConfig) => ({
@@ -457,6 +501,8 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
     defaultCourier: cfg.defaultCourier || null,
     allowSellers: cfg.allowSellers !== false,
     sellerPickup: cfg.sellerPickup || {},
+    liveDeliveryRates: cfg.liveDeliveryRates !== false,
+    deliveryMarkupPercent: markupOf(cfg),
     lastSyncAt: cfg.lastSyncAt || null,
     lastSyncNote: cfg.lastSyncNote || '',
   });
@@ -504,6 +550,12 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
         patch.defaultCourier = courierInfo(dc) ? dc : (null as any);
       }
       if (typeof req.body?.allowSellers === 'boolean') patch.allowSellers = req.body.allowSellers;
+      if (typeof req.body?.liveDeliveryRates === 'boolean') patch.liveDeliveryRates = req.body.liveDeliveryRates;
+      if (req.body?.deliveryMarkupPercent !== undefined) {
+        const m = Number(req.body.deliveryMarkupPercent);
+        if (!Number.isFinite(m) || m < 0 || m > 200) return res.status(400).json({ error: 'Delivery margin must be between 0 and 200 %.' });
+        patch.deliveryMarkupPercent = Math.round(m * 10) / 10;
+      }
       if (req.body?.sellerPickup && typeof req.body.sellerPickup === 'object') {
         const sp: CourierConfig['sellerPickup'] = {};
         for (const [sid, m] of Object.entries(req.body.sellerPickup as Record<string, any>).slice(0, 2000)) {
@@ -840,5 +892,63 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
     if (o.sellerId) d.forgetOrders(o.sellerId);
   };
 
-  return { cancelBooking };
+  // ---------------------------------------------------------------- delivery charge at checkout
+  // The customer's delivery charge = what the courier really charges for the parcel (asked from the
+  // courier for the seller's city → the customer's city and the parcel's weight) + the store's margin.
+  // One parcel per seller. Rates are kept for 6 hours, so a checkout costs almost no courier calls.
+  const rateCache = new Map<string, { at: number; v: number }>();
+  const cityCache2 = new Map<string, { at: number; v: string }>();
+  const originOf = async (courier: CourierId, acc: CourierAccount, sellerId: string) => {
+    const key = `${courier}:${sellerId}`;
+    const hit = cityCache2.get(key);
+    if (hit && Date.now() - hit.at < 3600_000) return hit.v;
+    let city = '';
+    if (sellerId && sellerId !== 'house') {
+      const sd = ((await adminDb.collection('sellers').doc(sellerId).get()).data() || {}) as any;
+      city = String(sd.warehouseCity || sd.city || '');
+    }
+    if (!city && ADAPTERS[courier].homeCity) city = await ADAPTERS[courier].homeCity!(acc);
+    cityCache2.set(key, { at: Date.now(), v: city });
+    return city;
+  };
+
+  /** Per courier: the delivery charge of each seller's parcel (null when a parcel could not be priced) */
+  const quoteParcels = async (
+    parcels: Array<{ sellerId: string; weightKg: number; codAmount: number }>,
+    destCity: string,
+    only?: CourierId
+  ): Promise<Array<{ id: CourierId; label: string; fee: number; perSeller: Record<string, number> }>> => {
+    const cfg = await loadConfig();
+    if (cfg.liveDeliveryRates === false || !destCity || !parcels.length) return [];
+    const markup = markupOf(cfg);
+    const out: Array<{ id: CourierId; label: string; fee: number; perSeller: Record<string, number> }> = [];
+    for (const c of COURIER_CATALOG) {
+      if (only && c.id !== only) continue;
+      const acc = cfg.accounts?.[c.id];
+      const adapter = ADAPTERS[c.id];
+      if (!acc?.enabled || !adapter.quote) continue;
+      try {
+        const perSeller: Record<string, number> = {};
+        for (const p of parcels) {
+          const origin = await originOf(c.id, acc, p.sellerId);
+          // COD amount changes the cash-handling charge only in big steps, so it is rounded for the cache
+          const cod = Math.ceil(p.codAmount / 5000) * 5000;
+          const w = Math.max(0.1, Math.ceil(p.weightKg * 10) / 10);
+          const key = `${c.id}|${norm(origin)}|${norm(destCity)}|${w}|${cod}`;
+          let base = rateCache.get(key);
+          if (!base || Date.now() - base.at > 6 * 3600_000) {
+            base = { at: Date.now(), v: await adapter.quote(acc, { originCity: origin, destCity, weightKg: w, codAmount: cod }) };
+            rateCache.set(key, base);
+          }
+          perSeller[p.sellerId] = Math.ceil(base.v * (1 + markup / 100));
+        }
+        out.push({ id: c.id, label: c.label, fee: Object.values(perSeller).reduce((s, n) => s + n, 0), perSeller });
+      } catch (err) {
+        if (!(err instanceof CourierError)) console.error(`[couriers] ${c.id} rate failed:`, err);
+      }
+    }
+    return out.sort((a, b) => a.fee - b.fee);
+  };
+
+  return { cancelBooking, quoteParcels };
 }

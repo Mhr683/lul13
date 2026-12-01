@@ -2542,6 +2542,7 @@ const SellerOrderCard: React.FC<{
             orderId={o.id}
             couriers={apiCouriers.couriers}
             defaultCourier={apiCouriers.defaultCourier}
+            preferredCourier={(o as any).deliveryCourier}
             apiBase="/api/seller/couriers"
             defaultWeightKg={o.shippingCalculationSnapshot?.billableWeightKg}
             booking={o.courierBooking}

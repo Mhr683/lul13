@@ -13,6 +13,8 @@ interface Settings {
   defaultCourier: CourierId | null;
   allowSellers: boolean;
   sellerPickup: Record<string, Partial<Record<CourierId, string>>>;
+  liveDeliveryRates: boolean;
+  deliveryMarkupPercent: number;
   lastSyncAt: string | null;
   lastSyncNote: string;
 }
@@ -226,6 +228,36 @@ export const AdminCouriersPanel: React.FC = () => {
                     />
                     Sellers can book parcels with these courier accounts (each from their own pickup address)
                   </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={s.liveDeliveryRates}
+                      disabled={busy === 'general'}
+                      onChange={(e) => saveGeneral({ liveDeliveryRates: e.target.checked })}
+                    />
+                    Customers choose the courier at checkout and pay its real rate (by weight and city) + margin
+                  </label>
+                  {s.liveDeliveryRates && (
+                    <label className="flex items-center gap-2">
+                      Margin on the courier's rate:
+                      <input
+                        type="number"
+                        min={0}
+                        max={200}
+                        step={1}
+                        key={s.deliveryMarkupPercent}
+                        defaultValue={s.deliveryMarkupPercent}
+                        disabled={busy === 'general'}
+                        onBlur={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v) && v !== s.deliveryMarkupPercent) saveGeneral({ deliveryMarkupPercent: v });
+                        }}
+                        className="w-20 px-2 py-1.5 border border-black/20 bg-white font-mono"
+                      />
+                      %
+                      <span className="text-[#575653]">(if a courier does not answer, the fixed charge from Settings is used)</span>
+                    </label>
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
