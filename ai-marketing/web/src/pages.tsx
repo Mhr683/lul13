@@ -643,6 +643,9 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
       if (adding === 'META') {
         const r = await api<{ page: string; instagram: string | null }>('/accounts/meta', { body: { pageId: form.pageId, token: form.token } });
         alert(`Connected: ${r.page}${r.instagram ? ` and Instagram @${r.instagram}` : ' (no Instagram linked to this Page)'}`);
+      } else if (adding === 'IG') {
+        const r = await api<{ username: string; viaUploadPost: boolean }>('/accounts/instagram', { body: { token: form.token } });
+        alert(`Instagram @${r.username} connected directly.${r.viaUploadPost ? ' Autopilot now uses this one instead of the Upload-Post Instagram, so your Upload-Post uploads stay for YouTube.' : ''}`);
       } else await api('/accounts/assisted', { body: { platform: adding, name: form.name, handle: form.handle } });
       setAdding(null);
       setForm({ name: '', handle: '', pageId: '', token: '' });
@@ -697,6 +700,13 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
                 Connect
               </button>
             </div>
+            <div className="card p-4">
+              <div className="font-bold">📸 Instagram (direct)</div>
+              <p className="text-xs text-stone-600 mt-1 mb-3">Official Instagram API with Instagram Login. Free, no monthly limit, no Facebook Page needed. The account must be Professional (Business or Creator).</p>
+              <button className="btn btn-dark" onClick={() => setAdding('IG')}>
+                Connect
+              </button>
+            </div>
             {Object.entries(P)
               .filter(([k]) => k !== 'FACEBOOK' && k !== 'INSTAGRAM')
               .map(([k, v]) => (
@@ -721,8 +731,26 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
       {adding && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50" onClick={() => setAdding(null)}>
           <div className="card p-5 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-            <div className="font-extrabold mb-3">{adding === 'META' ? 'Connect Facebook Page' : `Add ${P[adding]?.name}`}</div>
-            {adding === 'META' ? (
+            <div className="font-extrabold mb-3">{adding === 'META' ? 'Connect Facebook Page' : adding === 'IG' ? 'Connect Instagram (direct)' : `Add ${P[adding]?.name}`}</div>
+            {adding === 'IG' ? (
+              <>
+                <ol className="text-xs text-stone-600 list-decimal pl-4 space-y-1 mb-3">
+                  <li>Instagram app → Settings → Account type: switch to <b>Professional</b>.</li>
+                  <li>
+                    <a className="underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">
+                      Meta for Developers
+                    </a>{' '}
+                    → your app → <b>Instagram</b> → <b>API setup with Instagram login</b>.
+                  </li>
+                  <li>
+                    <b>Add account</b>, log in to Instagram there yourself and allow, then <b>Generate token</b> and copy it.
+                  </li>
+                </ol>
+                <label className="label">Instagram access token</label>
+                <input className="input mb-2" type="password" autoComplete="off" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value.trim() })} />
+                <p className="text-xs text-stone-500 mb-3">Stored encrypted and renewed by itself every week. Never your Instagram password.</p>
+              </>
+            ) : adding === 'META' ? (
               <>
                 <label className="label">Page ID</label>
                 <input className="input mb-3" value={form.pageId} onChange={(e) => setForm({ ...form, pageId: e.target.value.trim() })} />

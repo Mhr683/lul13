@@ -255,6 +255,48 @@ export function api(): express.Router {
     log({ workspaceId, userId: user.id, actor: user.email, action: 'account.connected', detail: { platform: 'META', page: page.name, instagram: page.ig?.username || null } });
     res.json({ ids: out, page: page.name, instagram: page.ig?.username || null });
   }));
+  // Instagram on its own (Instagram API with Instagram Login): a Professional account's token from the
+  // Meta app dashboard. No Facebook Page is needed. Kept encrypted; renewed by the worker.
+  r.post('/accounts/instagram', ...member('ADMIN'), limit(10), wrap(async (req, res) => {
+    const { workspaceId, user } = ctxOf(req);
+    const token = s(req.body?.token, 1000);
+    if (token.length < 30 || /\s/.test(token)) throw bad('Paste the Instagram access token (Meta app → Instagram → API setup with Instagram login → Generate token).');
+    let me;
+    try {
+      me = await meta.checkInstagram(token);
+    } catch (e: any) {
+      throw bad(`Instagram did not accept this token: ${e.message}`);
+    }
+    const secret = seal({ igToken: token, igUserId: me.id, igTokenAt: now() });
+    const name = `@${me.username}`;
+    // the same Instagram account already here through the Facebook Page / Upload-Post becomes this one
+    const old =
+      q.get<any>("SELECT id FROM social_accounts WHERE workspace_id = ? AND platform = 'INSTAGRAM' AND external_id = ?", workspaceId, me.id) ||
+      q.get<any>("SELECT id FROM social_accounts WHERE workspace_id = ? AND platform = 'INSTAGRAM' AND lower(handle) = lower(?) AND (external_id IS NULL OR external_id NOT LIKE 'up:%')", workspaceId, me.username);
+    let id: string;
+    if (old) {
+      id = old.id;
+      q.run("UPDATE social_accounts SET mode = 'API', external_id = ?, name = ?, handle = ?, secret_enc = ?, status = 'CONNECTED', status_detail = NULL, checked_at = ? WHERE id = ?", me.id, name, me.username, secret, now(), id);
+    } else {
+      roomForAccount(workspaceId);
+      id = newId('acc');
+      q.run(
+        "INSERT INTO social_accounts (id,workspace_id,platform,mode,external_id,name,handle,secret_enc,status,checked_at,created_at) VALUES (?,?, 'INSTAGRAM', 'API', ?,?,?,?, 'CONNECTED', ?,?)",
+        id,
+        workspaceId,
+        me.id,
+        name,
+        me.username,
+        secret,
+        now(),
+        now()
+      );
+    }
+    log({ workspaceId, userId: user.id, actor: user.email, action: 'account.connected', target: id, detail: { platform: 'INSTAGRAM', via: 'instagram-login', username: me.username } });
+    // the Upload-Post Instagram stays, but Autopilot no longer uses it while this direct one works
+    const viaUploadPost = !!q.get("SELECT 1 FROM social_accounts WHERE workspace_id = ? AND platform = 'INSTAGRAM' AND external_id LIKE 'up:%'", workspaceId);
+    res.json({ id, username: me.username, type: me.type, viaUploadPost });
+  }));
   // ---------------------------------------------------------------- Upload-Post (TikTok, YouTube, ...)
   // The owner's own Upload-Post account: he pastes its API key here (kept encrypted, never shown again),
   // links TikTok / YouTube... on Upload-Post's page with each platform's own login, then "Refresh".

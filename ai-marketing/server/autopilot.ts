@@ -129,7 +129,10 @@ const VIDEO_ONLY = new Set(['YOUTUBE']);
 const platformOf = (accountId: string) => q.get<{ platform: string }>('SELECT platform FROM social_accounts WHERE id = ?', accountId)?.platform || '';
 
 function targetAccounts(ws: string, ap: Autopilot): string[] {
-  const all = q.all<{ id: string }>("SELECT id FROM social_accounts WHERE workspace_id = ? AND status = 'CONNECTED'", ws).map((a) => a.id);
+  const rows = q.all<{ id: string; platform: string; mode: string; e: string | null }>("SELECT id, platform, mode, external_id e FROM social_accounts WHERE workspace_id = ? AND status = 'CONNECTED'", ws);
+  // a working direct Instagram makes the Upload-Post Instagram unnecessary (no double posts, no used-up plan)
+  const directIg = rows.some((a) => a.platform === 'INSTAGRAM' && a.mode === 'API' && !String(a.e || '').startsWith('up:'));
+  const all = rows.filter((a) => !(directIg && a.platform === 'INSTAGRAM' && String(a.e || '').startsWith('up:'))).map((a) => a.id);
   const chosen = ap.accountIds.filter((id) => all.includes(id));
   return chosen.length ? chosen : all;
 }

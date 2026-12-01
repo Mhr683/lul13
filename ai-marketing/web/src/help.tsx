@@ -79,7 +79,8 @@ export const GUIDES: Record<string, Guide> = {
       '"Check" se connection check hota hai (har 6 ghante khud bhi hota hai; kharabi par email aati hai).',
     ],
     tips: [
-      'Instagram ke liye: Instagram ko Business account banayein aur Facebook Page se link karein, phir Facebook dobara "Connect" karein (ya Upload-Post se jodein).',
+      'Instagram ke liye sab se behtar: "Instagram (direct)" → Connect. Facebook Page se jorna zaroori nahi, muft hai aur koi mahana hadd nahi. Instagram ko Professional banayein, Meta app mein "API setup with Instagram login" se token banayein aur yahan paste karein. Token har hafte khud naya hota rahta hai.',
+      'Instagram direct jur jaye to Autopilot Upload-Post wala Instagram istemal nahi karta, is liye Upload-Post ke uploads YouTube ke liye bachte hain.',
       'YouTube par sirf video jati hai; sirf tasveeron wali post YouTube par nahi jati.',
       'Koi post do dafa nahi jati: Upload-Post ki har post ka number pehle mehfooz hota hai, dobara koshish se pehle us ka haal poocha jata hai.',
       'Upload-Post ki key hata dein to us ke accounts "Assisted" ho jate hain.',

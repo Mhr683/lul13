@@ -5,7 +5,7 @@ import { env, requireEnv } from './env';
 import { openDb, q, now } from './db';
 import { claim, complete, fail, heartbeat, enqueue, NeedsUser, WORKER_ID, type Job } from './queue';
 import { publish, stats, meta, PLATFORMS, type Account, type Secret } from './publishers';
-import { open } from './vault';
+import { open, seal } from './vault';
 import { uploadPost } from './uploadpost';
 import { mediaOf } from './media';
 import { refreshPostStatus } from './posts';
@@ -69,6 +69,23 @@ async function checkAccount(job: Job) {
       if (problem && acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect it again`, body: `${problem}. Accounts → Upload-Post → Connect accounts.`, link: '/#/accounts' });
     } catch (e: any) {
       q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
+    }
+    return;
+  }
+  if (s?.igToken) {
+    // Instagram Login token: still valid, and renewed once it is a week old (it lasts 60 days)
+    try {
+      let token = s.igToken;
+      const age = Date.now() - Date.parse(s.igTokenAt || '1970-01-01');
+      if (age > 7 * 86400_000) {
+        token = (await meta.refreshInstagram(token)).token;
+        q.run('UPDATE social_accounts SET secret_enc = ? WHERE id = ?', seal({ ...s, igToken: token, igTokenAt: now() }), acc.id);
+      }
+      const me = await meta.checkInstagram(token);
+      q.run("UPDATE social_accounts SET status = 'CONNECTED', status_detail = NULL, name = ?, handle = ?, checked_at = ? WHERE id = ?", `@${me.username}`, me.username, now(), acc.id);
+    } catch (e: any) {
+      q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
+      if (acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect Instagram again`, body: `${e.message}. Accounts → Instagram (direct) → paste a new token.`, link: '/#/accounts' });
     }
     return;
   }
