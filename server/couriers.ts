@@ -28,6 +28,8 @@ interface CourierConfig {
   defaultCourier?: CourierId;
   allowSellers?: boolean;
   sellerPickup?: Record<string, Partial<Record<CourierId, string>>>;
+  /** Pickup addresses the store made from the seller's own details: "<code>|<address fingerprint>" */
+  sellerPickupAuto?: Record<string, Partial<Record<CourierId, string>>>;
   lastSyncAt?: string;
   lastSyncNote?: string;
 }
@@ -73,8 +75,18 @@ async function call(url: string, init: RequestInit & { timeoutMs?: number } = {}
 const norm = (s: unknown) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
 
 /** Finds a city in the courier's list by name ("Lahore", "lahore cantt" → Lahore) */
+// Short names people type for big cities
+const CITY_SHORT: Record<string, string> = {
+  bwp: 'bahawalpur', lhr: 'lahore', khi: 'karachi', isb: 'islamabad', isl: 'islamabad', rwp: 'rawalpindi', pindi: 'rawalpindi',
+  fsd: 'faisalabad', mul: 'multan', mtn: 'multan', grw: 'gujranwala', skt: 'sialkot', pew: 'peshawar', psh: 'peshawar',
+  hyd: 'hyderabad', qta: 'quetta', sgd: 'sargodha', ryk: 'rahimyarkhan', dgk: 'deraghazikhan',
+  // Spelled differently in courier lists (else "Khairpur" in Sindh would match first)
+  khairpurtamewali: 'khairpurtamiwali', khairpurtamewala: 'khairpurtamiwali',
+};
+
 function matchCity<T>(list: T[], name: string, nameOf: (c: T) => string): T | undefined {
-  const want = norm(name);
+  const typed = norm(name);
+  const want = CITY_SHORT[typed] || typed;
   if (!want) return undefined;
   return (
     list.find((c) => norm(nameOf(c)) === want) ||
@@ -141,6 +153,8 @@ interface Adapter {
   book(acc: CourierAccount, input: BookInput): Promise<BookResult>;
   track(acc: CourierAccount, trackingNumber: string): Promise<TrackResult>;
   label?(acc: CourierAccount, trackingNumber: string): Promise<{ pdf?: Buffer; url?: string }>;
+  /** Registers a seller's address as a pickup address in the store's courier account; returns its code */
+  addPickup?(acc: CourierAccount, s: { name: string; phone: string; address: string; city: string; email: string }): Promise<string>;
 }
 
 // City lists change rarely: kept for a day per courier
@@ -353,6 +367,38 @@ const trax: Adapter = {
     if (!r.ok) throw new CourierError(`Trax did not return the label (HTTP ${r.status}).`);
     return { pdf: Buffer.from(await r.arrayBuffer()) };
   },
+  async addPickup(acc, s) {
+    const cities = await cachedCities('trax', async () => {
+      const r = await call(`${TRAX_API}/cities`, { headers: traxHeaders(acc) });
+      return Array.isArray(r.json?.cities) ? r.json.cities : [];
+    });
+    const city = matchCity(cities, s.city, (c: any) => c.name || '');
+    if (!city) throw new CourierError(`Trax has no pickup in the seller's city "${s.city}", or the city name is spelled differently.`);
+    const address = s.address.slice(0, 190);
+    const r = await call(`${TRAX_API}/pickup_address/add`, {
+      method: 'POST',
+      headers: { ...traxHeaders(acc), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        person_of_contact: s.name.slice(0, 100),
+        phone_number: s.phone,
+        email_address: s.email || 'noreply@anokhashopinghub.shop',
+        address,
+        city_id: Number((city as any).id),
+      }),
+    });
+    if (!traxOk(r.json)) {
+      const errs = r.json?.errors ? Object.values(r.json.errors).flat().join(' ') : '';
+      throw new CourierError(`Trax did not add the seller's pickup address: ${errs || r.json?.message || `HTTP ${r.status}`}`);
+    }
+    const direct = r.json?.pickup_address_id ?? r.json?.id ?? r.json?.data?.id ?? r.json?.pickup_address?.id;
+    if (direct) return String(direct);
+    // The answer has no ID: find the new address in the list (newest with the same address text)
+    const l = await call(`${TRAX_API}/pickup_addresses`, { headers: traxHeaders(acc) });
+    const list: any[] = Array.isArray(l.json?.pickup_addresses) ? l.json.pickup_addresses : Array.isArray(l.json?.data) ? l.json.data : [];
+    const same = list.filter((a) => norm(a.address) === norm(address)).sort((a, b) => Number(b.id) - Number(a.id))[0];
+    if (!same?.id) throw new CourierError('Trax added the pickup address but did not return its ID. Choose it in Admin → Couriers → Seller pickup addresses.');
+    return String(same.id);
+  },
 };
 
 export const ADAPTERS: Record<CourierId, Adapter> = { POSTEX: postex, LEOPARDS: leopards, TRAX: trax };
@@ -485,6 +531,7 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
 
   // ---------------------------------------------------------------- booking
 
+  const pickupJobs = new Map<string, Promise<string>>();
   const bookOrder = async (opts: { orderId: string; courier: CourierId; sellerUid?: string; by: string; body: any }) => {
     const cfg = await loadConfig();
     const acc = enabledAccount(cfg, opts.courier);
@@ -515,6 +562,32 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
         email: String(sd.ownerEmail || ''),
       };
     }
+    // The rider goes to the seller: if the seller has no pickup address in the store's courier account
+    // yet, it is made there from the seller's own details (once; again only when the seller's address changes)
+    let pickupCode = sellerId ? cfg.sellerPickup?.[sellerId]?.[opts.courier] : undefined;
+    const adapter = ADAPTERS[opts.courier];
+    if (sellerId && sellerId !== 'house' && adapter.addPickup) {
+      const sig = [shipper.address, shipper.city, shipper.phone].join('|').toLowerCase().replace(/\s+/g, '').slice(0, 300);
+      const auto = cfg.sellerPickupAuto?.[sellerId]?.[opts.courier] || '';
+      const madeByStore = !!pickupCode && auto.startsWith(`${pickupCode}|`);
+      if (!pickupCode || (madeByStore && auto !== `${pickupCode}|${sig}`)) {
+        if (!shipper.address || !shipper.city || !shipper.phone) {
+          throw new CourierError("The seller's pickup address, city or phone is missing. Add them in the seller's profile, or choose a pickup address in Admin → Couriers.");
+        }
+        const key = `${opts.courier}:${sellerId}`;
+        let job = pickupJobs.get(key);
+        if (!job) {
+          job = adapter.addPickup(acc, shipper).finally(() => pickupJobs.delete(key));
+          pickupJobs.set(key, job);
+        }
+        pickupCode = await job;
+        await saveConfig({
+          sellerPickup: { [sellerId]: { [opts.courier]: pickupCode } },
+          sellerPickupAuto: { [sellerId]: { [opts.courier]: `${pickupCode}|${sig}` } },
+        });
+      }
+    }
+
     const addr = o.shippingAddress || {};
     const city = String(addr.city || '').trim() || String(o.shippingAddressSummary || '').split(',').map((x: string) => x.trim()).filter(Boolean).slice(-2, -1)[0] || '';
     if (!city) throw new CourierError('The delivery city is missing on this order.');
@@ -534,7 +607,7 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
       weightKg,
       description: items.map((it) => `${it.quantity} x ${it.name}${it.variant ? ` (${it.variant})` : ''}`).join(', ').slice(0, 250) || 'Parcel',
       notes: str(opts.body?.notes, 200),
-      pickupCode: sellerId ? cfg.sellerPickup?.[sellerId]?.[opts.courier] : undefined,
+      pickupCode,
       shipper,
     });
 
