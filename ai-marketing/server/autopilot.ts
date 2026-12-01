@@ -28,6 +28,8 @@ export type Autopilot = {
   /** daily videos sent to YouTube at most this many a week (Upload-Post's free plan: 10 uploads a month);
    *  the other days the video goes to the other accounts only. 0 = never to YouTube, 7 = every day */
   youtubePerWeek: number;
+  /** uploads a month in the owner's Upload-Post plan (free 10), shared by YouTube, Instagram, ... */
+  uploadPostMonthly: number;
 };
 export const DEFAULT_AUTOPILOT: Autopilot = {
   enabled: false,
@@ -40,21 +42,37 @@ export const DEFAULT_AUTOPILOT: Autopilot = {
   instructions: '',
   repeatDays: 30,
   youtubePerWeek: 2,
+  uploadPostMonthly: 10,
 };
-/** Never more than this many autopilot YouTube uploads in a calendar month (free plan: 10, one kept for you) */
-const YOUTUBE_MONTH_CAP = 9;
 
-/** YouTube uploads already planned or made (any post, not only autopilot) in the last 7 days / this month */
-function youtubeUsed(ws: string) {
-  const count = (since: string) =>
-    q.get<{ n: number }>(
-      `SELECT COUNT(*) n FROM post_targets t JOIN social_accounts a ON a.id = t.account_id JOIN posts p ON p.id = t.post_id
-       WHERE t.workspace_id = ? AND a.platform = 'YOUTUBE' AND t.status NOT IN ('CANCELLED','FAILED') AND p.created_at >= ?`,
-      ws,
-      since
-    )?.n || 0;
-  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
-  return { week: count(new Date(Date.now() - 7 * 86400_000).toISOString()), month: count(monthStart) };
+// Upload-Post plans have a number of uploads a month (free: 10), shared by every account linked there
+// (YouTube, Instagram, ...). Autopilot keeps one of them for the owner and never plans more, so nothing
+// is refused for the plan limit; Facebook (official API) is not counted.
+const monthStart = () => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
+const countTargets = (ws: string, where: string, since: string) =>
+  q.get<{ n: number }>(
+    `SELECT COUNT(*) n FROM post_targets t JOIN social_accounts a ON a.id = t.account_id JOIN posts p ON p.id = t.post_id
+     WHERE t.workspace_id = ? AND ${where} AND t.status NOT IN ('CANCELLED','FAILED') AND p.created_at >= ?`,
+    ws,
+    since
+  )?.n || 0;
+/** YouTube uploads planned or made (any post) in the last 7 days */
+const youtubeThisWeek = (ws: string) => countTargets(ws, "a.platform = 'YOUTUBE'", new Date(Date.now() - 7 * 86400_000).toISOString());
+/** Upload-Post uploads still free this month (one kept for the owner) */
+const uploadPostLeft = (ws: string, ap: Autopilot) => Math.max(0, ap.uploadPostMonthly - 1 - countTargets(ws, "a.external_id LIKE 'up:%'", monthStart()));
+const viaUploadPost = (accountId: string) =>
+  String(q.get<{ e: string }>('SELECT external_id e FROM social_accounts WHERE id = ?', accountId)?.e || '').startsWith('up:');
+
+/** The accounts a post goes to: official-API accounts always, Upload-Post ones while this month's uploads last */
+function withinUploadPlan(ws: string, ap: Autopilot, accounts: string[], allowed: (id: string) => boolean) {
+  let left = uploadPostLeft(ws, ap);
+  return accounts.filter((id) => {
+    if (!allowed(id)) return false;
+    if (!viaUploadPost(id)) return true;
+    if (left <= 0) return false;
+    left--;
+    return true;
+  });
 }
 
 const hour = (v: unknown, d: number) => {
@@ -75,6 +93,7 @@ export function cleanAutopilot(raw: any): Autopilot {
     instructions: String(raw?.instructions ?? '').slice(0, 800),
     repeatDays: Math.min(365, Math.max(1, Math.floor(Number(raw?.repeatDays)) || d.repeatDays)),
     youtubePerWeek: Math.min(7, Math.max(0, Math.floor(Number(raw?.youtubePerWeek ?? d.youtubePerWeek)) || 0)),
+    uploadPostMonthly: Math.min(100000, Math.max(1, Math.floor(Number(raw?.uploadPostMonthly)) || d.uploadPostMonthly)),
   };
 }
 export function autopilotOf(workspaceId: string): Autopilot {
@@ -167,9 +186,8 @@ export async function runAutopilot(ws: string, o: { force?: boolean } = {}) {
       const m = linkVideo(ws, v.videoUrl, v.productId);
       const p = await store.product(v.productId).catch(() => null);
       // YouTube only while this week's / month's share is not used up (the free plan's 10 uploads a month)
-      const yt = youtubeUsed(ws);
-      const youtubeOk = yt.week < Math.max(0, Math.min(7, ap.youtubePerWeek)) && yt.month < YOUTUBE_MONTH_CAP;
-      const videoAccounts = accounts.filter((id) => youtubeOk || platformOf(id) !== 'YOUTUBE');
+      const youtubeOk = youtubeThisWeek(ws) < Math.max(0, Math.min(7, ap.youtubePerWeek));
+      const videoAccounts = withinUploadPlan(ws, ap, accounts, (id) => youtubeOk || platformOf(id) !== 'YOUTUBE');
       if (!videoAccounts.length) continue;
       const cap = p ? await captionFor(ws, p, ap, videoAccounts) : { text: v.caption, ai: false };
       const id = createPost(ws, owner, { title: 'Autopilot · daily video', caption: cap.text, link: p?.url || null, productIds: [v.productId], mediaIds: [m.id], accountIds: videoAccounts, ai: cap.ai });
@@ -211,7 +229,7 @@ export async function runAutopilot(ws: string, o: { force?: boolean } = {}) {
       }
       if (!mediaIds.length) continue;
       // Picture posts skip accounts that take videos only (YouTube): they would only fail every day
-      const pictureAccounts = accounts.filter((id) => !VIDEO_ONLY.has(platformOf(id)));
+      const pictureAccounts = withinUploadPlan(ws, ap, accounts, (id) => !VIDEO_ONLY.has(platformOf(id)));
       if (!pictureAccounts.length) continue;
       const cap = await captionFor(ws, product, ap, pictureAccounts);
       const id = createPost(ws, owner, { title: `Autopilot · product ${i + 1}`, caption: cap.text, link: product.url, productIds: [product.id], mediaIds, accountIds: pictureAccounts, ai: cap.ai });

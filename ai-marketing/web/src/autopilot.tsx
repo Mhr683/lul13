@@ -3,7 +3,7 @@ import { Bot, Save, Zap } from 'lucide-react';
 import { api, when, STATUS_STYLE } from './lib';
 import { HelpDot } from './help';
 
-type AP = { enabled: boolean; mode: 'AUTO' | 'APPROVAL'; accountIds: string[]; dailyVideo: boolean; videoHour: number; productPosts: number; productHours: number[]; instructions: string; repeatDays: number; youtubePerWeek: number };
+type AP = { enabled: boolean; mode: 'AUTO' | 'APPROVAL'; accountIds: string[]; dailyVideo: boolean; videoHour: number; productPosts: number; productHours: number[]; instructions: string; repeatDays: number; youtubePerWeek: number; uploadPostMonthly: number };
 const HOURS = Array.from({ length: 18 }, (_, i) => i + 6);
 const hourLabel = (h: number) => `${h % 12 || 12}:00 ${h < 12 ? 'am' : 'pm'}`;
 
@@ -149,7 +149,21 @@ export const AutopilotPage: React.FC<{ role: string }> = ({ role }) => {
                   </option>
                 ))}
               </select>
-              <span className="text-xs text-stone-500">Upload-Post's free plan has 10 uploads a month: 2 a week fits. Never more than 9 a month.</span>
+              <span className="text-xs text-stone-500">Upload-Post's free plan has 10 uploads a month: 2 a week fits.</span>
+            </label>
+            <label>
+              <span className="label">Upload-Post uploads a month (your plan)</span>
+              <input
+                type="number"
+                min={1}
+                className="input"
+                disabled={!admin}
+                value={ap.uploadPostMonthly ?? 10}
+                onChange={(e) => set({ uploadPostMonthly: Number(e.target.value) })}
+              />
+              <span className="text-xs text-stone-500">
+                Free plan: 10. Shared by YouTube, Instagram and the other Upload-Post accounts; Autopilot keeps 1 for you and plans no more, so nothing fails. Facebook is not counted.
+              </span>
             </label>
           </div>
         </section>

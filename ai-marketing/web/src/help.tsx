@@ -31,7 +31,8 @@ export const GUIDES: Record<string, Guide> = {
       'Sirf woh products chune jate hain jo Facebook ke qanoon ke mutabiq advertise ho sakte hain (stock mein, tasveer ke saath, brand copy nahi).',
       'TikTok / YouTube jaise "Assisted" accounts par post tayar ho kar aap ko notification aati hai: aap khud post kar ke "Posted" dabate hain.',
       'YouTube (Upload-Post) par sirf video jati hai; tasveer wali posts YouTube ko chhor kar baqi accounts par jati hain.',
-      '"Daily video on YouTube (per week)": roz ki video hafte mein itni dafa YouTube par bhi jati hai (shuru mein 2). Upload-Post ka muft plan mahine mein 10 uploads deta hai, is liye mahine mein 9 se zyada kabhi nahi. Baqi din video sirf Facebook waghera par jati hai. Paid plan lein to "Every day" chun sakte hain.',
+      '"Daily video on YouTube (per week)": roz ki video hafte mein itni dafa YouTube par bhi jati hai (shuru mein 2). Baqi din sirf Facebook waghera par. Paid plan lein to "Every day" chun sakte hain.',
+      '"Upload-Post uploads a month": aap ke Upload-Post plan ki mahana uploads (muft = 10). YouTube, Instagram waghera sab inhi mein se lete hain. Autopilot 1 aap ke liye bacha kar is se zyada kabhi plan nahi karta; hadd poori ho jaye to us mahine posts sirf Facebook par jati hain. Facebook is ginti mein nahi. Plan badlein to yahan nayi tadaad likhein.',
     ],
   },
   compose: {
