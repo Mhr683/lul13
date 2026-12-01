@@ -153,6 +153,8 @@ interface Adapter {
   book(acc: CourierAccount, input: BookInput): Promise<BookResult>;
   track(acc: CourierAccount, trackingNumber: string): Promise<TrackResult>;
   label?(acc: CourierAccount, trackingNumber: string): Promise<{ pdf?: Buffer; url?: string }>;
+  /** Cancels a booked parcel (only works before the courier picks it up) */
+  cancel?(acc: CourierAccount, trackingNumber: string): Promise<void>;
   /** Registers a seller's address as a pickup address in the store's courier account; returns its code */
   addPickup?(acc: CourierAccount, s: { name: string; phone: string; address: string; city: string; email: string }): Promise<string>;
 }
@@ -366,6 +368,17 @@ const trax: Adapter = {
     const r = await fetch(`${TRAX_API}/shipment/air_waybill?${new URLSearchParams({ tracking_number: tn, type: '0' })}`, { headers: traxHeaders(acc) });
     if (!r.ok) throw new CourierError(`Trax did not return the label (HTTP ${r.status}).`);
     return { pdf: Buffer.from(await r.arrayBuffer()) };
+  },
+  async cancel(acc, tn) {
+    const r = await call(`${TRAX_API}/shipment/cancel`, {
+      method: 'POST',
+      headers: { ...traxHeaders(acc), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tracking_number: tn }),
+    });
+    if (!traxOk(r.json)) {
+      const errs = r.json?.errors ? Object.values(r.json.errors).flat().join(' ') : '';
+      throw new CourierError(errs || r.json?.message || `Trax did not cancel the parcel (HTTP ${r.status}).`);
+    }
   },
   async addPickup(acc, s) {
     const cities = await cachedCities('trax', async () => {
@@ -797,4 +810,35 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
   });
   setTimeout(() => void runSync(), 5 * 60_000);
   setInterval(() => void runSync(), SYNC_EVERY_MS);
+
+  // A cancelled order's parcel is cancelled with the courier too, so no rider comes for it. If the
+  // courier refuses (already picked up), the order says so, to settle it in the courier's portal.
+  const cancelBooking = async (orderId: string) => {
+    const ref = adminDb.collection('orders').doc(orderId);
+    const o = (await ref.get()).data() as any;
+    const b = o?.courierBooking;
+    if (!o || o.status !== 'CANCELLED' || !b?.active || !b.trackingNumber || !b.courierId) return;
+    const adapter = ADAPTERS[b.courierId as CourierId];
+    const name = b.courier || b.courierId;
+    const now = new Date().toISOString();
+    let note: string;
+    let ok = false;
+    try {
+      if (!adapter?.cancel) throw new CourierError(`${name} has no cancel by API.`);
+      await adapter.cancel(enabledAccount(await loadConfig(), b.courierId), b.trackingNumber);
+      ok = true;
+      note = `${name} booking ${b.trackingNumber} cancelled (order cancelled).`;
+    } catch (err: any) {
+      if (!(err instanceof CourierError)) console.error('[couriers] cancel failed:', err);
+      note = `Could not cancel ${name} booking ${b.trackingNumber}: ${err?.message || err}. Cancel it in the ${name} portal.`;
+    }
+    await ref.update({
+      courierBooking: { ...b, ...(ok ? { active: false, cancelledAt: now } : { cancelError: note, cancelTriedAt: now }) },
+      updatedAt: now,
+      trackingEvents: d.appendTrackingEvent(o.trackingEvents, { at: now, note }),
+    });
+    if (o.sellerId) d.forgetOrders(o.sellerId);
+  };
+
+  return { cancelBooking };
 }

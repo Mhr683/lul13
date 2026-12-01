@@ -4828,11 +4828,15 @@ function isStockReleased(order: any): boolean {
 
 // Applies a status change and the matching stock change atomically. Taking stock again for a
 // reactivated order is refused (InsufficientStockError) when there is not enough left.
+// Set once the courier module is up: cancels the courier booking of a cancelled order
+let courierCancelBooking: ((orderId: string) => Promise<void>) | null = null;
+
 async function applyOrderStatusWithStock(
   orderRef: FirebaseFirestore.DocumentReference,
   updates: Partial<Order> & { status: string }
 ): Promise<{ restored: boolean; retaken: boolean }> {
   let cancelledReason: string | null = null;
+  let hadCourierBooking = false;
   const result = await adminDb.runTransaction(async (tx) => {
     cancelledReason = null;
     const fresh = await tx.get(orderRef);
@@ -4840,6 +4844,7 @@ async function applyOrderStatusWithStock(
     const order = fresh.data() as Order;
     if (updates.status === 'CANCELLED' && order.status !== 'CANCELLED') {
       cancelledReason = String((updates as any).cancellationReason || (order as any).cancellationReason || '');
+      hadCourierBooking = Boolean((order as any).courierBooking?.active);
     }
     const released = isStockReleased(order);
     const returnsStock = STOCK_RETURN_STATUSES.includes(updates.status);
@@ -4907,6 +4912,9 @@ async function applyOrderStatusWithStock(
     return { restored: restore, retaken: retake };
   });
   if (cancelledReason !== null) analytics.recordCancel(cancelledReason);
+  if (hadCourierBooking && courierCancelBooking) {
+    courierCancelBooking(orderRef.id).catch((err) => console.error('[couriers] cancel after order cancel failed:', err?.message || err));
+  }
   return result;
 }
 
@@ -5417,14 +5425,14 @@ registerMarketingInternal(app, {
 });
 
 // Courier accounts (PostEx, Leopards, Trax): booking, labels and automatic delivery tracking
-registerCourierRoutes(app, {
+courierCancelBooking = registerCourierRoutes(app, {
   adminDb,
   requireAdmin,
   requireSeller: marketplace.requireSeller,
   applyOrderStatusWithStock: (ref, updates) => applyOrderStatusWithStock(ref, updates as any),
   appendTrackingEvent,
   forgetOrders: marketplace.forgetOrders,
-});
+}).cancelBooking;
 // Customer Protection Policy (returns within 7 days) and the Supplier Code of Conduct rules
 registerPolicyRoutes(app, {
   adminDb,

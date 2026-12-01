@@ -465,7 +465,11 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       '"Print label" se label print karke parcel par chipkayein.',
       'Rider aap ke pickup address se parcel le jata hai. Delivery ki khabar khud aati rehti hai.',
     ],
-    tips: ['COD ki raqam booking mein khud lag jati hai.'],
+    tips: [
+      'COD ki raqam booking mein khud lag jati hai.',
+      'Trax: pehli booking par aap ka address (profile wala) khud Trax mein pickup address ban jata hai. Address badlein to agli booking par naya ban jata hai.',
+      'Order cancel ho to Trax booking bhi khud cancel ho jati hai (parcel uthne se pehle).',
+    ],
   },
   'seller.social': {
     title: 'Shop connect to media: apni dukaan ke pages jodein aur share karein',
@@ -705,7 +709,10 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Doosre courier: "Seller pickup addresses" mein har seller ka pickup address chunein (courier portal mein pehle banayein).',
       '"Check deliveries now" se foran delivery ki khabar lein (warna har 2 ghante khud).',
     ],
-    tips: ['Key poori kabhi screen par nahi dikhti (sirf ••••1234).'],
+    tips: [
+      'Key poori kabhi screen par nahi dikhti (sirf ••••1234).',
+      'Trax: book shuda order cancel ho (customer, seller ya aap) to Trax booking bhi khud cancel hoti hai. Parcel uth chuka ho to order ki history mein likha aata hai, phir Trax portal mein khud cancel karein.',
+    ],
   },
   'admin.aiKeys': {
     title: 'AI keys (backup)',
