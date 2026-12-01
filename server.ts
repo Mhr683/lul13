@@ -1953,6 +1953,8 @@ app.get(`/${INDEXNOW_KEY}.txt`, (_req, res) => res.type('text/plain').send(INDEX
 // in the store. Adult items are left out of Google's copy too.
 const ADULT_ITEM = /\b(breast|bust (?:cream|enlarg)|enlarg\w*|penis|sexual|libido|duration cream|timing (?:cream|spray|oil)|delay spray|condoms?|lubricant|vibrators?|sex toys?)\b/i;
 const META_REJECTS = /\b(pain relief|knee (?:support|brace|cap)|massage guns?|massagers?|posture correct\w*|medical|surgical|thermometers?|blood pressure|glucose|nebuli[sz]ers?|oximeters?|brace|orthop\w*|supplements?|slimming|weight loss|fat burn\w*|whitening cream|fairness cream|hair (?:growth|loss)|height growth|tasers?|stun guns?|pepper spray|airsoft|vapes?|e-?cig\w*|tobacco|hookah|shisha)\b/i;
+// Fabrics / materials Google Shopping wants as "material" (clothing, bags, shoes, home textiles)
+const FABRIC_WORDS = /\b(cotton|lawn|linen|khaddar|khadar|cambric|silk|chiffon|georgette|organza|velvet|karandi|marina|viscose|rayon|polyester|wool|woolen|woollen|fleece|denim|leather|faux leather|pu leather|jersey|lycra|spandex|satin|nylon|canvas|jute)\b/;
 const isMetaReader = (req: any) => String(req.query?.for || '').toLowerCase() === 'meta' || /facebook|meta-externalagent/i.test(String(req.headers['user-agent'] || ''));
 
 app.get('/feeds/products.xml', (req, res) => {
@@ -1975,6 +1977,21 @@ app.get('/feeds/products.xml', (req, res) => {
       const extra = (Array.isArray(p.images) ? p.images : []).map((s: unknown) => absImage(origin, s)).filter((s: string) => s && s !== image).slice(0, 8);
       const inStock = Number(p.stock) > 0 || (Array.isArray(p.variants) && p.variants.some((v: any) => Number(v?.stock) > 0));
       const text = String(p.description || p.shortDescription || p.name).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 4900);
+      // A real discount shows on Google as the old price crossed out (price = old, sale_price = now)
+      const was = Number(p.compareAtPrice) || 0;
+      const onSale = was > price && was < price * 5;
+      // Clothing details Google asks for: fabric, and who it is for (from the category)
+      // (the seller's own "material" field, otherwise the first fabric named in the title / description)
+      const fabric = (s: unknown) => (String(s || '').toLowerCase().match(FABRIC_WORDS) || [''])[0];
+      const where = `${p.category || ''} ${p.subcategory || ''} ${p.name || ''}`.toLowerCase();
+      // clothing by its category only ("washing gloves" in Kitchen are not clothing)
+      const isApparel = /cloth|apparel|fashion|wear\b|kurta|shalwar|abaya|dupatta|shawl/.test(`${p.category || ''} ${p.subcategory || ''}`.toLowerCase());
+      // a fabric word is read only for clothing, bags, shoes and home textiles ("cotton pads" are not cotton clothing)
+      const textile = isApparel || /\b(bags?|handbags?|clutch|shoes?|sandals?|bed ?sheets?|curtains?|towels?|cushions?|blankets?|quilts?)\b/.test(where);
+      const named = textile ? fabric(p.name) || fabric(p.shortDescription) || fabric(p.description) : '';
+      const material = (String(p.info?.material || '').replace(/\s+/g, ' ').trim() || (named ? named[0].toUpperCase() + named.slice(1) : '')).slice(0, 200);
+      const gender = /\b(women|womens|women's|ladies|girls?)\b/.test(where) ? 'female' : /\b(men|mens|men's|boys?|gents)\b/.test(where) ? 'male' : isApparel ? 'unisex' : '';
+      const ageGroup = /\b(kids?|baby|babies|child|children|boys?|girls?)\b/.test(where) ? 'kids' : isApparel ? 'adult' : '';
       return [
         '<item>',
         `<g:id>${x(p.id)}</g:id>`,
@@ -1984,9 +2001,13 @@ app.get('/feeds/products.xml', (req, res) => {
         `<g:image_link>${x(image)}</g:image_link>`,
         ...extra.map((s: string) => `<g:additional_image_link>${x(s)}</g:additional_image_link>`),
         `<g:availability>${inStock ? 'in_stock' : 'out_of_stock'}</g:availability>`,
-        `<g:price>${price.toFixed(2)} PKR</g:price>`,
+        `<g:price>${(onSale ? was : price).toFixed(2)} PKR</g:price>`,
+        onSale ? `<g:sale_price>${price.toFixed(2)} PKR</g:sale_price>` : '',
         `<g:condition>new</g:condition>`,
         p.brand ? `<g:brand>${x(p.brand)}</g:brand>` : '',
+        material ? `<g:material>${x(material)}</g:material>` : '',
+        isApparel && gender ? `<g:gender>${gender}</g:gender>` : '',
+        isApparel && ageGroup ? `<g:age_group>${ageGroup}</g:age_group>` : '',
         `<g:identifier_exists>no</g:identifier_exists>`,
         p.category ? `<g:product_type>${x(p.category)}${p.subcategory ? ` &gt; ${x(p.subcategory)}` : ''}</g:product_type>` : '',
         '</item>',
