@@ -634,7 +634,7 @@ const UploadPostCard: React.FC<{ onChanged: () => void }> = ({ onChanged }) => {
 export const Accounts: React.FC<{ role: string }> = ({ role }) => {
   const { data, error, reload, setError } = useLoad<{ accounts: Account[]; platforms: Record<string, PlatformInfo> }>('/accounts');
   const [adding, setAdding] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', handle: '', pageId: '', token: '' });
+  const [form, setForm] = useState({ name: '', handle: '', pageId: '', token: '', igId: '' });
   const [busy, setBusy] = useState(false);
   const canEdit = role === 'OWNER' || role === 'ADMIN';
   const submit = async () => {
@@ -644,11 +644,11 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
         const r = await api<{ page: string; instagram: string | null }>('/accounts/meta', { body: { pageId: form.pageId, token: form.token } });
         alert(`Connected: ${r.page}${r.instagram ? ` and Instagram @${r.instagram}` : ' (no Instagram linked to this Page)'}`);
       } else if (adding === 'IG') {
-        const r = await api<{ username: string; viaUploadPost: boolean }>('/accounts/instagram', { body: { token: form.token } });
+        const r = await api<{ username: string; viaUploadPost: boolean }>('/accounts/instagram', { body: { token: form.token, igId: form.igId } });
         alert(`Instagram @${r.username} connected directly.${r.viaUploadPost ? ' Autopilot now uses this one instead of the Upload-Post Instagram, so your Upload-Post uploads stay for YouTube.' : ''}`);
       } else await api('/accounts/assisted', { body: { platform: adding, name: form.name, handle: form.handle } });
       setAdding(null);
-      setForm({ name: '', handle: '', pageId: '', token: '' });
+      setForm({ name: '', handle: '', pageId: '', token: '', igId: '' });
       reload();
     } catch (e: any) {
       setError(e.message);
@@ -740,14 +740,16 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
                     <a className="underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">
                       Meta for Developers
                     </a>{' '}
-                    → your app → <b>Instagram</b> → <b>API setup with Instagram login</b>.
+                    → your app → <b>Use cases</b> → <b>Instagram API</b> → <b>API setup</b> (Unified login or Instagram login).
                   </li>
                   <li>
-                    <b>Add account</b>, log in to Instagram there yourself and allow, then <b>Generate token</b> and copy it.
+                    <b>Add account</b> (the Instagram account needs the Instagram Tester role, accepted in Instagram), log in there yourself and allow, then <b>Generate token</b> and copy it.
                   </li>
                 </ol>
                 <label className="label">Instagram access token</label>
-                <input className="input mb-2" type="password" autoComplete="off" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value.trim() })} />
+                <input className="input mb-3" type="password" autoComplete="off" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value.trim() })} />
+                <label className="label">Instagram account ID (the number under the username there; needed for Unified login)</label>
+                <input className="input mb-2" inputMode="numeric" value={form.igId} onChange={(e) => setForm({ ...form, igId: e.target.value.replace(/\D/g, '') })} />
                 <p className="text-xs text-stone-500 mb-3">Stored encrypted and renewed by itself every week. Never your Instagram password.</p>
               </>
             ) : adding === 'META' ? (

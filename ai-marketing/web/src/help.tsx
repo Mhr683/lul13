@@ -79,7 +79,7 @@ export const GUIDES: Record<string, Guide> = {
       '"Check" se connection check hota hai (har 6 ghante khud bhi hota hai; kharabi par email aati hai).',
     ],
     tips: [
-      'Instagram ke liye sab se behtar: "Instagram (direct)" → Connect. Facebook Page se jorna zaroori nahi, muft hai aur koi mahana hadd nahi. Instagram ko Professional banayein, Meta app mein "API setup with Instagram login" se token banayein aur yahan paste karein. Token har hafte khud naya hota rahta hai.',
+      'Instagram ke liye sab se behtar: "Instagram (direct)" → Connect. Facebook Page se jorna zaroori nahi, muft hai aur koi mahana hadd nahi. Instagram ko Professional banayein, Meta app → Use cases → Instagram API mein account ko "Instagram Tester" banayein (Instagram mein invite Accept karein), phir "Generate token" se token banayein aur yahan paste karein. Naye apps (Unified login) mein username ke neeche likha Instagram account ID bhi likhein.',
       'Instagram direct jur jaye to Autopilot Upload-Post wala Instagram istemal nahi karta, is liye Upload-Post ke uploads YouTube ke liye bachte hain.',
       'YouTube par sirf video jati hai; sirf tasveeron wali post YouTube par nahi jati.',
       'Koi post do dafa nahi jati: Upload-Post ki har post ka number pehle mehfooz hota hai, dobara koshish se pehle us ka haal poocha jata hai.',

@@ -260,14 +260,26 @@ export function api(): express.Router {
   r.post('/accounts/instagram', ...member('ADMIN'), limit(10), wrap(async (req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const token = s(req.body?.token, 1000);
-    if (token.length < 30 || /\s/.test(token)) throw bad('Paste the Instagram access token (Meta app → Instagram → API setup with Instagram login → Generate token).');
+    const igId = s(req.body?.igId, 40);
+    if (token.length < 30 || /\s/.test(token)) throw bad('Paste the Instagram access token (Meta app → Instagram API → Generate token).');
+    if (igId && !/^\d{5,30}$/.test(igId)) throw bad('The Instagram account ID is a number (shown under the username in the Meta app).');
+    // Instagram-login token (graph.instagram.com), or a newer app's Unified-login system-user token that
+    // works on graph.facebook.com with the Instagram account ID (never expires, nothing to renew)
     let me;
+    let secretData: object;
     try {
       me = await meta.checkInstagram(token);
-    } catch (e: any) {
-      throw bad(`Instagram did not accept this token: ${e.message}`);
+      secretData = { igToken: token, igUserId: me.id, igTokenAt: now() };
+    } catch (e1: any) {
+      if (!igId) throw bad(`Instagram did not accept this token: ${e1.message}. If the Meta app shows an Instagram account ID under the username, write it too.`);
+      try {
+        me = await meta.checkInstagramById(igId, token);
+        secretData = { pageToken: token, igUserId: me.id };
+      } catch (e2: any) {
+        throw bad(`Instagram did not accept this token: ${e2.message}`);
+      }
     }
-    const secret = seal({ igToken: token, igUserId: me.id, igTokenAt: now() });
+    const secret = seal(secretData);
     const name = `@${me.username}`;
     // the same Instagram account already here through the Facebook Page / Upload-Post becomes this one
     const old =

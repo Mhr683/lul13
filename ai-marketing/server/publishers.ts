@@ -69,6 +69,11 @@ export const meta = {
     const me = await graph('me', { fields: 'user_id,username,account_type,name', access_token: token }, 'GET', IG_GRAPH());
     return { id: String(me.user_id || me.id), username: String(me.username || ''), type: String(me.account_type || ''), name: String(me.name || '') };
   },
+  /** Unified-login (system-user) token on the Facebook host: the Instagram account by its ID */
+  async checkInstagramById(igId: string, token: string) {
+    const me = await graph(igId, { fields: 'id,username,name', access_token: token }, 'GET');
+    return { id: String(me.id), username: String(me.username || ''), type: 'BUSINESS', name: String(me.name || '') };
+  },
   /** A fresh 60-day token for one that is at least a day old and still valid */
   async refreshInstagram(token: string) {
     const r = await fetch(`https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token })}`, { signal: AbortSignal.timeout(30_000) });

@@ -89,6 +89,17 @@ async function checkAccount(job: Job) {
     }
     return;
   }
+  if (acc.platform === 'INSTAGRAM' && s?.pageToken && !s.pageId && s.igUserId) {
+    // Unified-login (system-user) token: the Instagram account still answers
+    try {
+      const me = await meta.checkInstagramById(s.igUserId, s.pageToken);
+      q.run("UPDATE social_accounts SET status = 'CONNECTED', status_detail = NULL, handle = ?, checked_at = ? WHERE id = ?", me.username, now(), acc.id);
+    } catch (e: any) {
+      q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
+      if (acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect Instagram again`, body: String(e.message), link: '/#/accounts' });
+    }
+    return;
+  }
   try {
     const page = await meta.checkPage(acc.platform === 'FACEBOOK' ? acc.external_id! : String(s?.pageId || ''), String(s?.pageToken || ''));
     const ok = acc.platform === 'FACEBOOK' || !!page.ig;
