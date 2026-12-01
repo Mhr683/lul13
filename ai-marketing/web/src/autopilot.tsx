@@ -3,7 +3,7 @@ import { Bot, Save, Zap } from 'lucide-react';
 import { api, when, STATUS_STYLE } from './lib';
 import { HelpDot } from './help';
 
-type AP = { enabled: boolean; mode: 'AUTO' | 'APPROVAL'; accountIds: string[]; dailyVideo: boolean; videoHour: number; productPosts: number; productHours: number[]; instructions: string; repeatDays: number };
+type AP = { enabled: boolean; mode: 'AUTO' | 'APPROVAL'; accountIds: string[]; dailyVideo: boolean; videoHour: number; productPosts: number; productHours: number[]; instructions: string; repeatDays: number; youtubePerWeek: number };
 const HOURS = Array.from({ length: 18 }, (_, i) => i + 6);
 const hourLabel = (h: number) => `${h % 12 || 12}:00 ${h < 12 ? 'am' : 'pm'}`;
 
@@ -139,6 +139,17 @@ export const AutopilotPage: React.FC<{ role: string }> = ({ role }) => {
             <label>
               <span className="label">Don't repeat a product for (days)</span>
               <input type="number" min={1} max={365} className="input" disabled={!admin} value={ap.repeatDays} onChange={(e) => set({ repeatDays: Number(e.target.value) })} />
+            </label>
+            <label>
+              <span className="label">Daily video on YouTube (per week)</span>
+              <select className="input" disabled={!admin} value={ap.youtubePerWeek ?? 2} onChange={(e) => set({ youtubePerWeek: Number(e.target.value) })}>
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <option key={n} value={n}>
+                    {n === 0 ? 'Never' : n === 7 ? 'Every day' : `${n} a week`}
+                  </option>
+                ))}
+              </select>
+              <span className="text-xs text-stone-500">Upload-Post's free plan has 10 uploads a month: 2 a week fits. Never more than 9 a month.</span>
             </label>
           </div>
         </section>

@@ -25,6 +25,9 @@ export type Autopilot = {
   instructions: string;
   /** a product is not posted again within this many days */
   repeatDays: number;
+  /** daily videos sent to YouTube at most this many a week (Upload-Post's free plan: 10 uploads a month);
+   *  the other days the video goes to the other accounts only. 0 = never to YouTube, 7 = every day */
+  youtubePerWeek: number;
 };
 export const DEFAULT_AUTOPILOT: Autopilot = {
   enabled: false,
@@ -36,7 +39,23 @@ export const DEFAULT_AUTOPILOT: Autopilot = {
   productHours: [13, 20, 11, 22],
   instructions: '',
   repeatDays: 30,
+  youtubePerWeek: 2,
 };
+/** Never more than this many autopilot YouTube uploads in a calendar month (free plan: 10, one kept for you) */
+const YOUTUBE_MONTH_CAP = 9;
+
+/** YouTube uploads already planned or made (any post, not only autopilot) in the last 7 days / this month */
+function youtubeUsed(ws: string) {
+  const count = (since: string) =>
+    q.get<{ n: number }>(
+      `SELECT COUNT(*) n FROM post_targets t JOIN social_accounts a ON a.id = t.account_id JOIN posts p ON p.id = t.post_id
+       WHERE t.workspace_id = ? AND a.platform = 'YOUTUBE' AND t.status NOT IN ('CANCELLED','FAILED') AND p.created_at >= ?`,
+      ws,
+      since
+    )?.n || 0;
+  const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
+  return { week: count(new Date(Date.now() - 7 * 86400_000).toISOString()), month: count(monthStart) };
+}
 
 const hour = (v: unknown, d: number) => {
   const n = Math.floor(Number(v));
@@ -55,6 +74,7 @@ export function cleanAutopilot(raw: any): Autopilot {
     productHours: [0, 1, 2, 3].map((i) => hour(hours[i], d.productHours[i])),
     instructions: String(raw?.instructions ?? '').slice(0, 800),
     repeatDays: Math.min(365, Math.max(1, Math.floor(Number(raw?.repeatDays)) || d.repeatDays)),
+    youtubePerWeek: Math.min(7, Math.max(0, Math.floor(Number(raw?.youtubePerWeek ?? d.youtubePerWeek)) || 0)),
   };
 }
 export function autopilotOf(workspaceId: string): Autopilot {
@@ -146,8 +166,13 @@ export async function runAutopilot(ws: string, o: { force?: boolean } = {}) {
       if (!claimItem(ws, 'VIDEO', v.id)) continue;
       const m = linkVideo(ws, v.videoUrl, v.productId);
       const p = await store.product(v.productId).catch(() => null);
-      const cap = p ? await captionFor(ws, p, ap, accounts) : { text: v.caption, ai: false };
-      const id = createPost(ws, owner, { title: 'Autopilot · daily video', caption: cap.text, link: p?.url || null, productIds: [v.productId], mediaIds: [m.id], accountIds: accounts, ai: cap.ai });
+      // YouTube only while this week's / month's share is not used up (the free plan's 10 uploads a month)
+      const yt = youtubeUsed(ws);
+      const youtubeOk = yt.week < Math.max(0, Math.min(7, ap.youtubePerWeek)) && yt.month < YOUTUBE_MONTH_CAP;
+      const videoAccounts = accounts.filter((id) => youtubeOk || platformOf(id) !== 'YOUTUBE');
+      if (!videoAccounts.length) continue;
+      const cap = p ? await captionFor(ws, p, ap, videoAccounts) : { text: v.caption, ai: false };
+      const id = createPost(ws, owner, { title: 'Autopilot · daily video', caption: cap.text, link: p?.url || null, productIds: [v.productId], mediaIds: [m.id], accountIds: videoAccounts, ai: cap.ai });
       q.run("UPDATE autopilot_items SET post_id = ? WHERE workspace_id = ? AND kind = 'VIDEO' AND ref = ?", id, ws, v.id);
       claimItem(ws, 'PRODUCT', v.productId);
       const at = plannedAt(ap.videoHour);
