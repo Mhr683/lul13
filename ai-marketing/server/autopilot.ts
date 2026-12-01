@@ -85,6 +85,10 @@ const usedRecently = (ws: string, days: number) =>
       .map((r) => r.ref)
   );
 
+/** Platforms that take a video only (a picture post to them is refused) */
+const VIDEO_ONLY = new Set(['YOUTUBE']);
+const platformOf = (accountId: string) => q.get<{ platform: string }>('SELECT platform FROM social_accounts WHERE id = ?', accountId)?.platform || '';
+
 function targetAccounts(ws: string, ap: Autopilot): string[] {
   const all = q.all<{ id: string }>("SELECT id FROM social_accounts WHERE workspace_id = ? AND status = 'CONNECTED'", ws).map((a) => a.id);
   const chosen = ap.accountIds.filter((id) => all.includes(id));
@@ -181,8 +185,11 @@ export async function runAutopilot(ws: string, o: { force?: boolean } = {}) {
         if (img) mediaIds.push((await saveImage(ws, img.buf, { source: 'STORE', productId: product.id })).id);
       }
       if (!mediaIds.length) continue;
-      const cap = await captionFor(ws, product, ap, accounts);
-      const id = createPost(ws, owner, { title: `Autopilot · product ${i + 1}`, caption: cap.text, link: product.url, productIds: [product.id], mediaIds, accountIds: accounts, ai: cap.ai });
+      // Picture posts skip accounts that take videos only (YouTube): they would only fail every day
+      const pictureAccounts = accounts.filter((id) => !VIDEO_ONLY.has(platformOf(id)));
+      if (!pictureAccounts.length) continue;
+      const cap = await captionFor(ws, product, ap, pictureAccounts);
+      const id = createPost(ws, owner, { title: `Autopilot · product ${i + 1}`, caption: cap.text, link: product.url, productIds: [product.id], mediaIds, accountIds: pictureAccounts, ai: cap.ai });
       tx(() => q.run("UPDATE autopilot_items SET post_id = ? WHERE workspace_id = ? AND kind = 'SLOT' AND ref = ?", id, ws, `${day}:${i}`));
       const at = plannedAt(ap.productHours[i]);
       place(ws, id, at, ap);
