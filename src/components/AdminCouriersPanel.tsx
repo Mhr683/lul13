@@ -67,6 +67,8 @@ export const AdminCouriersPanel: React.FC = () => {
         const t = await courierApi<{ message: string; pickupAddresses?: Pickup[] }>('/api/couriers/test', { method: 'POST', body: JSON.stringify({ id }) });
         setMsg((m) => ({ ...m, [id]: { ok: true, text: t.message } }));
         if (t.pickupAddresses) setPickups((p) => ({ ...p, [id]: t.pickupAddresses! }));
+        // The test may have chosen the only pickup address by itself: show it in the form
+        if (t.pickupAddresses?.length === 1) apply(await courierApi<Settings>('/api/couriers/settings'));
       } else setMsg((m) => ({ ...m, [id]: { ok: true, text: 'Saved.' } }));
     } catch (e: any) {
       setMsg((m) => ({ ...m, [id]: { ok: false, text: e.message } }));

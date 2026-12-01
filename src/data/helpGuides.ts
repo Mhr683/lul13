@@ -698,6 +698,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Courier ka merchant account banwayein.',
       'Courier ki site par API key lein (har courier ke khane mein likha hai kahan milti hai).',
       'Key paste karke "Save & connect" dabayein; usi waqt check hoti hai.',
+      'Trax: pickup address ID pehli dafa khali chhor dein. Connect ke baad list aa jati hai; ek hi address ho to khud chun liya jata hai.',
       '"Courier chosen first" mein pehla courier chunein.',
       'Sellers ko ijazat dena ho to "Sellers can book..." par tick.',
       '"Seller pickup addresses" mein har seller ka pickup address chunein (courier portal mein pehle banayein).',

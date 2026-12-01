@@ -59,8 +59,7 @@ export const COURIER_CATALOG: CourierInfo[] = [
       {
         key: 'pickupAddressId',
         label: 'Default pickup address ID',
-        required: true,
-        hint: 'Press "Test connection" to see your pickup addresses.',
+        hint: 'Leave empty the first time: after "Save & connect" your pickup addresses appear here to choose from (one address is chosen by itself).',
       },
       { key: 'serviceTypeId', label: 'Service type ID', hint: 'Leave empty for 1 (Overnight / standard).' },
     ],

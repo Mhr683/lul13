@@ -469,7 +469,15 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
       const cfg = await loadConfig(true);
       const acc = cfg.accounts?.[id];
       if (!acc?.secrets || !Object.values(acc.secrets).some(Boolean)) return res.status(400).json({ error: 'Save the API key first.' });
-      res.json({ ok: true, ...(await adapter.test(acc)) });
+      const result = await adapter.test(acc);
+      // No pickup address chosen yet and the courier has exactly one: use it, so booking works at once
+      const pf = courierInfo(id)?.pickupField;
+      const list = result.pickupAddresses || [];
+      if (pf && !acc.options?.[pf] && list.length === 1 && list[0].code) {
+        await saveConfig({ accounts: { ...(cfg.accounts || {}), [id]: { ...acc, options: { ...(acc.options || {}), [pf]: list[0].code } } } });
+        result.message += ` Pickup address ${list[0].code} chosen.`;
+      }
+      res.json({ ok: true, ...result });
     } catch (err) {
       fail(res, err, 'test');
     }
