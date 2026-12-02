@@ -13,6 +13,7 @@ import {
 } from '../services/sellerAlerts';
 import { useBackCloses, useTabHistory } from '../hooks/useTabHistory';
 import { CourierBookBox } from './CourierBookBox';
+import { SellerWalletPanel } from './SellerWalletPanel';
 import { courierApi } from '../services/courierClient';
 import { shrinkToSquareJpeg } from '../services/imageShrink';
 import {
@@ -135,6 +136,9 @@ type SellerOrder = Order & {
   payoutId: string | null;
   supplierItems?: SupplierItem[];
   supplierCost?: number;
+  /** Own-courier COD: the seller collected the cash; storeDue went to their commission balance */
+  cashWithSeller?: boolean;
+  storeDue?: number;
   /** Packing steps after "Complete packing" (server/marketplace.ts POST /api/seller/orders/step) */
   fulfilment?: { LABEL?: string; READY?: string };
   /** After the parcel left: failed attempts and the way back (POST /api/seller/orders/delivery, courier check) */
@@ -2276,7 +2280,9 @@ const SellerOrderCard: React.FC<{
     const s = supplierFor(it.productId);
     return s && !isDirectSource(s.supplierName);
   });
-  const profit = (Number(o.sellerEarning) || 0) - (Number(o.supplierCost) || 0);
+  // Own-courier COD: the seller kept the cash, so their earning is the cash minus the store's share
+  const earning = o.cashWithSeller ? Number(o.total) - (Number(o.storeDue) || 0) + (Number(o.sellerEarning) || 0) : Number(o.sellerEarning) || 0;
+  const profit = earning - (Number(o.supplierCost) || 0);
 
   // Text to paste into the supplier's portal / WhatsApp when forwarding a dropshipping order
   const supplierText =
@@ -2308,7 +2314,8 @@ const SellerOrderCard: React.FC<{
   const showShipForm = !closed && !shipped && !isNew && (nextStep?.key === 'SHIPPED' || hasSupplier);
   const doStep = (key: string) =>
     key === 'LABEL' || key === 'READY' ? act(o, { step: key }, '/api/seller/orders/step') : act(o, { status: key });
-  const showCourierBox = !closed && (o.courierBooking?.trackingNumber || (!shipped && o.status !== 'PENDING_CONFIRMATION' && apiCouriers.couriers.length > 0));
+  // Supplier-app items are sent by the supplier, so the store's courier is not booked for them
+  const showCourierBox = !closed && (o.courierBooking?.trackingNumber || (!hasSupplier && !shipped && o.status !== 'PENDING_CONFIRMATION' && apiCouriers.couriers.length > 0));
   const trackingWhatsApp = whatsAppLink(
     o.customerPhone,
     `Hello ${o.customerName}!\n\nYour order #${o.orderNumber} has been handed to ${o.courierName || 'the courier'}.\n` +
@@ -2462,9 +2469,20 @@ const SellerOrderCard: React.FC<{
             <div className="flex justify-between gap-2 pt-1 mt-1 border-t border-dashed border-[#DCD9D2] text-emerald-800 font-bold">
               <span>{Number(o.supplierCost) > 0 ? 'Your profit' : 'Your earning'}</span>
               <span className={Number(o.supplierCost) > 0 && profit < 0 ? 'text-rose-700' : ''}>
-                {formatPKR(Number(o.supplierCost) > 0 ? profit : Number(o.sellerEarning))}
+                {formatPKR(Number(o.supplierCost) > 0 ? profit : earning)}
               </span>
             </div>
+            {o.cashWithSeller && (
+              <div className="mt-1 p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 leading-snug">
+                You collected {formatPKR(o.total)} cash (own courier). The store's share {formatPKR(Number(o.storeDue) || 0)} was taken from your{' '}
+                <strong>Commission balance</strong> (Earnings).
+              </div>
+            )}
+            {!o.cashWithSeller && o.paymentMethod === 'COD' && !o.courierBooking?.trackingNumber && !closed && (
+              <div className="mt-1 text-[11px] text-[#8A8780] leading-snug">
+                Sent with your own courier, the cash comes to you: the store's share is then taken from your Commission balance. With “Book &amp; ship” the store collects it.
+              </div>
+            )}
             {o.payoutId && <div className="text-emerald-800 font-semibold">✓ {o.payoutId === 'OWN_SHOP' ? 'Settled' : 'Paid out'}</div>}
             {(returning || bucketOf(o) === 'RETURNED') && <div className="text-rose-700 font-semibold">Not delivered: no payout for this order</div>}
           </div>
@@ -4446,10 +4464,13 @@ const EarningsTab: React.FC = () => {
         </ul>
       </Panel>
 
+      <SellerWalletPanel api={api} showToast={showToast} />
+
       <HowItWorks title="How payouts work">
-        <p>The store collects the customer's Cash on Delivery payment.</p>
+        <p>With “Book &amp; ship” the store's courier collects the customer's Cash on Delivery payment.</p>
         <p>
-          Once an order is delivered, your earning (amount − commission + shipping) is held for the customer's {escrow}-day return period, then moves to
+          Once an order is delivered, your earning (amount − commission; the delivery charge is the store's when its courier carries the parcel) is held for the customer's{' '}
+          {escrow}-day return period ({escrow * 2} days for prepaid orders sent with your own courier), then moves to
           “Ready for payout” and the store transfers it to your bank account.
         </p>
         <p>Return shipping for returns that were your fault is taken off the payout.</p>

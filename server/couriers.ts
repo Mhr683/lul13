@@ -1,5 +1,6 @@
 import type express from 'express';
 import { COURIER_CATALOG, courierInfo, type CourierId } from '../src/services/courierCatalog';
+import { isDirectSource, normalizeSource } from '../src/services/productSource';
 
 // Courier accounts connected with an API key: the store owner pastes the key once in Admin →
 // Couriers, and from then on the store and every seller can book a parcel with one button. The
@@ -611,6 +612,15 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
       throw new CourierError(`Already booked with ${o.courierBooking.courier}: ${o.courierBooking.trackingNumber}.`);
     }
     if ((o.destCountryIso || o.shippingAddress?.countryCode || 'PK') !== 'PK') throw new CourierError('Courier booking is for orders inside Pakistan.');
+    // Dropshipping: items from a supplier app are sent by the supplier, not from the seller's address
+    // (a rider would come to the seller for nothing, and the store would pay for it)
+    if (opts.sellerUid) {
+      const priv = ((await adminDb.collection('order_private').doc(opts.orderId).get()).data() || {}) as any;
+      const fromApp = (Array.isArray(priv.items) ? priv.items : []).find((s: any) => s?.supplierName && !isDirectSource(s.supplierName));
+      if (fromApp) {
+        throw new CourierError(`This order has items from ${normalizeSource(fromApp.supplierName)}. The supplier sends the parcel: enter the supplier's tracking number instead.`);
+      }
+    }
 
     // The seller ships from their own address (multi-vendor); house orders from the store's account address
     const sellerId = String(o.sellerId || '');

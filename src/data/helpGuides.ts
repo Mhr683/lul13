@@ -470,6 +470,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Trax: pehli booking par aap ka address (profile wala) khud Trax mein pickup address ban jata hai. Address badlein to agli booking par naya ban jata hai.',
       'Order cancel ho to Trax booking bhi khud cancel ho jati hai (parcel uthne se pehle).',
       'Store ke courier se book karein to delivery charge store ka hota hai (courier ka kharcha store deta hai), is liye woh aap ki kamai se nikal jata hai. Aap ki kamai = product ki qeemat − commission.',
+      'Book shuda parcel ka "Out for delivery" / "Delivered" courier khud batata hai; seller khud nahi daba sakta.',
     ],
   },
   'seller.social': {
@@ -544,7 +545,9 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Jis item par "Order these items on the source app" ho, us ki app kholein.',
       '"Copy order for supplier" se customer ka naam, pata aur item copy karein.',
       'Us app mein order de dein, phir yahan aage ka kaam (Packed / Ship) karein.',
+      'Supplier parcel bheje to us ka tracking number "Courier tracking #" mein likhein. Supplier wale items par "Book & ship" nahi hota (maal aap ke paas nahi hota).',
     ],
+    tips: ['COD ka cash supplier ke zariye aap ke paas aata hai, is liye delivery par store ka hissa aap ke "Commission balance" se kat-ta hai (Earnings).'],
   },
   'seller.deals': {
     title: 'Flash deal (thori der ki sasti qeemat)',
@@ -682,6 +685,22 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       '"Default commission" sab sellers ke liye; kisi ek ka alag "Commission %" bhi rakh sakte hain.',
       '"Full report →" mein seller ki sales, products, reviews aur payouts.',
       'Payout bhejne ke baad reference / TID likh kar record karein.',
+    ],
+  },
+  'admin.wallet': {
+    title: 'Commission balances (seller ka udhaar aur advance)',
+    what: 'Jo seller COD parcel apne courier ya supplier (dropshipping) se bheje, cash us ke paas jata hai. Delivery par store ka hissa (commission) us ke balance se kat-ta hai.',
+    steps: [
+      'Seller deposit bheje to aap ko email aati hai aur yahan "Deposits waiting" mein dikhta hai.',
+      'Pehle apne bank mein raqam aur TID check karein. "View screenshot" se seller ki screenshot dekhein.',
+      'Raqam theek ho to "Approve" (kam aayi ho to "Arrived" mein asal raqam likhein). Ghalat ho to note likh kar "Reject".',
+      '"Sellers who owe" mein dekhein kis par kitna udhaar hai. "Correct" se + ya − kar sakte hain (wajah likhein).',
+      '"Rules" mein: kitne udhaar par orders rukein (Rs 1,000), penalty (Rs 50) kitne din baad (5), aur apne courier wala parcel kitne din baad khud delivered (10).',
+    ],
+    tips: [
+      'Udhaar had tak pohnche to us seller ke naye orders khud ruk jate hain; deposit approve hote hi khud khul jate hain.',
+      'Payout dete waqt seller ka udhaar payout se khud kat jata hai.',
+      'Store ke courier (Book & ship) wale order ka cash aap ke paas aata hai, woh yahan nahi aate.',
     ],
   },
   'admin.tab.SETTINGS': {

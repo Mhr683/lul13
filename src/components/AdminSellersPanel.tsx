@@ -9,6 +9,7 @@ import { AdminSellerDetail, HEALTH_STYLE } from './AdminSellerDetail';
 import { payoutSummary } from '../services/vendorRules';
 import { ALL_WORLD_COUNTRIES } from '../services/addressAndPaymentVerification';
 import { HelpDot } from './HelpDot';
+import { AdminSellerBalances } from './AdminSellerBalances';
 
 // Admin: marketplace sellers from any country (applications, approval, suspension, commission) and payouts.
 
@@ -219,6 +220,9 @@ export const AdminSellersPanel: React.FC = () => {
           </button>
         </div>
       )}
+
+      {/* Deposits to approve and who owes the store (own-courier COD orders) */}
+      <AdminSellerBalances />
 
       {/* All sellers at a glance */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs">

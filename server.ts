@@ -40,6 +40,7 @@ import { CANCEL_POLICY, CANCEL_REASONS, cancelOptionFor, codPausedUntil, recentS
 import { BUILT_IN_OWNER_EMAILS, isBuiltInOwnerEmail } from './src/config/owners';
 import { registerMarketplaceRoutes } from './server/marketplace';
 import { registerCourierRoutes } from './server/couriers';
+import { registerSellerWallet } from './server/sellerWallet';
 import { courierInfo } from './src/services/courierCatalog';
 import { offlineSupportReply, offlineProductContent } from './server/offlineAnswers';
 import { createOrderQueue } from './server/orderQueue';
@@ -518,6 +519,8 @@ app.use('/api/seller/media/upload', express.raw({ type: () => true, limit: '52mb
 app.use('/api/returns/upload', express.raw({ type: () => true, limit: '9mb' }));
 // Seller ID / business documents (private, see storePrivateFile)
 app.use('/api/seller/kyc/upload', express.raw({ type: () => true, limit: '9mb' }));
+// Screenshot of a seller's deposit for their commission balance (private, server/sellerWallet.ts)
+app.use('/api/seller/wallet/upload', express.raw({ type: () => true, limit: '9mb' }));
 // Review photos (8 MB) and short videos (20 MB), checked again in server/feedback.ts
 app.use('/api/feedback/upload', express.raw({ type: () => true, limit: '21mb' }));
 // Payment webhooks are checked against the exact bytes received (server/cardPayments.ts)
@@ -3874,6 +3877,10 @@ app.post('/api/orders/create', async (req, res) => {
           if (!sDoc.exists || s?.status !== 'APPROVED') {
             throw new Error(`A seller in your cart is not available right now. Please remove their items and try again.`);
           }
+          // Orders stop while the shop owes the store more than the limit (server/sellerWallet.ts)
+          if (s?.walletPaused) {
+            throw new Error(`"${String(s?.shopName || 'A seller')}" is not taking orders right now. Please remove their items and try again.`);
+          }
           let pct = typeof s?.commissionPercent === 'number' ? s.commissionPercent : defaultCommission;
           // New sellers: 0% commission for their first days on the platform
           const freeDays = Number((storeSettings as any)?.newSellerFreeDays ?? DEFAULT_NEW_SELLER_FREE_DAYS);
@@ -4857,6 +4864,8 @@ function isStockReleased(order: any): boolean {
 let courierCancelBooking: ((orderId: string) => Promise<void>) | null = null;
 // Set once the courier module is up: live delivery charges from the connected couriers
 let courierQuoteParcels: ReturnType<typeof registerCourierRoutes>['quoteParcels'] | null = null;
+// Set once the seller wallet is up: dues when a seller holds the COD cash (server/sellerWallet.ts)
+let sellerWallet: ReturnType<typeof registerSellerWallet> | null = null;
 
 /** One parcel per seller (only things that go by courier): weight and cash to collect, for courier rates */
 function courierParcelsOf(items: any[]): Array<{ sellerId: string; weightKg: number; codAmount: number }> {
@@ -4905,11 +4914,13 @@ async function applyOrderStatusWithStock(
 ): Promise<{ restored: boolean; retaken: boolean }> {
   let cancelledReason: string | null = null;
   let hadCourierBooking = false;
+  let fromStatus = '';
   const result = await adminDb.runTransaction(async (tx) => {
     cancelledReason = null;
     const fresh = await tx.get(orderRef);
     if (!fresh.exists) throw new Error('Order not found.');
     const order = fresh.data() as Order;
+    fromStatus = String(order.status || '');
     if (updates.status === 'CANCELLED' && order.status !== 'CANCELLED') {
       cancelledReason = String((updates as any).cancellationReason || (order as any).cancellationReason || '');
       hadCourierBooking = Boolean((order as any).courierBooking?.active);
@@ -4982,6 +4993,14 @@ async function applyOrderStatusWithStock(
   if (cancelledReason !== null) analytics.recordCancel(cancelledReason);
   if (hadCourierBooking && courierCancelBooking) {
     courierCancelBooking(orderRef.id).catch((err) => console.error('[couriers] cancel after order cancel failed:', err?.message || err));
+  }
+  // A seller who collected the COD cash themselves owes the store its share; a return gives it back
+  if (sellerWallet && fromStatus !== updates.status) {
+    if (updates.status === 'DELIVERED') {
+      sellerWallet.onDelivered(orderRef.id).catch((err) => console.error('[wallet] delivered hook failed:', err?.message || err));
+    } else if (fromStatus === 'DELIVERED' && ['RETURNED', 'REFUNDED'].includes(updates.status)) {
+      sellerWallet.onReturned(orderRef.id).catch((err) => console.error('[wallet] returned hook failed:', err?.message || err));
+    }
   }
   return result;
 }
@@ -5161,6 +5180,9 @@ const marketplace = registerMarketplaceRoutes(app, {
   HOUSE_SELLER_ID,
   DEFAULT_COMMISSION_PERCENT,
   commissionDiscount: (sellerId: string) => topSellers.discountFor(sellerId),
+  // the wallet is registered just below; these only run later, on a payout
+  walletDebt: async (sellerId) => (sellerWallet ? sellerWallet.debtOf(sellerId) : 0),
+  walletCreditFromPayout: async (sellerId, amount, payoutId) => sellerWallet?.creditFromPayout(sellerId, amount, payoutId),
   emailSellerStatus: async (seller, status, reason, vendorId) => {
     const s: any = catalogStore.settings() || {};
     const r = await sendSellerStatusEmail(adminDb, {
@@ -5235,6 +5257,40 @@ const sellerInbox = registerSellerInboxRoutes(app, {
     } catch (err: any) {
       console.warn('[seller message] seller e-mail failed:', err?.message);
     }
+  },
+});
+
+// Seller commission balance: dues when the seller collects the COD cash, deposits, penalties
+sellerWallet = registerSellerWallet(app, {
+  adminDb,
+  requireSeller: marketplace.requireSeller,
+  requireAdmin,
+  HOUSE_SELLER_ID,
+  postNotice: sellerInbox.postNotice,
+  storePrivateFile,
+  readPrivateFile,
+  storeSettings: () => catalogStore.settings() || {},
+  applyOrderStatusWithStock: (ref, updates) => applyOrderStatusWithStock(ref, updates as any),
+  forgetSeller: marketplace.forgetSeller,
+  forgetOrders: marketplace.forgetOrders,
+  alertOwner: async (subject, lines) => {
+    const s: any = catalogStore.settings() || {};
+    const to = process.env.STORE_OWNER_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim() || s.supportEmail || s.contactEmail || '';
+    if (!to) return;
+    const adminUrl = STORE_HOST ? `https://admin.${STORE_HOST}/admin` : `${String(process.env.APP_URL || '').replace(/\/+$/, '')}/admin`;
+    await sendSellerEngagementEmail(adminDb, {
+      to,
+      ownerName: '',
+      shopName: 'Store',
+      subject,
+      title: 'A seller sent a deposit',
+      color: 'amber',
+      paragraphs: lines,
+      button: 'Open Admin → Sellers & Payouts',
+      sellerCenterUrl: adminUrl,
+      storeName: s.storeName,
+      supportEmail: s.supportEmail,
+    });
   },
 });
 

@@ -9,6 +9,11 @@ export const POLICY = {
   RETURN_WINDOW_DAYS: 7,
   /** A seller's money for an order is released this many days after delivery (after the return window) */
   ESCROW_DAYS: 7,
+  /**
+   * Prepaid order a seller sent with their own courier (no courier record the store can check):
+   * "delivered" is only the seller's word, so the money waits longer for the customer to complain
+   */
+  ESCROW_DAYS_SELF_SHIPPED: 14,
   /** Different customers with an upheld quality / wrong-item complaint before a product is delisted */
   COMPLAINTS_TO_DELIST: 3,
   /** Customer rating below this (with at least MIN_RATINGS ratings) suspends the seller and freezes payouts */
@@ -66,12 +71,16 @@ export const dispatchClockStart = (o: any): number => {
   return isNaN(t) ? Date.now() : t;
 };
 
+/** Days a delivered order's money is held (longer when only the seller says it was delivered) */
+export const escrowDaysOf = (o: any) =>
+  o?.paymentMethod !== 'COD' && !o?.courierBooking?.trackingNumber && o?.sellerId && o.sellerId !== 'house' ? POLICY.ESCROW_DAYS_SELF_SHIPPED : POLICY.ESCROW_DAYS;
+
 /** A delivered order whose return window is over and has no open return request */
 export const escrowReleased = (o: any, now = Date.now()) => {
   if (o?.status !== 'DELIVERED') return false;
   if (o?.returnRequestStatus === 'OPEN') return false;
   const at = deliveredAtOf(o);
-  return at !== null && now - at >= POLICY.ESCROW_DAYS * DAY;
+  return at !== null && now - at >= escrowDaysOf(o) * DAY;
 };
 
 /** Days left for the customer to ask for a return (0 when the window is over) */

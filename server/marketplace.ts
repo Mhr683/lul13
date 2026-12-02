@@ -63,6 +63,9 @@ export interface MarketplaceDeps {
   commissionDiscount?: (sellerId: string) => number;
   /** Tells the seller by email that their shop was approved / rejected / suspended */
   emailSellerStatus: (seller: any, status: 'APPROVED' | 'REJECTED' | 'SUSPENDED', reason: string, vendorId?: string) => Promise<void>;
+  /** What a seller owes on their commission balance (server/sellerWallet.ts); taken off payouts */
+  walletDebt?: (sellerId: string) => Promise<number>;
+  walletCreditFromPayout?: (sellerId: string, amount: number, payoutId: string) => Promise<unknown>;
 }
 
 const SELLER_ORDER_STATUSES = ['CONFIRMED', 'PROCESSING', 'PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
@@ -179,6 +182,9 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
           commissionAmount: p.commissionAmount ?? 0,
           sellerEarning: p.sellerEarning ?? 0,
           payoutId: p.payoutId || null,
+          // Own-courier COD: the seller collected the cash; the store's share went to their commission balance
+          cashWithSeller: Boolean(p.cashWithSeller),
+          storeDue: p.storeDue ?? 0,
           supplierItems,
           supplierCost,
         };
@@ -1307,6 +1313,14 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       if (order.delivery?.returnStartedAt && ['OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'].includes(status)) {
         return res.status(409).json({ error: 'This parcel is coming back to you. Press "Return received" when you have it.' });
       }
+      // A parcel booked with the store's courier account is moved on by the courier's own updates
+      const booked = order.courierBooking?.active && order.courierBooking?.trackingNumber ? order.courierBooking : null;
+      if (booked && ['OUT_FOR_DELIVERY', 'DELIVERED'].includes(status)) {
+        return res.status(409).json({ error: `This parcel is with ${booked.courier}. Its delivery is updated by ${booked.courier} itself.` });
+      }
+      if (booked && trackingNumber && trackingNumber !== booked.trackingNumber) {
+        return res.status(409).json({ error: `This order is booked with ${booked.courier} (tracking ${booked.trackingNumber}). Its tracking number cannot be changed.` });
+      }
       const finalTracking = trackingNumber || order.trackingNumber || '';
       if (SHIPPED_OR_LATER.includes(status) && finalTracking.length < 4) {
         return res.status(400).json({ error: 'Enter the courier tracking number before marking the parcel as shipped.' });
@@ -2077,8 +2091,11 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       if (due.length === 0) return res.status(409).json({ error: `This seller has no payout due (money is released ${POLICY.ESCROW_DAYS} days after delivery).` });
       const gross = money(due.reduce((s, o) => s + Number(o.sellerEarning || 0), 0));
       const chargeTotal = money(charges.reduce((s, c) => s + Number(c.amount || 0), 0));
-      const amount = money(gross - chargeTotal);
-      if (amount <= 0) return res.status(409).json({ error: `Return charges (PKR ${chargeTotal}) are more than the money due (PKR ${gross}). Nothing to pay yet.` });
+      if (gross - chargeTotal <= 0) return res.status(409).json({ error: `Return charges (PKR ${chargeTotal}) are more than the money due (PKR ${gross}). Nothing to pay yet.` });
+      // What the seller owes on their commission balance (own-courier COD orders) is taken off too
+      const walletTaken = money(Math.min(gross - chargeTotal, (await d.walletDebt?.(sellerId)) || 0));
+      const amount = money(gross - chargeTotal - walletTaken);
+      if (amount <= 0 && walletTaken <= 0) return res.status(409).json({ error: 'Nothing to pay yet.' });
       const payoutRef = adminDb.collection('payouts').doc(`pay-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`);
       const paidAt = new Date().toISOString();
       await adminDb.runTransaction(async (tx) => {
@@ -2096,6 +2113,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
           amount,
           grossAmount: gross,
           returnCharges: chargeTotal,
+          walletTaken,
           chargeIds: charges.map((c) => c.id),
           orderIds: due.map((o) => o.id),
           orderNumbers: due.map((o) => o.orderNumber),
@@ -2107,8 +2125,15 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
         for (const r of privRefs) tx.set(r, { payoutId: payoutRef.id, paidOutAt: paidAt }, { merge: true });
         for (const r of chargeRefs) tx.set(r, { payoutId: payoutRef.id, settledAt: paidAt }, { merge: true });
       });
+      if (walletTaken > 0) {
+        try {
+          await d.walletCreditFromPayout?.(sellerId, walletTaken, payoutRef.id);
+        } catch (err: any) {
+          console.error('[payouts] wallet credit failed:', err?.message || err);
+        }
+      }
       forgetOrders(sellerId);
-      res.json({ success: true, payoutId: payoutRef.id, amount, orders: due.length });
+      res.json({ success: true, payoutId: payoutRef.id, amount, walletTaken, orders: due.length });
     } catch (err: any) {
       if (err?.message === 'ALREADY_PAID') return res.status(409).json({ error: 'Some of these orders have already been paid out. Please refresh the page.' });
       console.error('[admin/payouts create] failed:', err);

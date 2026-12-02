@@ -632,4 +632,21 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       'Masla ho to Messages mein "Payout" chun kar shikayat bhejein.',
     ],
   },
+  'seller.wallet': {
+    title: 'Commission balance (udhaar aur advance)',
+    what: 'Jab aap ya aap ka supplier (Oshi wagaira) COD parcel apne courier se bheje, customer ka cash aap ke paas aata hai. Delivery par store ka hissa (commission) is balance se kat-ta hai.',
+    steps: [
+      '"Deposit" dabayein. Store ka bank / Raast / NayaPay account dikhega; wahan paise bhejein.',
+      'Bheji hui raqam, kis se bheja aur Transaction ID (TID) likhein.',
+      'Transfer ki screenshot lagayein aur "Send for approval" dabayein.',
+      'Store check kar ke approve karta hai; raqam aap ke balance mein jud jati hai aur aap ko notice aata hai.',
+    ],
+    tips: [
+      'Udhaar Rs 1,000 tak pohnche to aap ki dukaan ke naye orders ruk jate hain, jab tak deposit approve na ho.',
+      'Balance 5 din se zyada minus mein rahe to Rs 50 penalty lagti hai (har 5 din baad dobara).',
+      'Advance jama karwa dein to udhaar nahi banta aur orders kabhi nahi rukte.',
+      '"Book & ship" (store ka courier) wale order ka cash store wasool karta hai; un ka yahan kuch nahi katta.',
+      'Apne courier wala parcel 10 din mein "Delivered" ya "wapas aa raha" na kiya jaye to khud delivered gina jata hai.',
+    ],
+  },
 };
