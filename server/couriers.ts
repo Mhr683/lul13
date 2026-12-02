@@ -694,6 +694,22 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
       updatedAt: now,
       trackingEvents: d.appendTrackingEvent(o.trackingEvents, { at: now, note: `Parcel booked with ${info.name} (tracking ${result.trackingNumber}).` }),
     });
+    // The parcel goes through the store's courier account and the courier takes its charge from the
+    // store, so the delivery fee the customer paid is the store's, not the seller's (once per order)
+    const shipFee = Number(o.shippingFee) || 0;
+    if (sellerId && sellerId !== 'house' && shipFee > 0) {
+      const privRef = adminDb.collection('order_private').doc(opts.orderId);
+      await adminDb.runTransaction(async (t) => {
+        const ps = await t.get(privRef);
+        const p = (ps.data() || {}) as any;
+        if (!ps.exists || p.shippingToStore || p.payoutId) return;
+        t.update(privRef, {
+          sellerEarning: Number(Math.max(0, (Number(p.sellerEarning) || 0) - shipFee).toFixed(2)),
+          shippingToStore: shipFee,
+          updatedAt: now,
+        });
+      }).catch((err) => console.error('[couriers] shipping fee to store failed:', err?.message || err));
+    }
     if (sellerId) d.forgetOrders(sellerId);
     return { courierName: info.name, trackingNumber: result.trackingNumber, labelUrl: result.labelUrl || null, hasLabel: Boolean(result.labelUrl || ADAPTERS[opts.courier].label) };
   };

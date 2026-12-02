@@ -4044,7 +4044,8 @@ app.post('/api/orders/create', async (req, res) => {
             calc,
             commissionPercent: info.commissionPercent,
             commissionAmount,
-            // The seller ships the parcel, so the shipping fee is theirs; the store keeps the commission
+            // The seller ships the parcel, so the shipping fee is theirs; the store keeps the commission.
+            // When the parcel is booked with the store's courier account the fee moves to the store (couriers.ts)
             sellerEarning: Number((sellerBase - commissionAmount + groupShipping).toFixed(2)),
             promoDiscount: groupPromo,
           };

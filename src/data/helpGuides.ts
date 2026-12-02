@@ -469,6 +469,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'COD ki raqam booking mein khud lag jati hai.',
       'Trax: pehli booking par aap ka address (profile wala) khud Trax mein pickup address ban jata hai. Address badlein to agli booking par naya ban jata hai.',
       'Order cancel ho to Trax booking bhi khud cancel ho jati hai (parcel uthne se pehle).',
+      'Store ke courier se book karein to delivery charge store ka hota hai (courier ka kharcha store deta hai), is liye woh aap ki kamai se nikal jata hai. Aap ki kamai = product ki qeemat − commission.',
     ],
   },
   'seller.social': {
@@ -713,6 +714,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     tips: [
       'Key poori kabhi screen par nahi dikhti (sirf ••••1234).',
       'Trax: book shuda order cancel ho (customer, seller ya aap) to Trax booking bhi khud cancel hoti hai. Parcel uth chuka ho to order ki history mein likha aata hai, phir Trax portal mein khud cancel karein.',
+      'Seller ka order aap ke courier account se book ho to customer ka diya delivery charge store ka ho jata hai (seller ki kamai se nikal jata hai), kyunke courier apna kharcha aap se kaat-ta hai. Payout ho chuka ho to kuch nahi badalta.',
     ],
   },
   'admin.aiKeys': {
