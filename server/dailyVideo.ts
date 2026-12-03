@@ -44,7 +44,7 @@ export type DailyVideoDeps = {
   liveProducts: () => any[];
   priceOf: (p: any) => number;
   settings: () => any;
-  planVideo: (p: any, o: { shopName: string; useAi: boolean; voice?: 'FEMALE' | 'MALE' | 'NONE'; lang?: 'UR' | 'EN'; thumbs?: string[] }) => Promise<{ plan: Plan; usedAi: boolean }>;
+  planVideo: (p: any, o: { shopName: string; useAi: boolean; voice?: 'FEMALE' | 'MALE' | 'NONE'; lang?: 'UR' | 'EN'; thumbs?: string[]; social?: boolean }) => Promise<{ plan: Plan; usedAi: boolean }>;
   /** Puts the video on the product's own listing (replaces an older video) */
   setProductVideo?: (productId: string, videoUrl: string) => Promise<void>;
   /** AI look at product pictures (data: URLs): true when one shows a well-known brand's name or logo */
@@ -134,20 +134,20 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
     return ok[Math.floor(Math.random() * Math.min(5, ok.length))];
   };
 
+  // No price (prices change): the shop and Anokha are named, and viewers are invited to sell too
   const captionFor = (p: any) => {
-    const price = d.priceOf(p);
-    const was = Number(p.compareAtPrice) > price ? Number(p.compareAtPrice) : 0;
-    const pkr = (n: number) => `Rs ${Math.round(n).toLocaleString('en-PK')}`;
     const tag = String(p.category || '')
       .replace(/[^A-Za-z0-9]+/g, '')
       .slice(0, 30);
+    const shop = p.sellerId && p.sellerId !== 'house' && p.sellerName ? String(p.sellerName).slice(0, 40) : '';
     return [
       `✨ ${String(p.name).slice(0, 120)}`,
       '',
-      was ? `🔥 Sirf ${pkr(price)} (pehle ${pkr(was)})` : `💰 Sirf ${pkr(price)}`,
+      shop ? `🏪 ${shop} ki taraf se, Anokha Shopping Hub par` : '🏪 Anokha Shopping Hub par dastiyab',
       '🚚 Poore Pakistan mein delivery · Cash on Delivery',
       '',
-      `🛒 Order karein: ${d.publicOrigin()}/p/${encodeURIComponent(p.id)}`,
+      `🛒 Abhi khareedein: ${d.publicOrigin()}/p/${encodeURIComponent(p.id)}`,
+      `💼 Aap bhi Anokha par seller ban kar kamayein: ${d.publicOrigin().replace('://', '://seller.')}/`,
       '',
       `#AnokhaShoppingHub #OnlineShoppingPakistan #CashOnDelivery${tag ? ` #${tag}` : ''}`,
     ].join('\n');
@@ -269,16 +269,18 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
     state.jobs.push(j);
     save();
     try {
-      if (!alwaysNew && p.videoUrl && /\.mp4(\?|$)/i.test(p.videoUrl)) {
-        j.videoUrl = p.videoUrl;
-      } else {
-        const shopName = String(d.settings()?.storeName || 'Anokha Shopping Hub');
+      // Always a new video: a product's own video may say a price, and the daily video never does
+      void alwaysNew;
+      {
+        // the seller's own shop is named in the video (the store's name for its own products)
+        const storeName = String(d.settings()?.storeName || 'Anokha Shopping Hub');
+        const shopName = String((p.sellerId && p.sellerId !== 'house' && p.sellerName) || storeName).trim().slice(0, 40);
         // A man's voice tells the product's features in Urdu (music only if the voice cannot be made)
         const pictures = (await Promise.all(d.picturesOf(p).map(pictureData))).filter(Boolean) as string[];
         if (!pictures.length) throw new Error('The product pictures could not be opened.');
         // the AI sees every picture, so each scene's words and the voice match what that picture shows
         const thumbs = await Promise.all(pictures.map(smallForAi));
-        const { plan } = await d.planVideo(p, { shopName, useAi: true, voice: 'MALE', lang: 'UR', thumbs: thumbs.every(Boolean) ? thumbs : [] });
+        const { plan } = await d.planVideo(p, { shopName, useAi: true, voice: 'MALE', lang: 'UR', social: true, thumbs: thumbs.every(Boolean) ? thumbs : [] });
         plan.scenes = plan.scenes.map((s: any) => ({ ...s, image: Math.min(s.image, pictures.length - 1) }));
         const v = plan.voiceScript ? await d.speak(plan.voiceScript, 'MALE').catch(() => null) : null;
         jobInput.set(j.id, { plan, shopName, pictures, ...(v ? { voice: v.audio, voiceMime: v.mime } : {}) });
@@ -290,6 +292,9 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
       j.status = handoff() ? 'HANDED_OFF' : 'READY';
       save();
       console.log(`[daily-video] ${j.status === 'HANDED_OFF' ? 'handed to AI Marketing' : 'ready'}: ${j.productName} (${j.videoUrl})`);
+      // The AI Marketing app posts it on its own: the video goes on the product's listing now (only when
+      // the listing has no video of its own, so a seller's video is never replaced)
+      if (handoff()) await addToListing(p, j);
       if (!handoff()) await askOwner(j).catch((e) => console.warn('[daily-video] could not reach the owner:', e?.message));
       return j;
     } catch (err: any) {
@@ -382,13 +387,17 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
     save();
     console.log(`[daily-video] posted ${j.productName}: fb=${out.facebook || '-'} ig=${out.instagram || '-'} ${out.errors?.join(' | ') || ''}`);
     // The posted video also goes on the product's own page (customers see it in the gallery)
-    if ((out.facebook || out.instagram) && j.videoUrl && d.setProductVideo) {
-      await d
-        .setProductVideo(j.productId, j.videoUrl)
-        .then(() => console.log(`[daily-video] video added to the product page: ${j.productName}`))
-        .catch((e) => console.warn('[daily-video] could not add the video to the product:', e?.message));
-    }
+    if (out.facebook || out.instagram) await addToListing(d.liveProducts().find((p) => p.id === j.productId), j);
   };
+  /** Puts the daily video on the product's listing when it has no video of its own */
+  async function addToListing(p: any, j: Job) {
+    if (!p || !j.videoUrl || !d.setProductVideo) return;
+    if (p.videoUrl && p.videoUrl !== j.videoUrl) return;
+    await d
+      .setProductVideo(j.productId, j.videoUrl)
+      .then(() => console.log(`[daily-video] video added to the product page: ${j.productName}`))
+      .catch((e) => console.warn('[daily-video] could not add the video to the product:', e?.message));
+  }
 
   // ------------------------------------------------------------------ the daily clock
   let posting = false;

@@ -1039,7 +1039,46 @@ Be the seller's coach and partner: when they ask about performance, details or a
    */
   const planVideo = async (
     p: any,
-    o: { uid?: string; shopName: string; wish?: string; thumb?: string; thumbs?: string[]; voice?: 'FEMALE' | 'MALE' | 'NONE'; lang?: 'UR' | 'EN'; useAi: boolean }
+    o: { uid?: string; shopName: string; wish?: string; thumb?: string; thumbs?: string[]; voice?: 'FEMALE' | 'MALE' | 'NONE'; lang?: 'UR' | 'EN'; useAi: boolean; social?: boolean }
+  ) => {
+    // social: the store's daily social video (owner's rule): no price anywhere (prices change), the
+    // seller's shop and Anokha are named instead, and viewers are invited to sell on Anokha too
+    if (o.social) {
+      const r = await planVideoInner(p, o);
+      return { ...r, plan: socialPlan(r.plan, p, o.shopName, o.voice === 'FEMALE' || o.voice === 'MALE', o.lang === 'EN' ? 'EN' : 'UR') };
+    }
+    return planVideoInner(p, o);
+  };
+  /** Turns a plan into the no-price social version (on-screen words and voice) */
+  const socialPlan = (plan: any, p: any, shopName: string, wantsVoice: boolean, lang: 'UR' | 'EN') => {
+    const shop = String(shopName || 'Anokha Shopping Hub').slice(0, 40);
+    const onAnokha = /anokha/i.test(shop) ? 'Anokha Shopping Hub' : `${shop} · Anokha Shopping Hub`;
+    const name = String(p.name).split(/\s[|–—-]\s|\(|,/)[0].replace(/^new\s+/i, '').trim().slice(0, 50) || String(p.name).slice(0, 50);
+    const price = Math.round(Number(p.price) || 0);
+    // a voice that still says a price or "rupees" is replaced by the plain one
+    const saysPrice = (s: string) => /روپے|روپیہ|rupee|rs\.?\s*\d|pkr/i.test(s) || (price > 0 && s.replace(/[,\s]/g, '').includes(String(price)));
+    const ending =
+      lang === 'UR'
+        ? `یہ ${/anokha/i.test(shop) ? '' : `${shop} کی طرف سے، `}انوکھا شاپنگ ہب پر دستیاب ہے۔ ابھی خریدیں، کیش آن ڈیلیوری کے ساتھ۔ اور آپ بھی انوکھا پر سیلر بن کر کمائی شروع کریں!`
+        : `Available ${/anokha/i.test(shop) ? '' : `from ${shop} `}on Anokha Shopping Hub. Buy now with cash on delivery. And start earning too: become a seller on Anokha!`;
+    let voice = String(plan.voiceScript || '');
+    if (wantsVoice && (!voice || saysPrice(voice))) voice = lang === 'UR' ? `${name}۔ بہترین کوالٹی، شاندار انداز۔` : `${name}. Great quality, great style.`;
+    const clean = (s: string) => (saysPrice(s) ? '' : s);
+    return {
+      ...plan,
+      tagline: onAnokha,
+      scenes: plan.scenes.map((s: any) => ({ ...s, caption: clean(s.caption) || 'Behtareen quality', sub: clean(s.sub) })),
+      headline: clean(plan.headline) || String(p.name).slice(0, 42),
+      priceLine: 'Abhi khareedein!',
+      badge: '',
+      cta: 'Order karein · Cash on Delivery',
+      invite: 'Aap bhi Anokha par seller ban kar kamayein!',
+      voiceScript: wantsVoice ? `${voice.replace(/[۔.!\s]+$/, '')}${lang === 'UR' ? '۔' : '.'} ${ending}` : '',
+    };
+  };
+  const planVideoInner = async (
+    p: any,
+    o: { uid?: string; shopName: string; wish?: string; thumb?: string; thumbs?: string[]; voice?: 'FEMALE' | 'MALE' | 'NONE'; lang?: 'UR' | 'EN'; useAi: boolean; social?: boolean }
   ) => {
     const pictures = picturesOf(p);
     const wish = o.wish || '';
@@ -1081,13 +1120,15 @@ Be the seller's coach and partner: when they ask about performance, details or a
 Motion: the app cuts the product out of its picture and animates it. Choose "motion": ROAD if it is a vehicle (car, bike, cycle, toy car) or the seller wants it driving / on a road; SKY for things that fly (drone, plane, kite) or if the seller wants it flying; FLOAT for light items (cosmetics, perfume, jewellery, small gadgets); TURNTABLE for most other products (turning on a lit stand); NONE only if no movement fits. The seller's wish about movement wins. "facing": which way the front of the product points in picture 0 (LEFT or RIGHT; RIGHT if unclear).${
                     wantsVoice
                       ? `\nVoice-over: also write "voiceScript", what a ${o.voice === 'FEMALE' ? 'woman' : 'man'} says over the video: ${wordsMin} to ${wordsMax} words, warm and exciting like a TV advert, telling the product's real features from the details below, going through the pictures in the same order as the scenes (a sentence or two about what each picture shows), ${
-                        lang === 'UR'
+                        o.social
+                          ? `${lang === 'UR' ? 'written ALL in Urdu script (اردو), natural spoken Pakistani Urdu (no English sentences, no Roman Urdu; everyday English product words in Urdu letters),' : 'in simple English,'} saying the product by a short simple name. NEVER say any price, amount, rupees or discount (prices change): just the product and its features; the shop's closing words are added after your script.`
+                          : lang === 'UR'
                           ? `ending with the price ("صرف ${p.price} روپے میں") and "آج ہی آرڈر کریں، کیش آن ڈیلیوری". Write ALL of it in Urdu script (اردو), natural spoken Pakistani Urdu, one language from start to end: no English sentences and no Roman Urdu. Everyday product words Pakistanis say in English (cable, charging, mobile) are written in Urdu letters (کیبل، چارجنگ، موبائل). Say the product by a short, simple name, not the full listing title with sizes and codes.`
                           : 'ending with the price (PKR ' + p.price + ') and "order today, cash on delivery". Write it all in simple English.'
                       } Same honesty rules as below.`
                       : ''
                   }
-Product: "${String(p.name).slice(0, 190)}". Category: ${p.category}. Price: PKR ${p.price}. Shop: ${String(o.shopName || '').slice(0, 60)}.
+Product: "${String(p.name).slice(0, 190)}". Category: ${p.category}.${o.social ? '' : ` Price: PKR ${p.price}.`} Shop: ${String(o.shopName || '').slice(0, 60)}.
 About it: ${String(p.shortDescription || p.description || '').slice(0, 900)}
 What the seller wants: ${wish || 'a beautiful, eye-catching ad that makes customers want to buy'}
 Rules: exactly ${n} scenes, one per picture in order, each with a short punchy caption (max 5 words) and an optional sub line (max 8 words). headline max 6 words. ${

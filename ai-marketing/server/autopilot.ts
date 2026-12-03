@@ -150,18 +150,22 @@ function plainCaption(p: StoreProduct) {
   ].join('\n');
 }
 
-async function captionFor(ws: string, p: StoreProduct, ap: Autopilot, accounts: string[]) {
+/** Owner's rule for the daily video post: no price, the shop and Anokha named, an invitation to sell */
+const VIDEO_RULES =
+  'Never write any price, amount or discount (prices change). Say it is available on Anokha Shopping Hub (name the seller shop if given), ask people to buy now, and, just before the product link, invite people to open their own shop and earn as a seller on Anokha: https://seller.anokhashopinghub.shop/';
+
+async function captionFor(ws: string, p: StoreProduct, ap: Autopilot, accounts: string[], extra = '', fallback?: string) {
   const w = q.get<any>('SELECT name, standing_rules FROM workspaces WHERE id = ?', ws);
   const platforms = [...new Set(q.all<{ platform: string }>(`SELECT platform FROM social_accounts WHERE id IN (${accounts.map(() => '?').join(',')})`, ...accounts).map((a) => a.platform))];
   try {
     spend(ws, 'ai');
     const full = (await store.product(p.id)) || p;
-    const r = await writeCaptions({ products: [full], instructions: `${ap.instructions}\nEnd with the product link: ${p.url}`, platforms, brand: w.name, standing: w.standing_rules || '' });
+    const r = await writeCaptions({ products: [full], instructions: `${ap.instructions}${extra ? `\n${extra}` : ''}\nEnd with the product link: ${p.url}`, platforms, brand: w.name, standing: w.standing_rules || '' });
     const text = `${r.caption}${r.hashtags.length ? `\n\n${r.hashtags.map((h) => (h.startsWith('#') ? h : `#${h}`)).join(' ')}` : ''}`;
     return { text: text.includes(p.url) ? text : `${text}\n\n🛒 ${p.url}`, ai: true };
   } catch (e: any) {
     console.warn('[autopilot] AI text failed, using the plain text:', e?.message);
-    return { text: plainCaption(p), ai: false };
+    return { text: fallback ?? plainCaption(p), ai: false };
   }
 }
 
@@ -192,7 +196,7 @@ export async function runAutopilot(ws: string, o: { force?: boolean } = {}) {
       const youtubeOk = youtubeThisWeek(ws) < Math.max(0, Math.min(7, ap.youtubePerWeek));
       const videoAccounts = withinUploadPlan(ws, ap, accounts, (id) => youtubeOk || platformOf(id) !== 'YOUTUBE');
       if (!videoAccounts.length) continue;
-      const cap = p ? await captionFor(ws, p, ap, videoAccounts) : { text: v.caption, ai: false };
+      const cap = p ? await captionFor(ws, p, ap, videoAccounts, VIDEO_RULES, v.caption) : { text: v.caption, ai: false };
       const id = createPost(ws, owner, { title: 'Autopilot · daily video', caption: cap.text, link: p?.url || null, productIds: [v.productId], mediaIds: [m.id], accountIds: videoAccounts, ai: cap.ai });
       q.run("UPDATE autopilot_items SET post_id = ? WHERE workspace_id = ? AND kind = 'VIDEO' AND ref = ?", id, ws, v.id);
       claimItem(ws, 'PRODUCT', v.productId);

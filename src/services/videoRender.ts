@@ -10,6 +10,8 @@ export type Plan = {
   priceLine: string;
   badge: string;
   cta: string;
+  /** optional line on the last screen (the store's daily video invites viewers to become sellers) */
+  invite?: string;
   colors: { background: string; accent: string; text: string };
   /** How the cut-out product moves (ROAD: drives on a road; TURNTABLE; FLOAT; SKY: flies; NONE) */
   motion?: 'ROAD' | 'TURNTABLE' | 'FLOAT' | 'SKY' | 'NONE';
@@ -700,6 +702,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, f: Frame, time: number)
         ctx.textAlign = 'center';
         ctx.font = fontOf(plan.style, 500, 22);
         ctx.fillText('anokhashopinghub.shop', SIZE / 2, SIZE - 50);
+        if (plan.invite) {
+          ctx.globalAlpha = ease((local - 0.9) / 0.6);
+          ctx.fillStyle = plan.colors.accent;
+          ctx.font = fontOf(plan.style, 700, 24);
+          wrap(ctx, plan.invite, SIZE - 80, 2).forEach((l, i, all) => ctx.fillText(l, SIZE / 2, SIZE - 92 - (all.length - 1 - i) * 30));
+        }
         ctx.restore();
         void t;
       },
