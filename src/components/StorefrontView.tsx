@@ -142,6 +142,14 @@ import type { ShippingAddress } from '../services/intlAddress';
 // Last delivery address used on this device (prefills the next checkout)
 const SAVED_ADDRESS_KEY = 'store_checkout_address_v1';
 
+/** How many different pictures a product has (0-9); the default store order shows the fullest first */
+function picCount(p: { primaryImage?: string; images?: string[] }): number {
+  const set = new Set<string>();
+  if (p.primaryImage) set.add(p.primaryImage);
+  for (const u of p.images || []) if (u) set.add(u);
+  return Math.min(9, set.size);
+}
+
 type StoreSubView =
   | 'HOME'
   | 'CATALOG'
@@ -1146,6 +1154,12 @@ export const StorefrontView: React.FC = () => {
         const ra = routingScore(a, visitorCountry);
         const rb = routingScore(b, visitorCountry);
         if ((ra === 0) !== (rb === 0)) return ra === 0 ? 1 : -1;
+        // Default order: products with more pictures first (9, 8, 7 ... 0), owner's rule
+        if (sortBy !== 'PRICE_ASC' && sortBy !== 'PRICE_DESC' && sortBy !== 'RATING' && sortBy !== 'NEWEST') {
+          const ia = picCount(a);
+          const ib = picCount(b);
+          if (ia !== ib) return ib - ia;
+        }
         if (sortBy !== 'PRICE_ASC' && sortBy !== 'PRICE_DESC' && sortBy !== 'RATING' && sortBy !== 'NEWEST' && ra !== rb) return rb - ra;
         if (sortBy === 'PRICE_ASC') return a.price - b.price;
         if (sortBy === 'PRICE_DESC') return b.price - a.price;
