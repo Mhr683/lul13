@@ -1039,30 +1039,41 @@ Be the seller's coach and partner: when they ask about performance, details or a
    */
   const planVideo = async (
     p: any,
-    o: { uid?: string; shopName: string; wish?: string; thumb?: string; thumbs?: string[]; voice?: 'FEMALE' | 'MALE' | 'NONE'; lang?: 'UR' | 'EN'; useAi: boolean; social?: boolean }
+    o: { uid?: string; shopName: string; wish?: string; thumb?: string; thumbs?: string[]; voice?: 'FEMALE' | 'MALE' | 'NONE'; lang?: 'UR' | 'EN'; useAi: boolean; social?: boolean; freeDays?: number }
   ) => {
     // social: the store's daily social video (owner's rule): no price anywhere (prices change), the
     // seller's shop and Anokha are named instead, and viewers are invited to sell on Anokha too
     if (o.social) {
       const r = await planVideoInner(p, o);
-      return { ...r, plan: socialPlan(r.plan, p, o.shopName, o.voice === 'FEMALE' || o.voice === 'MALE', o.lang === 'EN' ? 'EN' : 'UR') };
+      return { ...r, plan: socialPlan(r.plan, p, o.shopName, o.voice === 'FEMALE' || o.voice === 'MALE', o.lang === 'EN' ? 'EN' : 'UR', Math.max(0, Math.round(Number(o.freeDays) || 0))) };
     }
     return planVideoInner(p, o);
   };
   /** Turns a plan into the no-price social version (on-screen words and voice) */
-  const socialPlan = (plan: any, p: any, shopName: string, wantsVoice: boolean, lang: 'UR' | 'EN') => {
+  const socialPlan = (plan: any, p: any, shopName: string, wantsVoice: boolean, lang: 'UR' | 'EN', freeDays = 0) => {
     const shop = String(shopName || 'Anokha Shopping Hub').slice(0, 40);
     const onAnokha = /anokha/i.test(shop) ? 'Anokha Shopping Hub' : `${shop} · Anokha Shopping Hub`;
     const name = String(p.name).split(/\s[|–—-]\s|\(|,/)[0].replace(/^new\s+/i, '').trim().slice(0, 50) || String(p.name).slice(0, 50);
     const price = Math.round(Number(p.price) || 0);
     // a voice that still says a price or "rupees" is replaced by the plain one
     const saysPrice = (s: string) => /روپے|روپیہ|rupee|rs\.?\s*\d|pkr/i.test(s) || (price > 0 && s.replace(/[,\s]/g, '').includes(String(price)));
+    // Owner's rule: the video also tells sellers WHY to join. Only the real offers of the Seller app's
+    // home page (src/components/SellerLanding.tsx): free to join, 0% commission for the first days
+    // (settings.newSellerFreeDays), COD collected and courier booking for them, no own stock needed
     const ending =
       lang === 'UR'
-        ? `یہ ${/anokha/i.test(shop) ? '' : `${shop} کی طرف سے، `}انوکھا شاپنگ ہب پر دستیاب ہے۔ ابھی خریدیں، کیش آن ڈیلیوری کے ساتھ۔ اور آپ بھی انوکھا پر سیلر بن کر کمائی شروع کریں!`
-        : `Available ${/anokha/i.test(shop) ? '' : `from ${shop} `}on Anokha Shopping Hub. Buy now with cash on delivery. And start earning too: become a seller on Anokha!`;
+        ? `یہ ${/anokha/i.test(shop) ? '' : `${shop} کی طرف سے، `}انوکھا شاپنگ ہب پر دستیاب ہے، پورے پاکستان میں کیش آن ڈیلیوری کے ساتھ۔ ابھی آرڈر کریں! ` +
+          `اور اگر آپ بھی کمانا چاہتے ہیں تو انوکھا پر سیلر بنیں: دکان کھولنا بالکل مفت ہے${freeDays > 0 ? `، پہلے ${freeDays} دن کوئی کمیشن نہیں` : ''}، ` +
+          `کیش آن ڈیلیوری اور کورئیر کا انتظام ہمارا، اور اپنا اسٹاک ہونا بھی ضروری نہیں۔ آج ہی انوکھا سیلر سینٹر پر جوائن کریں!`
+        : `Available ${/anokha/i.test(shop) ? '' : `from ${shop} `}on Anokha Shopping Hub, with cash on delivery all over Pakistan. Order now! ` +
+          `Want to earn too? Become a seller on Anokha: opening your shop is free${freeDays > 0 ? `, no commission for the first ${freeDays} days` : ''}, ` +
+          `we handle cash on delivery and courier booking, and you don't even need your own stock. Join Anokha Seller Center today!`;
     let voice = String(plan.voiceScript || '');
-    if (wantsVoice && (!voice || saysPrice(voice))) voice = lang === 'UR' ? `${name}۔ بہترین کوالٹی، شاندار انداز۔` : `${name}. Great quality, great style.`;
+    if (wantsVoice && (!voice || saysPrice(voice)))
+      voice =
+        lang === 'UR'
+          ? `${name}! بہترین کوالٹی اور خوبصورت ڈیزائن، روزمرہ استعمال کے لیے ایک زبردست انتخاب۔ ایک بار استعمال کریں، آپ کو ضرور پسند آئے گا۔`
+          : `${name}! Great quality and a beautiful design, a great choice for everyday use. Try it once and you'll love it.`;
     const clean = (s: string) => (saysPrice(s) ? '' : s);
     return {
       ...plan,
@@ -1121,7 +1132,7 @@ Motion: the app cuts the product out of its picture and animates it. Choose "mot
                     wantsVoice
                       ? `\nVoice-over: also write "voiceScript", what a ${o.voice === 'FEMALE' ? 'woman' : 'man'} says over the video: ${wordsMin} to ${wordsMax} words, warm and exciting like a TV advert, telling the product's real features from the details below, going through the pictures in the same order as the scenes (a sentence or two about what each picture shows), ${
                         o.social
-                          ? `${lang === 'UR' ? 'written ALL in Urdu script (اردو), natural spoken Pakistani Urdu (no English sentences, no Roman Urdu; everyday English product words in Urdu letters),' : 'in simple English,'} saying the product by a short simple name. NEVER say any price, amount, rupees or discount (prices change): just the product and its features; the shop's closing words are added after your script.`
+                          ? `${lang === 'UR' ? 'written ALL in Urdu script (اردو), natural spoken Pakistani Urdu (no English sentences, no Roman Urdu; everyday English product words in Urdu letters),' : 'in simple English,'} saying the product by a short simple name. PRAISE the product like a good salesman: open with a catchy line, and for each feature say how it helps the buyer in daily life (comfort, ease, looks, saving time), then a line on why they should get it now. Praise only what the details and pictures really show. NEVER say any price, amount, rupees or discount (prices change); do not say the shop name or "order now" either: the shop's closing words and the invitation to sellers are added after your script.`
                           : lang === 'UR'
                           ? `ending with the price ("صرف ${p.price} روپے میں") and "آج ہی آرڈر کریں، کیش آن ڈیلیوری". Write ALL of it in Urdu script (اردو), natural spoken Pakistani Urdu, one language from start to end: no English sentences and no Roman Urdu. Everyday product words Pakistanis say in English (cable, charging, mobile) are written in Urdu letters (کیبل، چارجنگ، موبائل). Say the product by a short, simple name, not the full listing title with sizes and codes.`
                           : 'ending with the price (PKR ' + p.price + ') and "order today, cash on delivery". Write it all in simple English.'

@@ -16,6 +16,7 @@ import fs from 'fs';
 import path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
 import { famousBrandIn } from '../src/services/brandRules';
+import { DEFAULT_NEW_SELLER_FREE_DAYS } from '../src/services/promotions';
 import { BLOCKED, GRAPH, LOCAL_BRANDS, graph, loadPicture, pageAccess, pkDate, pkHour } from './socialShared';
 
 type Plan = any;
@@ -36,6 +37,9 @@ type Job = {
   /** posting attempts (a failed one is tried again later the same day, up to 3 in all) */
   tries?: number;
   posted?: { facebook?: string; instagram?: string; errors?: string[] };
+  /** what the voice said, and whether the AI wrote it (false: the ready-made words) */
+  voiceScript?: string;
+  usedAi?: boolean;
 };
 type State = { jobs: Job[]; postedProducts: Record<string, string>; brandedProducts?: Record<string, string> };
 
@@ -44,7 +48,7 @@ export type DailyVideoDeps = {
   liveProducts: () => any[];
   priceOf: (p: any) => number;
   settings: () => any;
-  planVideo: (p: any, o: { shopName: string; useAi: boolean; voice?: 'FEMALE' | 'MALE' | 'NONE'; lang?: 'UR' | 'EN'; thumbs?: string[]; social?: boolean }) => Promise<{ plan: Plan; usedAi: boolean }>;
+  planVideo: (p: any, o: { shopName: string; useAi: boolean; voice?: 'FEMALE' | 'MALE' | 'NONE'; lang?: 'UR' | 'EN'; thumbs?: string[]; social?: boolean; freeDays?: number }) => Promise<{ plan: Plan; usedAi: boolean }>;
   /** Puts the video on the product's own listing (replaces an older video) */
   setProductVideo?: (productId: string, videoUrl: string) => Promise<void>;
   /** AI look at product pictures (data: URLs): true when one shows a well-known brand's name or logo */
@@ -280,8 +284,13 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
         if (!pictures.length) throw new Error('The product pictures could not be opened.');
         // the AI sees every picture, so each scene's words and the voice match what that picture shows
         const thumbs = await Promise.all(pictures.map(smallForAi));
-        const { plan } = await d.planVideo(p, { shopName, useAi: true, voice: 'MALE', lang: 'UR', social: true, thumbs: thumbs.every(Boolean) ? thumbs : [] });
+        // the voice tells sellers the real offers: 0% commission for the first days (Admin → Growth)
+        const freeDays = Number(d.settings()?.newSellerFreeDays ?? DEFAULT_NEW_SELLER_FREE_DAYS);
+        const { plan, usedAi } = await d.planVideo(p, { shopName, useAi: true, voice: 'MALE', lang: 'UR', social: true, freeDays, thumbs: thumbs.every(Boolean) ? thumbs : [] });
         plan.scenes = plan.scenes.map((s: any) => ({ ...s, image: Math.min(s.image, pictures.length - 1) }));
+        // kept so the owner's "what did the video say?" can be answered later
+        j.voiceScript = plan.voiceScript || '';
+        j.usedAi = usedAi;
         const v = plan.voiceScript ? await d.speak(plan.voiceScript, 'MALE').catch(() => null) : null;
         jobInput.set(j.id, { plan, shopName, pictures, ...(v ? { voice: v.audio, voiceMime: v.mime } : {}) });
         j.videoUrl = await recordInBrowser(j.id);
