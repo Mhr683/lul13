@@ -8,6 +8,7 @@ import { NeedsUser, Permanent } from './queue';
 import type { Media } from './media';
 import { mediaUrl } from './media';
 import { publishUploadPost } from './uploadpost';
+import { publishPinterest, pinStats, type PinSecret } from './pinterest';
 
 export type Platform = 'FACEBOOK' | 'INSTAGRAM' | 'YOUTUBE' | 'TIKTOK' | 'THREADS' | 'X' | 'PINTEREST' | 'LINKEDIN' | 'SNAPCHAT' | 'WHATSAPP_CHANNEL';
 
@@ -19,7 +20,7 @@ export const PLATFORMS: Record<Platform, { name: string; api: 'READY' | 'PLANNED
   TIKTOK: { name: 'TikTok', api: 'READY', apiNote: 'Automatic through Upload-Post (paid Upload-Post plan; connect it there with TikTok). Otherwise assisted.', home: 'https://www.tiktok.com/tiktokstudio/upload' },
   THREADS: { name: 'Threads', api: 'READY', apiNote: 'Official Threads API (free, no monthly limit): "Threads (direct)". Or through Upload-Post. Otherwise assisted.', home: 'https://www.threads.net/' },
   X: { name: 'X (Twitter)', api: 'READY', apiNote: 'Automatic through Upload-Post. Otherwise assisted.', home: 'https://x.com/compose/post' },
-  PINTEREST: { name: 'Pinterest', api: 'PLANNED', apiNote: 'Official Pinterest API needs app approval (phase 3). Assisted.', home: 'https://www.pinterest.com/pin-creation-tool/' },
+  PINTEREST: { name: 'Pinterest', api: 'READY', apiNote: 'Official Pinterest API (free): "Pinterest (direct)" with your own Pinterest app (it needs Pinterest\'s Standard access to post publicly). Otherwise assisted.', home: 'https://www.pinterest.com/pin-creation-tool/' },
   LINKEDIN: { name: 'LinkedIn', api: 'READY', apiNote: 'Automatic through Upload-Post. Otherwise assisted.', home: 'https://www.linkedin.com/' },
   SNAPCHAT: { name: 'Snapchat', api: 'BLOCKED', apiNote: 'No public posting API. Assisted.', home: 'https://my.snapchat.com/' },
   WHATSAPP_CHANNEL: { name: 'WhatsApp Channel', api: 'BLOCKED', apiNote: 'No public posting API for Channels. Assisted.', home: 'https://web.whatsapp.com/' },
@@ -29,7 +30,7 @@ export type Account = { id: string; platform: Platform; mode: 'API' | 'ASSISTED'
 /** Meta: Page token. Instagram Login: the Instagram user token (igToken, refreshed every few days; igTokenAt
  *  = when it was made). Threads: the Threads user token (thToken, 60 days, renewed weekly). Upload-Post: the
  *  owner's API key and profile name (see uploadpost.ts) */
-export type Secret = { pageToken?: string; pageId?: string; igUserId?: string; igToken?: string; igTokenAt?: string; thToken?: string; thUserId?: string; thTokenAt?: string; upKey?: string; upUser?: string };
+export type Secret = { pageToken?: string; pageId?: string; igUserId?: string; igToken?: string; igTokenAt?: string; thToken?: string; thUserId?: string; thTokenAt?: string; upKey?: string; upUser?: string } & Partial<PinSecret>;
 export type PublishInput = { caption: string; link: string | null; media: Media[]; requestId?: string };
 export type PublishResult = { externalId: string; url: string | null };
 
@@ -229,6 +230,7 @@ export async function publish(acc: Account, secret: Secret | null, input: Publis
   }
   if (acc.platform === 'INSTAGRAM' && secret?.igToken) return publishInstagram(acc, secret, input);
   if (acc.platform === 'THREADS' && secret?.thToken) return publishThreads(acc, secret, input);
+  if (acc.platform === 'PINTEREST' && secret?.pinToken) return publishPinterest(secret as PinSecret, input);
   if (!secret?.pageToken) throw new NeedsUser('The account has no valid connection: connect it again.');
   if (acc.platform === 'FACEBOOK') return publishFacebook(acc, secret, input);
   if (acc.platform === 'INSTAGRAM') return publishInstagram(acc, secret, input);
@@ -238,6 +240,7 @@ export async function publish(acc: Account, secret: Secret | null, input: Publis
 /** Likes, comments, shares of a published post (official APIs only) */
 export async function stats(acc: Account, secret: Secret | null, externalId: string) {
   if (acc.mode !== 'API') return null;
+  if (acc.platform === 'PINTEREST' && secret?.pinToken) return pinStats(secret as PinSecret, externalId);
   if (acc.platform === 'THREADS' && secret?.thToken) {
     // needs the threads_manage_insights permission; without it there are simply no numbers
     try {

@@ -14,6 +14,7 @@ import { writeCaptions, makeImage } from './ai';
 import { resume, enqueue } from './queue';
 import { log } from './activity';
 import { autopilotOf, cleanAutopilot } from './autopilot';
+import { pinterest } from './pinterest';
 
 const s = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const ids = (v: unknown, max = 20) => (Array.isArray(v) ? v.map((x) => s(x, 64)).filter(Boolean).slice(0, max) : []);
@@ -347,6 +348,64 @@ export function api(): express.Router {
     }
     log({ workspaceId, userId: user.id, actor: user.email, action: 'account.connected', target: id, detail: { platform: 'THREADS', via: 'threads-api', username: me.username } });
     res.json({ id, username: me.username });
+  }));
+  // ---------------------------------------------------------------- Pinterest (official API v5)
+  // 1) the owner pastes his Pinterest app's ID and secret, 2) he is sent to Pinterest's own login page and
+  // allows, 3) Pinterest sends him back here with a one-time code, which becomes the tokens (kept encrypted).
+  const pinPending = new Map<string, { workspaceId: string; userId: string; actor: string; appId: string; appSecret: string; at: number }>();
+  const pinRedirect = () => `${env.publicUrl}/api/oauth/pinterest/callback`;
+  r.post('/accounts/pinterest/start', ...member('ADMIN'), limit(10), wrap((req, res) => {
+    const { workspaceId, user } = ctxOf(req);
+    const appId = s(req.body?.appId, 40);
+    const appSecret = s(req.body?.appSecret, 200);
+    if (!/^\d{4,30}$/.test(appId)) throw bad('The Pinterest App ID is a number (developers.pinterest.com → My apps → your app).');
+    if (appSecret.length < 10 || /\s/.test(appSecret)) throw bad('Paste the App secret key of the same Pinterest app.');
+    for (const [k, v] of pinPending) if (Date.now() - v.at > 15 * 60_000) pinPending.delete(k);
+    const state = newId('pin');
+    pinPending.set(state, { workspaceId, userId: user.id, actor: user.email, appId, appSecret, at: Date.now() });
+    res.json({ url: pinterest.authUrl(appId, pinRedirect(), state), redirectUri: pinRedirect() });
+  }));
+  r.get('/oauth/pinterest/callback', limit(20), wrap(async (req, res) => {
+    const back = (msg: string) => res.redirect(`/#/accounts?pinterest=${encodeURIComponent(msg)}`);
+    const state = s(req.query.state, 64);
+    const p = pinPending.get(state);
+    pinPending.delete(state);
+    if (!p || Date.now() - p.at > 15 * 60_000) return back('The Pinterest connection timed out. Press Connect again.');
+    if (req.query.error || !req.query.code) return back(`Pinterest did not allow it: ${s(req.query.error_description || req.query.error || 'no code', 200)}`);
+    try {
+      const t = await pinterest.exchange(p.appId, p.appSecret, s(req.query.code, 500), pinRedirect());
+      const me = await pinterest.me(t.token);
+      const ws = workspace(p.workspaceId);
+      const board = await pinterest.board(t.token, String(ws.brand_name || ws.name || 'Shop').slice(0, 50));
+      const secret = seal({ pinToken: t.token, pinRefresh: t.refresh, pinTokenAt: now(), pinAppId: p.appId, pinAppSecret: p.appSecret, pinBoardId: board.id });
+      const name = `@${me.username} · ${board.name}`;
+      const old =
+        q.get<any>("SELECT id FROM social_accounts WHERE workspace_id = ? AND platform = 'PINTEREST' AND external_id = ?", p.workspaceId, me.username) ||
+        q.get<any>("SELECT id FROM social_accounts WHERE workspace_id = ? AND platform = 'PINTEREST' AND mode = 'ASSISTED'", p.workspaceId);
+      let id: string;
+      if (old) {
+        id = old.id;
+        q.run("UPDATE social_accounts SET mode = 'API', external_id = ?, name = ?, handle = ?, secret_enc = ?, status = 'CONNECTED', status_detail = NULL, checked_at = ? WHERE id = ?", me.username, name, me.username, secret, now(), id);
+      } else {
+        roomForAccount(p.workspaceId);
+        id = newId('acc');
+        q.run(
+          "INSERT INTO social_accounts (id,workspace_id,platform,mode,external_id,name,handle,secret_enc,status,checked_at,created_at) VALUES (?,?, 'PINTEREST', 'API', ?,?,?,?, 'CONNECTED', ?,?)",
+          id,
+          p.workspaceId,
+          me.username,
+          name,
+          me.username,
+          secret,
+          now(),
+          now()
+        );
+      }
+      log({ workspaceId: p.workspaceId, userId: p.userId, actor: p.actor, action: 'account.connected', target: id, detail: { platform: 'PINTEREST', username: me.username, board: board.name } });
+      back(`ok:${me.username}`);
+    } catch (e: any) {
+      back(`Pinterest connection failed: ${String(e?.message || e).slice(0, 200)}`);
+    }
   }));
   // ---------------------------------------------------------------- Upload-Post (TikTok, YouTube, ...)
   // The owner's own Upload-Post account: he pastes its API key here (kept encrypted, never shown again),

@@ -7,6 +7,7 @@ import { claim, complete, fail, heartbeat, enqueue, NeedsUser, WORKER_ID, type J
 import { publish, stats, meta, PLATFORMS, type Account, type Secret } from './publishers';
 import { open, seal } from './vault';
 import { uploadPost } from './uploadpost';
+import { pinterest, type PinSecret } from './pinterest';
 import { mediaOf } from './media';
 import { refreshPostStatus } from './posts';
 import { log, notify } from './activity';
@@ -86,6 +87,23 @@ async function checkAccount(job: Job) {
     } catch (e: any) {
       q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
       if (acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect Instagram again`, body: `${e.message}. Accounts → Instagram (direct) → paste a new token.`, link: '/#/accounts' });
+    }
+    return;
+  }
+  if (s?.pinToken) {
+    // Pinterest: the access token lasts 30 days; renewed with the refresh token when 20 days old
+    try {
+      let cur = s as PinSecret;
+      if (Date.now() - Date.parse(cur.pinTokenAt || '1970-01-01') > 20 * 86400_000) {
+        const t = await pinterest.refresh(cur);
+        cur = { ...cur, pinToken: t.token, pinRefresh: t.refresh || cur.pinRefresh, pinTokenAt: now() };
+        q.run('UPDATE social_accounts SET secret_enc = ? WHERE id = ?', seal(cur), acc.id);
+      }
+      await pinterest.me(cur.pinToken);
+      q.run("UPDATE social_accounts SET status = 'CONNECTED', status_detail = NULL, checked_at = ? WHERE id = ?", now(), acc.id);
+    } catch (e: any) {
+      q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
+      if (acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect Pinterest again`, body: `${e.message}. Accounts → Pinterest (direct) → Connect.`, link: '/#/accounts' });
     }
     return;
   }

@@ -26,9 +26,11 @@ const NAV = [
 ];
 
 const useHash = () => {
-  const [h, setH] = useState(() => location.hash.replace(/^#\/?/, ''));
+  // "?..." after the page name (a note from a login page) is not part of the page name
+  const page = () => location.hash.replace(/^#\/?/, '').replace(/\?.*$/, '');
+  const [h, setH] = useState(page);
   useEffect(() => {
-    const on = () => setH(location.hash.replace(/^#\/?/, ''));
+    const on = () => setH(page());
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);

@@ -637,6 +637,15 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
   const [form, setForm] = useState({ name: '', handle: '', pageId: '', token: '', igId: '' });
   const [busy, setBusy] = useState(false);
   const canEdit = role === 'OWNER' || role === 'ADMIN';
+  // back from Pinterest's login page: say how it went, once
+  useEffect(() => {
+    const m = window.location.hash.match(/[?&]pinterest=([^&]*)/);
+    if (!m) return;
+    const msg = decodeURIComponent(m[1]);
+    window.history.replaceState(null, '', '/#/accounts');
+    alert(msg.startsWith('ok:') ? `Pinterest @${msg.slice(3)} connected. Pins go to the board with your shop's name.` : msg);
+    reload();
+  }, []);
   const submit = async () => {
     setBusy(true);
     try {
@@ -646,6 +655,10 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
       } else if (adding === 'IG') {
         const r = await api<{ username: string; viaUploadPost: boolean }>('/accounts/instagram', { body: { token: form.token, igId: form.igId } });
         alert(`Instagram @${r.username} connected directly.${r.viaUploadPost ? ' Autopilot now uses this one instead of the Upload-Post Instagram, so your Upload-Post uploads stay for YouTube.' : ''}`);
+      } else if (adding === 'PIN') {
+        const r = await api<{ url: string }>('/accounts/pinterest/start', { body: { appId: form.pageId, appSecret: form.token } });
+        window.location.href = r.url; // Pinterest's own login page; it comes back to this page
+        return;
       } else if (adding === 'TH') {
         const r = await api<{ username: string }>('/accounts/threads', { body: { token: form.token } });
         alert(`Threads @${r.username} connected directly. Add it in Autopilot → accounts if you choose accounts there.`);
@@ -717,6 +730,13 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
                 Connect
               </button>
             </div>
+            <div className="card p-4">
+              <div className="font-bold">📌 Pinterest (direct)</div>
+              <p className="text-xs text-stone-600 mt-1 mb-3">Official Pinterest API. Free, no monthly limit. Each product becomes a Pin that links to the store. Needs your own Pinterest app.</p>
+              <button className="btn btn-dark" onClick={() => setAdding('PIN')}>
+                Connect
+              </button>
+            </div>
             {Object.entries(P)
               .filter(([k]) => k !== 'FACEBOOK' && k !== 'INSTAGRAM')
               .map(([k, v]) => (
@@ -741,8 +761,26 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
       {adding && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50" onClick={() => setAdding(null)}>
           <div className="card p-5 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-            <div className="font-extrabold mb-3">{adding === 'META' ? 'Connect Facebook Page' : adding === 'IG' ? 'Connect Instagram (direct)' : adding === 'TH' ? 'Connect Threads (direct)' : `Add ${P[adding]?.name}`}</div>
-            {adding === 'TH' ? (
+            <div className="font-extrabold mb-3">{adding === 'META' ? 'Connect Facebook Page' : adding === 'IG' ? 'Connect Instagram (direct)' : adding === 'TH' ? 'Connect Threads (direct)' : adding === 'PIN' ? 'Connect Pinterest (direct)' : `Add ${P[adding]?.name}`}</div>
+            {adding === 'PIN' ? (
+              <>
+                <ol className="text-xs text-stone-600 list-decimal pl-4 space-y-1 mb-3">
+                  <li>Log in to Pinterest with a <b>Business</b> account.</li>
+                  <li>
+                    <a className="underline" href="https://developers.pinterest.com/apps/" target="_blank" rel="noreferrer">
+                      developers.pinterest.com → My apps
+                    </a>{' '}
+                    → your app. Under <b>Redirect URIs</b> add: <code className="break-all bg-stone-100 px-1">{`${window.location.origin}/api/oauth/pinterest/callback`}</code>
+                  </li>
+                  <li>Copy the <b>App ID</b> and the <b>App secret key</b> into the boxes below, then Continue: Pinterest opens, you log in and allow.</li>
+                </ol>
+                <label className="label">App ID</label>
+                <input className="input mb-3" inputMode="numeric" value={form.pageId} onChange={(e) => setForm({ ...form, pageId: e.target.value.replace(/\D/g, '') })} />
+                <label className="label">App secret key</label>
+                <input className="input mb-2" type="password" autoComplete="off" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value.trim() })} />
+                <p className="text-xs text-stone-500 mb-3">Stored encrypted. Pins go to a board with your shop's name (made if missing). Posting in public needs Pinterest's Standard access for the app.</p>
+              </>
+            ) : adding === 'TH' ? (
               <>
                 <ol className="text-xs text-stone-600 list-decimal pl-4 space-y-1 mb-3">
                   <li>Open the Threads app with your Instagram account once, so the Threads profile exists.</li>
