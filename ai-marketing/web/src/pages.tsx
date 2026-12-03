@@ -646,6 +646,9 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
       } else if (adding === 'IG') {
         const r = await api<{ username: string; viaUploadPost: boolean }>('/accounts/instagram', { body: { token: form.token, igId: form.igId } });
         alert(`Instagram @${r.username} connected directly.${r.viaUploadPost ? ' Autopilot now uses this one instead of the Upload-Post Instagram, so your Upload-Post uploads stay for YouTube.' : ''}`);
+      } else if (adding === 'TH') {
+        const r = await api<{ username: string }>('/accounts/threads', { body: { token: form.token } });
+        alert(`Threads @${r.username} connected directly. Add it in Autopilot → accounts if you choose accounts there.`);
       } else await api('/accounts/assisted', { body: { platform: adding, name: form.name, handle: form.handle } });
       setAdding(null);
       setForm({ name: '', handle: '', pageId: '', token: '', igId: '' });
@@ -707,6 +710,13 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
                 Connect
               </button>
             </div>
+            <div className="card p-4">
+              <div className="font-bold">🧵 Threads (direct)</div>
+              <p className="text-xs text-stone-600 mt-1 mb-3">Official Threads API. Free, no monthly limit. Uses the Threads profile of your Instagram account.</p>
+              <button className="btn btn-dark" onClick={() => setAdding('TH')}>
+                Connect
+              </button>
+            </div>
             {Object.entries(P)
               .filter(([k]) => k !== 'FACEBOOK' && k !== 'INSTAGRAM')
               .map(([k, v]) => (
@@ -731,8 +741,26 @@ export const Accounts: React.FC<{ role: string }> = ({ role }) => {
       {adding && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50" onClick={() => setAdding(null)}>
           <div className="card p-5 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-            <div className="font-extrabold mb-3">{adding === 'META' ? 'Connect Facebook Page' : adding === 'IG' ? 'Connect Instagram (direct)' : `Add ${P[adding]?.name}`}</div>
-            {adding === 'IG' ? (
+            <div className="font-extrabold mb-3">{adding === 'META' ? 'Connect Facebook Page' : adding === 'IG' ? 'Connect Instagram (direct)' : adding === 'TH' ? 'Connect Threads (direct)' : `Add ${P[adding]?.name}`}</div>
+            {adding === 'TH' ? (
+              <>
+                <ol className="text-xs text-stone-600 list-decimal pl-4 space-y-1 mb-3">
+                  <li>Open the Threads app with your Instagram account once, so the Threads profile exists.</li>
+                  <li>
+                    <a className="underline" href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">
+                      Meta for Developers
+                    </a>{' '}
+                    → your app → <b>Use cases</b> → <b>Access the Threads API</b> → <b>Settings</b>: add your Threads profile as <b>Threads Tester</b>, then accept it on threads.net → Settings → Account → Website permissions → Invites.
+                  </li>
+                  <li>
+                    Back in Settings → <b>User Token Generator</b> → <b>Generate access token</b>, log in there yourself and allow, then copy the token.
+                  </li>
+                </ol>
+                <label className="label">Threads access token</label>
+                <input className="input mb-2" type="password" autoComplete="off" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value.trim() })} />
+                <p className="text-xs text-stone-500 mb-3">Stored encrypted and renewed by itself every week. Never your password.</p>
+              </>
+            ) : adding === 'IG' ? (
               <>
                 <ol className="text-xs text-stone-600 list-decimal pl-4 space-y-1 mb-3">
                   <li>Instagram app → Settings → Account type: switch to <b>Professional</b>.</li>

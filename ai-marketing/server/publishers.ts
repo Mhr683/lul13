@@ -17,7 +17,7 @@ export const PLATFORMS: Record<Platform, { name: string; api: 'READY' | 'PLANNED
   INSTAGRAM: { name: 'Instagram', api: 'READY', apiNote: 'Official Instagram API with Instagram Login (Professional account; no Facebook Page needed), or through the Facebook Page.', home: 'https://www.instagram.com/' },
   YOUTUBE: { name: 'YouTube', api: 'READY', apiNote: 'Automatic through Upload-Post (connect it there with Google). Otherwise assisted.', home: 'https://studio.youtube.com/' },
   TIKTOK: { name: 'TikTok', api: 'READY', apiNote: 'Automatic through Upload-Post (paid Upload-Post plan; connect it there with TikTok). Otherwise assisted.', home: 'https://www.tiktok.com/tiktokstudio/upload' },
-  THREADS: { name: 'Threads', api: 'READY', apiNote: 'Automatic through Upload-Post. Otherwise assisted.', home: 'https://www.threads.net/' },
+  THREADS: { name: 'Threads', api: 'READY', apiNote: 'Official Threads API (free, no monthly limit): "Threads (direct)". Or through Upload-Post. Otherwise assisted.', home: 'https://www.threads.net/' },
   X: { name: 'X (Twitter)', api: 'READY', apiNote: 'Automatic through Upload-Post. Otherwise assisted.', home: 'https://x.com/compose/post' },
   PINTEREST: { name: 'Pinterest', api: 'PLANNED', apiNote: 'Official Pinterest API needs app approval (phase 3). Assisted.', home: 'https://www.pinterest.com/pin-creation-tool/' },
   LINKEDIN: { name: 'LinkedIn', api: 'READY', apiNote: 'Automatic through Upload-Post. Otherwise assisted.', home: 'https://www.linkedin.com/' },
@@ -27,8 +27,9 @@ export const PLATFORMS: Record<Platform, { name: string; api: 'READY' | 'PLANNED
 
 export type Account = { id: string; platform: Platform; mode: 'API' | 'ASSISTED'; external_id: string | null; name: string };
 /** Meta: Page token. Instagram Login: the Instagram user token (igToken, refreshed every few days; igTokenAt
- *  = when it was made). Upload-Post: the owner's API key and profile name (see uploadpost.ts) */
-export type Secret = { pageToken?: string; pageId?: string; igUserId?: string; igToken?: string; igTokenAt?: string; upKey?: string; upUser?: string };
+ *  = when it was made). Threads: the Threads user token (thToken, 60 days, renewed weekly). Upload-Post: the
+ *  owner's API key and profile name (see uploadpost.ts) */
+export type Secret = { pageToken?: string; pageId?: string; igUserId?: string; igToken?: string; igTokenAt?: string; thToken?: string; thUserId?: string; thTokenAt?: string; upKey?: string; upUser?: string };
 export type PublishInput = { caption: string; link: string | null; media: Media[]; requestId?: string };
 export type PublishResult = { externalId: string; url: string | null };
 
@@ -36,6 +37,8 @@ export type PublishResult = { externalId: string; url: string | null };
 const GRAPH = () => `https://graph.facebook.com/${env.graphVersion}`;
 /** Instagram API with Instagram Login: same calls, own host, works without a Facebook Page */
 const IG_GRAPH = () => `https://graph.instagram.com/${env.graphVersion}`;
+/** Threads API: Meta's own host and version line */
+const TH_GRAPH = 'https://graph.threads.net/v1.0';
 
 async function graph(pathname: string, params: Record<string, string>, method: 'GET' | 'POST' | 'DELETE' = 'POST', base = GRAPH()) {
   const body = new URLSearchParams(params);
@@ -49,7 +52,7 @@ async function graph(pathname: string, params: Record<string, string>, method: '
     const e = j.error || {};
     const msg = `${e.message || `HTTP ${r.status}`}${e.code ? ` (code ${e.code})` : ''}`;
     // 190: token expired / revoked, 102: session: a person must connect again
-    if (e.code === 190 || e.code === 102 || e.error_subcode === 463 || e.error_subcode === 467) throw new NeedsUser(`${base.includes('instagram') ? 'Instagram' : 'Facebook'} login expired: connect the account again. ${msg}`);
+    if (e.code === 190 || e.code === 102 || e.error_subcode === 463 || e.error_subcode === 467) throw new NeedsUser(`${base.includes('threads') ? 'Threads' : base.includes('instagram') ? 'Instagram' : 'Facebook'} login expired: connect the account again. ${msg}`);
     // 10, 200-299: permission missing; 100: bad parameter: retrying will not help
     if (e.code === 10 || (e.code >= 200 && e.code < 300) || e.code === 100) throw new Permanent(msg);
     throw new Error(msg); // rate limits (4, 17, 32, 613) and temporary errors: retried
@@ -81,7 +84,75 @@ export const meta = {
     if (!r.ok || !j.access_token) throw new Error(j.error?.message || `HTTP ${r.status}`);
     return { token: String(j.access_token), expiresIn: Number(j.expires_in) || 0 };
   },
+  /** Threads token: whose profile it is */
+  async checkThreads(token: string) {
+    const me = await graph('me', { fields: 'id,username,name', access_token: token }, 'GET', TH_GRAPH);
+    return { id: String(me.id), username: String(me.username || ''), name: String(me.name || '') };
+  },
+  /** A fresh 60-day Threads token for one that is at least a day old and still valid */
+  async refreshThreads(token: string) {
+    const r = await fetch(`https://graph.threads.net/refresh_access_token?${new URLSearchParams({ grant_type: 'th_refresh_token', access_token: token })}`, { signal: AbortSignal.timeout(30_000) });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error(j.error?.message || `HTTP ${r.status}`);
+    return { token: String(j.access_token), expiresIn: Number(j.expires_in) || 0 };
+  },
 };
+
+/** Threads takes 500 characters and one topic tag: the first hashtag stays, the others go, the
+ *  product link (the last link in the text) is always kept at the end */
+export function threadsText(caption: string, link: string | null) {
+  let t = link && !caption.includes(link) ? `${caption}\n\n${link}` : caption;
+  let first = true;
+  t = t
+    .replace(/(^|[ \t])#[\p{L}\p{N}_]+/gu, (m) => (first ? ((first = false), m) : ''))
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  const MAX = 490; // a little under 500: some emoji count double
+  if (t.length <= MAX) return t;
+  const urls = t.match(/https?:\/\/\S+/g) || [];
+  const url = urls[urls.length - 1] || '';
+  const tail = url ? `\n\n🛒 ${url}` : '';
+  const body = url ? t.slice(0, t.lastIndexOf(url)).replace(/[🛒\s]+$/u, '') : t;
+  return `${[...body].slice(0, MAX - tail.length - 1).join('').trimEnd()}…${tail}`;
+}
+
+async function publishThreads(acc: Account, s: Secret, input: PublishInput): Promise<PublishResult> {
+  const uid = s.thUserId || acc.external_id;
+  const token = s.thToken!;
+  if (!uid) throw new NeedsUser('Threads is not connected: paste the Threads token again.');
+  const call = (p: string, params: Record<string, string>, m: 'GET' | 'POST' = 'POST') => graph(p, params, m, TH_GRAPH);
+  const wait = async (id: string) => {
+    // Meta asks for a short pause before publishing; the status says when the file is ready
+    for (let i = 0; i < 40; i++) {
+      const st = await call(id, { fields: 'status,error_message', access_token: token }, 'GET');
+      if (st.status === 'FINISHED' || st.status === 'PUBLISHED') return;
+      if (st.status === 'ERROR' || st.status === 'EXPIRED') throw new Permanent(`Threads could not use the file: ${st.error_message || st.status}`);
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+    throw new Error('Threads is still processing the file; will try again.');
+  };
+  const text = threadsText(input.caption, input.link);
+  const video = input.media.find((m) => m.kind === 'VIDEO');
+  const images = input.media.filter((m) => m.kind === 'IMAGE').slice(0, 10);
+  let creation: string;
+  if (video) {
+    creation = String((await call(`${uid}/threads`, { media_type: 'VIDEO', video_url: mediaUrl(video), text, access_token: token })).id);
+  } else if (images.length === 1) {
+    creation = String((await call(`${uid}/threads`, { media_type: 'IMAGE', image_url: mediaUrl(images[0]), text, access_token: token })).id);
+  } else if (images.length > 1) {
+    const children: string[] = [];
+    for (const m of images) children.push(String((await call(`${uid}/threads`, { media_type: 'IMAGE', image_url: mediaUrl(m), is_carousel_item: 'true', access_token: token })).id));
+    for (const c of children) await wait(c);
+    creation = String((await call(`${uid}/threads`, { media_type: 'CAROUSEL', children: children.join(','), text, access_token: token })).id);
+  } else {
+    creation = String((await call(`${uid}/threads`, { media_type: 'TEXT', text, access_token: token })).id);
+  }
+  await wait(creation);
+  const r = await call(`${uid}/threads_publish`, { creation_id: creation, access_token: token });
+  const link = await call(String(r.id), { fields: 'permalink', access_token: token }, 'GET').catch(() => ({}));
+  return { externalId: String(r.id), url: (link as any).permalink || null };
+}
 
 async function publishFacebook(acc: Account, s: Secret, input: PublishInput): Promise<PublishResult> {
   const page = acc.external_id!;
@@ -157,6 +228,7 @@ export async function publish(acc: Account, secret: Secret | null, input: Publis
     return publishUploadPost(acc.platform, PLATFORMS[acc.platform].name, { upKey: secret.upKey, upUser: secret.upUser }, { ...input, requestId: input.requestId });
   }
   if (acc.platform === 'INSTAGRAM' && secret?.igToken) return publishInstagram(acc, secret, input);
+  if (acc.platform === 'THREADS' && secret?.thToken) return publishThreads(acc, secret, input);
   if (!secret?.pageToken) throw new NeedsUser('The account has no valid connection: connect it again.');
   if (acc.platform === 'FACEBOOK') return publishFacebook(acc, secret, input);
   if (acc.platform === 'INSTAGRAM') return publishInstagram(acc, secret, input);
@@ -166,6 +238,16 @@ export async function publish(acc: Account, secret: Secret | null, input: Publis
 /** Likes, comments, shares of a published post (official APIs only) */
 export async function stats(acc: Account, secret: Secret | null, externalId: string) {
   if (acc.mode !== 'API') return null;
+  if (acc.platform === 'THREADS' && secret?.thToken) {
+    // needs the threads_manage_insights permission; without it there are simply no numbers
+    try {
+      const r = await graph(`${externalId}/insights`, { metric: 'likes,replies,reposts,views', access_token: secret.thToken }, 'GET', TH_GRAPH);
+      const v = (n: string) => Number((r.data || []).find((d: any) => d.name === n)?.values?.[0]?.value ?? 0);
+      return { likes: v('likes'), comments: v('replies'), shares: v('reposts'), views: v('views') };
+    } catch {
+      return null;
+    }
+  }
   if (acc.platform === 'INSTAGRAM' && secret?.igToken) {
     const r = await graph(externalId, { fields: 'like_count,comments_count', access_token: secret.igToken }, 'GET', IG_GRAPH());
     return { likes: r.like_count ?? 0, comments: r.comments_count ?? 0, shares: null, views: null };

@@ -309,6 +309,45 @@ export function api(): express.Router {
     const viaUploadPost = !!q.get("SELECT 1 FROM social_accounts WHERE workspace_id = ? AND platform = 'INSTAGRAM' AND external_id LIKE 'up:%'", workspaceId);
     res.json({ id, username: me.username, type: me.type, viaUploadPost });
   }));
+  // Threads on its own (official Threads API): the token from the Meta app's Threads use case
+  // (User Token Generator). Kept encrypted; renewed by the worker every week (it lasts 60 days).
+  r.post('/accounts/threads', ...member('ADMIN'), limit(10), wrap(async (req, res) => {
+    const { workspaceId, user } = ctxOf(req);
+    const token = s(req.body?.token, 1000);
+    if (token.length < 30 || /\s/.test(token)) throw bad('Paste the Threads access token (Meta app → Use cases → Threads API → Settings → User Token Generator).');
+    let me;
+    try {
+      me = await meta.checkThreads(token);
+    } catch (e: any) {
+      throw bad(`Threads did not accept this token: ${e.message}`);
+    }
+    const secret = seal({ thToken: token, thUserId: me.id, thTokenAt: now() });
+    const name = `@${me.username}`;
+    const old =
+      q.get<any>("SELECT id FROM social_accounts WHERE workspace_id = ? AND platform = 'THREADS' AND external_id = ?", workspaceId, me.id) ||
+      q.get<any>("SELECT id FROM social_accounts WHERE workspace_id = ? AND platform = 'THREADS' AND mode = 'ASSISTED' AND lower(coalesce(handle,'')) IN (lower(?), '')", workspaceId, me.username);
+    let id: string;
+    if (old) {
+      id = old.id;
+      q.run("UPDATE social_accounts SET mode = 'API', external_id = ?, name = ?, handle = ?, secret_enc = ?, status = 'CONNECTED', status_detail = NULL, checked_at = ? WHERE id = ?", me.id, name, me.username, secret, now(), id);
+    } else {
+      roomForAccount(workspaceId);
+      id = newId('acc');
+      q.run(
+        "INSERT INTO social_accounts (id,workspace_id,platform,mode,external_id,name,handle,secret_enc,status,checked_at,created_at) VALUES (?,?, 'THREADS', 'API', ?,?,?,?, 'CONNECTED', ?,?)",
+        id,
+        workspaceId,
+        me.id,
+        name,
+        me.username,
+        secret,
+        now(),
+        now()
+      );
+    }
+    log({ workspaceId, userId: user.id, actor: user.email, action: 'account.connected', target: id, detail: { platform: 'THREADS', via: 'threads-api', username: me.username } });
+    res.json({ id, username: me.username });
+  }));
   // ---------------------------------------------------------------- Upload-Post (TikTok, YouTube, ...)
   // The owner's own Upload-Post account: he pastes its API key here (kept encrypted, never shown again),
   // links TikTok / YouTube... on Upload-Post's page with each platform's own login, then "Refresh".

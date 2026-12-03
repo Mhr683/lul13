@@ -89,6 +89,23 @@ async function checkAccount(job: Job) {
     }
     return;
   }
+  if (s?.thToken) {
+    // Threads token: still valid, and renewed once it is a week old (it lasts 60 days)
+    try {
+      let token = s.thToken;
+      const age = Date.now() - Date.parse(s.thTokenAt || '1970-01-01');
+      if (age > 7 * 86400_000) {
+        token = (await meta.refreshThreads(token)).token;
+        q.run('UPDATE social_accounts SET secret_enc = ? WHERE id = ?', seal({ ...s, thToken: token, thTokenAt: now() }), acc.id);
+      }
+      const me = await meta.checkThreads(token);
+      q.run("UPDATE social_accounts SET status = 'CONNECTED', status_detail = NULL, name = ?, handle = ?, checked_at = ? WHERE id = ?", `@${me.username}`, me.username, now(), acc.id);
+    } catch (e: any) {
+      q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
+      if (acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect Threads again`, body: `${e.message}. Accounts → Threads (direct) → paste a new token.`, link: '/#/accounts' });
+    }
+    return;
+  }
   if (acc.platform === 'INSTAGRAM' && s?.pageToken && !s.pageId && s.igUserId) {
     // Unified-login (system-user) token: the Instagram account still answers
     try {
