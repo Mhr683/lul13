@@ -9,9 +9,9 @@
 | Front end | Live `/assets/main-D4v7bZy9.js` = local build | [Deploy] check in round 7 |
 | Headers | `Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'` | Fresh request |
 | Firebase Auth | Password policy ENFORCE, min 8; stale trycloudflare domain removed | Admin API read-back; public policy endpoint |
-| Live checks | 92/92 + 6 of 7 new probes (TLS minimum still open) | TEST_RESULTS.md |
+| Live checks | 92/92 + 7/7 new probes | TEST_RESULTS.md |
 | Browser | Store, policy page, Seller Center, Admin: 0 console errors | Built-in browser |
-| Cloudflare | TLS 1.0/1.1 still accepted (SEC-10) | TLS probe; needs owner sign-in |
+| Cloudflare | Minimum TLS 1.2 (changed after the owner signed in); TLS 1.0/1.1 refused | TLS probe after the change |
 | Logs | Only the verification probes' expected entries since restart | `server.log` |
 
 Cached copies: the home page is `no-cache` and the service worker `no-store`, so the fresh

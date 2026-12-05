@@ -34,6 +34,12 @@ After a revert:
 | Password policy | none (Firebase default, 6 characters) | ENFORCE, minimum 8 | Firebase Console → Authentication → Settings → Password policy → turn off |
 | Authorized domains | included an old `*.trycloudflare.com` address | removed | Firebase Console → Authentication → Settings → Authorized domains → Add domain |
 
+## Cloudflare (changed 2026-12-05)
+
+| Setting | Before | After | Undo |
+|---|---|---|---|
+| SSL/TLS → Edge Certificates → Minimum TLS Version | TLS 1.0 (default) | TLS 1.2 | Set it back to TLS 1.0 (only if a very old phone cannot open the site) |
+
 ## Database restore
 
 A full Firestore copy is in `%USERPROFILE%\anokha-runtime\backups\firestore` (last 7 kept). To put one

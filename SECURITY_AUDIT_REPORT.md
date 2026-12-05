@@ -10,8 +10,8 @@ keys or customer data are in this report; scripts printed field names, counts an
 |---|---|
 | Critical vulnerabilities found | 0 |
 | High | 0 open (4 dependency highs fixed earlier today) |
-| Medium | 4 found today, 3 fixed (SSRF, password rule, no database backup), **1 open: TLS 1.0/1.1 at Cloudflare (needs owner sign-in)** |
-| Low | 7 found today, 6 fixed, **1 open: Maps key restriction (needs owner sign-in)** |
+| Medium | 4 found today, 4 fixed (SSRF, password rule, no database backup, TLS 1.0/1.1 at Cloudflare) |
+| Low | 7 found today, 6 fixed, 1 not closable from this account (Maps key, see SEC-11) |
 | Exposed credentials | 0 (git history: 304 commits scanned) |
 | Dependency advisories | 0 (`npm audit`) |
 
@@ -28,8 +28,8 @@ keys or customer data are in this report; scripts printed field names, counts an
 | SEC-07 | Low | All | `server.ts:605` | CSP had only `frame-ancestors` | Plugin objects / `<base>` injection not blocked | Added `object-src 'none'; base-uri 'self'` (scripts not limited, so payments and Maps keep working) | Live header; store, seller, admin load with 0 console errors | Fixed |
 | SEC-08 | Low | Build | `package.json` | 4 moderate advisories (glob/minimatch) | Build machine only | `glob` override 15.0.0 | `npm audit` 0 | Fixed |
 | SEC-09 | Medium | Database | — | Firestore (orders, sellers, wallet) was never backed up | Data loss on a mistake or account problem | `scripts/firestore-backup.ts` (backup, verify, restore); daily on the Oracle server (`deploy/oracle/backup.sh`) | See DATABASE_SECURITY_REPORT.md | Fixed |
-| SEC-10 | Medium | Edge | Cloudflare | TLS 1.0 and 1.1 accepted | Old weak encryption allowed | Set minimum TLS 1.2 | Probe: TLS 1.0/1.1/1.2/1.3 all accepted | **Open — needs Cloudflare sign-in** |
-| SEC-11 | Low | Store | Google Cloud | Maps browser key not domain-limited | Key could be used on other sites (billing) | Website restriction | — | **Open — needs Google Cloud sign-in** |
+| SEC-10 | Medium | Edge | Cloudflare | TLS 1.0 and 1.1 accepted | Old weak encryption allowed | Cloudflare Minimum TLS Version set to TLS 1.2 (owner signed in) | Probe after the change: TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted (main domain and seller.) | Fixed |
+| SEC-11 | Low | Store | Google Cloud | Maps browser key not domain-limited | Key could be used on other sites (billing) | Looked for it in the owner's Google Cloud projects (Default Gemini Project, Anokha Hub Server): it is not there, so it belongs to another Google account. That project has no billing, so the key cannot run up charges; Google answers REQUEST_DENIED | Console credentials lists; live geocode call | Open — restrict it in the Google account that owns it |
 
 ## Checks that passed
 

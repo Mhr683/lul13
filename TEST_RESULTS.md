@@ -11,15 +11,15 @@
 | `scripts/imported-pictures-test.ts` | 5 | 5 | 0 | |
 | `scripts/shopify-import-test.ts` | 11 | 11 | 0 | |
 | `ai-marketing/scripts/selftest.ts` | 10 | 10 | 0 | Final run. In 5 runs, 2 runs each had 1 different failure from a live network call: "Store feed … aborted due to timeout" and "Autopilot …". Re-timing the feed gave 22–82 ms; not reproduced, so recorded as an intermittent network failure, not fixed |
-| New live probes | 7 | 6 | **1** | cancel → 429 after 20 ✔; respond-quote → 429 after 20 ✔; password policy min 8 ENFORCE ✔; CSP object-src/base-uri ✔; policy page renders, 0 console errors ✔; Seller and Admin pages 0 console errors ✔; **TLS 1.0/1.1 refused ✘ (still accepted, SEC-10)** |
-| **Total** | **170** | **169** | **1** | |
+| New live probes | 7 | 7 | 0 | cancel → 429 after 20 ✔; respond-quote → 429 after 20 ✔; password policy min 8 ENFORCE ✔; CSP object-src/base-uri ✔; policy page renders, 0 console errors ✔; Seller and Admin pages 0 console errors ✔; TLS 1.0/1.1 refused ✔ (after the Cloudflare change; first probe had failed) |
+| **Total** | **170** | **170** | **0** | |
 | Blocked | 9 groups | — | — | REMAINING_VULNERABILITIES.md |
 
 Other checks: `tsc --noEmit` 0 errors; `vite build` OK; `npm audit` 0 vulnerabilities; server log
 after restart shows only the verification probes' expected entries.
 
-Pass rate of executed tests: 169/170 = 99.4%. Counting the 9 blocked groups as not passed:
-169/179 = 94.4%. The target of 100% is **not met** until SEC-10 is fixed and the blocked tests are run.
+Pass rate of executed tests: 170/170 = 100%. Counting the 9 blocked groups as not passed:
+170/179 = 95.0%. The 100% target is **not met** until the blocked tests are run.
 
 The earlier 2026-12-05 round follows.
 
