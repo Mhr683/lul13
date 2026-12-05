@@ -55,7 +55,7 @@ import { registerProductExtrasRoutes } from './server/productExtras';
 import { cleanProductInfo } from './src/services/productInfo';
 import { registerFollowRoutes } from './server/follows';
 import { createExchangeRates } from './server/exchangeRates';
-import { checkShippingAddress, addressOneLine } from './src/services/intlAddress';
+import { checkShippingAddress, checkPhone, addressOneLine } from './src/services/intlAddress';
 import { ALL_WORLD_COUNTRIES } from './src/services/addressAndPaymentVerification';
 import { registerPolicyRoutes } from './server/policy';
 import { registerSellerAiRoutes } from './server/sellerAi';
@@ -3603,7 +3603,32 @@ app.post('/api/orders/create', async (req, res) => {
     const destIso = String(destCountryIso || 'PK').toUpperCase();
     const sa: any = typeof shippingAddress === 'object' && shippingAddress !== null ? shippingAddress : {};
     const destCountry = ALL_WORLD_COUNTRIES.find((c) => c.isoCode === destIso);
-    const addressCheck = checkShippingAddress(
+    // Nothing in the cart goes by courier (downloads, services, subscriptions): no street address is
+    // needed, only a valid phone number for that country
+    const digitalOnly =
+      catalogStore.ready &&
+      Array.isArray(items) &&
+      items.length > 0 &&
+      items.every((it: any) => {
+        const p: any = catalogStore.product(String(it?.productId || ''));
+        return Boolean(p) && !typeInfo(productTypeOf(p)).ships;
+      });
+    const digitalPhone = digitalOnly ? checkPhone(destIso, String(customerPhone || '')) : null;
+    const addressCheck: ReturnType<typeof checkShippingAddress> = digitalPhone
+      ? digitalPhone.valid
+        ? {
+            ok: true,
+            address: {
+              countryCode: destIso,
+              countryName: String(destCountry?.name || destIso),
+              line1: 'Digital delivery (no parcel)',
+              city: String(req.body.city || sa.city || '').trim().slice(0, 80) || 'Online',
+              phoneCountryCode: digitalPhone.callingCode,
+              phoneNumber: digitalPhone.e164,
+            },
+          }
+        : { ok: false, field: 'phone', message: digitalPhone.message }
+      : checkShippingAddress(
       {
         countryCode: destIso,
         countryName: String(sa.country || destCountry?.name || destIso),

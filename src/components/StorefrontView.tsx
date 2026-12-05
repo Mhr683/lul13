@@ -1081,6 +1081,14 @@ export const StorefrontView: React.FC = () => {
       userProfile?.email,
     ]
   );
+  // Nothing in the cart goes by courier (downloads, services, subscriptions): the checkout asks only
+  // for the name, e-mail, country and mobile number (the server checks the same, server.ts orders/create)
+  const digitalCart =
+    cart.length > 0 &&
+    cart.every((i) => !typeInfo(i.productType || products.find((p) => p.id === i.productId)?.productType).ships);
+  const addressOk = digitalCart
+    ? (customerName || userProfile?.name || '').trim().length >= 2 && addressVerification.emailValid && addressVerification.phoneValid
+    : addressVerification.isFullyVerified;
 
   const paymentVerification = useMemo(
     () =>
@@ -1445,9 +1453,11 @@ export const StorefrontView: React.FC = () => {
       focusCheckoutField('checkout-customer-name');
       return;
     }
-    if (!addressVerification.isFullyVerified) {
+    if (!addressOk) {
       setCheckoutErrorBanner(
-        'Address Verification Incomplete: Please fill all required address fields (Receiver Phone, Complete Street Address, Tehsil, Postal Code) before proceeding to payment.'
+        digitalCart
+          ? 'Please enter a valid e-mail and mobile number before proceeding to payment.'
+          : 'Address Verification Incomplete: Please fill all required address fields (Receiver Phone, Complete Street Address, Tehsil, Postal Code) before proceeding to payment.'
       );
       return;
     }
@@ -1466,9 +1476,11 @@ export const StorefrontView: React.FC = () => {
       return;
     }
 
-    if (!addressVerification.isFullyVerified) {
+    if (!addressOk) {
       setCheckoutErrorBanner(
-        'Please complete all required delivery details (Receiver Phone, Email and Complete Street Address) before continuing.'
+        digitalCart
+          ? 'Please enter a valid e-mail and mobile number before continuing.'
+          : 'Please complete all required delivery details (Receiver Phone, Email and Complete Street Address) before continuing.'
       );
       setCheckoutStep(1);
       return;
@@ -3653,12 +3665,12 @@ export const StorefrontView: React.FC = () => {
                     </div>
                     <span
                       className={`px-3 py-1 text-xs font-mono border ${
-                        addressVerification.isFullyVerified && paymentVerification.valid
+                        addressOk && paymentVerification.valid
                           ? 'bg-emerald-950 text-emerald-200 border-emerald-700'
                           : 'bg-amber-50 text-amber-900 border-amber-300'
                       }`}
                     >
-                      {addressVerification.isFullyVerified && paymentVerification.valid
+                      {addressOk && paymentVerification.valid
                         ? '✓ SYSTEM VERIFIED · ANTI-FRAUD PROTECTED'
                         : '⚠ VERIFICATION IN PROGRESS'}
                     </span>
@@ -3689,7 +3701,7 @@ export const StorefrontView: React.FC = () => {
                         </div>
                         <div className="text-left">
                           <span className="block text-[9px] uppercase tracking-wider text-[#787774]">Step 1</span>
-                          <span className="font-bold">Address & Delivery</span>
+                          <span className="font-bold">{digitalCart ? 'Your details' : 'Address & Delivery'}</span>
                         </div>
                       </button>
 
@@ -3698,9 +3710,9 @@ export const StorefrontView: React.FC = () => {
                       {/* Step 2 Indicator */}
                       <button
                         type="button"
-                        disabled={!addressVerification.isFullyVerified}
+                        disabled={!addressOk}
                         onClick={() => {
-                          if (addressVerification.isFullyVerified) {
+                          if (addressOk) {
                             setCheckoutStep(2);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }
@@ -3711,7 +3723,7 @@ export const StorefrontView: React.FC = () => {
                             : checkoutStep > 2
                             ? 'text-emerald-700'
                             : 'text-[#575653]'
-                        } ${addressVerification.isFullyVerified ? 'cursor-pointer' : 'cursor-not-allowed'}`}
+                        } ${addressOk ? 'cursor-pointer' : 'cursor-not-allowed'}`}
                       >
                         <div
                           className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] ${
@@ -3788,21 +3800,25 @@ export const StorefrontView: React.FC = () => {
                       <div className="bg-white border border-black/[0.07] p-6 space-y-5">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.06] pb-3">
                       <h2 className="text-sm font-semibold uppercase tracking-wider text-[#141413]">
-                        01. Client Identity & Verified Delivery Destination
+                        {digitalCart ? '01. Your details (no parcel: nothing to deliver to an address)' : '01. Client Identity & Verified Delivery Destination'}
                       </h2>
                       <span
                         className={`text-[11px] font-mono font-semibold ${
-                          addressVerification.isFullyVerified ? 'text-emerald-700' : 'text-rose-700'
+                          addressOk ? 'text-emerald-700' : 'text-rose-700'
                         }`}
                       >
-                        {addressVerification.isFullyVerified
-                          ? '✓ RIGHT ADDRESS (ALL FIELDS VERIFIED)'
+                        {addressOk
+                          ? digitalCart
+                            ? '✓ DETAILS COMPLETE'
+                            : '✓ RIGHT ADDRESS (ALL FIELDS VERIFIED)'
+                          : digitalCart
+                          ? '✕ DETAILS INCOMPLETE'
                           : '✕ ADDRESS INCOMPLETE OR WRONG FORMAT'}
                       </span>
                     </div>
 
                     {/* Saved addresses (My Account): one tap fills the form below */}
-                    {addressBook && addressBook.addresses.length > 0 && (
+                    {!digitalCart && addressBook && addressBook.addresses.length > 0 && (
                       <div className="space-y-2">
                         <div className="text-xs font-semibold text-[#141413]">Deliver to one of your saved addresses</div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -3844,6 +3860,7 @@ export const StorefrontView: React.FC = () => {
                     )}
 
                     {/* Quick Jurisdiction Switcher: Pakistan National vs International Worldwide */}
+                    {!digitalCart && (
                     <div className="space-y-3 p-3.5 bg-[#F7F6F2] border border-black/[0.06]">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <button
@@ -3881,8 +3898,10 @@ export const StorefrontView: React.FC = () => {
                         </button>
                       </div>
                     </div>
+                    )}
 
                     {/* Interactive Google Maps Live Address Auto-Detection */}
+                    {!digitalCart && (
                     <Suspense fallback={<div className="h-12 border border-black/10 bg-black/[0.02]" />}>
                       <GoogleMapsAddressDetector
                         countryIso={countryIso}
@@ -3890,6 +3909,7 @@ export const StorefrontView: React.FC = () => {
                         onAddressDetected={handleAddressAutoDetected}
                       />
                     </Suspense>
+                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
@@ -3961,7 +3981,7 @@ export const StorefrontView: React.FC = () => {
                       </div>
 
                       {/* States / Provinces of the selected country (hidden where the country has no list) */}
-                      {(isNationalPakistan || hasStateList) && (
+                      {!digitalCart && (isNationalPakistan || hasStateList) && (
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="text-xs text-[#575653]">
@@ -4002,7 +4022,7 @@ export const StorefrontView: React.FC = () => {
                       )}
 
                       {/* Outside Pakistan: the customer types the city (no district / tehsil lists) */}
-                      {!isNationalPakistan && (
+                      {!digitalCart && !isNationalPakistan && (
                         <div>
                           <div className="flex items-center justify-between mb-1">
                             <label className="text-xs text-[#575653]">City / Town</label>
@@ -4026,7 +4046,7 @@ export const StorefrontView: React.FC = () => {
                       )}
 
                       {/* Pakistan: District from the list (stands for the city) */}
-                      {isNationalPakistan && (
+                      {!digitalCart && isNationalPakistan && (
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="text-xs text-[#575653]">
@@ -4055,7 +4075,7 @@ export const StorefrontView: React.FC = () => {
                       )}
 
                       {/* Pakistan: Tehsil / area */}
-                      {isNationalPakistan && (
+                      {!digitalCart && isNationalPakistan && (
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="text-xs text-[#575653]">
@@ -4121,7 +4141,7 @@ export const StorefrontView: React.FC = () => {
                       )}
 
                       {/* Postal / ZIP code: format of the selected country; hidden where none is used */}
-                      {postalRule.used && (
+                      {!digitalCart && postalRule.used && (
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="text-xs text-[#575653]">
@@ -4169,7 +4189,7 @@ export const StorefrontView: React.FC = () => {
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="text-xs text-[#575653]">
-                            Courier Receiver Ph. No. ({selectedCountryRecord.phonePrefix})
+                            {digitalCart ? 'Mobile number' : 'Courier Receiver Ph. No.'} ({selectedCountryRecord.phonePrefix})
                           </label>
                           <span
                             className={`text-[10px] font-mono font-semibold ${
@@ -4209,6 +4229,7 @@ export const StorefrontView: React.FC = () => {
                       </div>
 
                       {/* Complete Street Address with Live Verification */}
+                      {!digitalCart && (
                       <div className="sm:col-span-2">
                         <div className="flex items-center justify-between mb-1">
                           <label className="text-xs text-[#575653]">
@@ -4240,8 +4261,10 @@ export const StorefrontView: React.FC = () => {
                           {addressVerification.fieldMessages.street} · {addressVerification.fieldMessages.location}
                         </span>
                       </div>
+                      )}
 
                       {/* Address line 2 (optional, every country) */}
+                      {!digitalCart && (
                       <div className="sm:col-span-2">
                         <label className="block text-xs text-[#575653] mb-1">Address line 2: apartment, floor, area, landmark (optional)</label>
                         <input
@@ -4254,10 +4277,12 @@ export const StorefrontView: React.FC = () => {
                           className="w-full px-3.5 py-2.5 border border-black/15 text-xs"
                         />
                       </div>
+                      )}
                     </div>
                   </div>
 
                   {/* Delivery Notes / Instructions */}
+                    {!digitalCart && (
                     <div className="bg-white border border-black/[0.07] p-5 space-y-2">
                       <label className="block text-xs font-semibold text-[#141413]">
                         Delivery Notes / Landmark Instructions (Optional)
@@ -4270,17 +4295,18 @@ export const StorefrontView: React.FC = () => {
                         className="w-full px-3.5 py-2.5 border border-black/15 text-xs rounded"
                       />
                     </div>
+                    )}
 
                     {/* Address Live Verification & Confirmation Status Box */}
                     <div
                       className={`p-4 border rounded-lg text-xs ${
-                        addressVerification.isFullyVerified
+                        addressOk
                           ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950'
                           : 'bg-amber-50/90 border-amber-300 text-amber-950'
                       }`}
                     >
                       <div className="flex items-start gap-3">
-                        {addressVerification.isFullyVerified ? (
+                        {addressOk ? (
                           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                         ) : (
                           <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
@@ -4288,36 +4314,46 @@ export const StorefrontView: React.FC = () => {
                         <div className="space-y-1.5 flex-1">
                           <div className="flex items-center justify-between">
                             <strong className="text-xs font-bold uppercase tracking-wide">
-                              {addressVerification.isFullyVerified
-                                ? '✓ Address Verified & Ready for Confirmation'
+                              {addressOk
+                                ? digitalCart
+                                  ? '✓ Details complete'
+                                  : '✓ Address Verified & Ready for Confirmation'
+                                : digitalCart
+                                ? '⚠ Details incomplete'
                                 : '⚠ Address Verification in Progress'}
                             </strong>
                             <span
                               className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded ${
-                                addressVerification.isFullyVerified
+                                addressOk
                                   ? 'bg-emerald-200 text-emerald-900'
                                   : 'bg-amber-200 text-amber-900'
                               }`}
                             >
-                              {addressVerification.isFullyVerified ? 'READY FOR PAYMENT' : 'ADDRESS INCOMPLETE'}
+                              {addressOk ? 'READY FOR PAYMENT' : 'ADDRESS INCOMPLETE'}
                             </span>
                           </div>
 
-                          {addressVerification.isFullyVerified ? (
+                          {addressOk ? (
                             <>
                               <p className="text-emerald-900 font-medium">
                                 {customerName} · <span className="font-mono">{customerPhone}</span> · {customerEmail}
                               </p>
                               <p className="text-emerald-800 text-[11px] font-mono">
-                                {streetAddress}, {effectiveTehsil ? `Tehsil: ${effectiveTehsil}, ` : ''}{district}, {stateProvince}, {postalCode}, {country}
+                                {digitalCart
+                                  ? 'No parcel: you get the download / access on your order page and by e-mail after your payment is confirmed.'
+                                  : `${streetAddress}, ${effectiveTehsil ? `Tehsil: ${effectiveTehsil}, ` : ''}${district}, ${stateProvince}, ${postalCode}, ${country}`}
                               </p>
                               <p className="text-[11px] text-emerald-800 pt-1 font-medium border-t border-emerald-200/80">
-                                The address is complete. Click "Confirm Address" below to choose online payment or Cash on Delivery on the next page.
+                                {digitalCart
+                                  ? 'Your details are complete. Click "Continue" below to choose how to pay on the next page.'
+                                  : 'The address is complete. Click "Confirm Address" below to choose online payment or Cash on Delivery on the next page.'}
                               </p>
                             </>
                           ) : (
                             <p className="text-amber-900 text-[11px] leading-relaxed">
-                              Please complete the delivery address (street / area, phone number, tehsil and postal code are required so the parcel arrives without delay).
+                              {digitalCart
+                                ? 'Please enter your name, e-mail and mobile number.'
+                                : 'Please complete the delivery address (street / area, phone number, tehsil and postal code are required so the parcel arrives without delay).'}
                             </p>
                           )}
                         </div>
@@ -4328,11 +4364,16 @@ export const StorefrontView: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleConfirmAddress}
-                      disabled={!addressVerification.isFullyVerified}
+                      disabled={!addressOk}
                       className="w-full py-4 bg-[#F85606] hover:bg-[#E04D05] text-white text-xs font-bold uppercase tracking-widest rounded shadow-sm disabled:opacity-40 disabled:hover:bg-[#F85606] cursor-pointer transition-colors flex items-center justify-center gap-2"
                     >
-                      {!addressVerification.isFullyVerified ? (
-                        <span>Complete Address Verification Above to Continue</span>
+                      {!addressOk ? (
+                        <span>{digitalCart ? 'Enter your details above to continue' : 'Complete Address Verification Above to Continue'}</span>
+                      ) : digitalCart ? (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>Continue to Payment (Step 2) →</span>
+                        </>
                       ) : (
                         <>
                           <Check className="w-4 h-4" />
@@ -4356,7 +4397,7 @@ export const StorefrontView: React.FC = () => {
                         <div>
                           <div className="flex items-center gap-2">
                             <strong className="text-emerald-950 font-bold text-xs uppercase tracking-wide">
-                              ✓ Confirmed Delivery Address
+                              {digitalCart ? '✓ Your details' : '✓ Confirmed Delivery Address'}
                             </strong>
                             <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-200 text-emerald-900 font-semibold font-mono">
                               VERIFIED
@@ -4366,9 +4407,11 @@ export const StorefrontView: React.FC = () => {
                             {customerName} · <span className="font-mono">{customerPhone}</span> · {customerEmail}
                           </p>
                           <p className="text-[11px] text-emerald-800 mt-0.5">
-                            {streetAddress}, {effectiveTehsil ? `Tehsil: ${effectiveTehsil}, ` : ''}{district}, {stateProvince}, {postalCode}, {country}
+                            {digitalCart
+                              ? 'No parcel: the download / access comes after your payment is confirmed.'
+                              : `${streetAddress}, ${effectiveTehsil ? `Tehsil: ${effectiveTehsil}, ` : ''}${district}, ${stateProvince}, ${postalCode}, ${country}`}
                           </p>
-                          {orderNotes && (
+                          {!digitalCart && orderNotes && (
                             <p className="text-[10px] text-emerald-700 mt-1 italic">
                               Delivery Notes: "{orderNotes}"
                             </p>
@@ -4384,8 +4427,8 @@ export const StorefrontView: React.FC = () => {
                         className="px-3.5 py-2 border border-emerald-600 text-emerald-900 hover:bg-emerald-100 text-xs font-semibold rounded flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
-                        <span>Change Address</span>
-                        <span className="text-[10px] font-normal">(change address)</span>
+                        <span>{digitalCart ? 'Change details' : 'Change Address'}</span>
+                        {!digitalCart && <span className="text-[10px] font-normal">(change address)</span>}
                       </button>
                     </div>
 
@@ -4863,7 +4906,7 @@ export const StorefrontView: React.FC = () => {
                       {paymentVerification.message}
                     </div>
 
-                    <div>
+                    <div className={digitalCart ? 'hidden' : ''}>
                       <label className="block text-xs text-[#575653] mb-1">
                         Delivery Instructions (Optional)
                       </label>
@@ -4919,7 +4962,7 @@ export const StorefrontView: React.FC = () => {
                         disabled={
                           isSubmittingOrder ||
                           cart.length === 0 ||
-                          !addressVerification.isFullyVerified ||
+                          !addressOk ||
                           !paymentVerification.valid
                         }
                         className="flex-1 py-4 bg-[#F85606] hover:bg-[#E04D05] text-white text-xs font-bold uppercase tracking-widest rounded shadow-sm disabled:opacity-60 disabled:hover:bg-[#F85606] cursor-pointer disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 select-none"
