@@ -1,4 +1,17 @@
-# Security Audit Report — 2026-12-04
+# Security Audit Report — 2026-12-04, updated 2026-12-05
+
+## Update 2026-12-05 (final round)
+
+| Item | Result |
+|---|---|
+| `@grpc/grpc-js` high advisories (4) | **Fixed**: `package.json` override to `^1.13.6` (1.14.7 installed) without downgrading firebase (commit `ffe08ee`). `npm audit`: 0 critical, 0 high |
+| Live security checks, round 6 | Headers 6/6, Exposure 8/8, Access 6/6, Database rules 11/11, XSS 4/4, Orders 15/15, rate limit 1/1 — all pass |
+| Server log review | Errors only from test probes and internet scanners; `/%2e%2e/etc/passwd` returns the store page, no file content |
+| Sign-in protection | Step-up and Turnstile unchanged |
+
+The "Dependency advisories left open" table below is now down to the 4 moderate build-tool items.
+
+---
 
 Scope: the store server (`server.ts`, `server/*.ts`), Firestore rules, the public site and its
 subdomains. No secrets, keys or customer data are included in this report. The checks read

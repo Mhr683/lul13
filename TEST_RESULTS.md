@@ -1,4 +1,28 @@
-# Test Results — 2026-12-04
+# Test Results — updated 2026-12-05
+
+## Final round (2026-12-05, commit `ffe08ee`)
+
+| Suite | Executed | Passed | Failed | Skipped | Blocked |
+|---|---|---|---|---|---|
+| Live verification script, round 6 | 92 | 92 | 0 | 0 | 0 |
+| Regression tests (csv-image-link 11, seller-signup 8, imported-pictures 5, shopify-import 11) | 35 | 35 | 0 | 0 | 0 |
+| `scripts/supplier-price-test.ts` (manual tool) | 0 | 0 | 0 | 1 | 0 |
+| Flows needing sign-in, real money or other devices | 0 | 0 | 0 | 0 | 8 |
+| **Total** | **127** | **127** | **0** | **1** | **8** |
+
+Pass rate of executed tests: 127/127 = 100%. Counting skipped and blocked: 127/136 = 93.4%.
+
+Round 6 groups: Domain 7, SSL 2, DNS 4, robots/sitemap 5, Headers 6, Cache 4, Deploy 2,
+Exposure 8, Catalog data 4, Product pages 2, Digital 6, Orders 15, Access 6, Database rules 11,
+XSS 4, Links 1 (786 pages, 0 broken), SEO 1 (761 unique titles), Images 1 (60 load), Home
+intro 2, Abuse 1 — all pass.
+
+Also: tsc 0 errors; build OK; npm audit 0 high; product audit 761 products (9 missing pictures,
+see PRODUCT_AND_CATEGORY_AUDIT.md); browser at 375 px with no sideways scrolling.
+
+The 2026-12-04 results follow.
+
+---
 
 All numbers come from runs on 2026-12-04 against the live site (https://anokhashopinghub.shop)
 and this repository at commit `7d2652f`.

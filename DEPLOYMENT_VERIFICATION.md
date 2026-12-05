@@ -1,4 +1,20 @@
-# Deployment Verification — 2026-12-04
+# Deployment Verification — updated 2026-12-05
+
+## Final round (2026-12-05)
+
+| Item | Value | How checked |
+|---|---|---|
+| Code commit | `ffe08ee` on `main`, pushed | `git log` / `origin/main` |
+| Front end | Live `/assets/main-CkeoEbbY.js` = local build | [Deploy] check |
+| Service worker | Live index.html revision `096aa8c1549facbae27ead35aff254a9` = local | Compared live `sw.js` with local |
+| Server | Restarted after `server.ts` and dependency changes; `/api/health` 200 | HTTP check |
+| SSL | Let's Encrypt, 54 days left | [SSL] check |
+| Live checks | 92/92 | TEST_RESULTS.md |
+| Data | Video moved from Blackhead listing to Mesh Nebulizer; visible live | Product page |
+
+The 2026-12-04 deployment record follows.
+
+---
 
 ## What is live
 
