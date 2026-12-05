@@ -44,7 +44,8 @@ import { registerSellerWallet } from './server/sellerWallet';
 import { courierInfo } from './src/services/courierCatalog';
 import { offlineSupportReply, offlineProductContent } from './server/offlineAnswers';
 import { createOrderQueue } from './server/orderQueue';
-import { adminStepUpRequired, hasStepUp, registerStepUpRoutes } from './server/stepUp';
+import { adminStepUpRequired, hasLiveStepUp, registerStepUpRoutes } from './server/stepUp';
+import { safeFetch } from './server/safeFetch';
 import { createCatalogStore } from './server/catalogStore';
 import { searchProducts, productFacts, plainIntent, speakFemale, transcribeVoice, findWhatsAppNumber, waLink, detectLanguage, closingLines, languageName, INTENT_JSON_FIELDS, intentFromJson, parseJsonReply, type HelplineProduct, type ReplyLanguage, type ProductIntent } from './server/helplineProducts';
 import { registerSellerInboxRoutes } from './server/sellerInbox';
@@ -409,7 +410,7 @@ async function requireAdmin(
     }
 
     // The super admin's sign-in must also have passed the extra login checks (server/stepUp.ts)
-    if (String(role).toUpperCase() === 'SUPER_ADMIN' && adminStepUpRequired() && !hasStepUp(decodedToken)) {
+    if (String(role).toUpperCase() === 'SUPER_ADMIN' && adminStepUpRequired() && !(await hasLiveStepUp(admin.auth(), decodedToken))) {
       return res.status(403).json({ error: 'Please finish the login check first.', code: 'STEP_UP_REQUIRED' });
     }
 
@@ -599,7 +600,9 @@ app.use((req, res, next) => {
   // Browsers remember to use https only; other sites may not show our pages in a frame (clickjacking)
   if (req.headers['cf-visitor']) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+  // No plugins (Flash/Java objects) and no <base> tag pointing scripts elsewhere. Scripts are not
+  // limited here: payment pages, Google Maps and Firebase load their own scripts.
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=(self)');
   next();
 });
@@ -809,6 +812,9 @@ function limitPerIp(name: string, max: number, windowMs = 60_000) {
 app.use('/api/orders/track', limitPerIp('track', 20));
 app.use('/api/orders/updates', limitPerIp('updates', 20));
 app.use('/api/orders/create', limitPerIp('create', 10));
+// Cancelling and answering a price quote need the order's secret token; the limit stops guessing
+app.use('/api/orders/cancel', limitPerIp('cancel', 20));
+app.use(/^\/api\/orders\/(?:[^/]+\/)?respond-quote$/, limitPerIp('respond-quote', 20));
 // The same cart sent twice within 30 seconds (double tap, a retried request) makes one order, not two.
 // A failed attempt frees the slot at once, so the customer can correct it and try again.
 const recentOrderKeys = new Map<string, number>();
@@ -1377,7 +1383,7 @@ async function downloadAndStoreImage(url: string): Promise<{ success: boolean; l
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 12000);
-    const response = await fetch(trimmed, {
+    const response = await safeFetch(trimmed, {
       signal: controller.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -5078,7 +5084,7 @@ async function makeSmallImage(src: string, width: number, local: boolean, file: 
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 20_000);
       try {
-        const r = await fetch(src, { signal: ctl.signal, redirect: 'follow' });
+        const r = await safeFetch(src, { signal: ctl.signal });
         if (!r.ok || !/^image\//i.test(r.headers.get('content-type') || '')) return null;
         if (Number(r.headers.get('content-length') || 0) > 20e6) return null;
         input = Buffer.from(await r.arrayBuffer());

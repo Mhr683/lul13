@@ -188,6 +188,15 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
     }
   };
 
+  // **bold** only: any other HTML in the saved policy text is shown as text, never run as a page part
+  const boldOnly = (text: string) =>
+    text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
   // Render markdown-like paragraphs and headings
   const renderFormattedContent = (content?: string) => {
     if (!content) return null;
@@ -212,7 +221,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
         const itemText = trimmed.replace('- ', '');
         return (
           <li key={idx} className="ml-5 list-disc text-sm text-[#444340] leading-relaxed my-1">
-            <span dangerouslySetInnerHTML={{ __html: itemText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }} />
+            <span dangerouslySetInnerHTML={{ __html: boldOnly(itemText) }} />
           </li>
         );
       }
@@ -221,7 +230,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
       }
       return (
         <p key={idx} className="text-sm text-[#444340] leading-relaxed my-2">
-          <span dangerouslySetInnerHTML={{ __html: trimmed.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }} />
+          <span dangerouslySetInnerHTML={{ __html: boldOnly(trimmed) }} />
         </p>
       );
     });

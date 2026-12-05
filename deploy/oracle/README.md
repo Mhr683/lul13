@@ -62,7 +62,8 @@ Everything now runs on the owner's laptop. That covers the store, Seller Center 
 | Status | `systemctl status anokha-store anokha-marketing anokha-marketing-worker anokha-tunnel` |
 | Logs | `journalctl -u anokha-store -f` (or `-u anokha-marketing`, `-u anokha-marketing-worker`, `-u anokha-tunnel`) |
 | New code | on the laptop `git bundle create code.bundle --all`, copy it, then `sudo /opt/anokha/update.sh ~/code.bundle` (or set a GitHub deploy key and run `sudo /opt/anokha/update.sh` to `git pull`) |
-| Backups | `/opt/anokha/backups`, daily at 03:30, last 7 kept. Copy one off the server now and then: `scp ubuntu@<ip>:/opt/anokha/backups/files-<date>.tar.gz .` |
+| Backups | `/opt/anokha/backups`, daily at 03:30, last 7 kept: files (`files-<date>.tar.gz`) and the Firestore database (`firestore/firestore-<time>.json.gz`, read back and checked after each backup). Copy one off the server now and then: `scp ubuntu@<ip>:/opt/anokha/backups/files-<date>.tar.gz .` |
+| Restore one collection | `cd /opt/anokha/app && sudo -u anokha /usr/local/bin/node --import tsx scripts/firestore-backup.ts restore <backup file> <collection> --yes` (overwrites those live documents) |
 | Edit keys | `sudo -u anokha nano /opt/anokha/app/.env`, then `sudo systemctl restart anokha-store` |
 
 ## Going back to the laptop

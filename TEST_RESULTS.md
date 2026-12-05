@@ -1,5 +1,30 @@
 # Test Results — updated 2026-12-05
 
+## Technical & security audit (2026-12-05, after the security fixes, server restarted)
+
+| Suite | Executed | Passed | Failed | Notes |
+|---|---|---|---|---|
+| Live verification script, round 7 | 92 | 92 | 0 | 150 s, after restart |
+| `scripts/safe-fetch-test.ts` (new) | 26 | 26 | 0 | SSRF guard |
+| `scripts/csv-image-link-test.ts` | 11 | 11 | 0 | |
+| `scripts/seller-signup-test.ts` | 8 | 8 | 0 | |
+| `scripts/imported-pictures-test.ts` | 5 | 5 | 0 | |
+| `scripts/shopify-import-test.ts` | 11 | 11 | 0 | |
+| `ai-marketing/scripts/selftest.ts` | 10 | 10 | 0 | Final run. In 5 runs, 2 runs each had 1 different failure from a live network call: "Store feed … aborted due to timeout" and "Autopilot …". Re-timing the feed gave 22–82 ms; not reproduced, so recorded as an intermittent network failure, not fixed |
+| New live probes | 7 | 6 | **1** | cancel → 429 after 20 ✔; respond-quote → 429 after 20 ✔; password policy min 8 ENFORCE ✔; CSP object-src/base-uri ✔; policy page renders, 0 console errors ✔; Seller and Admin pages 0 console errors ✔; **TLS 1.0/1.1 refused ✘ (still accepted, SEC-10)** |
+| **Total** | **170** | **169** | **1** | |
+| Blocked | 9 groups | — | — | REMAINING_VULNERABILITIES.md |
+
+Other checks: `tsc --noEmit` 0 errors; `vite build` OK; `npm audit` 0 vulnerabilities; server log
+after restart shows only the verification probes' expected entries.
+
+Pass rate of executed tests: 169/170 = 99.4%. Counting the 9 blocked groups as not passed:
+169/179 = 94.4%. The target of 100% is **not met** until SEC-10 is fixed and the blocked tests are run.
+
+The earlier 2026-12-05 round follows.
+
+---
+
 ## Final round (2026-12-05, commit `ffe08ee`)
 
 | Suite | Executed | Passed | Failed | Skipped | Blocked |

@@ -1,68 +1,54 @@
-# Security Audit Report — 2026-12-04, updated 2026-12-05
+# Security Audit Report — updated 2026-12-05
 
-## Update 2026-12-05 (final round)
+Scope: store, Seller Center, Admin and AI Marketing (`server.ts`, `server/*.ts`, `src/`), Firestore
+rules and data, Firebase Auth settings, Cloudflare edge, dependencies and git history. No secrets,
+keys or customer data are in this report; scripts printed field names, counts and true/false only.
 
-| Item | Result |
-|---|---|
-| `@grpc/grpc-js` high advisories (4) | **Fixed**: `package.json` override to `^1.13.6` (1.14.7 installed) without downgrading firebase (commit `ffe08ee`). `npm audit`: 0 critical, 0 high |
-| Live security checks, round 6 | Headers 6/6, Exposure 8/8, Access 6/6, Database rules 11/11, XSS 4/4, Orders 15/15, rate limit 1/1 — all pass |
-| Server log review | Errors only from test probes and internet scanners; `/%2e%2e/etc/passwd` returns the store page, no file content |
-| Sign-in protection | Step-up and Turnstile unchanged |
-
-The "Dependency advisories left open" table below is now down to the 4 moderate build-tool items.
-
----
-
-Scope: the store server (`server.ts`, `server/*.ts`), Firestore rules, the public site and its
-subdomains. No secrets, keys or customer data are included in this report. The checks read
-keys on the server and printed only true/false.
-
-## Result
+## Summary
 
 | Item | Result |
 |---|---|
 | Critical vulnerabilities found | 0 |
-| Security issues found and fixed | 6 (table below) |
-| Remaining code vulnerabilities | 0 known |
-| Remaining dependency advisories | 4 high (Firebase SDK → `@grpc/grpc-js`), 4 moderate (build tools only) |
-| Manual configuration left | Limit the Google Maps browser key to the store's domains |
+| High | 0 open (4 dependency highs fixed earlier today) |
+| Medium | 4 found today, 3 fixed (SSRF, password rule, no database backup), **1 open: TLS 1.0/1.1 at Cloudflare (needs owner sign-in)** |
+| Low | 7 found today, 6 fixed, **1 open: Maps key restriction (needs owner sign-in)** |
+| Exposed credentials | 0 (git history: 304 commits scanned) |
+| Dependency advisories | 0 (`npm audit`) |
 
-## Issues fixed
+## Findings of 2026-12-05
 
-| Issue | Risk | Fix | Evidence |
-|---|---|---|---|
-| http:// served without moving to https; no HSTS | Traffic could be read or changed on the first visit | 301 to https, HSTS 1 year | `http://…/p/abc` → 301 https; HSTS max-age=31536000 |
-| No clickjacking protection | Store could be shown inside another site to trick clicks | X-Frame-Options SAMEORIGIN, CSP frame-ancestors 'self' | Header checks pass |
-| Uploaded SVG/HTML in /media could run scripts | Stored XSS | Sandbox CSP on svg/html/xml in /media (uploads are also checked by their first bytes) | Header check |
-| Demo calculators trusted a browser-sent price and fake coupons | Misleading totals; abuse surface | Retired: 410 GONE. Totals are made only by `orders/create` from catalog prices | Both answer 410 |
-| Hidden/source paths answered 200 | Looked exposed to scanners (no file content was served) | 404 | 8 exposure checks pass |
-| Vulnerable packages (sharp/libvips/libheif, body-parser, cross-spawn, fast-xml-parser, glob, minimatch) | Known advisories | Updated | npm audit (before/after in commit `2546a48`) |
+| ID | Severity | App | File:line / place | Root cause | Impact | Fix | Evidence | Status |
+|---|---|---|---|---|---|---|---|---|
+| SEC-01 | Medium | Server | `server.ts:1386`, `server.ts:5087`, `server/sellerAi.ts:1309` | Seller picture links fetched with no address check (SSRF) | Internal services / cloud credentials reachable | `server/safeFetch.ts` | safe-fetch-test 26/26 | Fixed |
+| SEC-02 | Low | Admin, Seller | `server.ts:413`, `server/stepUp.ts:72, 502` | Logout removed the login check from the account, but an old token kept it for up to 1 h | A stolen admin token stayed useful after logout | The server also asks the account itself (60 s cache, cleared on logout) | tsc 0; code review. Live test needs the owner's sign-in | Fixed, live test blocked |
+| SEC-03 | Medium | Auth | Firebase Auth project settings | No server-side password rule: the app asks for 8 characters, but Firebase's API accepted 6 | Weak passwords through direct API calls | Firebase password policy ENFORCE, minimum 8 (existing users unchanged) | Public policy endpoint: `minPasswordLength 8, ENFORCE` | Fixed |
+| SEC-04 | Low | Auth | Firebase authorized domains | An old `*.trycloudflare.com` test address was still allowed for sign-in | Someone given that address later could host a sign-in page for this project | Removed; store domains, Firebase and AI Studio domains kept | Domain list re-read after the change | Fixed |
+| SEC-05 | Low | Store | `src/components/StorePolicyPages.tsx:192` | Saved policy text was shown as HTML | A full admin's text could run script for customers | HTML is escaped; only `**bold**` is kept | Policy page renders, 0 console errors | Fixed |
+| SEC-06 | Low | API | `server.ts:816` | No limit on cancel / respond-quote | Scripted load | 20/min | Live 429 after 20 | Fixed |
+| SEC-07 | Low | All | `server.ts:605` | CSP had only `frame-ancestors` | Plugin objects / `<base>` injection not blocked | Added `object-src 'none'; base-uri 'self'` (scripts not limited, so payments and Maps keep working) | Live header; store, seller, admin load with 0 console errors | Fixed |
+| SEC-08 | Low | Build | `package.json` | 4 moderate advisories (glob/minimatch) | Build machine only | `glob` override 15.0.0 | `npm audit` 0 | Fixed |
+| SEC-09 | Medium | Database | — | Firestore (orders, sellers, wallet) was never backed up | Data loss on a mistake or account problem | `scripts/firestore-backup.ts` (backup, verify, restore); daily on the Oracle server (`deploy/oracle/backup.sh`) | See DATABASE_SECURITY_REPORT.md | Fixed |
+| SEC-10 | Medium | Edge | Cloudflare | TLS 1.0 and 1.1 accepted | Old weak encryption allowed | Set minimum TLS 1.2 | Probe: TLS 1.0/1.1/1.2/1.3 all accepted | **Open — needs Cloudflare sign-in** |
+| SEC-11 | Low | Store | Google Cloud | Maps browser key not domain-limited | Key could be used on other sites (billing) | Website restriction | — | **Open — needs Google Cloud sign-in** |
 
-## Verified controls (live, 2026-12-04)
+## Checks that passed
 
-| Control | Evidence |
+| Area | Evidence |
 |---|---|
-| Order prices are set by the server | `orders/create` reads prices from the catalog and ignores prices sent by the browser (code review); the guest test order was priced from the catalog |
-| Order input checks | 13 bad orders refused (quantity, item count, unknown product, NoSQL object, e-mail, phone, address, payment method, country, forged token) |
-| Duplicate orders | The same cart within 30 s gives 409 DUPLICATE_ORDER (code review) |
-| Order privacy | Order lookup needs the order's token; NoSQL objects are ignored; cancelling someone else's order → 403 |
-| API sign-in | 233 routes tried without sign-in: only 25 public routes answer; forged admin/seller tokens → 401 |
-| Firestore rules | orders, users, order_private, seller_private, sellers, payouts, product_private, settings_private, audit_logs, admin_config: 403 without sign-in; writing products without sign-in: 403 |
-| Public catalog | No supplier, cost or download-link fields |
-| Rate limits | orders/create 10/min, orders/track and orders/updates 20/min (429 seen in tests) |
-| XSS | Script tags in /p, /c, /s and search are not echoed |
-| Files not served | /.env, /.git/config, server.ts, firebase-applet-config.json, package.json, /.private/, backup.zip → 404; path traversal in /media → 403 |
-| Headers | nosniff, Referrer-Policy strict-origin-when-cross-origin, no X-Powered-By |
-| Store sign-in protection | Step-up and Turnstile left unchanged |
-
-## Dependency advisories left open
-
-| Package | Advisory | Why it is left | Practical risk |
-|---|---|---|---|
-| `@grpc/grpc-js` ≤1.13.5 (inside `firebase` 13) | GHSA-m9gg-hp2v-232j (getAuthContext and certificates), GHSA-f596-whhp-79r4 (server error messages) | npm's only "fix" is downgrading firebase to 9.14.0 (breaking) | Low: the store does not run a gRPC server or use getAuthContext; the browser SDK does not use grpc-js |
-| `vite-plugin-pwa`, `workbox-build`, `glob`, `minimatch` (4 moderate) | minimatch ReDoS / escape | The fix is a breaking downgrade of vite-plugin-pwa | Build time only; not shipped to visitors |
+| Domain / HTTPS | www → 301 main; http → 301 https; HSTS 1 year; Let's Encrypt chain trusted, 54 days left; no redirect loop; 0 `http://` links on the home page |
+| Headers | X-Frame-Options SAMEORIGIN, CSP frame-ancestors/object-src/base-uri, nosniff, Referrer-Policy, Permissions-Policy, no X-Powered-By, `no-store` on the service worker |
+| Exposed files | `/.env`, `/.git/config`, `server.ts`, config, `package.json`, `/.private/`, backup zip → 404; `/media/..%2f.env` → 403 |
+| Secrets in git history | 304 commits searched for private keys, Stripe/AWS/GitHub/Slack/Resend/Meta token shapes: none. Found only the Firebase web key and the Maps browser key, which are public by design. Never committed: `.env`, service-account files |
+| Secrets in the built site | `dist/assets` searched: no server keys |
+| Firestore rules | Default deny; role changes only by the super admin; customers cannot create orders directly; payouts, seller_private, order_private, settings_private closed (403 live) |
+| Anonymous reads | products (761 active): no supplier, cost or download fields; settings/store_config: no payment secrets |
+| Account enumeration | Firebase email-enumeration protection is on |
+| Brute force | Firebase sign-in limits; step-up 5 starts per 15 min, limited code tries, captcha |
+| Uploads | Type checked by first bytes, size limits, server-chosen names; SVG/HTML in /media sandboxed; ID documents in `.private` (never served) |
+| Command / code injection | No `eval`/`new Function`; the only `spawn` (daily video) uses fixed arguments |
+| XSS | `<script>` in /p, /c, /s and search not echoed |
+| Logging | Errors logged without tokens; admin actions in `audit_logs` (cannot be edited or deleted under the rules) |
 
 ## Not tested
 
-Sign-in, sign-up, OTP and Google sign-in flows (need a password/OTP), signed-in Seller and
-Admin screens, and real payment gateways. These need the owner.
+See REMAINING_VULNERABILITIES.md (sign-in flows, signed-in roles, real payments, ZAP/load tests).

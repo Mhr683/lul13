@@ -22,6 +22,21 @@ Measured from the server's own computer out through Cloudflare and back to the l
 | `/assets/*` (JS/CSS) | 1 year, immutable (file names change each build) |
 | Catalog API | 30 s |
 
+## Server resources (2026-12-05, after the security deploy)
+
+| Item | Value |
+|---|---|
+| Store server process | restarted 01:14; 41 s of CPU in the first ~30 min |
+| Laptop | 7.9 GB memory, about 0.6 GB free (Windows compresses memory; the Claude desktop app is the largest user); CPU load 28% |
+| Marketing feed (store → marketing app) | 22–82 ms per call (6 calls) |
+
+The laptop has little free memory while other apps are open. The planned Oracle server
+(4 OCPU / 24 GB, or 2 / 12 GB) removes this limit; it is still waiting for Oracle capacity.
+
+The security changes add no work to normal page views. The address check (SSRF guard) runs only
+when the server downloads an outside picture, and the live login check only on admin requests and
+seller requests while the seller login check is switched on (one cached account lookup per 60 s).
+
 ## Notes
 
 - All main pages answer in about a third of a second.

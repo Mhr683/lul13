@@ -1,5 +1,23 @@
 # Deployment Verification — updated 2026-12-05
 
+## Security audit deploy (2026-12-05, later)
+
+| Item | Value | How checked |
+|---|---|---|
+| Code | Security audit commit on `main` (on top of `f978e58`), pushed | `git log` / `origin/main` |
+| Server | Restarted 01:14 (laptop clock) with the new `server.ts`, `server/stepUp.ts`, `server/safeFetch.ts`, `server/sellerAi.ts` | New process start time; new CSP header live |
+| Front end | Live `/assets/main-D4v7bZy9.js` = local build | [Deploy] check in round 7 |
+| Headers | `Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'` | Fresh request |
+| Firebase Auth | Password policy ENFORCE, min 8; stale trycloudflare domain removed | Admin API read-back; public policy endpoint |
+| Live checks | 92/92 + 6 of 7 new probes (TLS minimum still open) | TEST_RESULTS.md |
+| Browser | Store, policy page, Seller Center, Admin: 0 console errors | Built-in browser |
+| Cloudflare | TLS 1.0/1.1 still accepted (SEC-10) | TLS probe; needs owner sign-in |
+| Logs | Only the verification probes' expected entries since restart | `server.log` |
+
+Cached copies: the home page is `no-cache` and the service worker `no-store`, so the fresh
+requests above came from the live server, not an old cached page.
+
+
 ## Final round (2026-12-05)
 
 | Item | Value | How checked |

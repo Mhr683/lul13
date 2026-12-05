@@ -6,6 +6,7 @@ Use these steps only if a change below causes a problem. Never force-push; undo 
 
 | Commit | Change | Undo |
 |---|---|---|
+| security audit commit (2026-12-05, "Security audit: SSRF guard, …") | safeFetch, live login check, CSP, rate limits, policy escaping, glob override, Firestore backup tool | `git revert <commit>`, then restore `%TEMP%\package.backup2.json` → `package.json` and `%TEMP%\package-lock.backup2.json` → `package-lock.json`, `npm install --legacy-peer-deps` |
 | `ffe08ee` | CSV whole picture links; grpc-js override | `git revert ffe08ee`, then restore the lock file (below) |
 | `51ffb52` | Home intro only on `/`; index.html comment | `git revert 51ffb52` |
 | `acfb581` | Hide home intro while the app starts | `git revert acfb581` |
@@ -25,6 +26,23 @@ After a revert:
 - Before the grpc-js override the lock file was saved to `%TEMP%\package-lock.backup.json`.
 - To undo: remove the `overrides` block from `package.json`, copy the backup over
   `package-lock.json`, run `npm install --legacy-peer-deps`, rebuild and restart.
+
+## Firebase Auth settings (changed 2026-12-05)
+
+| Setting | Before | After | Undo |
+|---|---|---|---|
+| Password policy | none (Firebase default, 6 characters) | ENFORCE, minimum 8 | Firebase Console → Authentication → Settings → Password policy → turn off |
+| Authorized domains | included an old `*.trycloudflare.com` address | removed | Firebase Console → Authentication → Settings → Authorized domains → Add domain |
+
+## Database restore
+
+A full Firestore copy is in `%USERPROFILE%\anokha-runtime\backups\firestore` (last 7 kept). To put one
+collection back:
+
+`node --import tsx scripts/firestore-backup.ts restore <backup file> <collection> --yes`
+
+This overwrites those live documents, so check the file with `verify` first and use it only with the
+owner's OK.
 
 ## Data
 

@@ -1,5 +1,6 @@
 import type express from 'express';
 import crypto from 'crypto';
+import { safeFetch } from './safeFetch';
 import { Type, type FunctionDeclaration, type GoogleGenAI } from '@google/genai';
 import { brandFixFor, famousBrandIn, hasBrandNameProblem, notOriginalNote } from '../src/services/brandRules';
 import { cleanSupplierRow, matchSupplierPrices, type CostItem, type SupRow } from './supplierPriceMatch';
@@ -1304,7 +1305,8 @@ Rules: exactly ${n} scenes, one per picture in order, each with a short punchy c
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 12_000);
     try {
-      const r = await fetch(target, { signal: ctrl.signal, redirect: 'follow' });
+      // this store's own /media files come from this computer; any other address must be public
+      const r = target === url ? await safeFetch(target, { signal: ctrl.signal }) : await fetch(target, { signal: ctrl.signal });
       const type = String(r.headers.get('content-type') || '').split(';')[0];
       if (!r.ok || !type.startsWith('image/')) return null;
       const buf = Buffer.from(await r.arrayBuffer());

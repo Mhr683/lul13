@@ -64,6 +64,29 @@ export const sellerStepUpRequired = () => !isOff('SELLER_STEP_UP') && Boolean(ca
 export const hasStepUp = (decoded: any) =>
   Array.isArray(decoded?.stepUp) && typeof decoded?.auth_time === 'number' && decoded.stepUp.includes(decoded.auth_time);
 
+// A sign-in token keeps its claims for up to an hour, so after logout (which removes this sign-in
+// from the account's stepUp list) an old token would still look checked. This also asks the account
+// itself (cached 60 s; logout clears the cache at once). If Firebase cannot be reached, the token's
+// own claim is used, as before.
+const liveStepUp = new Map<string, { ok: boolean; at: number }>();
+export async function hasLiveStepUp(adminAuth: { getUser: (uid: string) => Promise<any> }, decoded: any): Promise<boolean> {
+  if (!hasStepUp(decoded)) return false;
+  const key = `${decoded.uid}|${decoded.auth_time}`;
+  const hit = liveStepUp.get(key);
+  if (hit && Date.now() - hit.at < 60_000) return hit.ok;
+  let ok = true;
+  try {
+    const list = (await adminAuth.getUser(decoded.uid))?.customClaims?.stepUp;
+    ok = Array.isArray(list) && list.includes(decoded.auth_time);
+  } catch {
+    return true;
+  }
+  if (liveStepUp.size > 5000) liveStepUp.clear();
+  liveStepUp.set(key, { ok, at: Date.now() });
+  return ok;
+}
+const forgetLiveStepUp = (uid: string, authTime: number) => liveStepUp.delete(`${uid}|${authTime}`);
+
 // 6 characters with at least one capital letter, one small letter and one digit (look-alikes such
 // as O/0 and l/1 left out so the code is easy to read off a phone)
 const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -165,6 +188,7 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
     await adminAuth.setCustomUserClaims(uid, claims);
   };
   const forget = async (uid: string, authTime: number) => {
+    forgetLiveStepUp(uid, authTime);
     const user = await adminAuth.getUser(uid);
     const claims = { ...(user.customClaims || {}) };
     if (!Array.isArray(claims.stepUp) || !claims.stepUp.includes(authTime)) return;
@@ -475,7 +499,7 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
     if (!header.startsWith('Bearer ')) return next();
     try {
       const decoded = await adminAuth.verifyIdToken(header.slice(7).trim());
-      if (hasStepUp(decoded)) return next();
+      if (await hasLiveStepUp(adminAuth, decoded)) return next();
       return res.status(403).json({ error: 'Please finish the login check first.', code: 'STEP_UP_REQUIRED' });
     } catch {
       return next();
