@@ -4,6 +4,7 @@ import type { Product, StoreSettings } from '../types/store';
 import type { Campaign } from '../services/promotions';
 import { formatPKR } from '../services/abstractions';
 import { formatMoney } from '../services/currency';
+import { typeInfo } from '../services/productTypes';
 
 // Home page hero: slides that move by themselves (and with a swipe) — live campaigns, flash deals
 // with a running countdown, product videos, big discounts, new arrivals and the store's own slide.
@@ -165,8 +166,12 @@ export const HeroSlider: React.FC<{
     const onShopAll = () => handlers.current.onShopAll();
     const live = products.filter((p) => p.status === 'ACTIVE' && p.stock > 0 && p.primaryImage);
     const freeFrom = Number(settings.domesticFreeShippingThreshold) || 0;
-    const promosOf = (p: P) =>
-      [p.bestSeller ? 'Best seller' : '', freeFrom > 0 && p.price >= freeFrom ? 'Free delivery' : '', 'Cash on Delivery'].filter(Boolean).slice(0, 2);
+    // Delivery chips follow the product's kind: downloads have no courier and no Cash on Delivery
+    const promosOf = (p: P) => {
+      const t = typeInfo(p.productType);
+      const pay = t.cod ? 'Cash on Delivery' : t.id === 'DIGITAL' || t.id === 'SOFTWARE' ? 'Instant download' : 'Pay in advance';
+      return [p.bestSeller ? 'Best seller' : '', t.ships && freeFrom > 0 && p.price >= freeFrom ? 'Free delivery' : '', pay].filter(Boolean).slice(0, 2);
+    };
     const used = new Set<string>();
     const take = (list: P[], n: number) => {
       const out: P[] = [];

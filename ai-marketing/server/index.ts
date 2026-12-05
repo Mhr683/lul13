@@ -18,6 +18,9 @@ app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
+  // Same as the store: browsers keep to https for a year, and no site may frame or inject a base/plugin
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
   // Google sign-in opens a popup that must be able to talk back to this page
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   next();

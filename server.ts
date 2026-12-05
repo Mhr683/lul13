@@ -8102,6 +8102,17 @@ ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
     // HTML as the script and stayed blank, and the CDN kept that wrong answer for hours.
     // Hidden files and source / config files (/.env, /.git/..., /server.ts) are "not found" as well,
     // instead of the store page with "200" (which made scanners and search engines think they exist)
+    // A simple "is the store server up" check for monitoring and deploy scripts (no data, no reads)
+    app.get('/api/health', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ ok: true });
+    });
+    // An API address that does not exist answers a JSON 404. Before, the store page came back with
+    // "200", so a typo or an old address looked like it worked and the app got HTML instead of data.
+    app.all(/^\/api(\/|$)/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(404).json({ error: 'Not found' });
+    });
     app.get(/(^|\/)\.[^/]+|\.(js|mjs|cjs|ts|tsx|css|map|json|webmanifest|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|txt|xml|wasm|env|ya?ml|sql|bak|zip|gz|php|ini|log|lock|md)$/i, (req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       res.status(404).type('text/plain').send('Not found');
