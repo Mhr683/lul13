@@ -28,6 +28,19 @@ export interface PayoutDetails {
 
 const clean = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+/** Tax number as typed: upper case, symbols other than space . / - dropped */
+export const cleanTaxId = (v: unknown) =>
+  clean(v, 40).toUpperCase().replace(/[^A-Z0-9 ./-]/g, '').replace(/^[^A-Z0-9]+/, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+/** At least 3 letters or digits (NTN, VAT, EIN, TRN ...) */
+export const taxIdOk = (v: string) => cleanTaxId(v).replace(/[^A-Z0-9]/g, '').length >= 3;
+export const TAX_ID_PROBLEM = 'Tax ID / NTN (at least 3 letters or digits)';
+/** Account number / IBAN / SWIFT as typed: spaces, dashes and dots removed, upper case */
+export const cleanAccount = (v: unknown) => clean(v, 60).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 40);
+export const ibanProblem = (iban: string) =>
+  /^PK/.test(iban)
+    ? `IBAN (a Pakistani IBAN is PK + 22 letters/digits, ${iban.length} given; please copy it from your bank app or cheque book)`
+    : 'IBAN (one letter or digit is wrong or missing; please copy it from your bank app)';
+export const SWIFT_PROBLEM = 'SWIFT / BIC (8 or 11 letters/digits, e.g. EBILAEAD; you can also leave it empty)';
 
 /** IBAN with a valid checksum (ISO 13616, mod 97) */
 export function isValidIban(raw: string): boolean {
@@ -50,7 +63,7 @@ export function isValidRoutingNumber(raw: string): boolean {
   return (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])) % 10 === 0;
 }
 
-const isSwift = (v: string) => /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(v);
+export const isSwift = (v: string) => /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(v);
 
 export interface VendorApplication {
   sellerType: SellerType;
@@ -85,7 +98,8 @@ export function checkVendorApplication(b: any): { ok: true; app: VendorApplicati
   const warehouseCity = clean(b?.warehouseCity || city, 60);
   const address = clean(b?.address, 300);
   const idRaw = clean(b?.idNumber ?? b?.cnic, 30);
-  const taxId = clean(b?.taxId, 30).toUpperCase();
+  // Tax number as people type it ("NTN: 1234567-8", "#123..."): odd symbols are dropped, separators kept
+  const taxId = cleanTaxId(b?.taxId);
 
   if (!/^[A-Z]{2}$/.test(countryCode)) problems.push('Country of operation');
   if (shopName.length < 3) problems.push('Shop name');
@@ -104,7 +118,7 @@ export function checkVendorApplication(b: any): { ok: true; app: VendorApplicati
     problems.push(isPk ? 'CNIC (13 digits)' : 'National ID / passport number');
   }
   // Tax number: required for businesses (NTN / VAT / EIN / TRN ...), optional for individuals
-  if (taxId && !/^[A-Z0-9][A-Z0-9 ./-]{3,29}$/.test(taxId)) problems.push('Tax ID / VAT number (letters and digits only)');
+  if (taxId && !taxIdOk(taxId)) problems.push(TAX_ID_PROBLEM);
   if (sellerType === 'BUSINESS' && !taxId) problems.push('Tax ID / VAT number (required for businesses)');
 
   // Payout
@@ -114,17 +128,21 @@ export function checkVendorApplication(b: any): { ok: true; app: VendorApplicati
   if (method !== 'PAYONEER' && payout.accountHolder.length < 3) problems.push('Account holder name');
   if (method === 'PK_BANK') {
     payout.bankName = clean(p.bankName || b?.bankName, 60);
-    payout.accountNumber = clean(p.accountNumber || b?.accountNumber, 40).replace(/\s+/g, '').toUpperCase();
+    payout.accountNumber = cleanAccount(p.accountNumber || b?.accountNumber);
     if ((payout.bankName || '').length < 2) problems.push('Bank / wallet name');
     if (/^PK/.test(payout.accountNumber) ? !isValidIban(payout.accountNumber) : (payout.accountNumber || '').length < 8) {
-      problems.push('Account number / IBAN');
+      problems.push(/^PK/.test(payout.accountNumber || '') ? ibanProblem(payout.accountNumber || '') : 'Account number / IBAN (at least 8 digits)');
     }
   } else if (method === 'IBAN') {
     payout.bankName = clean(p.bankName, 60);
-    payout.iban = clean(p.iban, 40).replace(/\s+/g, '').toUpperCase();
-    payout.swift = clean(p.swift, 11).replace(/\s+/g, '').toUpperCase();
-    if (!isValidIban(payout.iban)) problems.push('IBAN (check the number: its checksum does not match)');
-    if (payout.swift && !isSwift(payout.swift)) problems.push('SWIFT / BIC (8 or 11 characters)');
+    payout.iban = cleanAccount(p.iban);
+    payout.swift = cleanAccount(p.swift).slice(0, 11);
+    if (!isValidIban(payout.iban)) problems.push(ibanProblem(payout.iban));
+    // SWIFT is optional; payouts inside Pakistan do not use it, so a wrong one there is just left out
+    if (payout.swift && !isSwift(payout.swift)) {
+      if (isPk) delete payout.swift;
+      else problems.push(SWIFT_PROBLEM);
+    }
   } else if (method === 'US_ACH') {
     payout.bankName = clean(p.bankName, 60);
     payout.routingNumber = clean(p.routingNumber, 12).replace(/\D/g, '');

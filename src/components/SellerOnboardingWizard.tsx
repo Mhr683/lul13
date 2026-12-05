@@ -5,7 +5,7 @@ import { auth } from '../lib/firebase';
 import { useStore } from '../context/StoreContext';
 import { ALL_WORLD_COUNTRIES } from '../services/addressAndPaymentVerification';
 import { callingCodeOf, checkPhone } from '../services/intlAddress';
-import { PAYOUT_METHODS, type PayoutDetails, type SellerType } from '../services/vendorRules';
+import { PAYOUT_METHODS, type PayoutDetails, type SellerType, isValidIban, isSwift, cleanAccount, taxIdOk, TAX_ID_PROBLEM, ibanProblem, SWIFT_PROBLEM } from '../services/vendorRules';
 import { KYC_LABELS, KYC_MAX_BYTES, idDocTypeFor, requiredKyc, type IdDocType, type KycKind } from '../services/sellerOnboarding';
 import { PolicyDocument } from './PolicyDocument';
 import { SUPPLIER_CODE } from '../data/policies';
@@ -234,6 +234,14 @@ export const SellerOnboardingWizard: React.FC<{
   const taxLabel =
     ({ PK: 'NTN', AE: 'TRN (VAT)', SA: 'VAT number', GB: 'VAT number', US: 'EIN', IN: 'GSTIN', CA: 'Business Number' } as Record<string, string>)[form.countryCode] ||
     'Tax ID / VAT number';
+  // Sellers in Pakistan are paid to a Pakistani bank / wallet (which also takes a PK IBAN) or Payoneer;
+  // the international IBAN and US options are for sellers abroad
+  const payoutMethods = PAYOUT_METHODS.filter((m) => (isPk ? m.id === 'PK_BANK' || m.id === 'PAYONEER' : m.id !== 'PK_BANK'));
+  useEffect(() => {
+    if (payoutMethods.some((m) => m.id === payout.method)) return;
+    setPayout((p) => ({ ...p, method: isPk ? 'PK_BANK' : 'IBAN', ...(isPk && p.iban && !p.accountNumber ? { accountNumber: p.iban } : {}) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPk, payout.method]);
   const chooseCountry = (code: string) => {
     setForm((f) => ({ ...f, countryCode: code, warehouseCountry: code, idDocType: code === 'PK' ? 'CNIC' : f.idDocType === 'CNIC' ? 'NATIONAL_ID' : f.idDocType }));
     setPayout((p) => ({ ...p, method: code === 'PK' ? 'PK_BANK' : code === 'US' ? 'US_ACH' : 'IBAN' }));
@@ -251,7 +259,8 @@ export const SellerOnboardingWizard: React.FC<{
     }
     if (s === 1) {
       if (isPk ? form.idNumber.replace(/\D/g, '').length !== 13 : form.idNumber.trim().length < 5) return isPk ? 'Enter your 13-digit CNIC.' : 'Enter your ID / passport number.';
-      if (form.sellerType === 'BUSINESS' && form.taxId.trim().length < 3) return `Enter the ${taxLabel}.`;
+      if (form.sellerType === 'BUSINESS' && !form.taxId.trim()) return `Enter the ${taxLabel}.`;
+      if (form.taxId.trim() && !taxIdOk(form.taxId)) return TAX_ID_PROBLEM.replace('Tax ID / NTN', taxLabel);
       const doc = docsNeeded.find((k) => !kycDocs[k]);
       if (doc) return `Upload: ${KYC_LABELS[doc]}.`;
       if (form.address.trim().length < 8) return 'Enter your full business address.';
@@ -260,7 +269,13 @@ export const SellerOnboardingWizard: React.FC<{
       if (form.warehouseCity.trim().length < 2) return 'Enter the warehouse city.';
       if (payout.method === 'PAYONEER' ? !payout.payoneerEmail : !payout.accountHolder?.trim()) return 'Fill in your payout details.';
       if (payout.method === 'PK_BANK' && (!payout.bankName || !payout.accountNumber)) return 'Enter the bank and account number / IBAN.';
+      if (payout.method === 'PK_BANK') {
+        const acc = cleanAccount(payout.accountNumber);
+        if (/^PK/.test(acc) ? !isValidIban(acc) : acc.length < 8) return /^PK/.test(acc) ? `Please check: ${ibanProblem(acc)}.` : 'Enter the full account number (at least 8 digits) or IBAN.';
+      }
       if (payout.method === 'IBAN' && !payout.iban) return 'Enter your IBAN.';
+      if (payout.method === 'IBAN' && !isValidIban(cleanAccount(payout.iban))) return `Please check: ${ibanProblem(cleanAccount(payout.iban))}.`;
+      if (payout.method === 'IBAN' && payout.swift && !isPk && !isSwift(cleanAccount(payout.swift))) return `Please check: ${SWIFT_PROBLEM}.`;
       if (payout.method === 'US_ACH' && (!payout.routingNumber || !payout.accountNumber)) return 'Enter the routing and account numbers.';
     }
     return null;
@@ -481,7 +496,7 @@ export const SellerOnboardingWizard: React.FC<{
             <div className="sm:col-span-2 pt-2 border-t border-black/10 space-y-2">
               <div className="text-xs font-bold">How you get paid *</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {PAYOUT_METHODS.map((m) => (
+                {payoutMethods.map((m) => (
                   <label key={m.id} className={`p-2.5 border cursor-pointer flex gap-2 ${payout.method === m.id ? 'border-[#0E7A43] bg-[#0E7A43]/[0.06]' : 'border-black/15'}`}>
                     <input type="radio" name="payoutMethod" checked={payout.method === m.id} onChange={() => setPayout((p) => ({ ...p, method: m.id }))} className="mt-0.5" />
                     <span>

@@ -583,11 +583,15 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       'Pehle mobile number SMS code se tasdeeq karein.',
       '1. Your shop: "selling as" (individual ya business), mulk, dukaan ka naam, poora naam (ID jaisa), mobile, shehar.',
       '2. Identity: CNIC / ID document ki tasveer, business ho to registered naam aur pata.',
-      '3. Warehouse & payout: parcel kahan se jayega (mulk, shehar), aur paise kahan aayen (bank, IBAN, ya Payoneer).',
+      '3. Warehouse & payout: parcel kahan se jayega (mulk, shehar), aur paise kahan aayen. Pakistan mein: "Pakistani bank / wallet" (account number ya PK IBAN) ya Payoneer. SWIFT ki zaroorat nahi.',
       '4. Review & send: sab check karein, Seller rules parh kar bhej dein.',
       'Store team check karke approve karti hai; email aa jati hai.',
     ],
-    tips: ['Aap ka likha hua is phone par save rehta hai; beech mein chhor kar baad mein poora kar sakte hain.', 'ID aur bank ki maloomat sirf store team dekhti hai.'],
+    tips: [
+      'Aap ka likha hua is phone par save rehta hai; beech mein chhor kar baad mein poora kar sakte hain.',
+      'ID aur bank ki maloomat sirf store team dekhti hai.',
+      'NTN jaise bhi likhein chalega (masalan "1234567-8"). Pakistani IBAN PK + 22 harf/hindse hota hai; bank app se copy karein, spaces aur dash khud hat jate hain.',
+    ],
   },
   'seller.product.status': {
     title: 'Status: Live ya Draft',
