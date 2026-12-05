@@ -26,6 +26,7 @@ export const CUSTOMER_PROTECTION: { intro: string; sections: PolicySection[] } =
         `You can ask for a return or a replacement within ${RETURN_WINDOW_DAYS} days of receiving your order, from the order tracking page.`,
         'Valid reasons: the product is damaged or defective; you received the wrong item, colour or size; the quality does not match the description; the product is fake or a replica.',
         'Please keep the product, its packing and tags, and add clear pictures of the problem to your request.',
+        `Digital products (downloads, software) are not sent back: if the file does not open, is the wrong one or does not match the description, report it from your order page within ${RETURN_WINDOW_DAYS} days and you get a working file or a full refund.`,
       ],
     },
     {

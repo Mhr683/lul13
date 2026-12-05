@@ -2999,7 +2999,7 @@ export const StorefrontView: React.FC = () => {
                   {typeInfo(detailType).ships && <ShipsBadge product={selectedProduct} detailed className="!text-[11px]" />}
                   <div className="text-xs text-[#575653] flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span>
-                      Sold &amp; shipped by{' '}
+                      {typeInfo(detailType).ships ? 'Sold & shipped by' : 'Sold by'}{' '}
                       <strong className="text-[#141413]">{selectedProduct.sellerName || settings.storeName || 'My Store'}</strong>
                     </span>
                     {selectedProduct.sellerId && (
@@ -3215,7 +3215,9 @@ export const StorefrontView: React.FC = () => {
                         }}
                         className="underline hover:text-[#141413] cursor-pointer text-left"
                       >
-                        Returns &amp; refunds as per our policy
+                        {detailType === 'DIGITAL' || detailType === 'SOFTWARE'
+                          ? 'Wrong or broken file? A working one or a full refund, as per our policy'
+                          : 'Returns & refunds as per our policy'}
                       </button>
                     </div>
                     <div className="flex items-center gap-2.5">
