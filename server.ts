@@ -1700,7 +1700,7 @@ app.get('/p/:id', (req, res) => {
   // 60 characters of a title, so the name is shortened here (the page heading keeps the full name).
   const title = `${seoTitleName(p)} Price in Pakistan | ${store}`;
   const summary = String(p.shortDescription || p.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-  const description = `${p.name} price in Pakistan: ${pkr(price)}. ${summary ? `${summary.slice(0, 110)} ` : ''}Cash on Delivery, 7-day returns.`.slice(0, 220);
+  const description = `${p.name} price in Pakistan: ${pkr(price)}. ${summary ? `${summary.slice(0, 110)} ` : ''}${typeInfo((p as any).productType).cod ? 'Cash on Delivery, 7-day returns.' : `${typeInfo((p as any).productType).customerLine}.`}`.slice(0, 220);
   const image = absImage(origin, p.primaryImage || (Array.isArray(p.images) ? p.images[0] : ''));
   const images = [...new Set([image, ...(Array.isArray(p.images) ? p.images : []).map((s) => absImage(origin, s))].filter(Boolean))].slice(0, 9);
   const pageUrl = `${origin}/p/${encodeURIComponent(id)}`;
@@ -1739,6 +1739,7 @@ app.get('/p/:id', (req, res) => {
   // Delivery charge for one piece to Pakistan, worked out the same way as checkout (seller's own
   // rate or the store's rate)
   try {
+    if (!typeInfo((p as any).productType).ships) throw new Error('nothing to ship');
     const fee = ShippingCalculationService.calculateBySeller({
       destinationCountryIso: 'PK',
       items: [{ productId: p.id, quantity: 1, price } as any],
@@ -1802,7 +1803,7 @@ ${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n<s
 <p><a href="/">${escAttr(store)}</a>${slug ? ` › <a href="/c/${slug}">${escAttr(p.category)}</a>` : ''}</p>
 <h1>${escAttr(p.name)} Price in Pakistan</h1>
 ${images.map((src, i) => `<img src="${escAttr(src)}" alt="${escAttr(i ? `${p.name} picture ${i + 1}` : p.name)}" style="max-width:100%;height:auto" loading="${i ? 'lazy' : 'eager'}">`).join('\n')}
-<p><strong>PKR ${price.toLocaleString('en-PK')}</strong> · ${inStock ? 'In stock' : 'Out of stock'} · Cash on Delivery across Pakistan</p>
+<p><strong>PKR ${price.toLocaleString('en-PK')}</strong> · ${inStock ? 'In stock' : 'Out of stock'} · ${escAttr(typeInfo((p as any).productType).cod ? 'Cash on Delivery across Pakistan' : typeInfo((p as any).productType).customerLine)}</p>
 ${p.info?.brandType === 'NONE' ? '<p>Brand: No brand (generic)</p>' : p.brand ? `<p>Brand: ${escAttr(p.brand)}</p>` : ''}
 ${shopLink}
 ${fullText ? `<p>${escAttr(fullText)}</p>` : ''}
