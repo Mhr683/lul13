@@ -8031,7 +8031,11 @@ async function startServer() {
       const catList = [...cats.entries()].sort((a, b) => b[1] - a[1]);
       const newest = [...live].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 24);
       const freeAbove = Number(s.freeShippingThreshold) || 0;
-      return `<div style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:24px;color:#141413">
+      // In a browser that runs the app this text is kept invisible for the moment before the app draws
+      // the same content (people saw a flash of plain text, counts and prices on opening); search
+      // engines and browsers without JavaScript still get it. Shown anyway if the app has not started
+      // after 8 s, so nobody is left with a blank page.
+      return `<style>html.app-js #seo-intro{visibility:hidden}</style><script>document.documentElement.classList.add('app-js');setTimeout(function(){document.documentElement.classList.remove('app-js')},8000)</script><div id="seo-intro" style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:24px;color:#141413">
 <h1>${escAttr(store)}: Online Shopping in Pakistan with Cash on Delivery</h1>
 <p>Shop ${live.length ? `${live.length.toLocaleString('en-PK')} products` : 'products'} from trusted Pakistani sellers in one place${catList.length ? `: ${escAttr(catList.slice(0, 6).map(([c]) => c).join(', '))} and more` : ''}. Pay cash when your parcel arrives, with delivery to every city in Pakistan${freeAbove > 0 ? `, free delivery on orders above ${pkr(freeAbove)}` : ''}, 7-day returns and live order tracking.</p>
 ${catList.length ? `<h2>Shop by category</h2>\n<ul>\n${catList.map(([c, n]) => `<li><a href="/c/${catSlug(c)}">${escAttr(c)}</a> (${n})</li>`).join('\n')}\n</ul>` : ''}
