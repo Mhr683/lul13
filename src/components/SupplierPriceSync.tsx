@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Upload, Check, X, AlertTriangle, FileText, Loader2 } from 'lucide-react';
 import { parseCsvRFC4180, parseNumericPrice } from '../validation/validators';
 import { normalizeSource, SOURCE_APPS } from '../services/productSource';
+import { allImageLinks } from '../services/sellerCsv';
 
 // Seller Center → AI Assistant → "Supplier prices": the seller uploads the price lists (CSV) of the
 // apps they buy from (HHC, Oshi, YourMart...). The server finds every product of the shop in them
@@ -105,7 +106,7 @@ export const SupplierPriceSync: React.FC<{
             name: cell(f.col.name).slice(0, 200),
             sku: cell(f.col.sku).slice(0, 80),
             link: (cell(f.col.link).match(/https?:\/\/\S+/) || [''])[0],
-            images: cell(f.col.image).split(/[\s,|;]+/).filter((u) => /^https?:\/\//i.test(u)).slice(0, 3),
+            images: allImageLinks(cell(f.col.image)).slice(0, 3),
             cost: isNaN(cost) ? 0 : cost,
             source: f.source,
           };

@@ -84,6 +84,23 @@ export function directImageLink(u: string): string {
   return url;
 }
 
+// The first picture link in an image cell. Links were cut at the first comma or space, but picture
+// names contain them ("613X7HlqGwL._AC_UF1000,1000_QL80_.jpg", "Screenshot 2024 at 10.27.55.png"),
+// so imported products got a link that does not exist. A link now runs to its picture ending
+// (.jpg/.png/...) or to where the next link starts; spaces inside it become %20.
+export function allImageLinks(cellText: string): string[] {
+  const out: string[] = [];
+  for (const part of String(cellText || '').split(/[\s,|;]+(?=https?:\/\/)/i)) {
+    const s = part.trim();
+    if (!/^https?:\/\//i.test(s)) continue;
+    const pic = /^https?:\/\/.+?\.(?:jpe?g|png|webp|gif|avif|bmp)(?:\?[^\s,|;]*)?(?=$|[\s,|;])/i.exec(s);
+    const link = directImageLink((pic ? pic[0] : s.split(/[\s,|;]/)[0]).trim().replace(/ /g, '%20'));
+    if (link) out.push(link);
+  }
+  return out;
+}
+export const firstImageLink = (cellText: string): string => allImageLinks(cellText)[0] || '';
+
 const norm = (h: string) => h.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
 
 const cleanText = (s: string) =>
@@ -163,7 +180,7 @@ export function parseSellerCsv(raw: string, usdToPkrRate: number): { rows: Selle
     const parts = category.split(/[,>/]/).map((s) => s.trim()).filter(Boolean);
     category = (parts[parts.length - 1] || '').slice(0, 75);
 
-    const image = directImageLink(cell(cells, c.image).split(/[\s,|;]+/).find((u) => /^https?:\/\//i.test(u)) || '');
+    const image = firstImageLink(cell(cells, c.image));
     const description = cleanText(cell(cells, c.desc)).slice(0, 4800);
     const shortDescription = (cleanText(cell(cells, c.short)) || description).slice(0, 480);
     const weight = parseFloat(cell(cells, c.weight).replace(/[^\d.]/g, ''));

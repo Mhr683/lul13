@@ -74,6 +74,7 @@ import { AdminTrafficPanel } from './AdminTrafficPanel';
 import { AdminPaymentKeysPanel } from './AdminPaymentKeysPanel';
 import { AdminShippingZonesEditor } from './AdminShippingZonesEditor';
 import { ADMIN_TABS, ROLE_LABELS, tabsForRole, type AdminTab } from '../services/adminRoles';
+import { firstImageLink } from '../services/sellerCsv';
 import { useBackCloses, useTabHistory } from '../hooks/useTabHistory';
 import {
   Product,
@@ -2044,11 +2045,8 @@ export const AdminDashboardView: React.FC<{
       // Extract image URL (WooCommerce multiple comma-separated images)
       let primaryImage: string | undefined = undefined;
       if (imageIdx !== -1 && cells[imageIdx]?.trim()) {
-        const rawImg = cells[imageIdx].trim();
-        const firstUrl = rawImg.split(/[\s,]+/)[0]?.trim();
-        if (firstUrl && (firstUrl.startsWith('http://') || firstUrl.startsWith('https://'))) {
-          primaryImage = firstUrl;
-        }
+        // a link may itself contain commas or spaces (see firstImageLink)
+        primaryImage = firstImageLink(cells[imageIdx]) || undefined;
       }
 
       const errors: string[] = [];
