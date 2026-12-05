@@ -8044,7 +8044,9 @@ ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
 <p>Open your own online shop for free and sell all over Pakistan with Cash on Delivery: <a href="/sell">become a seller</a>.</p>
 </div>`;
     };
-    app.get(['/', '/index.html'], (req, res, next) => {
+    // Only "/": the app's offline copy (service worker) downloads /index.html and opens it on every
+    // visit, so that copy must be the plain page, or the text flashed up on each reload
+    app.get('/', (req, res, next) => {
       try {
         const indexFile = path.join(distPath, 'index.html');
         const indexAt = fs.statSync(indexFile).mtimeMs;
