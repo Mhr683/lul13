@@ -503,6 +503,10 @@ app.use((req, res, next) => {
   if (portal && (req.path === '/' || req.path === '/index.html')) return res.redirect(302, `/${portal}`);
   // On the store's own domain, the Seller Center and admin pages move to their subdomain
   // (page visits only; the API, pictures and app files stay on every address)
+  // One address for the store: www.<domain> moves to <domain> (search engines then see one site, not two copies)
+  if (STORE_HOST && host === `www.${STORE_HOST}` && (req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith('/api/')) {
+    return res.redirect(301, `https://${STORE_HOST}${req.originalUrl}`);
+  }
   const pagePortal = /^\/(seller|admin|vendor)(\/|$)/i.exec(req.path)?.[1]?.toLowerCase();
   if (STORE_HOST && pagePortal && req.method === 'GET' && (host === STORE_HOST || host === `www.${STORE_HOST}`)) {
     const sub = pagePortal === 'admin' ? 'admin' : 'seller';
@@ -1662,6 +1666,25 @@ const seoShortName = (raw: unknown, max = 45) => {
   const cut = s.lastIndexOf(' ');
   return (cut > 20 ? s.slice(0, cut) : s.slice(0, max)).replace(/[\s,.\-–|&(]+$/, '');
 };
+// Colour / size versions of one product share the short name; they keep their last part
+// ("... Suit - Rose Red") so every page has its own title
+let shortNameUse: { at: number; count: Map<string, number> } = { at: 0, count: new Map() };
+const seoTitleName = (p: any) => {
+  if (Date.now() - shortNameUse.at > 10 * 60_000) {
+    const count = new Map<string, number>();
+    for (const x of liveProducts()) {
+      const k = seoShortName(x.name).toLowerCase();
+      count.set(k, (count.get(k) || 0) + 1);
+    }
+    shortNameUse = { at: Date.now(), count };
+  }
+  const name = String(p?.name || '').replace(/\s+/g, ' ').trim();
+  const base = seoShortName(name);
+  const parts = name.split(/\s[-–|]\s|,\s/).map((s) => s.trim()).filter(Boolean);
+  const last = parts.length > 1 ? parts[parts.length - 1].slice(0, 30).trim() : '';
+  if ((shortNameUse.count.get(base.toLowerCase()) || 0) > 1 && last && !base.toLowerCase().includes(last.toLowerCase())) return `${base} - ${last}`;
+  return base;
+};
 const productLinks = (items: any[]) =>
   `<ul>\n${items.map((p) => `<li><a href="/p/${escAttr(encodeURIComponent(p.id))}">${escAttr(p.name)}</a> · ${pkr(priceOf(p))}</li>`).join('\n')}\n</ul>`;
 app.get('/p/:id', (req, res) => {
@@ -1675,7 +1698,7 @@ app.get('/p/:id', (req, res) => {
   const price = Number(effectivePrice(p as any)) || Number(p.price) || 0;
   // "... Price in Pakistan" is how people in Pakistan search for products on Google. Google shows about
   // 60 characters of a title, so the name is shortened here (the page heading keeps the full name).
-  const title = `${seoShortName(p.name)} Price in Pakistan | ${store}`;
+  const title = `${seoTitleName(p)} Price in Pakistan | ${store}`;
   const summary = String(p.shortDescription || p.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   const description = `${p.name} price in Pakistan: ${pkr(price)}. ${summary ? `${summary.slice(0, 110)} ` : ''}Cash on Delivery, 7-day returns.`.slice(0, 220);
   const image = absImage(origin, p.primaryImage || (Array.isArray(p.images) ? p.images[0] : ''));
@@ -1780,7 +1803,7 @@ ${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n<s
 <h1>${escAttr(p.name)} Price in Pakistan</h1>
 ${images.map((src, i) => `<img src="${escAttr(src)}" alt="${escAttr(i ? `${p.name} picture ${i + 1}` : p.name)}" style="max-width:100%;height:auto" loading="${i ? 'lazy' : 'eager'}">`).join('\n')}
 <p><strong>PKR ${price.toLocaleString('en-PK')}</strong> · ${inStock ? 'In stock' : 'Out of stock'} · Cash on Delivery across Pakistan</p>
-${p.brand ? `<p>Brand: ${escAttr(p.brand)}</p>` : ''}
+${p.info?.brandType === 'NONE' ? '<p>Brand: No brand (generic)</p>' : p.brand ? `<p>Brand: ${escAttr(p.brand)}</p>` : ''}
 ${shopLink}
 ${fullText ? `<p>${escAttr(fullText)}</p>` : ''}
 <p><a href="${escAttr(target)}">Order ${escAttr(p.name)}</a></p>
@@ -1925,7 +1948,7 @@ ${benefits.map(([t, d]) => `<div class="card"><h3>${escAttr(t)}</h3><p>${escAttr
 ${faq.map(([q, a]) => `<details><summary>${escAttr(q)}</summary><p>${escAttr(a)}</p></details>`).join('\n')}
 </div></section>
 <section><div class="wrap"><div class="cta"><h2>Ready to start your online business?</h2><p>Free to join. Takes about 5 minutes.</p>${btn}</div></div></section>
-<footer><div class="wrap"><a href="/">Shop at ${escAttr(store)}</a> · <a href="/c/${escAttr(catSlug(live[0]?.category))}">Browse products</a></div></footer>
+<footer><div class="wrap"><a href="/">Shop at ${escAttr(store)}</a> · <a href="/#catalog">Browse all products</a></div></footer>
 </body></html>`);
 });
 

@@ -2336,8 +2336,12 @@ export const StorefrontView: React.FC = () => {
                       <div className="p-1.5 lg:p-5">
                         {/* Unboxed metadata (phones skip it to keep the card short) */}
                         <div className="hidden lg:flex items-center gap-2 text-xs font-bold text-stone-900 mb-1.5">
-                          <span className="uppercase tracking-wider">{product.brand}</span>
-                          <span aria-hidden="true">·</span>
+                          {product.info?.brandType !== 'NONE' && product.brand && (
+                            <>
+                              <span className="uppercase tracking-wider">{product.brand}</span>
+                              <span aria-hidden="true">·</span>
+                            </>
+                          )}
                           <span>{product.category}</span>
                           {product.stock <= (product.lowStockThreshold || 5) && (
                             <>
