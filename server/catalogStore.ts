@@ -335,6 +335,19 @@ export function createCatalogStore(
 
   // ------------------------------------------------------------------ reads (no Firestore)
 
+  // A download / software product whose file (link, keys or note) the seller has not added yet cannot
+  // be bought (orders/create refuses it); the store shows "Coming soon" instead of Add to Bag. Only this
+  // yes/no is public, never the link itself.
+  const toPublicMarked = (p: Doc): Doc => {
+    const pub = opts.toPublic(p);
+    const kind = String(p.productType || '').toUpperCase();
+    if (privateReady && (kind === 'DIGITAL' || kind === 'SOFTWARE')) {
+      const del = privates.get(p.id)?.delivery;
+      if (!del?.link && !del?.keys?.length && !del?.note) return { ...pub, downloadPending: true };
+    }
+    return pub;
+  };
+
   return {
     start,
     get ready() {
@@ -346,13 +359,13 @@ export function createCatalogStore(
     /** Live products, customer-safe fields only */
     publicProducts: () => {
       const list: Doc[] = [];
-      for (const p of products.values()) if (p.status === 'ACTIVE') list.push(opts.toPublic(p));
+      for (const p of products.values()) if (p.status === 'ACTIVE') list.push(toPublicMarked(p));
       return list;
     },
     publicCatalogResponse: () => {
       if (!publicJson) {
         const all: Doc[] = [];
-        for (const p of products.values()) if (p.status === 'ACTIVE') all.push(opts.toPublic(p));
+        for (const p of products.values()) if (p.status === 'ACTIVE') all.push(toPublicMarked(p));
         publicJson = JSON.stringify({ success: true, total: all.length, products: all });
         publicGzip = zlib.gzipSync(publicJson);
       }

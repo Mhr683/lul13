@@ -295,7 +295,7 @@ export const SellerShopPage: React.FC<{
                         onClick={() => onAddToCart(p)}
                         className="px-3 py-1.5 bg-black text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
                       >
-                        {p.stock > 0 ? 'Add to Bag' : 'Sold out'}
+                        {p.downloadPending ? 'Coming soon' : p.stock > 0 ? 'Add to Bag' : 'Sold out'}
                       </button>
                     </div>
                   </article>

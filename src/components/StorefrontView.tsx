@@ -255,7 +255,7 @@ function cartLinkToken(): string {
 export const StorefrontView: React.FC = () => {
   const {
     products: catalogProducts,
-    categories,
+    categories: savedCategories,
     reviews,
     orders,
     cart,
@@ -290,6 +290,20 @@ export const StorefrontView: React.FC = () => {
     return () => clearInterval(t);
   }, []);
   const products = useMemo(() => withFlashPrices(catalogProducts), [catalogProducts, minuteTick]);
+  // Category filters: the saved categories plus any category a live product uses that is not saved
+  // (a seller's product in "Crochet" or "Women's Clothing" must be reachable from the filter too)
+  const categories = useMemo(() => {
+    const known = new Set(savedCategories.map((c) => c.name.trim().toLowerCase()));
+    const extra = new Map<string, string>();
+    for (const p of catalogProducts) {
+      const name = String(p.category || '').trim();
+      if (p.status === 'ACTIVE' && name && !known.has(name.toLowerCase()) && !extra.has(name.toLowerCase())) extra.set(name.toLowerCase(), name);
+    }
+    const added = [...extra.values()]
+      .sort((a, b) => a.localeCompare(b))
+      .map((name) => ({ id: `auto-${name}`, name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }));
+    return [...savedCategories, ...added];
+  }, [savedCategories, catalogProducts]);
   const campaignsLive = useMemo(() => liveCampaigns(settings), [settings, minuteTick]);
   const [openCampaign, setOpenCampaign] = useState<Campaign | null>(null);
 
@@ -1668,7 +1682,7 @@ export const StorefrontView: React.FC = () => {
       <div className="bg-[#141413] text-[#FBFBF9] text-[11px] sm:text-xs py-1.5 sm:py-2 px-3 sm:px-6 flex flex-wrap items-center justify-center sm:justify-between gap-x-2 gap-y-1 tracking-wide">
         <span className="truncate max-w-full text-center sm:text-left">
           {settings.announcementText ||
-            `Free delivery on orders above PKR ${(settings.domesticFreeShippingThreshold || 10000).toLocaleString()} · Cash on Delivery available`}
+            `Free delivery on orders above PKR ${(settings.domesticFreeShippingThreshold || 10000).toLocaleString()} · Cash on Delivery on physical products · Instant download for digital`}
         </span>
         {/* (help is in one place only: the Helpline button next to the bag) */}
       </div>
@@ -2196,7 +2210,7 @@ export const StorefrontView: React.FC = () => {
             {/* Store promises, one short line */}
             <div className="bg-[#0E7A43] text-white text-[11px] sm:text-xs font-semibold">
               <div className="max-w-[1360px] mx-auto px-3 sm:px-6 py-2 flex items-center justify-center gap-x-4 sm:gap-x-8 gap-y-1 flex-wrap">
-                {(settings.heroHighlights || 'Cash on Delivery|Nationwide Delivery|Easy Returns')
+                {(settings.heroHighlights || 'Cash on Delivery|Nationwide Delivery|Instant Digital Downloads|Easy Returns')
                   .split('|')
                   .map((h) => h.trim())
                   .filter(Boolean)
@@ -2414,8 +2428,14 @@ export const StorefrontView: React.FC = () => {
                         onClick={() => addToCart(product, 1)}
                         className="w-full lg:w-auto px-1 lg:px-3.5 py-1 lg:py-2 bg-black text-white text-[10px] lg:text-xs font-bold hover:bg-stone-800 transition-colors whitespace-nowrap cursor-pointer shadow-sm"
                       >
-                        <span className="lg:hidden">Add</span>
-                        <span className="hidden lg:inline">Add to Bag</span>
+                        {product.downloadPending ? (
+                          'Coming soon'
+                        ) : (
+                          <>
+                            <span className="lg:hidden">Add</span>
+                            <span className="hidden lg:inline">Add to Bag</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   </article>
@@ -2879,8 +2899,14 @@ export const StorefrontView: React.FC = () => {
                             onClick={() => addToCart(product, 1)}
                             className="w-full lg:w-auto px-1 lg:px-3.5 py-1 lg:py-1.5 bg-black text-white text-[10px] lg:text-xs font-bold hover:bg-stone-800 transition-colors cursor-pointer shadow-sm whitespace-nowrap"
                           >
-                            <span className="lg:hidden">Add</span>
-                            <span className="hidden lg:inline">Add to Bag</span>
+                            {product.downloadPending ? (
+                              'Coming soon'
+                            ) : (
+                              <>
+                                <span className="lg:hidden">Add</span>
+                                <span className="hidden lg:inline">Add to Bag</span>
+                              </>
+                            )}
                           </button>
                         </div>
                       </article>
@@ -3162,10 +3188,10 @@ export const StorefrontView: React.FC = () => {
                         onClick={() =>
                           addToCart(selectedProduct, detailQty, selectedVariant, detailOptions)
                         }
-                        disabled={detailStock <= 0}
+                        disabled={detailStock <= 0 || !!selectedProduct.downloadPending}
                         className="flex-1 py-3.5 px-6 bg-[#141413] text-[#FBFBF9] text-xs font-semibold uppercase tracking-widest hover:bg-[#2A2A28] disabled:opacity-40 transition-colors cursor-pointer"
                       >
-                        Add to Shopping Bag
+                        {selectedProduct.downloadPending ? 'Coming soon: download being added' : 'Add to Shopping Bag'}
                       </button>
 
                       <button
@@ -3190,12 +3216,15 @@ export const StorefrontView: React.FC = () => {
                           addToCart(selectedProduct, detailQty, selectedVariant, detailOptions);
                           return;
                         }
-                        addToCart(selectedProduct, detailQty, selectedVariant, detailOptions);
+                        // Checkout opens only when the product really went into the bag (not when it is
+                        // out of stock, an option is missing or the download is not ready)
+                        if (!addToCart(selectedProduct, detailQty, selectedVariant, detailOptions)) return;
                         setConfirmedOrderNumber(null);
                         setCheckoutStep(1);
                         setSubView('CHECKOUT');
                       }}
-                      className="w-full py-3 border border-[#141413] text-[#141413] text-xs font-semibold uppercase tracking-widest hover:bg-[#141413] hover:text-[#FBFBF9] transition-colors cursor-pointer"
+                      disabled={!!selectedProduct.downloadPending}
+                      className="w-full py-3 border border-[#141413] text-[#141413] text-xs font-semibold uppercase tracking-widest hover:bg-[#141413] hover:text-[#FBFBF9] transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                     >
                       Buy Now
                     </button>

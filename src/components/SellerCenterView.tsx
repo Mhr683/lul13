@@ -1631,7 +1631,7 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
         <button type="button" onClick={() => onGo('PRODUCTS')} className={`${ui.card} sm:col-span-2 p-4 text-left cursor-pointer transition-shadow hover:shadow-md`}>
           <div className="flex items-center justify-between gap-2">
             <div className="text-[12px] font-semibold text-[#6B6963]">Running low (5 or fewer left)</div>
-            {lowStock.length > 0 && <span className={`${ui.chip} ${chipTone.amber}`}>{lowStock.length} products</span>}
+            {lowStock.length > 0 && <span className={`${ui.chip} ${chipTone.amber}`}>{lowStock.length} product{lowStock.length === 1 ? '' : 's'}</span>}
           </div>
           {!coach ? (
             <div className="mt-2 h-4 w-40 rounded bg-[#F2F1EC] animate-pulse" />
@@ -3598,7 +3598,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
       const withChoices = parsed.rows.filter((r) => r.variants?.length).length;
       const pictures = parsed.rows.reduce((s, r) => s + (r.images?.length || (r.primaryImage ? 1 : 0)), 0);
       showToast(
-        `Shopify file found: ${parsed.rows.length} products, ${pictures} pictures${withChoices ? `, ${withChoices} with colour / size choices` : ''}. Check the list, then upload.`
+        `Shopify file found: ${parsed.rows.length} product${parsed.rows.length === 1 ? '' : 's'}, ${pictures} picture${pictures === 1 ? '' : 's'}${withChoices ? `, ${withChoices} with colour / size choices` : ''}. Check the list, then upload.`
       );
     }
   };
@@ -3919,7 +3919,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <span className={`${ui.chip} ${chipTone.green} !text-[12px] !px-3 !py-1`}>✓ {ready.length} products ready</span>
+            <span className={`${ui.chip} ${chipTone.green} !text-[12px] !px-3 !py-1`}>✓ {ready.length} product{ready.length === 1 ? '' : 's'} ready</span>
             {draftForPicture > 0 && (
               <span className={`${ui.chip} ${chipTone.amber} !text-[12px] !px-3 !py-1`} title="Live products need the main picture on a pure white background">
                 {draftForPicture} will be saved as Draft: main picture not on a white background
@@ -4000,7 +4000,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
               ? `Uploading photos... ${photoProgress.done} / ${photoProgress.total}`
               : progress
               ? `Uploading... ${progress.done} / ${progress.total}`
-              : `Upload ${ready.length} products${
+              : `Upload ${ready.length} product${ready.length === 1 ? '' : 's'}${
                   noPhotoCount ? ` (${noPhotoCount} without a photo)` : rowsWithPhotos ? ' with photos' : ''
                 }`}
           </button>
@@ -4563,7 +4563,7 @@ const ShopNameEditor: React.FC<{ seller: SellerShop; onSaved: () => void }> = ({
     setBusy(true);
     try {
       const r = await api('/api/seller/profile', { method: 'PUT', body: JSON.stringify({ shopName: clean }) });
-      showToast(`Shop name changed to "${r.shopName || clean}"${r.productsRenamed ? ` on ${r.productsRenamed} products` : ''}.`);
+      showToast(`Shop name changed to "${r.shopName || clean}"${r.productsRenamed ? ` on ${r.productsRenamed} product${r.productsRenamed === 1 ? '' : 's'}` : ''}.`);
       onSaved();
     } catch (err: any) {
       showToast(err.message);

@@ -133,7 +133,7 @@ export const AdminSellersPanel: React.FC = () => {
     setBusy(s.id);
     try {
       const r = await api(`/api/admin/sellers/${encodeURIComponent(s.id)}`, { method: 'POST', body: JSON.stringify(body) });
-      showToast(done + (r.changedProducts ? ` (${r.changedProducts} products)` : ''));
+      showToast(done + (r.changedProducts ? ` (${r.changedProducts} product${r.changedProducts === 1 ? '' : 's'})` : ''));
       await load();
     } catch (err: any) {
       showToast(err.message);
@@ -152,7 +152,7 @@ export const AdminSellersPanel: React.FC = () => {
     setBusy(s.id);
     try {
       const r = await api('/api/admin/payouts', { method: 'POST', body: JSON.stringify({ sellerId: s.id, reference: reference.trim() }) });
-      showToast(`Payout recorded: ${formatPKR(r.amount)} (${r.orders} orders).`);
+      showToast(`Payout recorded: ${formatPKR(r.amount)} (${r.orders} order${r.orders === 1 ? '' : 's'}).`);
       await load();
     } catch (err: any) {
       showToast(err.message);

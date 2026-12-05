@@ -161,6 +161,8 @@ export interface Product {
   /** Kind of product (absent = PHYSICAL) and its own details (src/services/productTypes.ts) */
   productType?: import('../services/productTypes').ProductType;
   typeDetails?: import('../services/productTypes').ProductTypeDetails;
+  /** Set by the server's public catalog: a download / software product whose file is not added yet (cannot be bought) */
+  downloadPending?: boolean;
   createdAt: string;
   updatedAt?: string;
 }

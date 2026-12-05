@@ -399,7 +399,7 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
           <Stat label="Drafts" value={r.products.draft} />
           <Stat label="Out of stock" value={r.products.outOfStock} strong={r.products.live > 0 && r.products.outOfStock / r.products.live > 0.5} />
           <Stat label="Hidden by you" value={r.products.hiddenByStore} strong={r.products.hiddenByStore > 0} />
-          <Stat label="Rating" value={r.products.avgRating ? `${r.products.avgRating}/5` : '–'} hint={`${r.products.reviews} reviews`} />
+          <Stat label="Rating" value={r.products.avgRating ? `${r.products.avgRating}/5` : '–'} hint={`${r.products.reviews} review${r.products.reviews === 1 ? '' : 's'}`} />
         </div>
         {r.topProducts.length > 0 && (
           <div className="bg-white border border-black/10">

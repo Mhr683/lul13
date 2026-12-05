@@ -23,7 +23,7 @@ const FIELDS: Array<{ key: TextKey; label: string; placeholder: string; multilin
   {
     key: 'announcementText',
     label: 'Top announcement bar',
-    placeholder: 'Free delivery on orders above PKR 5,000 · Cash on Delivery available',
+    placeholder: 'Free delivery on orders above PKR 5,000 · Cash on Delivery on physical products · Instant download for digital',
   },
   { key: 'heroEyebrow', label: 'Banner ki chhoti line', placeholder: 'Cash on Delivery · All over Pakistan' },
   { key: 'heroTitle', label: 'Banner ka bara heading', placeholder: 'Welcome to My Store' },
@@ -41,7 +41,7 @@ const FIELDS: Array<{ key: TextKey; label: string; placeholder: string; multilin
   {
     key: 'heroHighlights',
     label: 'Highlights below the banner (separate with |)',
-    placeholder: 'Cash on Delivery|Nationwide Delivery|Easy Returns',
+    placeholder: 'Cash on Delivery|Nationwide Delivery|Instant Digital Downloads|Easy Returns',
   },
   {
     key: 'sellerBannerTitle',

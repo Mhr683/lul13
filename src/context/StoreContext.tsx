@@ -195,7 +195,8 @@ interface StoreContextValue {
   wishlist: string[];
   appliedCoupon: Coupon | null;
   /** options: the customer's choices for the kind of product (rental days, text to print, ...) */
-  addToCart: (product: Product, quantity?: number, variantLabel?: string, options?: LineOptions) => void;
+  /** true when the product went into the bag (false: out of stock, option missing, not ready ...) */
+  addToCart: (product: Product, quantity?: number, variantLabel?: string, options?: LineOptions) => boolean;
   removeFromCart: (productId: string, variantLabel?: string, options?: LineOptions) => void;
   updateCartQuantity: (productId: string, quantity: number, variantLabel?: string, options?: LineOptions) => void;
   clearCart: () => void;
@@ -899,17 +900,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const sameLine = (item: CartItem, productId: string, variantLabel: string, options?: LineOptions) =>
     item.productId === productId && item.variantLabel === variantLabel && optionsKey(item.options) === optionsKey(options);
 
-  const addToCart = (product: Product, quantity = 1, variantLabel = 'Standard Edition', rawOptions?: LineOptions) => {
+  const addToCart = (product: Product, quantity = 1, variantLabel = 'Standard Edition', rawOptions?: LineOptions): boolean => {
     // A product with variants (colour, size, ...) is bought as one of them: its own price and stock
     const variant = hasVariants(product) ? findVariant(product, variantLabel) : undefined;
     if (hasVariants(product) && !variant) {
       showToast(`Open the product and choose ${product.variantTitle ? `the ${product.variantTitle.toLowerCase()}` : 'an option'} first.`);
-      return;
+      return false;
+    }
+    if (product.downloadPending) {
+      showToast(`${product.name} is coming soon: the seller is still adding the download file.`);
+      return false;
     }
     const available = variant ? variant.stock : product.stock;
     if (available <= 0) {
       showToast(`${product.name}${variant ? ` (${variant.name})` : ''} is currently out of stock.`);
-      return;
+      return false;
     }
     // The kind of product (src/services/productTypes.ts): wholesale starts at its minimum quantity,
     // services and custom prints need the customer's details (asked on the product page)
@@ -919,7 +924,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const priced = linePrice(product, variantPrice(product.price, variant), quantity, options);
     if ('error' in priced) {
       showToast((ptype === 'SERVICE' || ptype === 'CUSTOM') && !rawOptions ? `Open "${product.name}" and fill in the details first.` : priced.error);
-      return;
+      return false;
     }
     const hasOptions = Object.keys(options).length > 0;
     setCart((prev) => {
@@ -953,6 +958,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ? `Added ${product.name} to shopping bag.`
         : `Added ${product.name}. It is paid in advance (no Cash on Delivery).`
     );
+    return true;
   };
 
   const removeFromCart = (productId: string, variantLabel = 'Standard Edition', options?: LineOptions) => {
