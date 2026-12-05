@@ -1137,7 +1137,9 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       const t = product.productType || 'PHYSICAL';
       if ((t === 'DIGITAL' || t === 'SOFTWARE') && product.status === 'ACTIVE') {
         const del = b.delivery !== undefined ? privateData.delivery : d.supplierOf(id)?.delivery;
-        if (b.delivery !== undefined && !del?.link && !del?.keys?.length && !del?.note) {
+        // Also when the form sent no delivery at all and none is saved yet: a paid download must have
+        // something to hand over
+        if (!del?.link && !del?.keys?.length && !del?.note) {
           return res.status(400).json({ error: 'Add the download link (or the licence keys) the customer gets after paying.' });
         }
       }

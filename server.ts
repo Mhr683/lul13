@@ -583,9 +583,24 @@ app.use('/api', (_req, res, next) => {
 });
 
 app.disable('x-powered-by');
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
+  // Visitors who typed http:// move to https:// (Cloudflare tells us the scheme the visitor used)
+  const visitHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
+  if (
+    STORE_HOST &&
+    (visitHost === STORE_HOST || visitHost.endsWith(`.${STORE_HOST}`)) &&
+    /"scheme"\s*:\s*"http"/.test(String(req.headers['cf-visitor'] || '')) &&
+    (req.method === 'GET' || req.method === 'HEAD')
+  ) {
+    return res.redirect(301, `https://${visitHost}${req.originalUrl}`);
+  }
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  // Browsers remember to use https only; other sites may not show our pages in a frame (clickjacking)
+  if (req.headers['cf-visitor']) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=(self)');
   next();
 });
 
@@ -759,6 +774,8 @@ function checkRateLimit(ip: string, maxRequests = 45, windowMs = 60_000): boolea
   const now = Date.now();
   const entry = rateLimitMap.get(ip);
   if (!entry || now > entry.resetAt) {
+    // Old visitors' counters are dropped now and then, so the map cannot grow forever
+    if (rateLimitMap.size > 50_000) for (const [k, v] of rateLimitMap) if (now > v.resetAt) rateLimitMap.delete(k);
     rateLimitMap.set(ip, { count: 1, resetAt: now + windowMs });
     return true;
   }
@@ -792,6 +809,30 @@ function limitPerIp(name: string, max: number, windowMs = 60_000) {
 app.use('/api/orders/track', limitPerIp('track', 20));
 app.use('/api/orders/updates', limitPerIp('updates', 20));
 app.use('/api/orders/create', limitPerIp('create', 10));
+// The same cart sent twice within 30 seconds (double tap, a retried request) makes one order, not two.
+// A failed attempt frees the slot at once, so the customer can correct it and try again.
+const recentOrderKeys = new Map<string, number>();
+app.post('/api/orders/create', (req, res, next) => {
+  const b = req.body || {};
+  if (req.headers['x-anokha-replay'] || !Array.isArray(b.items)) return next();
+  const who = String(b.customerPhone || '').replace(/\D/g, '').slice(-10) || String(b.customerEmail || '').trim().toLowerCase();
+  if (!who) return next();
+  const cart = b.items
+    .map((it: any) => `${String(it?.productId || '')}:${Number(it?.quantity) || 0}:${String(it?.variant || '')}`)
+    .sort()
+    .join(',');
+  const key = `${who}|${String(b.paymentMethod || '')}|${String(b.tid || '')}|${cart}`;
+  const now = Date.now();
+  if (now - (recentOrderKeys.get(key) || 0) < 30_000) {
+    return res.status(409).json({ error: 'This order was just placed. Please check "My orders" before ordering again.', code: 'DUPLICATE_ORDER' });
+  }
+  if (recentOrderKeys.size > 5_000) for (const [k, t] of recentOrderKeys) if (now - t > 30_000) recentOrderKeys.delete(k);
+  recentOrderKeys.set(key, now);
+  res.on('finish', () => {
+    if (res.statusCode >= 400) recentOrderKeys.delete(key);
+  });
+  next();
+});
 
 // Gemini keys: GEMINI_API_KEY (and GEMINI_API_KEY_2 ... _20) from .env, plus the backup keys the
 // owner pastes in Admin → Settings → AI keys (ai_private/keys, read once at start and on change).
@@ -3620,6 +3661,19 @@ app.post('/api/orders/create', async (req, res) => {
       }
     }
 
+    // A download the seller has not attached yet cannot be sold: the customer would pay and get nothing
+    if (catalogStore.privateReady) {
+      for (const it of items) {
+        const p: any = catalogStore.product(String(it.productId));
+        const kind = p ? productTypeOf(p) : 'PHYSICAL';
+        if (kind !== 'DIGITAL' && kind !== 'SOFTWARE') continue;
+        const del: any = (catalogStore.supplierOf(p.id) as any)?.delivery;
+        if (!del?.link && !del?.keys?.length && !del?.note) {
+          return res.status(400).json({ error: `"${p.name}" is not ready for download yet. Please try again later.`, code: 'DOWNLOAD_NOT_READY' });
+        }
+      }
+    }
+
     // 4. Validate customer identity
     if (!customerName || typeof customerName !== 'string' || customerName.trim().length < 2) {
       return res.status(400).json({
@@ -5066,7 +5120,18 @@ async function storeMedia(buffer: Buffer, ext: string, contentType: string): Pro
   await fs.promises.writeFile(path.join(MEDIA_DIR, name), buffer);
   return `/media/${name}`;
 }
-app.use('/media', express.static(MEDIA_DIR, { maxAge: '365d', immutable: true, fallthrough: false }));
+app.use(
+  '/media',
+  express.static(MEDIA_DIR, {
+    maxAge: '365d',
+    immutable: true,
+    fallthrough: false,
+    // A file that could hold a script (SVG, HTML) never runs as a page of the store's address
+    setHeaders: (res, file) => {
+      if (/\.(svg|html?|xml|xhtml)$/i.test(file)) res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    },
+  })
+);
 
 // Pictures of products moved from Shopify are copied here, a few every 5 minutes (server/importedPictures.ts)
 startImportedPictureCopier({
@@ -8113,7 +8178,9 @@ ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
     // A file that is not there (an old build's script after a new deploy, a bot probing): a real 404 that
     // nobody keeps. Before, the store page itself was sent back with "200": the browser tried to run that
     // HTML as the script and stayed blank, and the CDN kept that wrong answer for hours.
-    app.get(/\.(js|mjs|css|map|json|webmanifest|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|txt|xml|wasm)$/i, (req, res) => {
+    // Hidden files and source / config files (/.env, /.git/..., /server.ts) are "not found" as well,
+    // instead of the store page with "200" (which made scanners and search engines think they exist)
+    app.get(/(^|\/)\.[^/]+|\.(js|mjs|cjs|ts|tsx|css|map|json|webmanifest|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|txt|xml|wasm|env|ya?ml|sql|bak|zip|gz|php|ini|log|lock|md)$/i, (req, res) => {
       res.setHeader('Cache-Control', 'no-store');
       res.status(404).type('text/plain').send('Not found');
     });

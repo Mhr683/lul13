@@ -693,6 +693,7 @@ export const StorefrontView: React.FC = () => {
   const [wireReferenceNumber, setWireReferenceNumber] = useState('');
   const [checkoutErrorBanner, setCheckoutErrorBanner] = useState<string | null>(null);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const submittingOrderRef = useRef(false);
 
   const [orderNotes, setOrderNotes] = useState('');
   const [confirmedOrderNumber, setConfirmedOrderNumber] = useState<string | null>(null);
@@ -1500,6 +1501,9 @@ export const StorefrontView: React.FC = () => {
     setCheckoutErrorBanner(null);
 
     // Direct submit for Cash on Delivery or Manual Transfer with TID (stays PENDING_VERIFICATION)
+    // (the ref stops a second tap that arrives before React has re-rendered the disabled button)
+    if (submittingOrderRef.current) return;
+    submittingOrderRef.current = true;
     setIsSubmittingOrder(true);
     try {
       // Address line 1 only; the server builds the full address from the separate fields
@@ -1627,6 +1631,7 @@ export const StorefrontView: React.FC = () => {
         }
       }, 100);
     } finally {
+      submittingOrderRef.current = false;
       setIsSubmittingOrder(false);
     }
   };

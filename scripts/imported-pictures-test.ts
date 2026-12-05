@@ -36,7 +36,9 @@ const copier = startImportedPictureCopier({
 await copier.round();
 const u1 = updates.find((u) => u.id === 'p1');
 check('Real Shopify picture copied once (used twice)', stored.length === 1 && stored[0].bytes > 100, JSON.stringify(stored));
-check('Product points to the copy; other links kept', u1?.data.primaryImage === '/media/copy-1.png' && u1?.data.images[0] === '/media/copy-1.png' && u1?.data.images[1] === 'https://example.com/other.jpg', JSON.stringify(u1?.data));
+// The CDN may serve the same picture as png or jpg, so the copy keeps whatever type arrived
+const copyPath = `/media/copy-1.${stored[0]?.ext}`;
+check('Product points to the copy; other links kept', u1?.data.primaryImage === copyPath && u1?.data.images[0] === copyPath && u1?.data.images[1] === 'https://example.com/other.jpg', JSON.stringify(u1?.data));
 check('Missing picture: product left as it is', !updates.some((u) => u.id === 'p2'));
 check('Own pictures never fetched', !updates.some((u) => u.id === 'p3'));
 
