@@ -1,0 +1,76 @@
+# Test Results — 2026-12-04
+
+All numbers come from runs on 2026-12-04 against the live site (https://anokhashopinghub.shop)
+and this repository at commit `7d2652f`.
+
+## Summary
+
+| Suite | Executed | Passed | Failed | Skipped |
+|---|---|---|---|---|
+| Live verification script, round 3 (final) | 89 | 89 | 0 | 0 |
+| `scripts/imported-pictures-test.ts` | 5 | 5 | 0 | 0 |
+| `scripts/shopify-import-test.ts` | 11 | 11 | 0 | 0 |
+| `ai-marketing/scripts/selftest.ts` | 10 | 10 | 0 | 0 |
+| `scripts/supplier-price-test.ts` | 0 | 0 | 0 | 1 (a manual tool that needs a supplier CSV file and a seller name; not an automated test) |
+| **Total** | **115** | **115** | **0** | **1** |
+
+Pass rate of executed tests: 115/115 = 100%.
+
+| Check | Command | Result |
+|---|---|---|
+| TypeScript | `tsc --noEmit -p tsconfig.json` | exit 0, no errors |
+| Production build | `vite build` | exit 0, 1943 modules, built in 4.21 s |
+| Dependency audit | `npm audit` | 0 critical, 4 high, 4 moderate (see SECURITY_AUDIT_REPORT.md) |
+
+## Rounds of the live verification script
+
+| Round | Result | Notes |
+|---|---|---|
+| 1 | 81/88 | 5 order tests hit the 10-orders-a-minute limit (the limit worked); a test of an unused demo calculator; 5 duplicate product titles |
+| 2 | 87/89, then 89/89 | First run: one 429 (test pacing) and one duplicate title left. Fixed the title logic and the pacing, then 89/89 |
+| 3 | 89/89 | Final run after deploy, 122 s |
+
+## Round 3 checks (89)
+
+| Area | Checks | Result |
+|---|---|---|
+| Domain | main domain 200; www → 301 to the main domain keeping path and query; http → 301 https; no redirect loop; seller/admin/marketing answer | 7/7 |
+| SSL | Let's Encrypt, trusted, valid to 2027-01-28 (54 days), main domain and www | 2/2 |
+| DNS | main domain, www, seller and admin resolve (Cloudflare) | 4/4 |
+| robots / sitemap | robots.txt names the sitemap and does not block the store; sitemap has 782 https URLs; seller subdomain blocks crawling | 4/4 |
+| Security headers | HSTS max-age=31536000, X-Frame-Options SAMEORIGIN, CSP frame-ancestors 'self', nosniff, Referrer-Policy, no X-Powered-By | 6/6 |
+| Cache / deploy | home page no-cache; service worker no-store; /assets 1-year immutable; catalog API 30 s; live bundle matches the local build | 5/5 |
+| Exposure | /.env, /.git/config, /server.ts, /firebase-applet-config.json, /package.json, /.private/, /backup.zip → 404; `/media/..%2f.env` → 403 | 8/8 |
+| Catalog data | 761 active products; no supplier, cost or download fields in the public API; old brand/spelling fixes still in place | 4/4 |
+| Product pages | 20 sampled pages match the catalog (price, canonical link, title); visitors are sent to the product in the store | 2/2 |
+| Digital products | marked DIGITAL; product, category and shop pages say "Instant download", no Cash on Delivery; COD and file-less orders refused | 6/6 |
+| Order validation | empty cart, quantity 0 / negative / 1.5, 51 lines, unknown product, NoSQL object, bad e-mail, bad phone, no address, unknown payment method, COD abroad, forged token: all rejected (400/401); both retired calculators answer 410 | 15/15 |
+| Access control | NoSQL lookup ignored; order details need the right token; cancelling someone else's order → 403; 233 API routes tried without sign-in: only the 25 public ones answer; forged admin/seller token → 401 | 6/6 |
+| Database rules | 10 private collections closed without sign-in (403); writing products without sign-in → 403 | 11/11 |
+| XSS | `<script>` in /p, /c, /s and ?q= is not echoed back | 4/4 |
+| Crawl | 786 pages, 0 broken internal links; 761/761 product titles unique; 60 product pictures load | 3/3 |
+| Abuse | order lookup returns 429 after 20 a minute | 1/1 |
+
+Note: "COD abroad" is refused because the Pakistani phone number does not match the UAE
+country. That check runs before the COD-country check, so either rule stops the order.
+
+## Browser checks (Chromium, built-in browser)
+
+| Page | Desktop | Mobile 375×812 |
+|---|---|---|
+| Store home, product, catalog, order tracking | loads, 0 console errors | no sideways scrolling, 0 broken images, 0 console errors |
+| Seller Center (sign-in page) | loads, 0 console errors | not checked |
+| Admin (sign-in page) | loads, 0 console errors | not checked |
+| marketing.anokhashopinghub.shop | HTTP 200 | not checked |
+
+## Manual end-to-end tests (owner approved)
+
+| Test | Result |
+|---|---|
+| Guest Cash on Delivery order, then cancelled with the reason "Ordered by mistake" | Order made; total PKR 385 (135 + 250 delivery) worked out by the server; cancel worked |
+| Download-only checkout | Address fields hidden; name, e-mail, country and mobile asked; server refuses a download that has no file (DOWNLOAD_NOT_READY) |
+
+## Not tested
+
+Sign-in / sign-up / OTP / Google sign-in, signed-in Seller and Admin screens, real online
+payments, a real digital download, Safari / iOS / Firefox.
