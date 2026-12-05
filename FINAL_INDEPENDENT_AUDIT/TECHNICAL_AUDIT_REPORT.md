@@ -47,3 +47,13 @@ Playwright was not installed, so end-to-end flows were driven in the built-in br
 scripts instead. Signed-in flows (customer account, seller dashboard, admin dashboard), real orders,
 courier booking, notifications and payments were not exercised (B1, B2, B7, B8). Memory-leak profiling
 was not done.
+
+## Round 2 (blocked-test resolution)
+
+Isolated staging (Firebase emulators, `demo-` project, synthetic accounts, no personal data) executed the
+round-1 blocked groups: 150 tests, 147 pass, 0 fail, 3 blocked; isolated restore exact; live catalog
+reconciliation 15 / 15. Found and fixed FIA-09 (Medium: staff roles beyond their sections), FIA-10 (Low:
+disabled / revoked sessions), FIA-11 (Low: parallel cancels / approvals). Still blocked: 8 tests (Semgrep,
+Gitleaks, OWASP ZAP, card-gateway sandboxes, real courier booking, real e-mail / WhatsApp, refresh-token
+revocation). Details: BLOCKED_TEST_RESOLUTION.md. Open: SEC-12, SEC-13 (hardening), FIA-08 / 06 / 07 (info).
+Not verified (still): memory-leak profiling; Playwright end-to-end in a browser (the staging suite drives the same APIs the pages use).

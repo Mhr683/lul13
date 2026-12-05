@@ -30,3 +30,22 @@ A full Firestore backup was taken and verified **before** the change:
 ## Not changed
 
 Prices, commissions, business rules, design, features, security controls, user accounts and orders were not changed. No record was deleted.
+
+## Round 2 (blocked-test resolution) — commit `8790fcc`
+
+| File | Line(s) | Change | Finding |
+|---|---|---|---|
+| `server.ts` | 38, 47 | imports (`AdminTab`, `hasLiveSession`) | — |
+| `server.ts` | 416–419 | `requireAdmin`: refuses a disabled account or revoked sessions (401 `SESSION_ENDED`) | FIA-10 |
+| `server.ts` | 446–459 | new `staffCanUse(decoded, area)`: admin role + the role's section + super-admin login check + live session | FIA-09 |
+| `server.ts` | 1670 | full catalog (supplier data) only for roles with the Catalog section | FIA-09 |
+| `server.ts` | 4489, 4682, 6116 | order tracking, cancel and quote answer: staff powers only with the Orders section | FIA-09 |
+| `server.ts` | 4657–4672 | one cancel at a time per order (409 `CANCEL_IN_PROGRESS`) | FIA-11 |
+| `server.ts` | 4785–4787, 3279–3282, 3350–3352 | cancel / payment approval re-checked inside the transaction (`OrderStateChangedError`) | FIA-11 |
+| `server.ts` | 4845–4846, 4935–4947 | `applyOrderStatusWithStock(..., allowed)` optional precondition | FIA-11 |
+| `server/stepUp.ts` | 90–110, 523 | new `hasLiveSession()` (60 s cache); used by the seller guard | FIA-10 |
+| `src/services/adminRoles.ts` | 59–61 | `/api/admin/wallet` → Sellers; `/api/admin/order-queue`, `/api/admin/order-chat`, `/api/orders/shipments`, `/api/orders/tracking-event` → Orders | FIA-09 |
+| `src/data/helpGuidesMore.ts` | 240–241 | help guide `admin.team`: what each role reaches; removal is immediate | help-guide rule |
+
+No production data was changed in round 2. The staging environment (outside the repository) used its own
+emulator data; its scripts are in `evidence/round2/staging-scripts/`.

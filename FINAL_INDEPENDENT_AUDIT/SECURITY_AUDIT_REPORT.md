@@ -40,3 +40,12 @@ Business findings FIA-01 and FIA-02 are in TECHNICAL_AUDIT_REPORT.md.
 Known unresolved Critical / High / Medium vulnerabilities: 0. Low hardening notes: SEC-12, SEC-13.
 Info: FIA-08. Signed-in authorization tests, sandbox payments, concurrency and an active ZAP scan are
 BLOCKED (no staging). The platform is **not** declared "completely secure"; see REMAINING_VULNERABILITIES.md.
+
+## Round 2 summary (blocked-test resolution)
+
+Isolated staging (Firebase emulators, `demo-` project, synthetic accounts, no personal data) executed the
+round-1 blocked groups: 150 tests, 147 pass, 0 fail, 3 blocked; isolated restore exact; live catalog
+reconciliation 15 / 15. Found and fixed FIA-09 (Medium: staff roles beyond their sections), FIA-10 (Low:
+disabled / revoked sessions), FIA-11 (Low: parallel cancels / approvals). Still blocked: 8 tests (Semgrep,
+Gitleaks, OWASP ZAP, card-gateway sandboxes, real courier booking, real e-mail / WhatsApp, refresh-token
+revocation). Details: BLOCKED_TEST_RESOLUTION.md. Open: SEC-12, SEC-13 (hardening), FIA-08 / 06 / 07 (info).

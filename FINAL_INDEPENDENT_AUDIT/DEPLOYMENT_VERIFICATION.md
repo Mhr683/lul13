@@ -28,3 +28,15 @@ engine or third-party cache.
 
 The audit report folder and `FINAL_INDEPENDENT_AUDIT.zip` are committed after `2d2c483` and pushed to
 `origin/main` together with it.
+
+## Round 2 deployment (2026-12-05)
+
+| Check | Result |
+|---|---|
+| Commit deployed | `8790fcc` (on `main`, pushed); server files unchanged after the commit (`git status` clean for them) |
+| Store server | Restarted: process started 20:26:43 UTC, after the last change to `server.ts` (20:20:12 UTC); `/api/health` 200 |
+| Front end | Built from `8790fcc`; live `index.html` → `main-TIrYjDJZ.js` = local `dist/index.html`; live service worker revision = local (live suite [Deploy]) |
+| Live product count | Catalog API: 752 products, all ACTIVE; 9 hidden products absent (catalog, bootstrap, sitemap, shop page, product pages) |
+| Regression on live | 92 / 92 live suite, 101 / 101 security probes, 9 / 9 round-1 fixes, 15 / 15 catalog reconciliation (`evidence/round2/`) |
+| AI Marketing app | Not changed in round 2 (process untouched) |
+| Staging | Separate process on 127.0.0.1:3100 with emulators; never connected to the live database |

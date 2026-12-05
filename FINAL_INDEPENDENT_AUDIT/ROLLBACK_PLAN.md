@@ -28,3 +28,12 @@ overwrites live products and must only be done with the owner's OK; a single-fie
 
 1. `https://anokhashopinghub.shop/` answers 200 and the browser console has no errors.
 2. Run the live verification suite again (92 checks) and the security probes (101 checks).
+
+## Round 2 — commit `8790fcc` (staff sections, live session check, parallel cancels)
+
+| Change | Undo |
+|---|---|
+| All round-2 code | `git revert 8790fcc` (new commit), then `node node_modules\vite\bin\vite.js build` and restart the store server (stop the `node` process running `server.ts` with `--dns-result-order`; the watchdog starts it again in about 20 s) |
+| Only the live session check | Remove the `hasLiveSession` lines in `requireAdmin` (server.ts 416–419) and the seller guard (stepUp.ts 523), restart the server |
+
+No data to undo in round 2. After any rollback run the live suite (92) and the probes (101) again.

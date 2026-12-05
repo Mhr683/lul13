@@ -1,61 +1,67 @@
 # Executive Summary — Final Independent Security & Technical Verification
 
 Project: Anokha Shopping Hub (store, Seller Center, Admin, AI Marketing) · Date: 2026-12-05
-Code: `1f47c34` → fixes in `2d2c483` (`main`) · Live front end: `main-B1E0ufNB.js`
+Round 1: `1f47c34` → fixes `2d2c483`, products hidden `63ae675` · Round 2 (blocked-test resolution):
+fixes `8790fcc`, deployed and verified live.
 
 ## Final verdict: **BLOCKED**
 
 | Rule | Status |
 |---|---|
-| Mandatory checks failed | None left. The one failure (FIA-05: 9 products with a dead supplier picture) was resolved on the owner's instruction by taking those products off the listing (status DRAFT, nothing deleted); the picture check then passed 726 / 726 |
-| Required verification could not be completed | 9 groups blocked (signed-in role tests, sandbox payments, concurrency, ZAP, Semgrep/Gitleaks, isolated restore, digital purchase, courier / notifications, revoked session) because no staging environment, sandbox keys or test accounts exist, and the audit rules forbid creating them on production |
+| Mandatory tests failed | **0** |
+| Mandatory tests that could not be executed | **8**: refresh-token revocation (emulator limit), real courier booking, real e-mail / WhatsApp delivery, Semgrep, Gitleaks, OWASP ZAP, Tazapay sandbox, Verifone sandbox. Exact requirements: BLOCKED_TEST_RESOLUTION.md §8 |
 
-Unconditional release approval is therefore **not** given. Nothing found blocks the store from running as
-it does today: no security vulnerability above Low was found.
+Round 2 built an isolated staging environment (Firebase emulators, `demo-` project, synthetic accounts,
+no personal data, no real payments) and executed the round-1 blocked groups there: 150 staging tests, an
+isolated restore and a live catalog reconciliation. It found and fixed three issues (FIA-09 Medium,
+FIA-10 Low, FIA-11 Low). Unconditional release approval is **not** given while 8 tests are blocked.
 
 ## Acceptance targets
 
 | Target | Required | Actual |
 |---|---|---|
-| Unresolved Critical / High / Medium vulnerabilities | 0 | **0** |
-| Unresolved Low vulnerabilities | 0 | **2 hardening notes** (SEC-12 app-level encryption of seller private data; SEC-13 Firebase MFA off) + 1 info (FIA-08) |
-| Unresolved technical bugs | 0 | **0** (FIA-05 resolved by hiding the 9 products; they return when the seller adds pictures) |
-| Exposed credentials | 0 | **0** (308 commits scanned) |
-| Confirmed unauthorized-access vulnerabilities | 0 | **0** found (signed-in tests blocked) |
-| Unexpected browser console errors | 0 | **0** |
-| Unexpected failed API requests | 0 | **0** |
-| Production build errors | 0 | **0** |
-| Regression failures | 0 | **0** in suites run after fixes (92 / 92 live, 101 / 101 security, 61 unit, 10 / 10 marketing) |
-| Acceptance pass rate | 100 % | **96.8 %** (307 / 317 with blocked groups counted as not passed); 99.7 % of executed tests (307 / 308, 1 accepted note) |
-| Database integrity | verified | **verified** on a fresh backup (one historical note) |
-| Financial calculations | verified | **partly**: stored order totals and server-side pricing verified; commissions / payouts not exercised (no delivered orders) |
-| Customer & seller data isolation | verified | **guest / forged-token level verified**; signed-in cross-account tests blocked |
-| Backup restoration | verified | **rebuild verified** (3,236 / 3,236); isolated restore blocked |
-| Latest production deployment | verified | **verified** |
-| Existing functionality | preserved | **preserved** (no feature, price, commission or design change) |
+| Unresolved Critical / High / Medium vulnerabilities | 0 | **0** (FIA-09 Medium found and fixed in round 2) |
+| Unresolved Low vulnerabilities | 0 | **2 hardening notes** (SEC-12, SEC-13) + 1 info (FIA-08) |
+| Unresolved technical bugs | 0 | **0** |
+| Exposed credentials | 0 | **0** |
+| Confirmed unauthorized-access vulnerabilities | 0 | **0 open** (FIA-09 confirmed with real staging sign-ins, fixed, re-tested) |
+| Unexpected console errors / failed API requests / build errors | 0 | **0** |
+| Regression failures | 0 | **0** (after round-2 fixes: 92 / 92 live, 101 / 101 probes, 9 / 9 fixes, 15 / 15 catalog, unit files OK) |
+| Failed tests | 0 | **0** |
+| Blocked tests | 0 | **8** |
+| Skipped tests | 0 | **0** |
+| Acceptance pass rate | 100 % | **98.1 %** (470 / 479 tests; 99.8 % of executed tests, 470 / 471) |
+| Database integrity | verified | **verified** (backup + staging transactions) |
+| Financial calculations | verified | **verified for manual payments**: totals, commission, seller earning, wallet, payouts, parallel safety. Card gateways untested (off on the live store; sandbox accounts needed) |
+| Customer and seller data isolation | verified | **verified** with real staging sign-ins (customers, sellers, staff roles, database rules) |
+| Backup restoration | verified | **verified**: restore into an isolated database, 1,696 / 1,696 documents identical |
+| Latest production deployment | verified | **verified**: server restarted on `8790fcc`, live bundle = local build |
+| Existing functionality | preserved | **preserved** (no design, price, commission or feature change) |
 
-## Issues found and fixed in this audit
+## Issues found and fixed
 
 | ID | Severity | Issue | Fix |
 |---|---|---|---|
-| FIA-01 | Low | "Men's Winter Beanie" still listed under Women's Accessories (previously reported, still reproducible) | Category set to Men's Clothing / Men's Fashion (after a verified backup) |
-| FIA-02 | Low | Home slider showed "Cash on Delivery" on the digital crochet pattern | Chips follow the product type ("Instant download" for downloads) |
-| FIA-03 | Low | Unknown `/api/...` addresses (including `/api/health`) returned the store page with 200 | Real `/api/health` + JSON 404 |
+| FIA-01 | Low | Men's beanie under Women's Accessories | Category corrected |
+| FIA-02 | Low | Slider showed "Cash on Delivery" on a download | Chips follow the product type |
+| FIA-03 | Low | Unknown `/api/...` returned the store page with 200 | `/api/health` + JSON 404 |
 | FIA-04 | Low | Marketing site without HSTS / CSP | Headers added |
-| FIA-05 | Low (data) | 9 active products whose only picture (supplier link) is gone showed an empty picture box | On the owner's instruction ("listing se remove kr do") set to DRAFT: off the store and sitemap, not deleted; the seller can add pictures and publish again |
+| FIA-05 | Low (data) | 9 products with a dead supplier picture | Hidden (DRAFT) on the owner's instruction; not deleted |
+| FIA-09 | **Medium** | Product Manager could read / cancel customers' orders (incl. a paid download link), see the order queue, chats and sellers' wallets; Order Manager could see wallets and supplier costs | Staff routes now follow each role's sections |
+| FIA-10 | Low | Disabled staff / revoked sessions kept access up to 1 hour | Live account check (60 s) for staff and sellers |
+| FIA-11 | Low | Parallel cancels / payment approvals of one order all went through | Re-checked inside the transaction; one cancel at a time |
 
-## Previously reported issues re-checked
+## Product counts
 
-Beanie category (fixed now), delivery policy (banner OK, slider fixed now), physical Buy Now (OK),
-digital Buy Now (correctly disabled until the seller adds the file), Crochet "See all" (OK), www /
-non-www (OK), robots.txt (OK), sitemap.xml (OK, 781 URLs), SSL (OK, TLS 1.2+ only, 53 days left),
-old vs new content (live = latest build).
+Live: **752** active products (the 9 hidden ones still exist as DRAFT and are absent from the catalog,
+search, sitemap, shop page and product pages). Pictures: 833 distinct (main + gallery), all load; the
+earlier figure of 726 counted distinct main pictures only.
 
 ## What the owner can do next
 
-1. Ask the seller (Attractive Shopping Mall) to add real pictures to the 9 hidden products (Seller Center → Products, drafts) and publish them again.
-2. To finish the blocked checks: a staging copy (second Firebase project) with sandbox payment keys, or the owner signing in once as customer / seller / admin while the auditor watches (no passwords typed by the auditor).
-3. TrendAura adds the crochet PDF so the digital purchase path can be tested.
+1. Open Admin once and confirm the sign-in works as usual (the login check is unchanged; staff checks were tightened).
+2. To clear the 8 blocked tests, see BLOCKED_TEST_RESOLUTION.md §8 (sandbox accounts, download approvals, one courier test booking).
+3. Ask the seller to add pictures to the 9 hidden products and publish them again.
 
-Package contents: 13 reports in this folder, `evidence/` (logs, screenshots, route map), zipped as
+Package: 14 reports in this folder, `evidence/` and `evidence/round2/`, zipped as
 `FINAL_INDEPENDENT_AUDIT.zip`. No passwords, keys, tokens or customer details are included.

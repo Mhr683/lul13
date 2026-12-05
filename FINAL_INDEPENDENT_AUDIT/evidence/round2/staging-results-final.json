@@ -1,0 +1,902 @@
+[
+ {
+  "id": "R01",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "anonymous → admin API 401",
+  "ok": true
+ },
+ {
+  "id": "R02",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "customer → admin API 403",
+  "ok": true
+ },
+ {
+  "id": "R03",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "customer → seller API 403 (not a seller)",
+  "ok": true
+ },
+ {
+  "id": "R04",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "seller without login check → seller API 403 STEP_UP_REQUIRED",
+  "ok": true
+ },
+ {
+  "id": "R05",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "seller login check without captcha token refused (400 CAPTCHA_FAILED)",
+  "ok": true
+ },
+ {
+  "id": "R06",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "seller login check with captcha passes (real code path, Cloudflare test key)",
+  "ok": true
+ },
+ {
+  "id": "R07",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "seller A sees only own products",
+  "ok": true
+ },
+ {
+  "id": "R08",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "seller A cannot open seller B's product",
+  "ok": true
+ },
+ {
+  "id": "R09",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "seller A cannot archive seller B's product (and it stays ACTIVE)",
+  "ok": true
+ },
+ {
+  "id": "R10",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "ADMIN → sellers list 200",
+  "ok": true
+ },
+ {
+  "id": "R11",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "ADMIN → team (super admin only) 403",
+  "ok": true
+ },
+ {
+  "id": "R12",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "ORDER_MANAGER → sellers section 403",
+  "ok": true
+ },
+ {
+  "id": "R13",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "ORDER_MANAGER → payment secrets 403",
+  "ok": true
+ },
+ {
+  "id": "R14",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "PRODUCT_MANAGER → verify payment 403",
+  "ok": true
+ },
+ {
+  "id": "R15",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "PRODUCT_MANAGER → order status change 403",
+  "ok": true
+ },
+ {
+  "id": "R16",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "SUPER_ADMIN without login check → 403 STEP_UP_REQUIRED",
+  "ok": true
+ },
+ {
+  "id": "R17",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "SUPER_ADMIN login check is not granted when the e-mail link cannot be sent",
+  "ok": true
+ },
+ {
+  "id": "R18",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "ADMIN cannot start the super-admin login check (403)",
+  "ok": true
+ },
+ {
+  "id": "R19",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "SUPER_ADMIN with completed login check → team 200",
+  "ok": true
+ },
+ {
+  "id": "R20",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "tampered token signature → 401",
+  "ok": true
+ },
+ {
+  "id": "R21",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "customer cannot raise own role via profile update",
+  "ok": true
+ },
+ {
+  "id": "R22",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "customer cannot raise own role via auth sync",
+  "ok": true
+ },
+ {
+  "id": "R23",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "rules: customer cannot read order_private",
+  "ok": true
+ },
+ {
+  "id": "R24",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "rules: customer cannot write own role",
+  "ok": true
+ },
+ {
+  "id": "R25",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "rules: seller A cannot read seller B's private record (CNIC / bank)",
+  "ok": true
+ },
+ {
+  "id": "R26",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "rules: seller cannot write product price directly",
+  "ok": true
+ },
+ {
+  "id": "R27",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "customer → admin wallet 403",
+  "ok": true
+ },
+ {
+  "id": "R28",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "ORDER_MANAGER → wallet adjust 403",
+  "ok": true
+ },
+ {
+  "id": "R29",
+  "group": "B1 Roles / IDOR (real emulator tokens)",
+  "name": "ADMIN → admin wallet 200",
+  "ok": true
+ },
+ {
+  "id": "C01",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "COD order for a physical product is created (201)",
+  "ok": true
+ },
+ {
+  "id": "C02",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "order total = items + delivery − discount",
+  "ok": true
+ },
+ {
+  "id": "C03",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "price taken from the database, not the browser (1000 each)",
+  "ok": true
+ },
+ {
+  "id": "C04",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "stock reduced by the ordered quantity",
+  "ok": true
+ },
+ {
+  "id": "C05",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "order belongs to the signed-in customer",
+  "ok": true
+ },
+ {
+  "id": "C06",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "commission = seller rate × (items − coupon); seller earning = base − commission + delivery",
+  "ok": true
+ },
+ {
+  "id": "C07",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "rules: the order (with address and phone) is readable by its owner only, not another customer",
+  "ok": true
+ },
+ {
+  "id": "C08",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "owner can track own order",
+  "ok": true
+ },
+ {
+  "id": "C09",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "another customer cannot track it (no token / phone)",
+  "ok": true
+ },
+ {
+  "id": "C10",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "guest with the order token can track it",
+  "ok": true
+ },
+ {
+  "id": "C11",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "wrong token is refused",
+  "ok": true
+ },
+ {
+  "id": "C12",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "another customer cannot cancel it",
+  "ok": true
+ },
+ {
+  "id": "C13",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "a price sent by the browser is ignored",
+  "ok": true
+ },
+ {
+  "id": "C14",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "negative / zero / fractional quantity refused",
+  "ok": true
+ },
+ {
+  "id": "C15",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "more than the stock refused",
+  "ok": true
+ },
+ {
+  "id": "C16",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "a hidden (DRAFT) product cannot be ordered",
+  "ok": true
+ },
+ {
+  "id": "C17",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "an unknown product cannot be ordered",
+  "ok": true
+ },
+ {
+  "id": "C18",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "CARD refused while card gateways are off",
+  "ok": true
+ },
+ {
+  "id": "C19",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "COD refused for international delivery",
+  "ok": true
+ },
+ {
+  "id": "C20",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "NayaPay without transaction ID refused",
+  "ok": true
+ },
+ {
+  "id": "C21",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "NayaPay order with transaction ID waits for verification (not PAID)",
+  "ok": true
+ },
+ {
+  "id": "C22",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "PRODUCT_MANAGER cannot approve the payment",
+  "ok": true
+ },
+ {
+  "id": "C23",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "customer cannot approve own payment",
+  "ok": true
+ },
+ {
+  "id": "C24",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "staff cannot approve the payment of their own order (SELF_APPROVAL_FORBIDDEN)",
+  "ok": true
+ },
+ {
+  "id": "C25",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "ORDER_MANAGER approves the transfer → PAID",
+  "ok": true
+ },
+ {
+  "id": "C26",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "approving an already PAID transfer again is refused (409)",
+  "ok": true
+ },
+ {
+  "id": "C26b",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "two staff approving the same transfer at once → one approval, one 409",
+  "ok": true
+ },
+ {
+  "id": "C27",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "card config reports gateways off",
+  "ok": true
+ },
+ {
+  "id": "C28",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "tazapay webhook without a valid signature does not mark anything paid",
+  "ok": true
+ },
+ {
+  "id": "C29",
+  "group": "B2 Checkout and manual payments (sandbox: no real money)",
+  "name": "verifone webhook without a valid signature does not mark anything paid",
+  "ok": true
+ },
+ {
+  "id": "D01",
+  "group": "B7 Digital download authorisation",
+  "name": "a download without an attached file cannot be bought (DOWNLOAD_NOT_READY)",
+  "ok": true
+ },
+ {
+  "id": "D02",
+  "group": "B7 Digital download authorisation",
+  "name": "a download cannot be paid by Cash on Delivery",
+  "ok": true
+ },
+ {
+  "id": "D03",
+  "group": "B7 Digital download authorisation",
+  "name": "digital order with transfer is created without a street address",
+  "ok": true
+ },
+ {
+  "id": "D04",
+  "group": "B7 Digital download authorisation",
+  "name": "the download link is not stored on the public order",
+  "ok": true
+ },
+ {
+  "id": "D05",
+  "group": "B7 Digital download authorisation",
+  "name": "before payment is confirmed the link is not shown to the buyer",
+  "ok": true
+ },
+ {
+  "id": "D06",
+  "group": "B7 Digital download authorisation",
+  "name": "another customer cannot see the order or link",
+  "ok": true
+ },
+ {
+  "id": "D07",
+  "group": "B7 Digital download authorisation",
+  "name": "after payment the buyer (token) gets the link",
+  "ok": true
+ },
+ {
+  "id": "D08",
+  "group": "B7 Digital download authorisation",
+  "name": "after payment the signed-in owner gets the link",
+  "ok": true
+ },
+ {
+  "id": "D09",
+  "group": "B7 Digital download authorisation",
+  "name": "after payment another customer still cannot",
+  "ok": true
+ },
+ {
+  "id": "D10",
+  "group": "B7 Digital download authorisation",
+  "name": "PRODUCT_MANAGER (no Orders access) cannot read the order or the link",
+  "ok": true
+ },
+ {
+  "id": "D11",
+  "group": "B7 Digital download authorisation",
+  "name": "a different seller cannot read the order or the link",
+  "ok": true
+ },
+ {
+  "id": "D12",
+  "group": "B7 Digital download authorisation",
+  "name": "after cancellation the link is withdrawn",
+  "ok": true
+ },
+ {
+  "id": "X01",
+  "group": "Drafts excluded (staging catalog)",
+  "name": "all 9 hidden products are still in the database as DRAFT (not deleted)",
+  "ok": true
+ },
+ {
+  "id": "X02",
+  "group": "Drafts excluded (staging catalog)",
+  "name": "none of them in the public catalog",
+  "ok": true
+ },
+ {
+  "id": "X03",
+  "group": "Drafts excluded (staging catalog)",
+  "name": "none of them in search results",
+  "ok": true
+ },
+ {
+  "id": "X04",
+  "group": "Drafts excluded (staging catalog)",
+  "name": "none of them in the sitemap",
+  "ok": true
+ },
+ {
+  "id": "X05",
+  "group": "Drafts excluded (staging catalog)",
+  "name": "admins still see them (so the seller can fix and publish)",
+  "ok": true
+ },
+ {
+  "id": "K00",
+  "group": "B3 Concurrency (parallel requests)",
+  "name": "order form limit: the 11th try in a minute from one visitor gets 429",
+  "ok": true
+ },
+ {
+  "id": "K01",
+  "group": "B3 Concurrency (parallel requests)",
+  "name": "6 parallel orders for the last 1 piece → exactly 1 succeeds",
+  "ok": true
+ },
+ {
+  "id": "K02",
+  "group": "B3 Concurrency (parallel requests)",
+  "name": "stock ends at 0, never negative",
+  "ok": true
+ },
+ {
+  "id": "K03",
+  "group": "B3 Concurrency (parallel requests)",
+  "name": "3 parallel cancels of one order → one succeeds",
+  "ok": true
+ },
+ {
+  "id": "K04",
+  "group": "B3 Concurrency (parallel requests)",
+  "name": "stock returned exactly once (+3)",
+  "ok": true
+ },
+ {
+  "id": "K05",
+  "group": "B3 Concurrency (parallel requests)",
+  "name": "3 parallel approvals of one deposit → one succeeds",
+  "ok": true
+ },
+ {
+  "id": "K06",
+  "group": "B3 Concurrency (parallel requests)",
+  "name": "wallet credited exactly once (+500)",
+  "ok": true
+ },
+ {
+  "id": "W01",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "seller sees own commission balance",
+  "ok": true
+ },
+ {
+  "id": "W02",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "the same transaction ID cannot be sent twice",
+  "ok": true
+ },
+ {
+  "id": "W03",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "a seller cannot attach another seller's screenshot",
+  "ok": true
+ },
+ {
+  "id": "W04",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "deposit below Rs 100 refused",
+  "ok": true
+ },
+ {
+  "id": "W05",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "seller cannot approve own deposit (admin route 403)",
+  "ok": true
+ },
+ {
+  "id": "W06",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "admin correction changes the balance by exactly the amount",
+  "ok": true
+ },
+ {
+  "id": "W07",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "every balance change has a ledger entry and the entries add up to the balance",
+  "ok": true
+ },
+ {
+  "id": "W08",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "admin marks the COD order delivered",
+  "ok": true
+ },
+ {
+  "id": "W08b",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "COD with the seller's own courier: commission charged to the wallet (= order total − seller earning)",
+  "ok": true
+ },
+ {
+  "id": "W08c",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "marking it delivered again does not charge twice",
+  "ok": true
+ },
+ {
+  "id": "W09",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "ORDER_MANAGER cannot record a payout",
+  "ok": true
+ },
+ {
+  "id": "W10",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "2 parallel payouts → exactly one recorded",
+  "ok": true
+ },
+ {
+  "id": "W11",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "payout gross = seller earning of the prepaid order (items − commission + delivery)",
+  "ok": true
+ },
+ {
+  "id": "W12",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "payout amount = gross − return charges − wallet debt taken",
+  "ok": true
+ },
+ {
+  "id": "W13",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "the paid order is marked with the payout (cannot be paid twice)",
+  "ok": true
+ },
+ {
+  "id": "W14",
+  "group": "B2 Wallets, commissions and payouts",
+  "name": "a second payout later finds nothing due",
+  "ok": true
+ },
+ {
+  "id": "P01",
+  "group": "B1 Team roles on shared routes",
+  "name": "PRODUCT_MANAGER cannot cancel a customer's order",
+  "ok": true
+ },
+ {
+  "id": "P02",
+  "group": "B1 Team roles on shared routes",
+  "name": "PRODUCT_MANAGER cannot read a customer's order",
+  "ok": true
+ },
+ {
+  "id": "P03",
+  "group": "B1 Team roles on shared routes",
+  "name": "PRODUCT_MANAGER cannot read the order queue",
+  "ok": true
+ },
+ {
+  "id": "P04",
+  "group": "B1 Team roles on shared routes",
+  "name": "PRODUCT_MANAGER cannot add shipments to orders",
+  "ok": true
+ },
+ {
+  "id": "P05",
+  "group": "B1 Team roles on shared routes",
+  "name": "PRODUCT_MANAGER cannot add tracking events",
+  "ok": true
+ },
+ {
+  "id": "P06",
+  "group": "B1 Team roles on shared routes",
+  "name": "PRODUCT_MANAGER cannot read order chats",
+  "ok": true
+ },
+ {
+  "id": "P07",
+  "group": "B1 Team roles on shared routes",
+  "name": "PRODUCT_MANAGER cannot read sellers' wallets",
+  "ok": true
+ },
+ {
+  "id": "P08",
+  "group": "B1 Team roles on shared routes",
+  "name": "ORDER_MANAGER cannot read sellers' wallets",
+  "ok": true
+ },
+ {
+  "id": "P09",
+  "group": "B1 Team roles on shared routes",
+  "name": "ORDER_MANAGER does not get supplier cost data in the catalog",
+  "ok": true
+ },
+ {
+  "id": "P10",
+  "group": "B1 Team roles on shared routes",
+  "name": "SUPER_ADMIN without the login check cannot cancel as admin",
+  "ok": true
+ },
+ {
+  "id": "P11",
+  "group": "B1 Team roles on shared routes",
+  "name": "ORDER_MANAGER can still cancel (Orders access)",
+  "ok": true
+ },
+ {
+  "id": "P12",
+  "group": "B1 Team roles on shared routes",
+  "name": "ORDER_MANAGER can still read the order",
+  "ok": true
+ },
+ {
+  "id": "S01",
+  "group": "B9 Revoked and ended sessions",
+  "name": "seller log-out ends the checked sign-in at once (old token → 403)",
+  "ok": true
+ },
+ {
+  "id": "S02a",
+  "group": "B9 Revoked and ended sessions",
+  "name": "super admin has access before log-out",
+  "ok": true
+ },
+ {
+  "id": "S02",
+  "group": "B9 Revoked and ended sessions",
+  "name": "super admin log-out ends admin access at once (old token → 403)",
+  "ok": true
+ },
+ {
+  "id": "S03",
+  "group": "B9 Revoked and ended sessions",
+  "name": "revoked refresh token cannot get a new ID token",
+  "ok": null
+ },
+ {
+  "id": "S04",
+  "group": "B9 Revoked and ended sessions",
+  "name": "admin whose sessions were revoked loses admin API access with the old token",
+  "ok": true
+ },
+ {
+  "id": "S05",
+  "group": "B9 Revoked and ended sessions",
+  "name": "disabled staff account loses admin API access with the old token",
+  "ok": true
+ },
+ {
+  "id": "S06",
+  "group": "B9 Revoked and ended sessions",
+  "name": "product manager has catalog access before removal",
+  "ok": true
+ },
+ {
+  "id": "S07",
+  "group": "B9 Revoked and ended sessions",
+  "name": "removed team member is refused at once",
+  "ok": true
+ },
+ {
+  "id": "U01",
+  "group": "B9 Session check unit tests (production behaviour)",
+  "name": "normal account → session valid",
+  "ok": true
+ },
+ {
+  "id": "U02",
+  "group": "B9 Session check unit tests (production behaviour)",
+  "name": "sessions revoked after this sign-in → refused",
+  "ok": true
+ },
+ {
+  "id": "U03",
+  "group": "B9 Session check unit tests (production behaviour)",
+  "name": "disabled account → refused",
+  "ok": true
+ },
+ {
+  "id": "U04",
+  "group": "B9 Session check unit tests (production behaviour)",
+  "name": "Firebase unreachable → token accepted (same as before, no lock-out)",
+  "ok": true
+ },
+ {
+  "id": "Z01",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "operator object as productId refused (400)",
+  "ok": true
+ },
+ {
+  "id": "Z02",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "search text is not reflected as live HTML",
+  "ok": true
+ },
+ {
+  "id": "Z03",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "product address with HTML is not reflected",
+  "ok": true
+ },
+ {
+  "id": "Z04",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "/media/..%2f..%2f.env does not serve a private file",
+  "ok": true
+ },
+ {
+  "id": "Z05",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "/media/%2e%2e/%2e%2e/server.ts does not serve a private file",
+  "ok": true
+ },
+ {
+  "id": "Z06",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "/.env does not serve a private file",
+  "ok": true
+ },
+ {
+  "id": "Z07",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "/.git/config does not serve a private file",
+  "ok": true
+ },
+ {
+  "id": "Z08",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "/firebase-applet-config.json does not serve a private file",
+  "ok": true
+ },
+ {
+  "id": "Z09",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "picture service refuses file:// (no SSRF)",
+  "ok": true
+ },
+ {
+  "id": "Z10",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "picture service refuses http://127.0.0.1:8181 (no SSRF)",
+  "ok": true
+ },
+ {
+  "id": "Z11",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "picture service refuses http://169.254.169.254 (no SSRF)",
+  "ok": true
+ },
+ {
+  "id": "Z12",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "picture service refuses http://localhost:3100 (no SSRF)",
+  "ok": true
+ },
+ {
+  "id": "Z13",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "a 12 MB JSON body is refused (413; limit 10 MB)",
+  "ok": true
+ },
+ {
+  "id": "Z14",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "no CORS permission for a foreign site",
+  "ok": true
+ },
+ {
+  "id": "Z15",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "TRACE method not echoed",
+  "ok": true
+ },
+ {
+  "id": "Z16",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "no open redirect to a foreign site",
+  "ok": true
+ },
+ {
+  "id": "Z17",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "security headers on pages (CSP frame-ancestors / X-Frame-Options, nosniff, Referrer-Policy)",
+  "ok": true
+ },
+ {
+  "id": "Z18",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "wrong content type gives a clean 4xx, not 500",
+  "ok": true
+ },
+ {
+  "id": "Z19",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "prototype-pollution body has no effect",
+  "ok": true
+ },
+ {
+  "id": "Z20",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "unsigned (alg none) token refused",
+  "ok": true
+ },
+ {
+  "id": "Z21",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "a 10,000-character product id gives a clean 4xx",
+  "ok": true
+ },
+ {
+  "id": "Z22",
+  "group": "B4 Active probing against staging (ZAP-style)",
+  "name": "seller upload of HTML disguised as a picture refused",
+  "ok": true
+ },
+ {
+  "id": "N01",
+  "group": "B8 Courier and notifications (no external accounts in staging)",
+  "name": "courier rates without courier accounts answer cleanly (no 500)",
+  "ok": true
+ },
+ {
+  "id": "N02",
+  "group": "B8 Courier and notifications (no external accounts in staging)",
+  "name": "orders were placed while e-mail / WhatsApp keys are blank (server kept working)",
+  "ok": true
+ },
+ {
+  "id": "N03",
+  "group": "B8 Courier and notifications (no external accounts in staging)",
+  "name": "no unhandled error in the staging server log",
+  "ok": true
+ },
+ {
+  "id": "N04",
+  "group": "B8 Courier and notifications (no external accounts in staging)",
+  "name": "real courier booking (Trax / PostEx / Leopards)",
+  "ok": null
+ },
+ {
+  "id": "N05",
+  "group": "B8 Courier and notifications (no external accounts in staging)",
+  "name": "real e-mail / WhatsApp delivery to a customer",
+  "ok": null
+ }
+]

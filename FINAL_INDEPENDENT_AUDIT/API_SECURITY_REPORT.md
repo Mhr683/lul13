@@ -43,3 +43,12 @@ FIA-03: unknown `/api/...` addresses returned the store page with 200 (now a JSO
 
 Signed-in API behaviour per role (B1) and concurrent requests (B3): need a staging environment and
 test accounts.
+
+## Round 2 — signed-in API tests and ZAP-style probes (staging)
+
+- 41 role / ownership tests with real sign-ins (ROLE_PERMISSION_MATRIX.md, round-2 table): all pass after fix FIA-09.
+- FIA-09 (Medium, fixed in `8790fcc`): routes shared by customers and staff (`/api/orders/track`, `/api/orders/cancel`, `/api/orders/respond-quote`, `/api/catalog/products`) treated every staff role as fully trusted, and `/api/admin/wallet`, `/api/admin/order-queue`, `/api/admin/order-chat`, `/api/orders/shipments`, `/api/orders/tracking-event` had no section. Reproduced in `round2/staging-tests-before-fix.log` (P01–P09, D10).
+- FIA-10 (Low, fixed): staff / seller tokens of disabled or revoked accounts were accepted until expiry.
+- FIA-11 (Low, fixed): parallel cancels / approvals of one order were all accepted.
+- 22 ZAP-style probes against staging (Z01–Z22): operator injection, reflected HTML, path traversal to `.env` / `.git` / server files, SSRF through the picture service (file://, localhost, emulator, cloud metadata), 12 MB body (413), CORS, TRACE, open redirect, security headers, wrong content type, prototype pollution, unsigned token, very long ids, disguised upload: all pass. OWASP ZAP itself was not run (download not approved).
+- Order form limit confirmed: the 11th order try in a minute from one visitor gets 429 (K00). Production takes the visitor address from Cloudflare (one trusted proxy hop).

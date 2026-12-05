@@ -20,6 +20,7 @@ from earlier reports.
 | Database integrity | auditor script on the verified backup (`db-integrity.mjs`) | `node db-integrity.mjs <backup>` |
 | Browser | Claude built-in browser (Chromium), desktop and 375×812 mobile | manual + scripted checks |
 | Playwright, OWASP ZAP, Semgrep, Gitleaks | **not installed** — see limits | — |
+| Firebase emulators (round 2) | firebase-tools 15.38.1, Microsoft JDK 21.0.13 | `firebase emulators:start --only auth,firestore --project demo-anokha-staging` |
 
 ## Results by suite
 
@@ -56,22 +57,41 @@ from earlier reports.
 | SSL / HTTPS | Let's Encrypt, valid to 2027-01-28 (53 days); TLS 1.0/1.1 refused, 1.2/1.3 accepted; HSTS 1 year | `http-dns-tls.log` |
 | Old vs new content | Live bundle `main-B1E0ufNB.js` = local build; service worker revision = local | live suite [Deploy] |
 
-## Totals
+## Round 2 — blocked-test resolution (staging)
+
+Tools added: Firebase emulators (firebase-tools 15.38.1, Microsoft JDK 21.0.13) and the auditor's staging
+suite (`evidence/round2/staging-scripts/staging-tests.mjs`). Details: BLOCKED_TEST_RESOLUTION.md.
+
+| # | Suite | Passed | Failed | Blocked | Log |
+|---|---|---|---|---|---|
+| 16 | Staging suite on the original code (evidence of the bugs) | — | 17 lines, of which 11 were the bugs FIA-09 / FIA-11; the rest test-script expectations corrected afterwards | — | `round2/staging-tests-before-fix.log` |
+| 17 | Staging suite on the fixed code (final, clean database) | 147 | 0 | 3 | `round2/staging-tests-final.log`, `staging-results-final.json` |
+| 18 | Restore into an isolated database | 1 | 0 | 0 | `round2/restore-test.log` |
+| 19 | Live catalog reconciliation (hidden products, every picture, counts) | 15 | 0 | 0 | `round2/catalog-reconcile.log` |
+| 20 | Not executable: Semgrep, Gitleaks, OWASP ZAP, Tazapay sandbox, Verifone sandbox | 0 | 0 | 5 | — |
+| — | Regression after the round-2 fixes (re-runs of suites 1, 2, 4, 5, 6, 7) | tsc 0 errors, build OK, unit files OK, 92 / 92, 101 / 101, 9 / 9 | 0 | 0 | `round2/live-verify.log`, `security-probes.log`, `fixes-verification-round1.log`, `unit-tests.log`, `build.log` |
+
+## Totals (exact test counts, both rounds)
 
 | Count | Number |
 |---|---|
-| Tests passed | **307** (1 + 1 + 1 + 61 + 92 + 101 + 9 + 10 + 14 + 4 + 1 + 9 + 1 + 1 + 1) |
-| Tests failed | **0** (the picture check failed first and passed after the owner had the 9 products hidden) |
-| Accepted notes | 1 (FIA-07) |
+| Round 1 tests executed | 308 (307 passed + accepted note FIA-07) |
+| Round 2 new tests | 166 (163 passed, 3 blocked) |
+| Mandatory tests not executable | 5 |
+| **Total** | **479** |
+| Passed | **470** |
+| Failed | **0** |
+| Blocked / not executed | **8** (S03, N04, N05, Semgrep, Gitleaks, ZAP, Tazapay sandbox, Verifone sandbox) |
+| Accepted notes | 1 (FIA-07, not counted as passed) |
 | Skipped | 0 |
-| Blocked / not executed | **9 groups** (B1–B9 in REMAINING_VULNERABILITIES.md: signed-in role tests, sandbox payments, concurrency, ZAP, Semgrep/Gitleaks, isolated restore, digital purchase, courier/notifications, revoked session) |
 
-Pass rate of executed tests: 307 / 308 = **99.7 %** (the 1 not counted as passed is the accepted note FIA-07).
-Acceptance pass rate counting the 9 blocked groups as not passed: 307 / 317 = **96.8 %** (target 100 %: **not met**).
+Acceptance pass rate: 470 / 479 = **98.1 %** (target 100 %: **not met**).
+Pass rate of executed tests: 470 / 471 = **99.8 %**.
 
-Code coverage: not measured. The project has no coverage-instrumented test runner, so no line or branch
-percentage can be given honestly. Functional coverage: every API route was exercised without sign-in;
-signed-in functionality was not exercised (B1).
+Code coverage: not measured (no coverage-instrumented runner; no percentage is claimed). Functional
+coverage: every API route was exercised without sign-in (round 1); signed-in customer, seller and staff
+flows, checkout, payments by transfer, wallets, payouts, downloads and concurrency were exercised in
+staging (round 2).
 
 ## Other observations
 

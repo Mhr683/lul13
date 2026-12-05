@@ -56,3 +56,29 @@ staging environment exists. These rows of the matrix are verified **by code revi
 FIA-08 (Info): the extra login check (email link / Telegram code) is required for SUPER_ADMIN only.
 Team roles, once invited, sign in with Google/email alone. No team account exists today; if the owner
 adds team members, consider requiring the same check for ADMIN.
+
+## Round 2 — tested with real sign-ins (staging, after fix FIA-09)
+
+Allowed = 200, refused = 401 / 403 / 404. Test IDs from `evidence/round2/staging-tests-final.log`.
+
+| Action | Guest | Customer | Other customer | Seller (own) | Other seller | Product Mgr | Order Mgr | Admin | Super admin (no login check) | Super admin (checked) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Admin sellers list | 401 (R01) | 403 (R02) | — | — | — | — | 403 (R12) | 200 (R10) | 403 (R16) | 200 |
+| Admin team | — | — | — | — | — | — | — | 403 (R11) | 403 | 200 (R19) |
+| Payment secrets | — | — | — | — | — | — | 403 (R13) | — | — | — |
+| Approve a transfer | — | 403 (C23) | — | — | — | 403 (C22) | 200 (C25); own order 403 (C24) | 200 | — | — |
+| Change order status | — | — | — | — | — | 403 (R15) | — | 200 (W08) | — | — |
+| Track / read an order | token 200, wrong token 403 (C10–C11) | owner 200 (C08) | 403 (C09) | — | 403 (D11) | 403 (P02, D10) | 200 (P12) | — | — | — |
+| Cancel an order | — | owner (policy) | 403 (C12) | — | — | 403 (P01) | 200 (P11) | 200 | 403 (P10) | 200 |
+| Order queue / chats / shipments / tracking events | — | — | — | — | — | 403 (P03–P06) | allowed | allowed | — | — |
+| Seller products | — | 403 (R03) | — | 200, only own (R07); without login check 403 (R04) | open / archive B's product 404 / 403 (R08–R09) | — | — | — | — | — |
+| Seller wallet | — | — | — | own 200 (W01) | other's screenshot refused (W03) | — | — | — | — | — |
+| Admin wallet view | — | 403 (R27) | — | — | — | 403 (P07) | 403 (P08) | 200 (R29) | — | — |
+| Wallet correction / deposit decision / payout | — | — | — | own approval 403 (W05) | — | — | 403 (R28, W09) | 200 (W06, K05, W10) | — | — |
+| Full catalog with supplier cost | — | public only | — | — | — | allowed (Catalog) | public only (P09) | allowed (X05) | — | — |
+| Raise own role (profile / sync / direct database write) | — | refused (R21, R22, R24) | — | — | — | — | — | — | — | — |
+| Database rules (direct browser access) | — | `order_private` 403 (R23); another customer's order 403 (C07) | — | product price write 403 (R26) | `seller_private` 403 (R25) | — | — | — | — | — |
+
+Sessions: seller log-out and super-admin log-out end access at once (S01, S02); a removed team member is
+refused at once (S07); disabled / revoked accounts refused (S04, S05 in staging; U01–U04 for the
+production code path, FIA-10).
