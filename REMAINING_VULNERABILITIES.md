@@ -4,7 +4,6 @@
 
 | ID | Severity | Item | Why it is still open | What closes it |
 |---|---|---|---|---|
-| SEC-11 | Low | The Google Maps browser key is not limited to the store's domains | The key is not in the owner's Google Cloud projects (checked 2026-12-05); it belongs to another Google account. Its project has no billing, so it cannot cause charges, and Maps lookups with it currently fail (REQUEST_DENIED) | Console → APIs & Services → Credentials → the Maps key → Website restrictions: `anokhashopinghub.shop/*`, `*.anokhashopinghub.shop/*` |
 | SEC-12 | Low (hardening) | Sellers' CNIC and bank account numbers in `seller_private` are not encrypted by the app | Google encrypts Firestore on disk, and only that seller and admins can read them (rules verified, 403 without sign-in). App-level encryption would change how Admin shows them | A future change with a key kept outside Firestore |
 | SEC-13 | Low (hardening) | Firebase multi-factor sign-in is off | The admin already needs an emailed link (plus a Telegram code when linked) and a captcha after the password/Google sign-in | Optional: turn on SMS/TOTP MFA in Firebase |
 | R-1 | Medium (data) | 9 products of "Attractive Shopping Mall" have no working picture | Original files never saved | Seller re-uploads |
@@ -25,6 +24,7 @@
 
 ## Conclusion
 
-SEC-10 (TLS) was fixed on 2026-12-05 after the owner signed in to Cloudflare. The acceptance targets
-are still **not all met**: SEC-11 (low) is open and the tests above are blocked. Unconditional production-readiness is therefore
+SEC-10 (TLS) was fixed on 2026-12-05 after the owner signed in to Cloudflare. SEC-11 (a Maps key that came with
+the project template) was removed on 2026-12-05. No known vulnerability is open; the acceptance targets
+are still **not all met** because the tests above are blocked. Unconditional production-readiness is therefore
 **not** claimed.

@@ -87,7 +87,12 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       'Key ko sirf apni website (anokhashopinghub.shop) ke liye mehdood (restrict) kar dein.',
       'Yahan "Google Maps API Key" mein paste karein.',
     ],
-    tips: [SAVES_ITSELF, 'Google Maps ka istemal had se barh jaye to Google paise leta hai; restrict zaroor karein.'],
+    tips: [
+      SAVES_ITSELF,
+      'Key khali ho to checkout par saada (free) naqsha dikhta hai aur customer pata khud likhta hai; order phir bhi ho jata hai. Upar "No key: simple map" likha aata hai.',
+      'Google ka naqsha sirf us project par chalta hai jis par billing on ho.',
+      'Google Maps ka istemal had se barh jaye to Google paise leta hai; restrict zaroor karein.',
+    ],
   },
   'admin.settings.cod': {
     title: 'Cash on Delivery (COD)',

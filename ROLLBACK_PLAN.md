@@ -40,6 +40,14 @@ After a revert:
 |---|---|---|---|
 | SSL/TLS → Edge Certificates → Minimum TLS Version | TLS 1.0 (default) | TLS 1.2 | Set it back to TLS 1.0 (only if a very old phone cannot open the site) |
 
+## Google Maps key (removed 2026-12-05)
+
+The old key came with the project template, belonged to another Google account and did not work
+(no billing). It was removed from `GoogleMapsAddressDetector.tsx` and from `settings/store_config`
+(`googleMapsApiKey`). To use Google's map, create a key in your own Google Cloud project with billing
+on and paste it in Admin → Settings → Google Maps API Key. Reverting the code commit alone does not
+bring the old key back into the settings.
+
 ## Database restore
 
 A full Firestore copy is in `%USERPROFILE%\anokha-runtime\backups\firestore` (last 7 kept). To put one

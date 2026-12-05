@@ -31,7 +31,7 @@ API_SECURITY_REPORT.md.
 | SEC-08 | Low | 4 moderate build-tool advisories | Fixed (`glob` 15) |
 | SEC-09 | Medium | No Firestore backup | Fixed (backup + verify + restore; daily on Oracle) |
 | SEC-10 | Medium | TLS 1.0/1.1 accepted at Cloudflare | Fixed (minimum TLS 1.2; probe: 1.0/1.1 refused) |
-| SEC-11 | Low | Maps key not domain-limited | **Open** — key is in another Google account (no billing, cannot cause charges) |
+| SEC-11 | Low | Maps key not domain-limited | Fixed — it was a template key from another account; removed from code and settings |
 
 Earlier rounds (2026-12-04/05) fixed 27 more bugs: see FINAL_AUDIT_REPORT.md and BUG_FIX_REPORT.md.
 
@@ -52,7 +52,7 @@ Earlier rounds (2026-12-04/05) fixed 27 more bugs: see FINAL_AUDIT_REPORT.md and
 |---|---|
 | Critical / high vulnerabilities | 0 / 0 |
 | Medium vulnerabilities | 0 open |
-| Low vulnerabilities | **1 open** (SEC-11) + 2 hardening notes (SEC-12, SEC-13) |
+| Low vulnerabilities | 0 open (2 hardening notes: SEC-12, SEC-13) |
 | Exposed credentials | 0 |
 | Unauthorized access / payment manipulation / data leakage (found) | 0 |
 | Production build errors | 0 |
@@ -65,4 +65,4 @@ Earlier rounds (2026-12-04/05) fixed 27 more bugs: see FINAL_AUDIT_REPORT.md and
 | Authentication / authorization | Verified by code review, settings and 401/403 tests; signed-in tests blocked |
 | Latest deployment | Verified (DEPLOYMENT_VERIFICATION.md) |
 
-**Production readiness is not declared unconditionally**: SEC-11 and the blocked tests remain.
+**Production readiness is not declared unconditionally**: the blocked tests remain.

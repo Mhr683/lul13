@@ -11,7 +11,7 @@ keys or customer data are in this report; scripts printed field names, counts an
 | Critical vulnerabilities found | 0 |
 | High | 0 open (4 dependency highs fixed earlier today) |
 | Medium | 4 found today, 4 fixed (SSRF, password rule, no database backup, TLS 1.0/1.1 at Cloudflare) |
-| Low | 7 found today, 6 fixed, 1 not closable from this account (Maps key, see SEC-11) |
+| Low | 7 found today, 7 fixed |
 | Exposed credentials | 0 (git history: 304 commits scanned) |
 | Dependency advisories | 0 (`npm audit`) |
 
@@ -29,7 +29,7 @@ keys or customer data are in this report; scripts printed field names, counts an
 | SEC-08 | Low | Build | `package.json` | 4 moderate advisories (glob/minimatch) | Build machine only | `glob` override 15.0.0 | `npm audit` 0 | Fixed |
 | SEC-09 | Medium | Database | — | Firestore (orders, sellers, wallet) was never backed up | Data loss on a mistake or account problem | `scripts/firestore-backup.ts` (backup, verify, restore); daily on the Oracle server (`deploy/oracle/backup.sh`) | See DATABASE_SECURITY_REPORT.md | Fixed |
 | SEC-10 | Medium | Edge | Cloudflare | TLS 1.0 and 1.1 accepted | Old weak encryption allowed | Cloudflare Minimum TLS Version set to TLS 1.2 (owner signed in) | Probe after the change: TLS 1.0 and 1.1 refused, 1.2 and 1.3 accepted (main domain and seller.) | Fixed |
-| SEC-11 | Low | Store | Google Cloud | Maps browser key not domain-limited | Key could be used on other sites (billing) | Looked for it in the owner's Google Cloud projects (Default Gemini Project, Anokha Hub Server): it is not there, so it belongs to another Google account. That project has no billing, so the key cannot run up charges; Google answers REQUEST_DENIED | Console credentials lists; live geocode call | Open — restrict it in the Google account that owns it |
+| SEC-11 | Low | Store | Google Cloud | Maps browser key not domain-limited | Key could be used on other sites (billing) | Looked for it in the owner's Google Cloud projects (Default Gemini Project, Anokha Hub Server): it is not there, so it belongs to another Google account. That project has no billing, so the key cannot run up charges; Google answers REQUEST_DENIED | Console credentials lists; live geocode call. With the owner's OK the key was removed from the code (`src/components/GoogleMapsAddressDetector.tsx`) and from `settings/store_config`; without a key checkout shows the free OpenStreetMap map at once and loads no Google script | Live checkout: map tiles from tile.openstreetmap.org, address fields present, 0 new console errors | Fixed (key removed) |
 
 ## Checks that passed
 

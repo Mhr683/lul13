@@ -4309,7 +4309,7 @@ export const AdminDashboardView: React.FC<{
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-[#141413]">Google Maps Platform API Key <HelpDot id="admin.settings.maps" /></span>
                           <span className={`text-[11px] px-2 py-0.5 rounded font-mono font-bold ${settings.googleMapsApiKey ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-blue-100 text-blue-900 border border-blue-300'}`}>
-                            {settings.googleMapsApiKey ? 'Custom Key Active' : 'Default Prototype Key Active'}
+                            {settings.googleMapsApiKey ? 'Custom Key Active' : 'No key: simple map'}
                           </span>
                         </div>
                         <p className="text-xs text-[#141413] font-semibold mt-0.5">

@@ -363,7 +363,9 @@ export function GoogleMapsAddressDetector({
     (import.meta.env as Record<string, string | undefined>).VITE_GOOGLE_MAPS_API_KEY ||
     (import.meta.env as Record<string, string | undefined>).VITE_GOOGLE_MAPS_API_KI ||
     (import.meta.env as Record<string, string | undefined>).GOOGLE_MAPS_API_KEY ||
-    'AIzaSyDjFK0ON-s_iX948enjzhDuBoWc6fPGDjE';
+    // No built-in key (the old one came with the project template, was not the store's and did not
+    // work): without a key the simple free map is shown at once
+    '';
 
   const defaultCenter = getCountryDefaultCenter(countryIso);
   const [markerPosition, setMarkerPosition] = useState<{ lat: number; lng: number }>({
@@ -726,7 +728,12 @@ export function GoogleMapsAddressDetector({
         </div>
       )}
 
-      {/* Embedded Maps Provider & Viewport */}
+      {/* No Maps key: the simple free map only (Google's map and search need a key) */}
+      {!apiKey ? (
+        <div className="border border-black/15 overflow-hidden">
+          <FallbackInteractiveTileMap center={markerPosition} onMapClick={handleFallbackTileClick} isExpanded={isMapExpanded} />
+        </div>
+      ) : (
       <APIProvider apiKey={apiKey}>
         {/* Places Search Bar */}
         <div className="space-y-1">
@@ -780,6 +787,7 @@ export function GoogleMapsAddressDetector({
           </div>
         )}
       </APIProvider>
+      )}
     </div>
   );
 }
