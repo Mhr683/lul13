@@ -1651,6 +1651,17 @@ const catSlug = (name: unknown) =>
 const liveProducts = (): any[] => (catalogStore.ready ? catalogStore.publicProducts().filter((p: any) => p.status === 'ACTIVE') : []);
 const priceOf = (p: any) => Number(effectivePrice(p)) || Number(p.price) || 0;
 const pkr = (n: number) => `PKR ${n.toLocaleString('en-PK')}`;
+/** Product name short enough for a search-result title: the part before " - " / " | " / "," when that
+ *  is a real name, then cut at a word to at most 45 characters */
+const seoShortName = (raw: unknown, max = 45) => {
+  const name = String(raw || '').replace(/\s+/g, ' ').trim();
+  const head = name.split(/\s[-–|]\s|,\s/)[0].trim();
+  let s = head.length >= 12 ? head : name;
+  if (s.length <= max) return s;
+  s = s.slice(0, max + 1);
+  const cut = s.lastIndexOf(' ');
+  return (cut > 20 ? s.slice(0, cut) : s.slice(0, max)).replace(/[\s,.\-–|&(]+$/, '');
+};
 const productLinks = (items: any[]) =>
   `<ul>\n${items.map((p) => `<li><a href="/p/${escAttr(encodeURIComponent(p.id))}">${escAttr(p.name)}</a> · ${pkr(priceOf(p))}</li>`).join('\n')}\n</ul>`;
 app.get('/p/:id', (req, res) => {
@@ -1662,8 +1673,9 @@ app.get('/p/:id', (req, res) => {
   if (!p || p.status !== 'ACTIVE') return res.redirect(302, '/');
   const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
   const price = Number(effectivePrice(p as any)) || Number(p.price) || 0;
-  // "... Price in Pakistan" is how people in Pakistan search for products on Google
-  const title = `${p.name} Price in Pakistan – ${pkr(price)} | ${store}`;
+  // "... Price in Pakistan" is how people in Pakistan search for products on Google. Google shows about
+  // 60 characters of a title, so the name is shortened here (the page heading keeps the full name).
+  const title = `${seoShortName(p.name)} Price in Pakistan | ${store}`;
   const summary = String(p.shortDescription || p.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   const description = `${p.name} price in Pakistan: ${pkr(price)}. ${summary ? `${summary.slice(0, 110)} ` : ''}Cash on Delivery, 7-day returns.`.slice(0, 220);
   const image = absImage(origin, p.primaryImage || (Array.isArray(p.images) ? p.images[0] : ''));
@@ -8014,6 +8026,48 @@ async function startServer() {
     app.use((req, res, next) => {
       if (privatePortal(req)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       next();
+    });
+
+    // Home page: the store is drawn in the browser, so the plain page had no text at all for Google
+    // (no heading, no links). The same page now carries a real heading, a short introduction and links
+    // to every category and the newest products inside #root; the app replaces it once it starts, so
+    // people and search engines get the same content.
+    let homeHtml = '';
+    let homeBuiltAt = 0;
+    let homeIndexAt = 0;
+    const homeIntro = () => {
+      const s: any = catalogStore.settings() || {};
+      const store = String(s.storeName || 'Anokha Shopping Hub');
+      const live = liveProducts();
+      const cats = new Map<string, number>();
+      for (const p of live) if (catSlug(p.category)) cats.set(String(p.category), (cats.get(String(p.category)) || 0) + 1);
+      const catList = [...cats.entries()].sort((a, b) => b[1] - a[1]);
+      const newest = [...live].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 24);
+      const freeAbove = Number(s.freeShippingThreshold) || 0;
+      return `<div style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:24px;color:#141413">
+<h1>${escAttr(store)}: Online Shopping in Pakistan with Cash on Delivery</h1>
+<p>Shop ${live.length ? `${live.length.toLocaleString('en-PK')} products` : 'products'} from trusted Pakistani sellers in one place${catList.length ? `: ${escAttr(catList.slice(0, 6).map(([c]) => c).join(', '))} and more` : ''}. Pay cash when your parcel arrives, with delivery to every city in Pakistan${freeAbove > 0 ? `, free delivery on orders above ${pkr(freeAbove)}` : ''}, 7-day returns and live order tracking.</p>
+${catList.length ? `<h2>Shop by category</h2>\n<ul>\n${catList.map(([c, n]) => `<li><a href="/c/${catSlug(c)}">${escAttr(c)}</a> (${n})</li>`).join('\n')}\n</ul>` : ''}
+${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
+<h2>Sell on ${escAttr(store)}</h2>
+<p>Open your own online shop for free and sell all over Pakistan with Cash on Delivery: <a href="/sell">become a seller</a>.</p>
+</div>`;
+    };
+    app.get(['/', '/index.html'], (req, res, next) => {
+      try {
+        const indexFile = path.join(distPath, 'index.html');
+        const indexAt = fs.statSync(indexFile).mtimeMs;
+        // made again after a new build, and every 10 minutes for new products
+        if (!homeHtml || indexAt !== homeIndexAt || Date.now() - homeBuiltAt > 10 * 60_000) {
+          homeHtml = fs.readFileSync(indexFile, 'utf8').replace('<div id="root"></div>', `<div id="root">${homeIntro()}</div>`);
+          homeIndexAt = indexAt;
+          homeBuiltAt = Date.now();
+        }
+        res.setHeader('Cache-Control', 'no-cache');
+        res.type('html').send(homeHtml);
+      } catch {
+        next();
+      }
     });
 
     // index.html must always be fresh so a new deploy is picked up immediately
