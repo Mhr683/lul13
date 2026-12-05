@@ -1707,26 +1707,50 @@ const seoShortName = (raw: unknown, max = 45) => {
   const cut = s.lastIndexOf(' ');
   return (cut > 20 ? s.slice(0, cut) : s.slice(0, max)).replace(/[\s,.\-–|&(]+$/, '');
 };
+// How a list of products is paid / delivered, for page descriptions: Cash on Delivery only when at
+// least one of them can be paid that way (a shop or category of downloads says "Instant download ...")
+const payLineOf = (items: any[], cod: string) => {
+  if (!items.length || items.some((p) => typeInfo(p?.productType).cod)) return cod;
+  return `${typeInfo(items[0]?.productType).customerLine}.`;
+};
 // Colour / size versions of one product share the short name; they keep their last part
 // ("... Suit - Rose Red") so every page has its own title
-let shortNameUse: { at: number; count: Map<string, number> } = { at: 0, count: new Map() };
+let shortNameUse: { at: number; groups: Map<string, string[]> } = { at: 0, groups: new Map() };
+const titleParts = (name: string) => name.split(/\s[-–|]\s|,\s/).map((s) => s.trim()).filter(Boolean);
+const cut30 = (s: string) => (s.length <= 30 ? s : s.slice(0, 31).replace(/\s+\S*$/, '')).replace(/[\s,.\-–|&(]+$/, '').trim();
+const titleWords = (name: string) => name.toLowerCase().split(/[^a-z0-9.]+/i).filter(Boolean);
 const seoTitleName = (p: any) => {
   if (Date.now() - shortNameUse.at > 10 * 60_000) {
-    const count = new Map<string, number>();
+    const groups = new Map<string, string[]>();
     for (const x of liveProducts()) {
-      const k = seoShortName(x.name).toLowerCase();
-      count.set(k, (count.get(k) || 0) + 1);
+      const n = String(x.name || '').replace(/\s+/g, ' ').trim();
+      const k = seoShortName(n).toLowerCase();
+      groups.set(k, [...(groups.get(k) || []), n]);
     }
-    shortNameUse = { at: Date.now(), count };
+    shortNameUse = { at: Date.now(), groups };
   }
   const name = String(p?.name || '').replace(/\s+/g, ' ').trim();
   const base = seoShortName(name);
-  const parts = name.split(/\s[-–|]\s|,\s/).map((s) => s.trim()).filter(Boolean);
-  const last = parts.length > 1 ? parts[parts.length - 1].slice(0, 30).trim() : '';
-  if ((shortNameUse.count.get(base.toLowerCase()) || 0) > 1 && last && !base.toLowerCase().includes(last.toLowerCase())) return `${base} - ${last}`;
+  const baseL = base.toLowerCase();
+  const others = (shortNameUse.groups.get(baseL) || []).filter((n) => n !== name);
+  if (!others.length && (shortNameUse.groups.get(baseL) || []).length <= 1) return base;
+  // A part of this name (last part first, e.g. the colour) that none of the look-alikes has
+  const parts = titleParts(name).slice(1);
+  const otherParts = others.map((n) => new Set(titleParts(n).map((s) => cut30(s).toLowerCase())));
+  for (const part of [...parts].reverse()) {
+    const s = cut30(part), l = s.toLowerCase();
+    if (s && !baseL.includes(s.toLowerCase()) && otherParts.every((set) => !set.has(l))) return `${base} - ${s}`;
+  }
+  // Otherwise the first words of this name that the look-alikes do not use
+  const otherWords = new Set(others.flatMap(titleWords));
+  const baseWords = new Set(titleWords(base));
+  const own = name.split(/\s+/).filter((w) => {
+    const k = w.toLowerCase().replace(/[^a-z0-9.]+/gi, '');
+    return k && !baseWords.has(k) && !otherWords.has(k);
+  }).slice(0, 3).join(' ').replace(/^[\s,.\-–|&()]+|[\s,.\-–|&(]+$/g, '');
+  if (own) return `${base} - ${cut30(own)}`;
   return base;
-};
-const productLinks = (items: any[]) =>
+};const productLinks = (items: any[]) =>
   `<ul>\n${items.map((p) => `<li><a href="/p/${escAttr(encodeURIComponent(p.id))}">${escAttr(p.name)}</a> · ${pkr(priceOf(p))}</li>`).join('\n')}\n</ul>`;
 app.get('/p/:id', (req, res) => {
   const id = String(req.params.id || '').slice(0, 128);
@@ -1866,8 +1890,8 @@ app.get('/c/:slug', (req, res) => {
   const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
   const prices = items.map(priceOf).filter((n) => n > 0);
   const low = prices.length ? Math.min(...prices) : 0;
-  const title = `${name} Price in Pakistan – ${items.length} products from ${pkr(low)} | ${store}`;
-  const description = `Buy ${name} online in Pakistan: ${items.length} products starting at ${pkr(low)}. Cash on Delivery, 7-day returns.`;
+  const title = `${name} Price in Pakistan – ${items.length} product${items.length === 1 ? '' : 's'} from ${pkr(low)} | ${store}`;
+  const description = `Buy ${name} online in Pakistan: ${items.length} product${items.length === 1 ? '' : 's'} starting at ${pkr(low)}. ${payLineOf(items, 'Cash on Delivery, 7-day returns.')}`;
   const pageUrl = `${origin}/c/${slug}`;
   const shown = items.slice(0, 300);
   const listLd = {
@@ -2125,7 +2149,7 @@ app.get('/s/:id', (req, res) => {
   const shopName = String((items[0] as any)?.sellerName || 'Shop');
   const title = `${shopName} | ${store}`;
   const description = items.length
-    ? `${items.length} product${items.length === 1 ? '' : 's'} from ${shopName}. Cash on Delivery across Pakistan.`
+    ? `${items.length} product${items.length === 1 ? '' : 's'} from ${shopName}. ${payLineOf(items, 'Cash on Delivery across Pakistan.')}`
     : `Shop on ${store}. Cash on Delivery across Pakistan.`;
   const rawImage = String((items[0] as any)?.primaryImage || '');
   const image = /^https?:\/\//i.test(rawImage) ? rawImage : rawImage.startsWith('/') ? `${origin}${rawImage}` : '';
@@ -3093,166 +3117,15 @@ app.get('/api/shipping-capabilities', (req, res) => {
   });
 });
 
-// 4. POST /api/shipping/calculate (Trusted Shipping Calculator API)
-app.post('/api/shipping/calculate', (req, res) => {
-  const {
-    destinationCountryIso = 'PK',
-    billableWeightKg = 1.0,
-    merchandiseSubtotalPkr = 0,
-    discountPkr = 0,
-    hasFreeShippingCoupon = false,
-  } = req.body;
-
-  const destIso = String(destinationCountryIso).toUpperCase().trim();
-  const isDomestic = destIso === 'PK';
-
-  if (isDomestic) {
-    const baseFee = merchantConfig.domesticShipping.baseFee; // 250
-    const includedWeightKg = merchantConfig.domesticShipping.includedWeightKg; // 1.0
-    const perAdditionalKg = merchantConfig.domesticShipping.perAdditionalKg; // 120
-    const threshold = merchantConfig.domesticShipping.freeShippingThreshold; // 10000
-
-    const netSubtotal = Math.max(0, Number(merchandiseSubtotalPkr) - Number(discountPkr));
-    const isFree = Boolean(hasFreeShippingCoupon) || (threshold > 0 && netSubtotal >= threshold);
-
-    if (isFree) {
-      return res.json({
-        isDomestic: true,
-        destinationCountryIso: 'PK',
-        zoneName: 'Pakistan Domestic',
-        carrier: 'TCS',
-        billableWeightKg: Number(billableWeightKg),
-        baseFee,
-        additionalWeightFee: 0,
-        freeShippingApplied: true,
-        finalShippingFee: 0,
-        currency: 'PKR',
-        customsMode: 'NOT_APPLICABLE',
-        explanation: `Complimentary Domestic Delivery (Net subtotal PKR ${netSubtotal.toLocaleString()} >= threshold PKR ${threshold.toLocaleString()}).`,
-      });
-    }
-
-    const extraWeight = Math.max(0, Number(billableWeightKg) - includedWeightKg);
-    const extraSlabs = Math.ceil(extraWeight);
-    const additionalWeightFee = extraSlabs * perAdditionalKg;
-    const finalShippingFee = baseFee + additionalWeightFee;
-
-    return res.json({
-      isDomestic: true,
-      destinationCountryIso: 'PK',
-      zoneName: 'Pakistan Domestic',
-      carrier: 'TCS',
-      billableWeightKg: Number(billableWeightKg),
-      baseFee,
-      additionalWeightFee,
-      freeShippingApplied: false,
-      finalShippingFee,
-      currency: 'PKR',
-      customsMode: 'NOT_APPLICABLE',
-      explanation: `Base fee PKR ${baseFee} (first ${includedWeightKg}kg) + ${extraSlabs} additional kg slab(s) @ PKR ${perAdditionalKg}/kg = PKR ${finalShippingFee}.`,
-    });
-  }
-
-  // International calculation
-  res.json({
-    isDomestic: false,
-    destinationCountryIso: destIso,
-    zoneName: 'International Zone',
-    carrier: 'DHL Express',
-    billableWeightKg: Number(billableWeightKg),
-    currency: 'PKR',
-    customsMode: 'DAP',
-    requiresManualQuote: false,
-  });
-});
-
-// 5. POST /api/checkout/calculate (Server-Side Recalculation of Trusted Financial Values)
-app.post('/api/checkout/calculate', (req, res) => {
-  const {
-    items = [],
-    destinationCountryIso = 'PK',
-    paymentMethod = 'COD',
-    couponCode,
-    shippingMethodId,
-  } = req.body;
-
-  const destIso = String(destinationCountryIso).toUpperCase().trim();
-  const isDomestic = destIso === 'PK';
-
-  // Strict check: COD is never allowed outside Pakistan
-  if (paymentMethod === 'COD' && !isDomestic) {
-    return res.status(400).json({
-      error: 'Invalid Payment Method: Cash on Delivery (COD) is strictly restricted to Pakistan domestic destinations.',
-      rejectedCode: 'COD_INTERNATIONAL_REJECTED',
-    });
-  }
-
-  // Recalculate trusted merchandise subtotal in PKR
-  let merchandiseSubtotalPkr = 0;
-  let totalBillableWeightKg = 0;
-
-  for (const item of items) {
-    const qty = Math.max(1, Number(item.quantity) || 1);
-    const unitPriceUsd = Number(item.priceUsd) || 100;
-    const unitPricePkr = Math.round(unitPriceUsd * merchantConfig.configuredRate);
-    merchandiseSubtotalPkr += unitPricePkr * qty;
-    totalBillableWeightKg += (Number(item.weightKg) || 1.0) * qty;
-  }
-
-  // Recalculate discounts
-  let discountPkr = 0;
-  let freeShippingCoupon = false;
-  if (couponCode) {
-    const code = String(couponCode).toUpperCase().trim();
-    if (code === 'ATELIER10') {
-      discountPkr = Math.round(merchandiseSubtotalPkr * 0.1);
-    } else if (code === 'LUXURYVIP') {
-      discountPkr = Math.round(merchandiseSubtotalPkr * 0.15);
-    } else if (code === 'FREESHIP') {
-      freeShippingCoupon = true;
-    }
-  }
-
-  const taxableSubtotalPkr = Math.max(0, merchandiseSubtotalPkr - discountPkr);
-  const taxRate = isDomestic ? 5.0 : 0.0;
-  const taxPkr = Math.round((taxableSubtotalPkr * taxRate) / 100);
-
-  // Recalculate trusted shipping fee
-  let shippingFeePkr = 0;
-  let freeShippingApplied = false;
-
-  if (isDomestic) {
-    const threshold = merchantConfig.domesticShipping.freeShippingThreshold; // 10000
-    if (freeShippingCoupon || taxableSubtotalPkr >= threshold) {
-      shippingFeePkr = 0;
-      freeShippingApplied = true;
-    } else {
-      const extraWeight = Math.max(0, totalBillableWeightKg - merchantConfig.domesticShipping.includedWeightKg);
-      const extraSlabs = Math.ceil(extraWeight);
-      shippingFeePkr = merchantConfig.domesticShipping.baseFee + extraSlabs * merchantConfig.domesticShipping.perAdditionalKg;
-    }
-  } else {
-    shippingFeePkr = 8500; // Configured zone baseline or 0 if quote requested
-  }
-
-  const totalPkr = taxableSubtotalPkr + taxPkr + shippingFeePkr;
-
-  res.json({
-    valid: true,
-    currency: 'PKR',
-    secondaryDisplayCurrency: 'USD',
-    exchangeRateSnapshot: merchantConfig.configuredRate,
-    isRateStatic: true,
-    destinationCountryIso: destIso,
-    isDomestic,
-    merchandiseSubtotalPkr,
-    discountPkr,
-    taxableSubtotalPkr,
-    taxPkr,
-    shippingFeePkr,
-    freeShippingApplied,
-    totalPkr,
-    totalUsd: Number((totalPkr / merchantConfig.configuredRate).toFixed(2)),
+// Old demo calculators (POST /api/shipping/calculate, /api/checkout/calculate) used a price sent by the
+// browser, made-up coupon codes, a fixed 5% tax and a fixed free-delivery limit, so their totals never
+// matched the real order. Nothing in the store used them. The real prices, delivery fee, coupon and tax are
+// worked out by the server when the order is placed (POST /api/orders/create) and, before that, by
+// POST /api/checkout/courier-rates for the delivery choices.
+app.post(['/api/shipping/calculate', '/api/checkout/calculate'], (_req, res) => {
+  res.status(410).json({
+    error: 'This calculator was retired. The order total is calculated when the order is placed (POST /api/orders/create).',
+    code: 'GONE',
   });
 });
 
