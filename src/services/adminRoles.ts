@@ -56,7 +56,9 @@ export const roleCanUseTab = (role: string | null | undefined, tab: AdminTab) =>
  */
 const API_AREAS: Array<[RegExp, AdminTab]> = [
   [/^\/api\/admin\/payment-secrets/, 'SETTINGS'],
-  [/^\/api\/admin\/(sellers|payouts|seller-list)(\/|$)/, 'SELLERS'],
+  [/^\/api\/admin\/(sellers|payouts|seller-list|wallet)(\/|$)/, 'SELLERS'],
+  [/^\/api\/admin\/(order-queue|order-chat)(\/|$)/, 'ORDERS'],
+  [/^\/api\/orders\/(shipments|tracking-event)(\/|$)/, 'ORDERS'],
   [/^\/api\/admin\/(seller-threads|seller-notices)(\/|$)/, 'SELLER_INBOX'],
   [/^\/api\/admin\/(ads|analytics)(\/|$)/, 'TRAFFIC'],
   [/^\/api\/admin\/(carts|flash-deal)(\/|$)/, 'GROWTH'],

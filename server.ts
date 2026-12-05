@@ -35,7 +35,7 @@ import { shipsToCountry } from './src/services/productShipping';
 import { walletQrReady } from './src/services/walletQr';
 import { startImportedPictureCopier } from './server/importedPictures';
 import { setupCardPayments } from './server/cardPayments';
-import { ROLE_LABELS, adminAreaOfPath, roleCanUseTab } from './src/services/adminRoles';
+import { ROLE_LABELS, adminAreaOfPath, roleCanUseTab, type AdminTab } from './src/services/adminRoles';
 import { CANCEL_POLICY, CANCEL_REASONS, cancelOptionFor, codPausedUntil, recentStrikes, type CancelOption, type CancelRequest } from './src/services/cancelPolicy';
 import { BUILT_IN_OWNER_EMAILS, isBuiltInOwnerEmail } from './src/config/owners';
 import { registerMarketplaceRoutes } from './server/marketplace';
@@ -44,7 +44,7 @@ import { registerSellerWallet } from './server/sellerWallet';
 import { courierInfo } from './src/services/courierCatalog';
 import { offlineSupportReply, offlineProductContent } from './server/offlineAnswers';
 import { createOrderQueue } from './server/orderQueue';
-import { adminStepUpRequired, hasLiveStepUp, registerStepUpRoutes } from './server/stepUp';
+import { adminStepUpRequired, hasLiveSession, hasLiveStepUp, registerStepUpRoutes } from './server/stepUp';
 import { safeFetch } from './server/safeFetch';
 import { createCatalogStore } from './server/catalogStore';
 import { searchProducts, productFacts, plainIntent, speakFemale, transcribeVoice, findWhatsAppNumber, waLink, detectLanguage, closingLines, languageName, INTENT_JSON_FIELDS, intentFromJson, parseJsonReply, type HelplineProduct, type ReplyLanguage, type ProductIntent } from './server/helplineProducts';
@@ -413,6 +413,10 @@ async function requireAdmin(
     if (String(role).toUpperCase() === 'SUPER_ADMIN' && adminStepUpRequired() && !(await hasLiveStepUp(admin.auth(), decodedToken))) {
       return res.status(403).json({ error: 'Please finish the login check first.', code: 'STEP_UP_REQUIRED' });
     }
+    // A disabled account or revoked sessions end admin access at once, not when the token expires
+    if (!(await hasLiveSession(admin.auth(), decodedToken))) {
+      return res.status(401).json({ error: 'Please sign in again.', code: 'SESSION_ENDED' });
+    }
 
     (req as any).user = {
       uid: decodedToken.uid,
@@ -436,6 +440,20 @@ async function requireAdmin(
     return res.status(500).json({
       error: 'Internal Server Error: Unable to verify administrator role in database.',
     });
+  }
+}
+
+// Staff powers on routes that also serve customers (order tracking, cancelling, quotes, the full
+// catalog): the same checks as requireAdmin — an admin role, the super admin's login check, a live
+// session, and the role's own section (a Product Manager does not handle orders)
+async function staffCanUse(decoded: any, area: AdminTab): Promise<boolean> {
+  try {
+    const role = String((await resolveUserRole(decoded)) || '').toUpperCase();
+    if (!ALLOWED_ADMIN_ROLES.includes(role) || !roleCanUseTab(role, area)) return false;
+    if (role === 'SUPER_ADMIN' && adminStepUpRequired() && !(await hasLiveStepUp(admin.auth(), decoded))) return false;
+    return await hasLiveSession(admin.auth(), decoded);
+  } catch {
+    return false;
   }
 }
 
@@ -1649,8 +1667,7 @@ app.get('/api/catalog/products', async (req, res) => {
       if (token) {
         try {
           const decoded = await admin.auth().verifyIdToken(token);
-          const role = await resolveUserRole(decoded).catch(() => '');
-          isAdminUser = Boolean(role && ALLOWED_ADMIN_ROLES.includes(String(role).toUpperCase()));
+          isAdminUser = await staffCanUse(decoded, 'CATALOG');
         } catch {}
       }
     }
@@ -3259,7 +3276,10 @@ app.post('/api/admin/verify-payment', requireAdmin, async (req, res) => {
       paymentVerifiedAt: now,
       paymentVerificationNote: verificationRecord.note,
       updatedAt: now,
-    } as any);
+    } as any, (current) =>
+      // the same checks as above, again inside the transaction (two admins clicking at once)
+      !['CANCELLED', 'REFUNDED'].includes(String(current.status)) &&
+      String(current.paymentStatus) !== (action === 'APPROVE' ? 'PAID' : 'FAILED'));
 
     // Send real transactional email via Resend (never breaks order or verification)
     (async () => {
@@ -3327,6 +3347,9 @@ app.post('/api/admin/verify-payment', requireAdmin, async (req, res) => {
       },
     });
   } catch (err: any) {
+    if (err instanceof OrderStateChangedError) {
+      return res.status(409).json({ error: 'Conflict: the payment was decided meanwhile. Refresh the page.', rejectedCode: 'STATE_CHANGED_CONFLICT' });
+    }
     console.error('Error in /api/admin/verify-payment with Firestore:', err);
     return res.status(500).json({ error: 'Failed to process payment verification in database.' });
   }
@@ -4463,11 +4486,7 @@ app.get('/api/orders/track', async (req, res) => {
       try {
         const decoded = await admin.auth().verifyIdToken(authHeader.slice(7).trim());
         callerUid = decoded.uid;
-        try {
-          const uDoc = await adminDb.collection('users').doc(decoded.uid).get();
-          const role = uDoc.data()?.role;
-          callerIsAdmin = Boolean(role && ALLOWED_ADMIN_ROLES.includes(String(role).toUpperCase()));
-        } catch {}
+        callerIsAdmin = await staffCanUse(decoded, 'ORDERS');
       } catch {}
     }
 
@@ -4635,11 +4654,21 @@ app.post('/api/orders/tracking-event', requireAdmin, async (req, res) => {
 });
 
 // 6.3. POST /api/orders/cancel (Cancel Order & Authoritatively Restore Stock on Server)
+// One cancel at a time per order: a double tap must not send two e-mails or count two strikes
+const cancelsInFlight = new Set<string>();
 app.post('/api/orders/cancel', async (req, res) => {
   const { orderId, orderNumber, orderAccessToken, reason } = req.body;
   if (!orderId && !orderNumber) {
     return res.status(400).json({ error: 'orderId or orderNumber is required.' });
   }
+  const lockKey = String(orderId || orderNumber).trim().toUpperCase().slice(0, 200);
+  if (cancelsInFlight.has(lockKey)) {
+    return res.status(409).json({ error: 'This order is being cancelled already. Please refresh in a moment.', code: 'CANCEL_IN_PROGRESS' });
+  }
+  cancelsInFlight.add(lockKey);
+  const unlock = () => cancelsInFlight.delete(lockKey);
+  res.on('finish', unlock);
+  res.on('close', unlock);
 
   let callerUid: string | null = null;
   let callerIsAdmin = false;
@@ -4650,11 +4679,7 @@ app.post('/api/orders/cancel', async (req, res) => {
       try {
         const decoded = await admin.auth().verifyIdToken(token);
         callerUid = decoded.uid;
-        try {
-          const userDoc = await adminDb.collection('users').doc(decoded.uid).get();
-          const role = userDoc.data()?.role;
-          callerIsAdmin = Boolean(role && ALLOWED_ADMIN_ROLES.includes(String(role).toUpperCase()));
-        } catch {}
+        callerIsAdmin = await staffCanUse(decoded, 'ORDERS');
       } catch {}
     }
   }
@@ -4757,8 +4782,9 @@ app.post('/api/orders/cancel', async (req, res) => {
         // Money already taken by card goes back to the customer
         ...(paidOnline ? { paymentStatus: 'REFUND_PENDING' } : {}),
         ...(orderData.cancelRequest?.status === 'PENDING' ? { cancelRequest: { ...orderData.cancelRequest, status: 'APPROVED', decidedAt: now, decidedBy: 'store' } } : {}),
-      } as any);
+      } as any, (current) => !['CANCELLED', 'REFUNDED'].includes(String(current.status)));
     } catch (e: any) {
+      if (e instanceof OrderStateChangedError) return res.status(400).json({ error: 'Order is already cancelled or refunded.' });
       console.error('Firestore cancel transaction failed:', e);
       return res.status(503).json({ error: 'Service temporarily unavailable: failed to cancel order in database.' });
     }
@@ -4816,6 +4842,8 @@ const STOCK_RETURN_STATUSES = ['CANCELLED', 'RETURNED', 'QUOTE_REJECTED', 'QUOTE
 // - every other status holds the items, taking them out of stock again if they had been put back
 
 class InsufficientStockError extends Error {}
+// The order changed while the request was on its way (two clicks, two admins at once): nothing is written
+class OrderStateChangedError extends Error {}
 
 // Customer-facing line added to the order's tracking history on each status change
 const STATUS_EVENT_NOTES: Record<string, string> = {
@@ -4904,7 +4932,9 @@ app.post('/api/checkout/courier-rates', limitPerIp('courier-rates', 30), async (
 
 async function applyOrderStatusWithStock(
   orderRef: FirebaseFirestore.DocumentReference,
-  updates: Partial<Order> & { status: string }
+  updates: Partial<Order> & { status: string },
+  // Optional: the change is made only if the order (read inside the transaction) still allows it
+  allowed?: (current: Order) => boolean
 ): Promise<{ restored: boolean; retaken: boolean }> {
   let cancelledReason: string | null = null;
   let hadCourierBooking = false;
@@ -4914,6 +4944,7 @@ async function applyOrderStatusWithStock(
     const fresh = await tx.get(orderRef);
     if (!fresh.exists) throw new Error('Order not found.');
     const order = fresh.data() as Order;
+    if (allowed && !allowed(order)) throw new OrderStateChangedError('The order was changed meanwhile.');
     fromStatus = String(order.status || '');
     if (updates.status === 'CANCELLED' && order.status !== 'CANCELLED') {
       cancelledReason = String((updates as any).cancellationReason || (order as any).cancellationReason || '');
@@ -6082,11 +6113,7 @@ async function handleRespondQuote(req: express.Request, res: express.Response) {
         const decoded = await admin.auth().verifyIdToken(token);
         callerUid = decoded.uid;
         callerEmail = decoded.email || null;
-        try {
-          const userDoc = await adminDb.collection('users').doc(decoded.uid).get();
-          const role = userDoc.data()?.role;
-          callerIsAdmin = Boolean(role && ALLOWED_ADMIN_ROLES.includes(String(role).toUpperCase()));
-        } catch {}
+        callerIsAdmin = await staffCanUse(decoded, 'ORDERS');
       } catch {}
     }
   }

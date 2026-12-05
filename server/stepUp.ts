@@ -87,6 +87,27 @@ export async function hasLiveStepUp(adminAuth: { getUser: (uid: string) => Promi
 }
 const forgetLiveStepUp = (uid: string, authTime: number) => liveStepUp.delete(`${uid}|${authTime}`);
 
+// Firebase accepts an ID token for up to an hour even after the account is disabled or its sessions
+// are revoked. Staff and seller requests also ask the account itself (cached 60 s). If Firebase
+// cannot be reached, the token is accepted, as before.
+const liveSession = new Map<string, { ok: boolean; at: number }>();
+export async function hasLiveSession(adminAuth: { getUser: (uid: string) => Promise<any> }, decoded: any): Promise<boolean> {
+  const key = `${decoded?.uid}|${decoded?.auth_time}`;
+  const hit = liveSession.get(key);
+  if (hit && Date.now() - hit.at < 60_000) return hit.ok;
+  let ok = true;
+  try {
+    const user = await adminAuth.getUser(decoded.uid);
+    const validSince = user?.tokensValidAfterTime ? Date.parse(user.tokensValidAfterTime) : NaN;
+    ok = !user?.disabled && !(Number.isFinite(validSince) && Number(decoded.auth_time) * 1000 < validSince);
+  } catch {
+    return true;
+  }
+  if (liveSession.size > 5000) liveSession.clear();
+  liveSession.set(key, { ok, at: Date.now() });
+  return ok;
+}
+
 // 6 characters with at least one capital letter, one small letter and one digit (look-alikes such
 // as O/0 and l/1 left out so the code is easy to read off a phone)
 const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -499,6 +520,7 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
     if (!header.startsWith('Bearer ')) return next();
     try {
       const decoded = await adminAuth.verifyIdToken(header.slice(7).trim());
+      if (!(await hasLiveSession(adminAuth, decoded))) return res.status(401).json({ error: 'Please sign in again.', code: 'SESSION_ENDED' });
       if (await hasLiveStepUp(adminAuth, decoded)) return next();
       return res.status(403).json({ error: 'Please finish the login check first.', code: 'STEP_UP_REQUIRED' });
     } catch {
