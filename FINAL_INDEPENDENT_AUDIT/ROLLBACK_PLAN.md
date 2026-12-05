@@ -16,6 +16,7 @@ repository root `ROLLBACK_PLAN.md`.
 | Record | Undo |
 |---|---|
 | `products/prod-1793850448413-d6d3` | Set `category` back to `Women's Accessories` and `subcategory` to `Women's Fashion` (Admin → Products → edit, or a one-field update). Only these two fields (and `updatedAt`) were changed |
+| The 9 hidden products (list in MODIFIED_FILES.md) | Set `status` back to `ACTIVE` (Admin or Seller Center → Products → publish). Better: add real pictures first, or they show an empty picture again |
 
 Full copy taken before the change, verified (checksum, 3,236/3,236 documents rebuild, 28/28 collection
 counts, 200/200 live sample identical):

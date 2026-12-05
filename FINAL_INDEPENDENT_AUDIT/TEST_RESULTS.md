@@ -35,7 +35,7 @@ from earlier reports.
 | 8 | AI Marketing self-test (after the header change) | 10 | 0 | signed feed, encryption, queue, worker, limits, autopilot, FB Page read | `marketing-selftest.log` |
 | 9 | Database integrity (on the verified backup) | 14 | 0 | + 1 accepted note (FIA-07: old cancelled test order keeps a removed product's copy). The men's/women's check failed on the backup taken before FIA-01 and passes live after the fix | `db-integrity.log`, `fixes-verification.log` |
 | 10 | Backup verification | 4 | 0 | checksum; 3,236/3,236 documents rebuild; 28/28 collection counts; 200/200 live sample identical | `backup-verify.log` |
-| 11 | Every product picture through the image service | 1 check: 726 / 730 pictures | **1** | 4 dead supplier links used by 9 active products (FIA-05, open) | `product-images.log` |
+| 11 | Every product picture through the image service | 1 | 0 | First run: 726 / 730 (4 dead supplier links on 9 active products, FIA-05). The owner had the 9 taken off the listing (DRAFT); re-run: 726 / 726 | `product-images.log`, `product-images-after-hiding.log` |
 | 12 | Browser checks | 9 | 0 | store desktop + mobile (no sideways scroll), Seller and Admin sign-in pages 0 console errors, physical "Buy Now" → checkout with address + COD, digital "Buy Now" disabled while no file, Crochet category, "See all in Crochet", slider chip after fix | `screenshots/` |
 | 13 | Secret scan (308 commits) | 1 | 0 | only public browser keys (Firebase web config; old template Maps key already removed) | `secret-scan.log` |
 | 14 | Static analysis | 1 | 0 | no dangerous sink with request data | `static-analysis.log` |
@@ -60,14 +60,14 @@ from earlier reports.
 
 | Count | Number |
 |---|---|
-| Tests passed | **306** (1 + 1 + 1 + 61 + 92 + 101 + 9 + 10 + 14 + 4 + 9 + 1 + 1 + 1) |
-| Tests failed | **1** (product pictures, FIA-05 — data, needs the seller's pictures) |
+| Tests passed | **307** (1 + 1 + 1 + 61 + 92 + 101 + 9 + 10 + 14 + 4 + 1 + 9 + 1 + 1 + 1) |
+| Tests failed | **0** (the picture check failed first and passed after the owner had the 9 products hidden) |
 | Accepted notes | 1 (FIA-07) |
 | Skipped | 0 |
 | Blocked / not executed | **9 groups** (B1–B9 in REMAINING_VULNERABILITIES.md: signed-in role tests, sandbox payments, concurrency, ZAP, Semgrep/Gitleaks, isolated restore, digital purchase, courier/notifications, revoked session) |
 
-Pass rate of executed tests: 306 / 308 = **99.4 %**.
-Acceptance pass rate counting the 9 blocked groups as not passed: 306 / 317 = **96.5 %** (target 100 %: **not met**).
+Pass rate of executed tests: 307 / 308 = **99.7 %** (the 1 not counted as passed is the accepted note FIA-07).
+Acceptance pass rate counting the 9 blocked groups as not passed: 307 / 317 = **96.8 %** (target 100 %: **not met**).
 
 Code coverage: not measured. The project has no coverage-instrumented test runner, so no line or branch
 percentage can be given honestly. Functional coverage: every API route was exercised without sign-in;

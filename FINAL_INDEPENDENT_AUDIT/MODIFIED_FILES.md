@@ -18,6 +18,7 @@ No help guide (`helpGuides*.ts`) change was needed: none of the changes is in th
 |---|---|---|---|---|
 | `products/prod-1793850448413-d6d3` ("Men's Winter Beanie Cap…") | `category` / `subcategory` | `Women's Accessories` / `Women's Fashion` | `Men's Clothing` / `Men's Fashion` | FIA-01 |
 | same | `updatedAt` | previous ISO time | time of the fix (ISO string, same type) | FIA-01 |
+| 9 products: `prod-1792036180194-3ste`, `prod-1792036180194-kiu2`, `prod-1792036180196-jnjs`, `prod-1792036180199-h53w`, `prod-1792036180201-c9eo`, `prod-1792036180201-db9o`, `prod-1792036180201-k0oy`, `prod-1792036180201-om6g`, `prod-1792036180201-pg2v` | `status` (+ `updatedAt`) | `ACTIVE` | `DRAFT` (owner: "listing se remove kr do"; done only after re-checking that each picture still failed) | FIA-05 |
 
 A full Firestore backup was taken and verified **before** the change:
 `%USERPROFILE%\anokha-runtime\backups\firestore\firestore-2026-12-05T19-11-58-184Z.json.gz` (kept outside the repository: it holds private data).

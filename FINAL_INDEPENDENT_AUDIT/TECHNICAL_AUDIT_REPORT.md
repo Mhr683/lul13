@@ -20,7 +20,7 @@ run again. Fixes were made only for problems reproduced during this audit.
 | Mobile | 375 px wide: no sideways scrolling; layout screenshot in `evidence/screenshots/` |
 | Duplicate requests / loops | Catalog and bootstrap requested once per page load in the network log; no loading loops seen |
 | Database connection | Server startup reads Firestore; all API reads answered |
-| Product pictures | 726 / 730 load; 4 dead supplier links on 9 products (FIA-05, open) |
+| Product pictures | First 726 / 730 (4 dead supplier links on 9 products, FIA-05); after the owner had those 9 hidden: 726 / 726 |
 | Marketing app | self-test 10 / 10 |
 | Memory leaks / race conditions | Not measured with a profiler; race conditions reviewed in code only (35 transactions). Not claimed |
 
@@ -32,7 +32,7 @@ run again. Fixes were made only for problems reproduced during this audit.
 | FIA-02 | Low (wrong customer information) | `src/components/HeroSlider.tsx:169–174` | Home page slider, slide "Highland Cow and Baby Crochet Pattern" (digital) showed a "Cash on Delivery" chip | The chip list always added "Cash on Delivery" and checked "Free delivery" without looking at the product type | Chips use the product type (`typeInfo`): Cash on Delivery only where COD is allowed, "Instant download" for digital / software, "Pay in advance" otherwise; "Free delivery" only for shipped products | Browser: the slide now shows "Instant download"; physical slides still show "Cash on Delivery"; live bundle `main-B1E0ufNB.js` contains the change |
 | FIA-03 | Low | `server.ts:8106–8115` | `GET /api/health` and any unknown `/api/x` returned the store HTML with 200 | SPA fallback caught `/api/*` | `/api/health` JSON + JSON 404 for other unknown API paths | 4 live checks; live suite 92 / 92 |
 | FIA-04 | Low | `ai-marketing/server/index.ts:22–23` | No HSTS / CSP on the marketing site | Not set | Headers added | live headers; self-test 10 / 10 |
-| FIA-05 | Low (data) — **open** | 9 products (REMAINING_VULNERABILITIES.md) | Product page shows an empty picture | Supplier removed the pictures; no other picture stored | Not fixed: needs real pictures from the seller or the owner's decision to hide | `evidence/product-images.log`, screenshot |
+| FIA-05 | Low (data) — resolved by hiding | 9 products (REMAINING_VULNERABILITIES.md) | Product page shows an empty picture | Supplier removed the pictures; no other picture stored | On the owner's instruction: status ACTIVE → DRAFT (off the store and sitemap, not deleted); the seller adds pictures and publishes again | `evidence/product-images.log`, `evidence/product-images-after-hiding.log`, screenshot |
 
 ## Previously reported issues
 

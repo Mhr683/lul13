@@ -34,7 +34,7 @@ Restore into an isolated database was **not** possible (no second Firebase proje
 | SKUs unique | OK |
 | Every product has a private record, no orphan private records | OK |
 | Products point to existing sellers | OK |
-| Active products have a category and a picture field | OK (but 9 point to dead supplier pictures — FIA-05) |
+| Active products have a category and a picture field | OK (9 pointed to dead supplier pictures — FIA-05; now DRAFT, off the store) |
 | Men's products in women's categories | 1 found (the beanie) → fixed (FIA-01), live check now 0 |
 | Every order has a private record | 10 / 10 |
 | Order totals = items + delivery − discount | 10 / 10 |
