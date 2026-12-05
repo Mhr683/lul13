@@ -8163,7 +8163,19 @@ ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
     app.use(
       express.static(distPath, {
         setHeaders: (res, filePath) => {
-          if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+          const name = path.basename(filePath);
+          // The page, the service worker and the files that say which version is current are checked
+          // every time (otherwise Cloudflare / the browser kept sw.js for 4 hours and visitors saw the
+          // old site after a deploy). Versioned files under /assets keep their long cache.
+          // (no-store for the scripts: Cloudflare's browser-cache setting turns "no-cache" on a .js file
+          // into "max-age=14400", but leaves no-store alone)
+          if (/^(sw|registerSW|sw-notifications)\.js$|^workbox-[\w-]+\.js$/.test(name)) {
+            res.setHeader('Cache-Control', 'no-store');
+          } else if (filePath.endsWith('.html') || name.endsWith('.webmanifest')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (/[\\/]assets[\\/]/.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
         },
       })
     );
