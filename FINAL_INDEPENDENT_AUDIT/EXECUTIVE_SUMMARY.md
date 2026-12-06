@@ -30,7 +30,8 @@ because no test fails on the final code.
 5. **Security tools run for real:** gitleaks (0 real secrets in the full history), Semgrep (1 real
    finding fixed), OWASP ZAP against staging only (0 high, 0 confirmed vulnerabilities).
 6. **CI** for every push / pull request: typecheck, route check, builds, dependency audit, rules tests,
-   gitleaks, Semgrep.
+   gitleaks, Semgrep. GitHub Actions run #3 (`8081a13`): **all 5 jobs passed** (the first two runs
+   exposed an npm peer conflict and a missing emulator config; both fixed in `1fb075d` / `8081a13`).
 7. **Admin "?" help guide** updated (team roles, immediate role / account changes, courier "unclear").
 
 ## Acceptance targets
