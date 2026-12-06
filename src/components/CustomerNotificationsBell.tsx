@@ -3,6 +3,7 @@ import { Bell, MapPin, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import type { OrderTrackingEvent } from '../types/store';
 import { getSavedOrders, getUpdatesSeenAt, markUpdatesSeen } from '../services/myOrders';
+import { auth } from '../lib/firebase';
 
 // Customer notification bell: every status change, location update and store message on the
 // customer's orders (orders saved on this device and, when signed in, the account's orders).
@@ -100,12 +101,18 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
   const accountOrdersRef = useRef<{ orderNumber: string; token: string }[]>([]);
   accountOrdersRef.current = firebaseUser
     ? orders
-        .filter((o: any) => o.userId === firebaseUser.uid && o.orderAccessToken)
+        .filter((o: any) => o.userId === firebaseUser.uid)
         .slice(0, 10)
-        .map((o: any) => ({ orderNumber: o.orderNumber, token: o.orderAccessToken }))
+        .map((o: any) => ({ orderNumber: o.orderNumber, token: o.orderAccessToken || '' }))
     : [];
 
+  // Only the signed-in account's own orders; signed out the bell shows nothing (server/orderAccess.ts)
+  const uid = firebaseUser?.uid || '';
   const refresh = useCallback(async () => {
+    if (!uid) {
+      setDeviceOrders([]);
+      return;
+    }
     const list = new Map<string, string>();
     for (const o of getSavedOrders()) list.set(o.orderNumber, o.token);
     for (const o of accountOrdersRef.current) if (!list.has(o.orderNumber)) list.set(o.orderNumber, o.token);
@@ -114,9 +121,10 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
       return;
     }
     try {
+      const idToken = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => '') : '';
       const res = await fetch('/api/orders/updates', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}) },
         body: JSON.stringify({ orders: [...list].slice(0, 20).map(([orderNumber, token]) => ({ orderNumber, token })) }),
       });
       if (!res.ok) return;
@@ -125,7 +133,7 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
     } catch {
       // keep the last known updates while offline
     }
-  }, []);
+  }, [uid]);
 
   useEffect(() => {
     refresh();
@@ -217,7 +225,7 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
     }
   };
 
-  if (notices.length === 0 && getSavedOrders().length === 0 && !firebaseUser) return null;
+  if (!firebaseUser) return null;
 
   return (
     <div className="relative" ref={panelRef}>

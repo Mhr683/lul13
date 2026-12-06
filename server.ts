@@ -115,6 +115,7 @@ import {
 } from './src/services/serverEmailService';
 import { startSellerEngagement } from './server/sellerEngagement';
 import { registerCheckoutEmailRoutes, isEmailVerifiedFor, normEmail } from './server/checkoutEmail';
+import { buyerOwns } from './server/orderAccess';
 
 dotenv.config();
 
@@ -4444,19 +4445,34 @@ app.post('/api/admin/order-queue/dismiss', requireAdmin, (req, res) => {
   res.json({ success: orderQueue.dismissProblem(String(req.body?.id || '')) });
 });
 
-// 6.2. GET /api/orders/track (Secure Order Tracking for Guests & Members)
+// 6.2. GET /api/orders/track: only the signed-in account that placed the order sees it
+// (server/orderAccess.ts). An order number with a phone number, or a link token alone, is not enough.
 app.get('/api/orders/track', async (req, res) => {
-  const { order, token, phone } = req.query;
+  const { order, token } = req.query;
   if (!order || typeof order !== 'string') {
     return res.status(400).json({ error: 'Order reference parameter is required.' });
   }
 
+  let callerUid: string | null = null;
+  let callerIsAdmin = false;
+  const authHeader = req.headers.authorization || req.headers.Authorization;
+  if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    try {
+      const decoded = await admin.auth().verifyIdToken(authHeader.slice(7).trim());
+      callerUid = decoded.uid;
+      callerIsAdmin = await staffCanUse(decoded, 'ORDERS');
+    } catch {}
+  }
+  if (!callerUid) {
+    return res.status(401).json({ error: 'Please log in to see your orders.', code: 'LOGIN_REQUIRED' });
+  }
+  const notYours = () => res.status(404).json({ error: 'This order is not in your account. Log in with the account that placed it.', code: 'NOT_YOUR_ORDER' });
+
   // An order still waiting on this computer for the database (server/orderQueue.ts): no read needed
   const waiting = orderQueue.find(order.trim().toUpperCase());
   if (waiting) {
-    const digits = (v: unknown) => String(v || '').replace(/\D/g, '').slice(-10);
-    const ok = (token && token === waiting.token) || (phone && digits(phone).length === 10 && digits(phone) === digits(waiting.body?.customerPhone));
-    if (!ok) return res.status(403).json({ error: 'Unauthorized: Please provide the phone number or token associated with this order.' });
+    const ok = callerIsAdmin || (token && token === waiting.token);
+    if (!ok) return notYours();
     return res.json({
       success: true,
       relatedOrders: [],
@@ -4496,53 +4512,25 @@ app.get('/api/orders/track', async (req, res) => {
       return res.status(404).json({ error: 'Order not found.' });
     }
 
-    let callerUid: string | null = null;
-    let callerIsAdmin = false;
-    const authHeader = req.headers.authorization || req.headers.Authorization;
-    if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-      try {
-        const decoded = await admin.auth().verifyIdToken(authHeader.slice(7).trim());
-        callerUid = decoded.uid;
-        callerIsAdmin = await staffCanUse(decoded, 'ORDERS');
-      } catch {}
-    }
+    const isOwner = buyerOwns(orderData, callerUid, typeof token === 'string' ? token : '');
+    if (!callerIsAdmin && !isOwner) return notYours();
 
-    const isOwner = Boolean(callerUid && orderData.userId && callerUid === orderData.userId);
-    const hasValidGuestToken = Boolean(token && orderData.orderAccessToken && token === orderData.orderAccessToken);
-
-    // Verify the customer's phone number: digits only, and the whole number must match (the last 10
-    // digits, so 03001234567, 3001234567 and +923001234567 are the same). Only 7 digits used to be
-    // checked, which made guessing someone else's order much easier.
-    const cleanInputPhone = phone ? String(phone).replace(/[^0-9]/g, '') : '';
-    const cleanOrderPhone = orderData.customerPhone ? String(orderData.customerPhone).replace(/[^0-9]/g, '') : '';
-    const phoneTail = (digits: string) => (digits.length > 10 ? digits.slice(-10) : digits.replace(/^0+/, ''));
-    const hasValidPhone = Boolean(
-      cleanInputPhone.length >= 10 &&
-      cleanOrderPhone.length >= 10 &&
-      phoneTail(cleanInputPhone) === phoneTail(cleanOrderPhone)
-    );
-
-    if (!callerIsAdmin && !isOwner && !hasValidGuestToken && !hasValidPhone) {
-      return res.status(403).json({ error: 'Unauthorized: Please provide the phone number or token associated with this order.' });
-    }
-
-    // Other orders placed with the same phone number (shown once this order has been verified)
-    // (kept for 5 minutes per number: the tracking page refreshes itself while it is open)
+    // The customer's other orders: only those of this same account (kept 5 minutes per account,
+    // the tracking page refreshes itself while it is open)
     let relatedOrders: RelatedOrder[] = [];
-    if (orderData.customerPhone) {
+    if (isOwner) {
       try {
-        const phoneKey = String(orderData.customerPhone);
-        const hit = relatedOrdersCache.get(phoneKey);
+        const hit = relatedOrdersCache.get(callerUid);
         let all: RelatedOrder[];
         if (hit && Date.now() - hit.at < 5 * 60_000) {
           all = hit.list;
         } else {
-          const sameNumber = await adminDb.collection('orders').where('customerPhone', '==', phoneKey).limit(30).get();
-          all = sameNumber.docs
+          const mine = await adminDb.collection('orders').where('userId', '==', callerUid).limit(50).get();
+          all = mine.docs
             .map((d) => d.data() as Order)
             .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
             .map((o) => ({ orderNumber: o.orderNumber, status: o.status, total: o.total, createdAt: o.createdAt }));
-          relatedOrdersCache.set(phoneKey, { at: Date.now(), list: all });
+          relatedOrdersCache.set(callerUid, { at: Date.now(), list: all });
           if (relatedOrdersCache.size > 5000) relatedOrdersCache.clear();
         }
         relatedOrders = all.filter((o) => o.orderNumber !== orderData!.orderNumber).slice(0, 20);
@@ -4597,7 +4585,7 @@ app.get('/api/orders/track', async (req, res) => {
         sellerId: (orderData as any).sellerId || '',
         sellerName: (orderData as any).sellerName || '',
         // Lets the (already verified) buyer rate the seller once the order is delivered
-        ...(orderData.status === 'DELIVERED' && orderData.orderAccessToken && (isOwner || hasValidGuestToken || hasValidPhone)
+        ...(orderData.status === 'DELIVERED' && orderData.orderAccessToken && isOwner
           ? { reviewToken: orderData.orderAccessToken }
           : {}),
       },
@@ -4608,20 +4596,23 @@ app.get('/api/orders/track', async (req, res) => {
   }
 });
 
-// Latest status and tracking lines for the orders saved on a customer's device (notification bell).
-// Each order needs its own access token (given to the customer when the order was placed).
+// Latest status and tracking lines for the notification bell: only the signed-in account's own
+// orders (server/orderAccess.ts). Signed out: nothing.
 app.post('/api/orders/updates', async (req, res) => {
+  const uid = await callerUidOf(req);
+  res.setHeader('Cache-Control', 'no-store');
+  if (!uid) return res.json({ success: true, orders: [] });
   const list = Array.isArray(req.body?.orders) ? req.body.orders.slice(0, 20) : [];
   const results: any[] = [];
   for (const item of list) {
     const orderNumber = String(item?.orderNumber || '').trim().toUpperCase();
     const token = String(item?.token || '');
-    if (!orderNumber || token.length < 8) continue;
+    if (!orderNumber) continue;
     try {
       const q = await adminDb.collection('orders').where('orderNumber', '==', orderNumber).limit(1).get();
       if (q.empty) continue;
       const o = q.docs[0].data() as any;
-      if (!o.orderAccessToken || o.orderAccessToken !== token) continue;
+      if (!buyerOwns(o, uid, token)) continue;
       // The seller's chat messages the customer has not read yet (server/orderChat.ts)
       let chat: any = null;
       if (o.sellerId && o.sellerId !== HOUSE_SELLER_ID) {
@@ -4738,11 +4729,12 @@ app.post('/api/orders/cancel', async (req, res) => {
       return res.status(404).json({ error: 'Order not found.' });
     }
 
-    const isOwner = Boolean(callerUid && orderData.userId && callerUid === orderData.userId);
-    const hasValidToken = Boolean(orderAccessToken && orderData.orderAccessToken && orderAccessToken === orderData.orderAccessToken);
-
-    if (!callerIsAdmin && !isOwner && !hasValidToken) {
-      return res.status(403).json({ error: 'Forbidden: You do not have permission to cancel this order.' });
+    // Only the signed-in account that placed the order (server/orderAccess.ts)
+    if (!callerIsAdmin && !buyerOwns(orderData, callerUid, orderAccessToken)) {
+      return res.status(callerUid ? 403 : 401).json({
+        error: callerUid ? 'Forbidden: You do not have permission to cancel this order.' : 'Please log in to cancel your order.',
+        ...(callerUid ? {} : { code: 'LOGIN_REQUIRED' }),
+      });
     }
 
     if (['CANCELLED', 'REFUNDED'].includes(orderData.status)) {
@@ -6202,10 +6194,10 @@ async function handleRespondQuote(req: express.Request, res: express.Response) {
   }
 
   // Customer authorization: must be order owner or have valid orderAccessToken (same check as /api/orders/cancel)
-  const isOwner = Boolean(callerUid && orderData.userId && callerUid === orderData.userId);
-  const hasValidToken = Boolean(orderAccessToken && orderData.orderAccessToken && orderAccessToken === orderData.orderAccessToken);
+  // Only the signed-in account that placed the order (server/orderAccess.ts)
+  const isOwner = buyerOwns(orderData, callerUid, orderAccessToken);
 
-  if (!callerIsAdmin && !isOwner && !hasValidToken) {
+  if (!callerIsAdmin && !isOwner) {
     return res.status(403).json({ error: 'Forbidden: You do not have permission to respond to this quote.' });
   }
 
@@ -6859,18 +6851,18 @@ const ORDER_STATUS_MEANING: Record<string, string> = {
   RETURNED: 'returned',
 };
 const helplineOrderCache = new Map<string, { at: number; facts: string }>();
-async function helplineOrderFacts(texts: string[], clientIp: string): Promise<string> {
+async function helplineOrderFacts(texts: string[], clientIp: string, uid: string | null = null): Promise<string> {
   const all = texts.join(' \n ');
   const orderMatches = Array.from(all.matchAll(/\bORD[\s#:-]*(\d{5,8})\b/gi)).map((m) => `ORD-${m[1]}`);
   const phoneMatches = Array.from(all.replace(/[\s-]/g, '').matchAll(/(?:\+?92|0)?(3\d{9})(?!\d)/g)).map((m) => m[1]);
   const orderNumber = orderMatches[orderMatches.length - 1];
   const phone = phoneMatches[phoneMatches.length - 1];
   if (!orderNumber && !phone) return '';
-  if (orderNumber && !phone)
-    return `The customer gave order number ${orderNumber} but not the phone number used for that order. Ask for that phone number (for safety you can only check the order with both).`;
-  if (!orderNumber)
+  // Order details only for the signed-in account that placed the order (server/orderAccess.ts)
+  if (orderNumber && !uid)
+    return `The customer asked about order ${orderNumber} but is not logged in. Do not share anything about any order. Ask them to log in to the account they ordered with and open "My orders" or "Track order" on the website; everything about their order is there.`;  if (!orderNumber)
     return 'The customer gave a phone number but no order number. If they ask about an order, ask for the order number (it looks like ORD-123456 and is in the order confirmation message / e-mail).';
-  const key = `${orderNumber}|${phone}`;
+  const key = `${orderNumber}|${uid}`;
   const hit = helplineOrderCache.get(key);
   if (hit && Date.now() - hit.at < 3 * 60_000) return hit.facts;
   // Wrong guesses are limited, so nobody can try many order numbers
@@ -6887,8 +6879,8 @@ async function helplineOrderFacts(texts: string[], clientIp: string): Promise<st
   const tail = (v: unknown) => String(v || '').replace(/\D/g, '').slice(-10);
   let facts: string;
   if (!o) facts = `No order ${orderNumber} was found. Ask the customer to check the number (it looks like ORD-123456).`;
-  else if (tail(o.customerPhone) !== tail(phone))
-    facts = `The phone number does not match order ${orderNumber}. Do not share anything about this order; ask for the phone number that was used when ordering.`;
+  else if (!buyerOwns(o, uid))
+    facts = `Order ${orderNumber} is not in the logged-in customer's account. Do not share anything about this order; ask them to log in with the account that placed it.`;
   else {
     const events = Array.isArray(o.trackingEvents) ? o.trackingEvents : [];
     const last = events[events.length - 1];
@@ -6899,7 +6891,7 @@ async function helplineOrderFacts(texts: string[], clientIp: string): Promise<st
       .filter(Boolean)
       .join('; ');
     facts = [
-      `Verified order (number and phone match). You may tell the customer:`,
+      `Verified order (it belongs to the logged-in customer). You may tell the customer:`,
       `- Order ${o.orderNumber}, placed ${String(o.createdAt || '').slice(0, 10)}`,
       `- Status: ${o.status} = ${ORDER_STATUS_MEANING[o.status] || String(o.status).toLowerCase().replace(/_/g, ' ')}`,
       o.paymentMethod ? `- Payment: ${o.paymentMethod}${o.paymentStatus ? ` (${o.paymentStatus})` : ''}` : '',
@@ -6926,6 +6918,8 @@ async function generateSupportReply(params: {
   channel: 'WEBSITE' | 'FORM';
   orderNumber?: string;
   clientIp?: string;
+  /** The signed-in customer, if any: only their own orders are talked about */
+  uid?: string | null;
   // Human help goes through WhatsApp: whether this chat already needs a person and the customer's number
   escalation?: { already: boolean; wantsHuman: boolean; savedNumber?: string; ticketNumber?: string };
 }): Promise<{
@@ -6957,7 +6951,7 @@ async function generateSupportReply(params: {
   // The customer's own order (order number + phone given in this chat)
   const orderFacts =
     channel === 'WEBSITE'
-      ? await helplineOrderFacts([...recent.slice(-5), orderNumber || '', message], params.clientIp || 'local').catch((err) => {
+      ? await helplineOrderFacts([...recent.slice(-5), orderNumber || '', message], params.clientIp || 'local', params.uid || null).catch((err) => {
           console.warn('[Helpline AI] order lookup failed:', err?.message || err);
           return 'The order could not be checked right now. Ask the customer to use "Track order" on the website or try again in a few minutes.';
         })
@@ -7264,6 +7258,7 @@ app.post('/api/ai/customer-support', async (req, res) => {
         channel: 'WEBSITE',
         orderNumber: orderNumber || ticket.orderNumber,
         clientIp,
+        uid: await callerUidOf(req),
         escalation: { already: Boolean(ticket.needsHuman), wantsHuman, savedNumber: ticket.customerWhatsApp, ticketNumber: ticket.ticketNumber },
       });
       reply = answer.text;

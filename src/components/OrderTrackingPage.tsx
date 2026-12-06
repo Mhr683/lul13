@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock3,
   Copy,
+  Lock,
   MapPin,
   MessageCircle,
   Package,
@@ -23,7 +24,10 @@ import { RateSellerCard } from './RateSellerCard';
 import { ReturnRequestCard } from './ReturnRequestCard';
 import { OrderCancelBox } from './OrderCancelBox';
 import { CardPaymentStatus } from './CardPaymentStatus';
-import { getSavedOrders, tokenForOrder } from '../services/myOrders';
+import { tokenForOrder } from '../services/myOrders';
+import { useStore } from '../context/StoreContext';
+import { auth } from '../lib/firebase';
+import { AuthModal } from './AuthPanel';
 
 // The customer's order tracking page (#track). One order at a time: a header with the status and the
 // seller chat, then progress, items, shipment, address and payment as separate cards. The lookup form
@@ -97,44 +101,51 @@ export const OrderTrackingPage: React.FC<{
   const rawWa = settings.whatsappNumber || settings.helplineWhatsApp || '923001234567';
   const cleanWa = rawWa.replace(/[^0-9]/g, '');
 
+  // Orders belong to the signed-in account that placed them: signed out, nothing is shown
+  // (server/orderAccess.ts checks the same on every request)
+  const { firebaseUser, authReady, orders: accountOrders } = useStore() as any;
+  const uid: string = firebaseUser?.uid || '';
+  const [loginOpen, setLoginOpen] = useState(false);
+
   const [orderInput, setOrderInput] = useState(initialOrderNumber);
-  const [phoneInput, setPhoneInput] = useState(initialPhone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [related, setRelated] = useState<Array<{ orderNumber: string; status: string; total: number; createdAt: string }>>([]);
-  const [deviceOrders, setDeviceOrders] = useState(() => getSavedOrders());
   const [copied, setCopied] = useState(false);
   const [showLookup, setShowLookup] = useState(false);
-  const lastRef = useRef<{ order: string; phone: string; token: string } | null>(null);
+  const lastRef = useRef<{ order: string; token: string } | null>(null);
 
-  useEffect(() => {
-    const onChange = () => setDeviceOrders(getSavedOrders());
-    window.addEventListener('my-orders-changed', onChange);
-    return () => window.removeEventListener('my-orders-changed', onChange);
-  }, []);
-
-  const track = async (orderRef: string, phoneRef: string, silent = false, tokenRef = '') => {
+  const track = async (orderRef: string, silent = false, tokenRef = '') => {
     if (!orderRef.trim()) {
       setError('Please enter your order number (e.g. ORD-104928).');
       return;
     }
-    // An order placed from this device opens with its saved token instead of the phone
+    if (!auth.currentUser) {
+      setLoginOpen(true);
+      return;
+    }
+    // Orders from before login was required also need the private token from their e-mail link
     const token =
       tokenRef ||
       tokenForOrder(orderRef.trim().toUpperCase()) ||
       (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('token') || '' : '');
-    lastRef.current = { order: orderRef, phone: phoneRef, token };
+    lastRef.current = { order: orderRef, token };
     if (!silent) setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams();
       params.set('order', orderRef.trim().toUpperCase());
-      if (phoneRef.trim()) params.set('phone', phoneRef.trim());
       if (token) params.set('token', token);
-      const res = await fetch(`/api/orders/track?${params.toString()}`);
+      const idToken = await auth.currentUser.getIdToken();
+      const res = await fetch(`/api/orders/track?${params.toString()}`, { headers: { Authorization: `Bearer ${idToken}` } });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'We could not find this order. Please check the order number and phone number.');
+      if (res.status === 401) {
+        setOrder(null);
+        setLoginOpen(true);
+        return;
+      }
+      if (!res.ok) throw new Error(data.error || 'We could not find this order in your account.');
       setOrder(data.order);
       setRelated(Array.isArray(data.relatedOrders) ? data.relatedOrders : []);
       if (!silent) {
@@ -144,21 +155,30 @@ export const OrderTrackingPage: React.FC<{
     } catch (err: any) {
       // A failed background refresh keeps showing the last known status
       if (silent) return;
-      setError(err.message || 'We could not find this order.');
+      setError(err.message || 'We could not find this order in your account.');
       setOrder(null);
     } finally {
       setLoading(false);
     }
   };
 
-  // Open the order given in the link straight away
+  // Signed out (or another account signed in): forget the order on screen
   useEffect(() => {
+    if (!uid) {
+      setOrder(null);
+      setRelated([]);
+    }
+  }, [uid]);
+
+  // Open the order given in the link straight away (once signed in)
+  useEffect(() => {
+    if (!authReady) return;
     if (initialOrderNumber.trim()) {
       setOrderInput(initialOrderNumber.trim());
-      track(initialOrderNumber.trim(), initialPhone.trim(), false, initialToken);
+      if (uid) track(initialOrderNumber.trim(), false, initialToken);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialOrderNumber, initialPhone, initialToken]);
+  }, [initialOrderNumber, initialToken, uid, authReady]);
 
   // Keep the open order live: re-check every minute while the page is visible
   useEffect(() => {
@@ -166,7 +186,7 @@ export const OrderTrackingPage: React.FC<{
     const t = setInterval(() => {
       if (document.visibilityState === 'visible' && lastRef.current) {
         const l = lastRef.current;
-        track(l.order, l.phone, true, l.token);
+        track(l.order, true, l.token);
       }
     }, 60_000);
     return () => clearInterval(t);
@@ -183,47 +203,34 @@ export const OrderTrackingPage: React.FC<{
   const money = (n: number | undefined) => `${order?.currency || 'PKR'} ${Math.round(Number(n) || 0).toLocaleString('en-PK')}`;
   const tokenOf = (o: Order, key: 'orderAccessToken' | 'reviewToken') =>
     (o as any)[key] || lastRef.current?.token || tokenForOrder(o.orderNumber) || '';
-  const refresh = () => lastRef.current && track(lastRef.current.order, lastRef.current.phone, true, lastRef.current.token);
-  const openOther = (orderNumber: string, token = '') => {
+  const refresh = () => lastRef.current && track(lastRef.current.order, true, lastRef.current.token);
+  const openOther = (orderNumber: string) => {
     setOrderInput(orderNumber);
-    track(orderNumber, lastRef.current?.phone || phoneInput, false, token || tokenForOrder(orderNumber) || '');
+    track(orderNumber, false, tokenForOrder(orderNumber) || '');
   };
 
   const lookupForm = (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        track(orderInput, phoneInput);
+        track(orderInput);
       }}
-      className="space-y-3"
+      className="flex flex-col sm:flex-row gap-3 sm:items-end"
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <label className="block">
-          <span className="block text-xs font-medium text-[#444340] mb-1">Order number</span>
-          <input
-            type="text"
-            required
-            value={orderInput}
-            onChange={(e) => setOrderInput(e.target.value.toUpperCase())}
-            placeholder="ORD-104928"
-            className="w-full h-11 px-3.5 bg-white border border-black/20 rounded-xl text-sm font-mono uppercase focus:border-[#141413] focus:outline-none"
-          />
-        </label>
-        <label className="block">
-          <span className="block text-xs font-medium text-[#444340] mb-1">Phone number used at checkout</span>
-          <input
-            type="tel"
-            required
-            value={phoneInput}
-            onChange={(e) => setPhoneInput(e.target.value)}
-            placeholder="03001234567"
-            className="w-full h-11 px-3.5 bg-white border border-black/20 rounded-xl text-sm font-mono focus:border-[#141413] focus:outline-none"
-          />
-        </label>
-      </div>
+      <label className="block flex-1">
+        <span className="block text-xs font-medium text-[#444340] mb-1">Order number</span>
+        <input
+          type="text"
+          required
+          value={orderInput}
+          onChange={(e) => setOrderInput(e.target.value.toUpperCase())}
+          placeholder="ORD-104928"
+          className="w-full h-11 px-3.5 bg-white border border-black/20 rounded-xl text-sm font-mono uppercase focus:border-[#141413] focus:outline-none"
+        />
+      </label>
       <button
         type="submit"
-        disabled={loading || !orderInput.trim() || !phoneInput.trim()}
+        disabled={loading || !orderInput.trim()}
         className="w-full sm:w-auto h-11 px-6 bg-[#141413] hover:bg-[#2A2A28] disabled:opacity-40 text-white font-semibold text-sm rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
       >
         <Search className="w-4 h-4" />
@@ -237,16 +244,21 @@ export const OrderTrackingPage: React.FC<{
       <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
       <div>
         <p className="font-medium">{error}</p>
-        <p className="text-xs text-rose-700 mt-0.5">Use the same phone number you gave at checkout, or ask us on WhatsApp.</p>
+        <p className="text-xs text-rose-700 mt-0.5">Only orders placed with this account show here. Need help? Ask us on WhatsApp.</p>
       </div>
     </div>
   );
 
-  // Orders from this device and other orders with the same phone, minus the one on screen
-  const otherOrders = [
-    ...deviceOrders.map((o) => ({ orderNumber: o.orderNumber, createdAt: o.createdAt, token: o.token, status: '', total: 0 })),
-    ...related.filter((r) => !deviceOrders.some((d) => d.orderNumber === r.orderNumber)).map((r) => ({ ...r, token: '' })),
-  ].filter((o) => o.orderNumber !== order?.orderNumber);
+  // This account's other orders (live from the account, plus what the server listed), newest first
+  const mine = new Map<string, { orderNumber: string; createdAt: string; status: string; total: number }>();
+  for (const o of (accountOrders || []) as Order[]) {
+    if (uid && o.userId === uid) mine.set(o.orderNumber, { orderNumber: o.orderNumber, createdAt: o.createdAt, status: o.status, total: Number(o.total) || 0 });
+  }
+  for (const r of related) if (!mine.has(r.orderNumber)) mine.set(r.orderNumber, r);
+  const otherOrders = [...mine.values()]
+    .filter((o) => o.orderNumber !== order?.orderNumber)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    .slice(0, 20);
 
   const orderList = (list: typeof otherOrders) => (
     <ul className="divide-y divide-black/[0.06] -my-2">
@@ -254,7 +266,7 @@ export const OrderTrackingPage: React.FC<{
         <li key={o.orderNumber}>
           <button
             type="button"
-            onClick={() => openOther(o.orderNumber, o.token)}
+            onClick={() => openOther(o.orderNumber)}
             className="w-full py-3 flex items-center gap-3 text-left cursor-pointer group"
           >
             <span className="w-9 h-9 rounded-lg bg-[#F3F2EE] flex items-center justify-center shrink-0">
@@ -308,8 +320,30 @@ export const OrderTrackingPage: React.FC<{
       </div>
 
       <div className="max-w-[1180px] mx-auto px-3 sm:px-6 py-5 sm:py-8">
-        {!order ? (
-          /* ---------- No order open: find one ---------- */
+        {authReady && !uid ? (
+          /* ---------- Signed out: orders are only shown inside the buyer's own account ---------- */
+          <div className="max-w-md mx-auto">
+            <section className="bg-white border border-black/[0.08] rounded-2xl p-6 sm:p-8 text-center space-y-4">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#141413] text-white flex items-center justify-center">
+                <Lock className="w-7 h-7" />
+              </div>
+              <div className="space-y-1.5">
+                <h1 className="text-2xl font-display font-medium">Log in to see your orders</h1>
+                <p className="text-sm text-[#6B6963]">
+                  Your orders, tracking and seller chat are kept private in your account. Log in with the account you ordered with.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLoginOpen(true)}
+                className="w-full h-11 bg-[#141413] hover:bg-[#2A2A28] text-white font-semibold text-sm rounded-xl cursor-pointer"
+              >
+                Log in / Sign up
+              </button>
+            </section>
+          </div>
+        ) : !order ? (
+          /* ---------- No order open: pick one of this account's orders ---------- */
           <div className="max-w-xl mx-auto space-y-4">
             <div className="text-center space-y-1.5 pb-2">
               <div className="w-14 h-14 mx-auto rounded-2xl bg-[#141413] text-white flex items-center justify-center">
@@ -318,12 +352,16 @@ export const OrderTrackingPage: React.FC<{
               <h1 className="text-2xl sm:text-3xl font-display font-medium">Track your order</h1>
               <p className="text-sm text-[#6B6963]">See where your parcel is, chat with the seller and get help.</p>
             </div>
+            {loading && <p className="text-center text-sm text-[#6B6963]">Opening your order...</p>}
             {otherOrders.length > 0 && (
               <Card title="Your orders" icon={<Package className="w-4 h-4" />}>
                 {orderList(otherOrders)}
               </Card>
             )}
-            <Card title={otherOrders.length > 0 ? 'Find another order' : 'Find your order'} icon={<Search className="w-4 h-4" />}>
+            {otherOrders.length === 0 && !loading && (
+              <p className="text-center text-sm text-[#6B6963]">No orders in this account yet.</p>
+            )}
+            <Card title="Find an order by number" icon={<Search className="w-4 h-4" />}>
               {lookupForm}
             </Card>
             {errorBox}
@@ -550,6 +588,12 @@ export const OrderTrackingPage: React.FC<{
           </div>
         )}
       </div>
+      <AuthModal
+        open={loginOpen}
+        onClose={() => setLoginOpen(false)}
+        onSuccess={() => setLoginOpen(false)}
+        subtitle="Log in with the account you ordered with to see your orders."
+      />
     </div>
   );
 };

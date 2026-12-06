@@ -1,3 +1,4 @@
+import { buyerOwns } from './orderAccess';
 import type express from 'express';
 import crypto from 'crypto';
 import { POLICY } from './policyRules';
@@ -83,9 +84,8 @@ export function registerFeedbackRoutes(app: express.Express, d: FeedbackDeps) {
 
   // The buyer proves the order is theirs with its private token, or by being signed in as its owner
   const canReview = async (req: express.Request, order: any, token: string) => {
-    if (token && order.orderAccessToken && token === order.orderAccessToken) return true;
-    const uid = await d.callerUid(req);
-    return Boolean(uid && order.userId && uid === order.userId);
+    // Only the signed-in account that placed the order (server/orderAccess.ts)
+    return buyerOwns(order, await d.callerUid(req), token);
   };
 
   // Public feedback of a shop, newest first (kept 5 minutes per shop)

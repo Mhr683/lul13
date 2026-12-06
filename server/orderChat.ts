@@ -1,3 +1,4 @@
+import { buyerOwns } from './orderAccess';
 import type express from 'express';
 import crypto from 'crypto';
 
@@ -139,9 +140,8 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
     return v;
   };
   const isBuyer = async (req: express.Request, order: any, token: string) => {
-    if (token && order.orderAccessToken && token === order.orderAccessToken) return true;
-    const uid = await d.callerUid(req);
-    return Boolean(uid && order.userId && uid === order.userId);
+    // Only the signed-in account that placed the order (server/orderAccess.ts)
+    return buyerOwns(order, await d.callerUid(req), token);
   };
   const hasSeller = (order: any) => Boolean(order?.sellerId) && order.sellerId !== d.HOUSE_SELLER_ID;
   const isOpen = (order: any) => hasSeller(order) && !CLOSED.includes(order.status);

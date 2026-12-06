@@ -1,3 +1,4 @@
+import { buyerOwns } from './orderAccess';
 import type express from 'express';
 import crypto from 'crypto';
 import { POLICY, RETURN_REASONS, RETURN_REASON_LABEL, type ReturnReason, deliveredAtOf, returnDaysLeft, dispatchClockStart } from './policyRules';
@@ -55,9 +56,8 @@ export function registerPolicyRoutes(app: express.Express, d: PolicyDeps) {
     return snap.empty ? null : { ref: snap.docs[0].ref, order: { ...(snap.docs[0].data() as any), id: snap.docs[0].id } };
   };
   const isBuyer = async (req: express.Request, order: any, token: string) => {
-    if (token && order.orderAccessToken && token === order.orderAccessToken) return true;
-    const uid = await d.callerUid(req);
-    return Boolean(uid && order.userId && uid === order.userId);
+    // Only the signed-in account that placed the order (server/orderAccess.ts)
+    return buyerOwns(order, await d.callerUid(req), token);
   };
 
   let returnChargeCache: { at: number; amount: number } | null = null;
@@ -82,9 +82,11 @@ export function registerPolicyRoutes(app: express.Express, d: PolicyDeps) {
     try {
       const doc = await requests().doc(orderNumber).get();
       const r = doc.exists ? (doc.data() as any) : null;
-      if (r && !(token && r.tokenHash === hash(token))) {
+      // Only the signed-in buyer (server/orderAccess.ts): old guest orders also need their link token
+      if (r) {
         const uid = await d.callerUid(req);
-        if (!uid || uid !== r.userId) return res.json({ success: true, request: null, exists: true });
+        const ok = Boolean(uid) && (r.userId ? r.userId === uid : Boolean(token && r.tokenHash === hash(token)));
+        if (!ok) return res.json({ success: true, request: null });
       }
       res.json({
         success: true,

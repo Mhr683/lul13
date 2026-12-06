@@ -1,17 +1,22 @@
-// Orders placed from this device (order number + private access token), so a customer can see all
-// of their orders and their updates without an account or remembering order numbers.
+import { auth } from '../lib/firebase';
+
+// The signed-in customer's recent orders on this device (order number + private access token), for
+// quick links and the notification bell. Every entry belongs to one account: signed out, or signed
+// in as someone else, none of them show. The server checks the account on every request anyway
+// (server/orderAccess.ts); this only keeps one buyer's order numbers away from the next person.
 
 export interface SavedOrderRef {
   orderNumber: string;
   token: string;
   createdAt: string;
+  uid?: string;
 }
 
 const ORDERS_KEY = 'my_orders_v1';
 const SEEN_KEY = 'my_order_updates_seen_v1';
-const MAX_SAVED = 20;
+const MAX_SAVED = 40;
 
-export function getSavedOrders(): SavedOrderRef[] {
+function readAll(): SavedOrderRef[] {
   try {
     const list = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
     return Array.isArray(list)
@@ -22,11 +27,19 @@ export function getSavedOrders(): SavedOrderRef[] {
   }
 }
 
+export function getSavedOrders(): SavedOrderRef[] {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return [];
+  return readAll().filter((o) => o.uid === uid);
+}
+
 export function rememberOrder(orderNumber: string, token: string) {
-  if (!orderNumber || !token) return;
+  const uid = auth.currentUser?.uid;
+  if (!orderNumber || !token || !uid) return;
   try {
-    const rest = getSavedOrders().filter((o) => o.orderNumber !== orderNumber);
-    const next = [{ orderNumber, token, createdAt: new Date().toISOString() }, ...rest].slice(0, MAX_SAVED);
+    // Entries from before accounts were required have no owner: they are dropped
+    const rest = readAll().filter((o) => o.uid && !(o.uid === uid && o.orderNumber === orderNumber));
+    const next = [{ orderNumber, token, createdAt: new Date().toISOString(), uid }, ...rest].slice(0, MAX_SAVED);
     localStorage.setItem(ORDERS_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event('my-orders-changed'));
   } catch {}
