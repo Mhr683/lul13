@@ -5072,8 +5072,8 @@ export const StorefrontView: React.FC = () => {
                 )}
                 </form>
 
-                {/* Right Order Summary */}
-                <aside className="lg:col-span-5 bg-white border border-black/[0.07] p-6 space-y-6">
+                {/* Order Summary: on phones it shows first, before the address form; on wide screens it sits on the right */}
+                <aside className="order-first lg:order-none lg:col-span-5 bg-white border border-black/[0.07] p-6 space-y-6">
                   <h2 className="text-sm font-semibold uppercase tracking-wider text-[#141413]">
                     Order Summary ({cartCount} items)
                   </h2>
