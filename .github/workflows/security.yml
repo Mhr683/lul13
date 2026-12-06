@@ -27,9 +27,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      # package-lock.json is not kept in git, so dependencies are resolved fresh.
-      # --legacy-peer-deps: vite 8 lists esbuild 0.27/0.28 as an optional peer while the project pins 0.25.
-      - run: npm install --no-audit --no-fund --legacy-peer-deps
+      # package-lock.json is not kept in git, so dependencies are resolved fresh (strict peer checks)
+      - run: npm install --no-audit --no-fund
       - name: Typecheck (lint)
         run: npm run lint
       - name: Admin route permission check (every staff route has a section; deny by default)
@@ -48,7 +47,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: npm install --package-lock-only --no-audit --no-fund --legacy-peer-deps
+      - run: npm install --package-lock-only --no-audit --no-fund
       # Fails on high / critical advisories in production dependencies
       - run: npm audit --omit=dev --audit-level=high
 

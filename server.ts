@@ -605,6 +605,62 @@ app.use('/api', (_req, res, next) => {
 });
 
 app.disable('x-powered-by');
+
+// Strict Content-Security-Policy, first in REPORT-ONLY mode (audit item ZAP-01): browsers report what it
+// would block (to /api/csp-report, logged below) but block nothing, so no page can break. Once a week of
+// reports shows nothing legitimate is caught, it can be switched to the enforced header.
+// Inline scripts are allowed only by their exact hash (the three in index.html and the home-page one).
+const HOME_INTRO_SCRIPT =
+  "document.documentElement.classList.add('app-js');setTimeout(function(){document.documentElement.classList.remove('app-js')},8000)";
+let cspInlineHashes = '';
+let cspHashesFileAt = 0;
+let cspHashesCheckedAt = 0;
+const cspScriptHashes = () => {
+  const now = Date.now();
+  if (now - cspHashesCheckedAt < 60_000) return cspInlineHashes;
+  cspHashesCheckedAt = now;
+  try {
+    const file = path.join(process.cwd(), 'dist', 'index.html');
+    const at = fs.statSync(file).mtimeMs;
+    if (at !== cspHashesFileAt) {
+      // Browsers hash the script text after turning CRLF line ends into LF, so the same is done here
+      const bodies = [...fs.readFileSync(file, 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1].replace(/\r\n?/g, '\n'));
+      bodies.push(HOME_INTRO_SCRIPT);
+      const sha = (s: string) => `'sha256-${crypto.createHash('sha256').update(s, 'utf8').digest('base64')}'`;
+      // The two inline handlers in index.html (font stylesheet switch, "reload" button of the error box)
+      const handlers = ["this.media='all'", 'location.reload()'].map(sha).join(' ');
+      cspInlineHashes = `${[...new Set(bodies.map(sha))].join(' ')} 'unsafe-hashes' ${handlers}`;
+      cspHashesFileAt = at;
+    }
+  } catch {}
+  return cspInlineHashes;
+};
+const cspReportOnly = (extraScriptHash = '') =>
+  [
+    "default-src 'self'",
+    `script-src 'self' ${cspScriptHashes()}${extraScriptHash ? ' ' + extraScriptHash : ''} https://apis.google.com https://www.gstatic.com https://www.googletagmanager.com https://*.google-analytics.com https://connect.facebook.net https://challenges.cloudflare.com https://maps.googleapis.com https://maps.gstatic.com`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob: https:",
+    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://challenges.cloudflare.com https://www.exchangerate-api.com https://marketing.anokhashopinghub.shop",
+    "frame-src 'self' https://challenges.cloudflare.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://www.google.com https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://td.doubleclick.net",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'self'",
+    "form-action 'self'",
+    'report-uri /api/csp-report',
+  ].join('; ');
+// Product / shop link pages for visitors move on to the app with a one-line script whose text depends on
+// the page: it is allowed by its own hash (if it were blocked, the meta refresh next to it still works)
+const cspRedirectScript = (res: { setHeader: (name: string, value: string) => unknown }, target: string) => {
+  const js = `location.replace(${JSON.stringify(target)});`;
+  res.setHeader('Content-Security-Policy-Report-Only', cspReportOnly(`'sha256-${crypto.createHash('sha256').update(js, 'utf8').digest('base64')}'`));
+  return `<script>${js}</script>`;
+};
+
 app.use((req, res, next) => {
   // Visitors who typed http:// move to https:// (Cloudflare tells us the scheme the visitor used)
   const visitHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
@@ -624,9 +680,56 @@ app.use((req, res, next) => {
   // No plugins (Flash/Java objects) and no <base> tag pointing scripts elsewhere. Scripts are not
   // limited here: payment pages, Google Maps and Firebase load their own scripts.
   res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
+  if (req.method === 'GET' && !req.path.startsWith('/api/')) res.setHeader('Content-Security-Policy-Report-Only', cspReportOnly());
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=(self)');
+  // Answers to signed-in requests are private: never kept by the browser or a proxy (a route that sends
+  // public data may still set its own Cache-Control afterwards, which replaces this default)
+  if (req.path.startsWith('/api/') && req.headers.authorization) res.setHeader('Cache-Control', 'no-store');
   next();
 });
+
+// Browsers send what the report-only policy above would have blocked. Logged in short form (directive,
+// the blocked origin, the page path; no query strings, so no personal data), at most 300 per hour.
+let cspReportsHour = 0;
+let cspReportsWindow = 0;
+app.post(
+  '/api/csp-report',
+  express.json({ type: ['application/csp-report', 'application/reports+json', 'application/json'], limit: '16kb' }),
+  (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const now = Date.now();
+    if (now - cspReportsWindow > 3_600_000) {
+      cspReportsWindow = now;
+      cspReportsHour = 0;
+    }
+    if (cspReportsHour < 300) {
+      const list = Array.isArray(req.body) ? req.body : [req.body];
+      for (const item of list.slice(0, 5)) {
+        const r: any = (item && (item['csp-report'] || item.body)) || {};
+        const origin = (u: unknown) => {
+          const s = String(u || '');
+          try {
+            return /^https?:/i.test(s) ? new URL(s).origin : s.slice(0, 40);
+          } catch {
+            return s.slice(0, 40);
+          }
+        };
+        const page = (() => {
+          try {
+            return new URL(String(r['document-uri'] || r.documentURL || '')).pathname.slice(0, 80);
+          } catch {
+            return '';
+          }
+        })();
+        const directive = String(r['effective-directive'] || r.effectiveDirective || r['violated-directive'] || '').slice(0, 40);
+        if (!directive) continue;
+        cspReportsHour++;
+        console.warn(`[csp-report] ${directive} blocked=${origin(r['blocked-uri'] || r.blockedURL)} page=${page}`);
+      }
+    }
+    res.status(204).end();
+  }
+);
 
 // ============================================================================
 // Accounts, admin access & team management
@@ -1886,7 +1989,7 @@ ${image ? `<meta property="og:image" content="${escAttr(image)}">` : ''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escAttr(title)}">
 ${image ? `<meta name="twitter:image" content="${escAttr(image)}">` : ''}
-${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n<script>location.replace(${JSON.stringify(target)});</script>`}
+${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n${cspRedirectScript(res, target)}`}
 <link rel="canonical" href="${escAttr(pageUrl)}">
 </head><body style="font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px">
 <p><a href="/">${escAttr(store)}</a>${slug ? ` › <a href="/c/${slug}">${escAttr(p.category)}</a>` : ''}</p>
@@ -1940,7 +2043,7 @@ ${jsonLd(listLd)}
 <meta property="og:description" content="${escAttr(description)}">
 <meta property="og:url" content="${escAttr(pageUrl)}">
 ${items[0]?.primaryImage ? `<meta property="og:image" content="${escAttr(absImage(origin, items[0].primaryImage))}">` : ''}
-${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n<script>location.replace(${JSON.stringify(target)});</script>`}
+${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n${cspRedirectScript(res, target)}`}
 <link rel="canonical" href="${escAttr(pageUrl)}">
 </head><body style="font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px">
 <p><a href="/">${escAttr(store)}</a> › ${escAttr(name)}</p>
@@ -2193,7 +2296,7 @@ ${image ? `<meta property="og:image" content="${escAttr(image)}">` : ''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escAttr(title)}">
 ${image ? `<meta name="twitter:image" content="${escAttr(image)}">` : ''}
-${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n<script>location.replace(${JSON.stringify(target)});</script>`}
+${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n${cspRedirectScript(res, target)}`}
 <link rel="canonical" href="${escAttr(`${origin}/s/${encodeURIComponent(id)}`)}">
 </head><body style="font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px">
 <p><a href="/">${escAttr(store)}</a></p>
@@ -8069,7 +8172,7 @@ async function startServer() {
       // the same content (people saw a flash of plain text, counts and prices on opening); search
       // engines and browsers without JavaScript still get it. Shown anyway if the app has not started
       // after 8 s, so nobody is left with a blank page.
-      return `<style>html.app-js #seo-intro{visibility:hidden}</style><script>document.documentElement.classList.add('app-js');setTimeout(function(){document.documentElement.classList.remove('app-js')},8000)</script><div id="seo-intro" style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:24px;color:#141413">
+      return `<style>html.app-js #seo-intro{visibility:hidden}</style><script>${HOME_INTRO_SCRIPT}</script><div id="seo-intro" style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:24px;color:#141413">
 <h1>${escAttr(store)}: Online Shopping in Pakistan with Cash on Delivery</h1>
 <p>Shop ${live.length ? `${live.length.toLocaleString('en-PK')} products` : 'products'} from trusted Pakistani sellers in one place${catList.length ? `: ${escAttr(catList.slice(0, 6).map(([c]) => c).join(', '))} and more` : ''}. Pay cash when your parcel arrives, with delivery to every city in Pakistan${freeAbove > 0 ? `, free delivery on orders above ${pkr(freeAbove)}` : ''}, 7-day returns and live order tracking.</p>
 ${catList.length ? `<h2>Shop by category</h2>\n<ul>\n${catList.map(([c, n]) => `<li><a href="/c/${catSlug(c)}">${escAttr(c)}</a> (${n})</li>`).join('\n')}\n</ul>` : ''}
