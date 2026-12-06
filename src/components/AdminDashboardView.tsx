@@ -211,7 +211,7 @@ export const AdminDashboardView: React.FC<{
 
   const [activeTab, setActiveTab] = useState<AdminTab>(validTab(initialTab));
   // The phone's back button goes to the previous section
-  useTabHistory(activeTab, setActiveTab, (t) => ADMIN_TABS.includes(t as AdminTab));
+  useTabHistory(activeTab, setActiveTab, (t) => ADMIN_TABS.includes(t as AdminTab), 'atelier_admin_tab');
   // Only the sections of this person's role (the server enforces the same list); everything while
   // the profile is still loading
   const myRole = String(userProfile?.role || '').toUpperCase();

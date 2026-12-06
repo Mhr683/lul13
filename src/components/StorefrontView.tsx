@@ -190,6 +190,8 @@ function parseStoreRoute(): { view: StoreSubView; arg: string } {
   const is = (...names: string[]) => names.some((n) => path === `/${n}` || hash === `#${n}`);
   if (is('catalog')) return { view: 'CATALOG', arg: '' };
   if (is('checkout')) return { view: 'CHECKOUT', arg: '' };
+  if (hash === '#checkout/address') return { view: 'CHECKOUT', arg: 'address' };
+  if (hash === '#checkout/payment') return { view: 'CHECKOUT', arg: 'payment' };
   if (is('account')) return { view: 'ACCOUNT', arg: '' };
   if (is('wishlist')) return { view: 'WISHLIST', arg: '' };
   if (is('refund-policy')) return { view: 'REFUND_POLICY', arg: '' };
@@ -201,15 +203,18 @@ function parseStoreRoute(): { view: StoreSubView; arg: string } {
   return { view: 'HOME', arg: '' };
 }
 
-// The screen drawn first. A shared shop / product link opens it straight away, so the home page does
-// not flash first. A refresh starts on the home page (see the routing effect).
+// Checkout step from the address: #checkout = order summary, #checkout/address, #checkout/payment
+function checkoutStepFromArg(arg: string): 0 | 1 | 2 {
+  return arg === 'payment' ? 2 : arg === 'address' ? 1 : 0;
+}
+function checkoutStepFromHash(): 0 | 1 | 2 {
+  const r = parseStoreRoute();
+  return r.view === 'CHECKOUT' ? checkoutStepFromArg(r.arg) : 0;
+}
+
+// The screen drawn first. A shared link or a refresh opens its screen straight away, so the home page
+// does not flash first (a refresh stays on the same screen).
 function firstStoreRoute(): { view: StoreSubView; arg: string } {
-  try {
-    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-    if (nav?.type === 'reload') return { view: 'HOME', arg: '' };
-  } catch {
-    /* old browser */
-  }
   return parseStoreRoute();
 }
 
@@ -227,6 +232,7 @@ function storeRouteUrl(view: StoreSubView, arg: string): string {
     CONTACT_US: '#contact',
     ORDER_TRACKING: '#track',
   };
+  if (view === 'CHECKOUT' && (arg === 'address' || arg === 'payment')) return `/#checkout/${arg}`;
   if (view === 'PRODUCT_DETAIL') return `/#product/${encodeURIComponent(arg)}`;
   if (view === 'SHOP') return `/#shop/${encodeURIComponent(arg)}`;
   if (view === 'CAMPAIGN') return `/#campaign/${encodeURIComponent(arg)}`;
@@ -310,7 +316,7 @@ export const StorefrontView: React.FC = () => {
   // Prices are shown in the shopper's currency (formatMoney); re-render when it or the rates change
   useCurrency();
   const [firstRoute] = useState(firstStoreRoute);
-  const [subView, setSubView] = useState<StoreSubView>(firstRoute.view === 'SHOP' || firstRoute.view === 'CATALOG' ? firstRoute.view : 'HOME');
+  const [subView, setSubView] = useState<StoreSubView>(firstRoute.view === 'PRODUCT_DETAIL' || firstRoute.view === 'CAMPAIGN' ? 'HOME' : firstRoute.view);
   // A product link waits for the catalog: a loader is shown meanwhile instead of the home page
   const [openingProductLink, setOpeningProductLink] = useState(firstRoute.view === 'PRODUCT_DETAIL');
   useEffect(() => {
@@ -394,17 +400,7 @@ export const StorefrontView: React.FC = () => {
   // URL routing. Every screen has its own address, so the browser's and the phone's back button
   // return to the previous screen (product -> list -> home) instead of leaving the site.
   useEffect(() => {
-    // A refresh always starts again on the home page (a shared link opened for the first time still
-    // goes straight to its product / shop / campaign)
-    try {
-      const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-      if (nav?.type === 'reload' && (window.location.hash || window.location.search || window.location.pathname !== '/')) {
-        window.history.replaceState({ ...(window.history.state || {}), y: 0 }, '', '/');
-        window.scrollTo(0, 0);
-      }
-    } catch {
-      /* old browser: keep the address */
-    }
+    // A refresh stays on the same screen: the address is kept and read below.
     // The first history entry of the visit becomes a "leave the store" marker (the home page) with the
     // real entry on top, so the back button asks before leaving. Chrome's back button skips entries a
     // page adds before the visitor has touched it, so the marker is added on the first tap.
@@ -450,6 +446,7 @@ export const StorefrontView: React.FC = () => {
           const ord = new URLSearchParams(window.location.search).get('order');
           if (ord) setTrackingOrderInput(ord);
         }
+        if (route.view === 'CHECKOUT') setCheckoutStep(checkoutStepFromArg(route.arg));
         setSubView(route.view);
       }
       if (e?.type === 'popstate') {
@@ -587,7 +584,8 @@ export const StorefrontView: React.FC = () => {
   const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
 
   // Multi-Step Checkout & Anti-Fraud Verification State (All 250+ World Countries, 5,000+ States, 150,000+ Cities)
-  const [checkoutStep, setCheckoutStep] = useState<1 | 2 | 3>(1);
+  // 0 order summary · 1 address · 2 payment · 3 confirmation (0–2 are kept in the address, so a refresh stays on the step)
+  const [checkoutStep, setCheckoutStep] = useState<0 | 1 | 2 | 3>(() => checkoutStepFromHash());
   const [customerName, setCustomerName] = useState(userProfile?.name || '');
   const [customerEmail, setCustomerEmail] = useState(userProfile?.email || '');
   const [countryIso, setCountryIso] = useState('PK');
@@ -1453,7 +1451,21 @@ export const StorefrontView: React.FC = () => {
         ? shopSellerId || ''
         : subView === 'CAMPAIGN'
           ? openCampaign?.slug || campaignSlugRef.current
-          : '';
+          : subView === 'CHECKOUT'
+            ? checkoutStep === 1 ? 'address' : checkoutStep === 2 ? 'payment' : ''
+            : '';
+  // Each checkout step (summary, address, payment) opens at the top of the page
+  // Not when the page was loaded on checkout (a refresh keeps the browser's own scroll position)
+  const skipCheckoutScroll = useRef(firstRoute.view === 'CHECKOUT');
+  useEffect(() => {
+    if (subView !== 'CHECKOUT') return;
+    if (skipCheckoutScroll.current) {
+      skipCheckoutScroll.current = false;
+      return;
+    }
+    window.scrollTo(0, 0);
+  }, [subView, checkoutStep]);
+
   useEffect(() => {
     // A product from the address bar is still being opened
     if (pendingProductIdRef.current) return;
@@ -3234,7 +3246,7 @@ export const StorefrontView: React.FC = () => {
                         // out of stock, an option is missing or the download is not ready)
                         if (!addToCart(selectedProduct, detailQty, selectedVariant, detailOptions)) return;
                         setConfirmedOrderNumber(null);
-                        setCheckoutStep(1);
+                        setCheckoutStep(0);
                         setSubView('CHECKOUT');
                       }}
                       disabled={!!selectedProduct.downloadPending}
@@ -3695,8 +3707,8 @@ export const StorefrontView: React.FC = () => {
                 </div>
               );
             })() : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-                <form onSubmit={handleCheckoutSubmit} className="lg:col-span-7 space-y-8">
+              <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start ${checkoutStep === 0 ? 'max-w-2xl mx-auto' : ''}`}>
+                <form onSubmit={handleCheckoutSubmit} className={`lg:col-span-7 space-y-8 ${checkoutStep === 0 ? 'hidden' : ''}`}>
                   <div className="border-b border-black/[0.08] pb-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h1 className="text-3xl font-display font-medium text-[#141413]">
@@ -5072,8 +5084,9 @@ export const StorefrontView: React.FC = () => {
                 )}
                 </form>
 
-                {/* Order Summary: on phones it shows first, before the address form; on wide screens it sits on the right */}
-                <aside className="order-first lg:order-none lg:col-span-5 bg-white border border-black/[0.07] p-6 space-y-6">
+                {/* Order Summary: its own first page (step 0) with a Proceed button; during the address and
+                    payment steps it stays on the right on wide screens and is hidden on phones */}
+                <aside className={`${checkoutStep === 0 ? 'lg:col-span-12' : 'hidden lg:block lg:col-span-5'} bg-white border border-black/[0.07] p-6 space-y-6`}>
                   <h2 className="text-sm font-semibold uppercase tracking-wider text-[#141413]">
                     Order Summary ({cartCount} items)
                   </h2>
@@ -5209,6 +5222,19 @@ export const StorefrontView: React.FC = () => {
                     </div>
                     <CurrencyNote />
                   </div>
+                  {checkoutStep === 0 && (
+                    <button
+                      type="button"
+                      disabled={cart.length === 0}
+                      onClick={() => {
+                        setCheckoutStep(1);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="w-full py-3.5 bg-[#141413] text-[#FBFBF9] text-xs font-semibold uppercase tracking-widest hover:bg-[#2A2A28] cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                    >
+                      Proceed {digitalCart ? 'to your details' : 'to delivery address'}
+                    </button>
+                  )}
                 </aside>
               </div>
             )}
@@ -5770,7 +5796,7 @@ export const StorefrontView: React.FC = () => {
                   onClick={() => {
                     setCartDrawerOpen(false);
                     setConfirmedOrderNumber(null);
-                    setCheckoutStep(1);
+                    setCheckoutStep(0);
                     setSubView('CHECKOUT');
                   }}
                   className="w-full py-3.5 bg-[#141413] text-[#FBFBF9] text-xs font-semibold uppercase tracking-widest hover:bg-[#2A2A28] cursor-pointer"

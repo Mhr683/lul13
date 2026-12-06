@@ -576,7 +576,11 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   'admin.tab.DASHBOARD': {
     title: 'Executive Analytics',
     what: 'Kul kamai, average order, stock ki maaliyat aur jo orders bhejne baqi hain.',
-    steps: ['Tab kholein; sab hisaab khud banta hai.', '"View products →" se category ka stock dekhein.'],
+    steps: [
+      'Tab kholein; sab hisaab khud banta hai.',
+      '"View products →" se category ka stock dekhein.',
+      'Page refresh karein to wohi section dobara khulta hai jis par aap thay.',
+    ],
   },
   'admin.tab.CATALOG': {
     title: 'Products (all sellers)',

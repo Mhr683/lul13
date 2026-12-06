@@ -11,7 +11,7 @@ import {
   soundOn,
   unlockSoundOnFirstTap,
 } from '../services/sellerAlerts';
-import { useBackCloses, useTabHistory } from '../hooks/useTabHistory';
+import { savedTab, useBackCloses, useTabHistory } from '../hooks/useTabHistory';
 import { CourierBookBox } from './CourierBookBox';
 import { SellerWalletPanel } from './SellerWalletPanel';
 import { courierApi } from '../services/courierClient';
@@ -314,9 +314,10 @@ export const SellerCenterView: React.FC = () => {
   const [meError, setMeError] = useState('');
   const [slowMe, setSlowMe] = useState(false);
   const meTries = useRef(0);
-  const [tab, setTab] = useState<Tab>('DASHBOARD');
+  // A refresh opens the same tab again
+  const [tab, setTab] = useState<Tab>(() => savedTab<Tab>('seller_center_tab', (t) => SELLER_TABS.includes(t as Tab), 'DASHBOARD'));
   // The phone's back button goes to the previous tab
-  useTabHistory(tab, setTab, (t) => SELLER_TABS.includes(t as Tab));
+  useTabHistory(tab, setTab, (t) => SELLER_TABS.includes(t as Tab), 'seller_center_tab');
 
   const loadMe = useCallback(async () => {
     if (!uid) {

@@ -34,7 +34,26 @@ export function useBackCloses(open: boolean, close: () => void) {
 // Gives each tab of Seller Center / the admin panel its own history entry, so the phone's back
 // button goes to the previous tab instead of closing the app. The first entry of the visit is
 // ExitGuard's "leave" marker, which asks before the app is closed.
-export function useTabHistory<T extends string>(tab: T, setTab: (t: T) => void, isValid: (t: string) => boolean) {
+// With storageKey the open tab is also remembered on this device, so a refresh opens the same tab
+// (read it back with savedTab).
+export function savedTab<T extends string>(storageKey: string, isValid: (t: string) => boolean, fallback: T): T {
+  try {
+    const t = localStorage.getItem(storageKey);
+    return t && isValid(t) ? (t as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function useTabHistory<T extends string>(tab: T, setTab: (t: T) => void, isValid: (t: string) => boolean, storageKey?: string) {
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      localStorage.setItem(storageKey, tab);
+    } catch {
+      /* private mode: the tab is not remembered */
+    }
+  }, [tab, storageKey]);
   const tabRef = useRef(tab);
   tabRef.current = tab;
   const fromBackRef = useRef(false);

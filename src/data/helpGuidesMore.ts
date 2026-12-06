@@ -398,6 +398,7 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
     steps: [
       'Laptop par: baayein taraf menu (sidebar) hai, groups mein: Overview (Dashboard, Traffic), Sales (Orders, Returns), Catalog (Products), Customers (Reviews, Questions, Messages), Finance (Earnings), Growth (AI Assistant), Account (Profile, Seller rules).',
       'Mobile par: neeche patti mein Dashboard, Orders, Products, Messages; baqi sab "More" dabane par.',
+      'Page refresh karein to wohi tab dobara khulta hai jis par aap thay.',
       'Upar ghanti (🔔) par laal number = store ke naye paigham; dabane se Messages khulta hai.',
       'Upar daayein apni dukaan ki tasveer dabayein: "View my shop", "Profile & payout", "Seller rules" aur "Logout".',
       'Dashboard ke 4 dabbe: "Orders to ship" (peela ho to bhejna baqi hai), "On the way", "Ready for payout", "Paid out so far". Kisi dabbe par click se us ka page khulta hai.',
