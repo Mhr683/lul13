@@ -45,6 +45,8 @@ export const OrderChat: React.FC<Props> = (p) => {
             : await call(`/api/seller/order-chat/${encodeURIComponent(p.orderId)}`);
         setChat(d);
         if (p.mode === 'seller' && markRead) p.onRead?.();
+        // The bell drops the seller's message once it is read here
+        if (p.mode === 'customer' && markRead && Number(d?.unread) > 0) window.dispatchEvent(new Event('my-orders-changed'));
       } catch {
         /* keep the last view */
       }
@@ -57,6 +59,15 @@ export const OrderChat: React.FC<Props> = (p) => {
   useEffect(() => {
     if (p.mode === 'customer') load(false);
   }, [load, p.mode]);
+
+  // The seller wrote and the customer has not read it: open the chat straight away
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (p.mode === 'customer' && !autoOpened.current && Number(chat?.unread) > 0) {
+      autoOpened.current = true;
+      setOpen(true);
+    }
+  }, [chat?.unread, p.mode]);
 
   // While the chat is open: refresh now and then (only when the page is visible)
   useEffect(() => {

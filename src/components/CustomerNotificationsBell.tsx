@@ -11,6 +11,8 @@ interface OrderUpdates {
   orderNumber: string;
   status: string;
   trackingEvents: OrderTrackingEvent[];
+  /** The seller's newest chat message the customer has not read (server: /api/orders/updates) */
+  chat?: { unread: number; at: string; text: string; sellerName: string };
 }
 
 interface Notice {
@@ -94,9 +96,20 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
     } catch {}
   };
 
+  // Signed-in customer's own orders placed on another device are checked too (for seller messages)
+  const accountOrdersRef = useRef<{ orderNumber: string; token: string }[]>([]);
+  accountOrdersRef.current = firebaseUser
+    ? orders
+        .filter((o: any) => o.userId === firebaseUser.uid && o.orderAccessToken)
+        .slice(0, 10)
+        .map((o: any) => ({ orderNumber: o.orderNumber, token: o.orderAccessToken }))
+    : [];
+
   const refresh = useCallback(async () => {
-    const saved = getSavedOrders();
-    if (saved.length === 0) {
+    const list = new Map<string, string>();
+    for (const o of getSavedOrders()) list.set(o.orderNumber, o.token);
+    for (const o of accountOrdersRef.current) if (!list.has(o.orderNumber)) list.set(o.orderNumber, o.token);
+    if (list.size === 0) {
       setDeviceOrders([]);
       return;
     }
@@ -104,7 +117,7 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
       const res = await fetch('/api/orders/updates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orders: saved.map((o) => ({ orderNumber: o.orderNumber, token: o.token })) }),
+        body: JSON.stringify({ orders: [...list].slice(0, 20).map(([orderNumber, token]) => ({ orderNumber, token })) }),
       });
       if (!res.ok) return;
       const data = await res.json();
@@ -155,6 +168,13 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
     for (const o of byNumber.values()) {
       for (const ev of o.trackingEvents || []) {
         list.push({ orderNumber: o.orderNumber, at: ev.at, text: ev.note, location: ev.location });
+      }
+    }
+    // Unread seller messages (only the server's device copy knows them)
+    for (const o of deviceOrders) {
+      if (o.chat?.at) {
+        const more = o.chat.unread > 1 ? ` (${o.chat.unread} new messages)` : '';
+        list.push({ orderNumber: o.orderNumber, at: o.chat.at, text: `💬 ${o.chat.sellerName}: ${o.chat.text}${more}` });
       }
     }
     const hiddenSet = new Set(hidden);
@@ -217,7 +237,8 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 z-50 w-[min(92vw,360px)] max-h-[70vh] overflow-y-auto bg-white border border-black/15 shadow-xl">
+        // Phones: pinned to the screen edges so no line is cut off; larger screens: under the bell
+        <div className="fixed left-2 right-2 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 z-50 sm:w-[360px] max-h-[75vh] overflow-y-auto bg-white border border-black/15 shadow-xl">
           <div className="sticky top-0 bg-white flex items-center justify-between px-4 py-3 border-b border-black/10">
             <strong className="text-sm text-[#141413]">Order updates</strong>
             <div className="flex items-center gap-1">
@@ -264,7 +285,7 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
                         <span className="font-mono font-bold text-[#141413]">{n.orderNumber}</span>
                         <span className="text-[10px] text-[#575653] shrink-0">{formatWhen(n.at)}</span>
                       </div>
-                      <div className="mt-0.5 text-[#141413]">
+                      <div className="mt-0.5 text-[#141413] break-words whitespace-normal">
                         {n.location && (
                           <span className="inline-flex items-center gap-0.5 font-semibold mr-1">
                             <MapPin className="w-3 h-3" />

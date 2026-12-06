@@ -23,6 +23,7 @@ import {
 import { StoreSettings, Order } from '../types/store';
 import { OrderTimeline } from './OrderTimeline';
 import { OrderDownloads } from './OrderDownloads';
+import { OrderChat } from './OrderChat';
 import { RateSellerCard } from './RateSellerCard';
 import { ReturnRequestCard } from './ReturnRequestCard';
 import { PolicyDocument } from './PolicyDocument';
@@ -779,6 +780,14 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
 
                       {/* Digital / software items: download links and licence keys once paid */}
                       <OrderDownloads order={trackedOrder} />
+
+                      {/* Chat with the seller (opens by itself when the seller wrote) */}
+                      <OrderChat
+                        key={trackedOrder.orderNumber}
+                        mode="customer"
+                        orderNumber={trackedOrder.orderNumber}
+                        token={(trackedOrder as any).orderAccessToken || lastTrackRef.current?.token || tokenForOrder(trackedOrder.orderNumber) || ''}
+                      />
 
                       {/* Delivered: let the buyer rate the seller */}
                       {trackedOrder.status === 'DELIVERED' && (

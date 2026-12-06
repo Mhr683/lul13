@@ -12,6 +12,7 @@ export interface EmailLogEntry {
     | 'ORDER_CANCELLED'
     | 'RECEIPT_RESEND'
     | 'SUPPORT_REPLY'
+    | 'ORDER_CHAT_MESSAGE'
     | 'BACK_IN_STOCK'
     | 'ABANDONED_CART'
     | 'QUESTION_ANSWERED'
@@ -779,6 +780,46 @@ export async function sendQuestionAnsweredEmail(
   });
   const text = `Assalam o Alaikum ${params.customerName || ''},\n\nYou asked: ${params.question}\n\nAnswer: ${params.answer}\n\n${params.productUrl}\n${storeName}`;
   return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'QUESTION_ANSWERED', metadata: { productName: params.productName } });
+}
+
+// ============================================================================
+// ORDER CHAT: the seller wrote to the customer about their order
+// ============================================================================
+export async function sendOrderChatMessageEmail(
+  adminDb: FirebaseFirestore.Firestore | null | undefined,
+  params: {
+    to: string;
+    customerName?: string;
+    orderNumber: string;
+    orderAccessToken?: string;
+    shopName: string;
+    message: string;
+    storeName?: string;
+    supportEmail?: string;
+    appUrl?: string;
+  }
+): Promise<SendEmailResult> {
+  const storeName = params.storeName || 'Store';
+  const appUrl = (params.appUrl || process.env.APP_URL || '').replace(/\/$/, '');
+  const url = appUrl
+    ? `${appUrl}/track?order=${encodeURIComponent(params.orderNumber)}${params.orderAccessToken ? `&token=${encodeURIComponent(params.orderAccessToken)}` : ''}`
+    : '';
+  const subject = `💬 New message from ${params.shopName} about order #${params.orderNumber} | ${storeName}`;
+  const html = wrapEmailHtml({
+    storeName,
+    bannerTitle: 'You have a new message',
+    bannerSubtitle: `Order #${params.orderNumber}`,
+    bannerColor: 'blue',
+    supportEmail: params.supportEmail,
+    contentHtml: `
+      <p style="margin: 0 0 12px 0; font-size: 14px;">Assalam o Alaikum ${escapeHtml(String(params.customerName || '').split(/\s+/)[0])},</p>
+      <p style="margin: 0 0 6px 0; font-size: 12px; color: #6B7280;">${escapeHtml(params.shopName)} wrote:</p>
+      <div style="margin: 0 0 18px 0; padding: 12px 14px; background-color: #EFF6FF; border-left: 3px solid #3B82F6; font-size: 14px;">${escapeHtml(params.message).replace(/\n/g, '<br>')}</div>
+      ${url ? `<p style="margin: 0 0 10px 0;"><a href="${escapeHtml(url)}" style="display: inline-block; padding: 10px 18px; background-color: #047857; color: #ffffff; font-weight: 600; text-decoration: none; border-radius: 6px;">Open the order and reply</a></p>` : ''}
+      <p style="margin: 0; font-size: 12px; color: #6B7280;">Please reply in the order chat on the store, not by phone or WhatsApp, so your order and money stay protected.</p>`,
+  });
+  const text = `Assalam o Alaikum,\n\n${params.shopName} wrote about order #${params.orderNumber}:\n\n${params.message}\n\n${url ? `Open the order and reply: ${url}\n` : ''}${storeName}`;
+  return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'ORDER_CHAT_MESSAGE', metadata: { orderNumber: params.orderNumber } });
 }
 
 // ============================================================================

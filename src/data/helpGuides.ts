@@ -531,7 +531,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     what: 'Har order par customer se chat hoti hai. Order khatam (delivered / cancel / return) to chat band. Customer ka number "Ready for pickup" dabane ke baad hi dikhta hai.',
     steps: [
       'Order card par hara "💬 Chat with ..." dabayein. Naye paigham par laal "new" likha hota hai.',
-      'Paigham likh kar bhejein. Customer ko apne order ke page par nazar aata hai.',
+      'Paigham likh kar bhejein. Customer ko store ki 🔔 ghanti mein khabar milti hai, order kholte hi chat khud khul jati hai, aur email bhi jati hai (har order par din mein sirf 1 email).',
       'Parcel tayyar ho to order ke raaste mein "📍 Ready for pickup" tak pohanchein: tab customer ka phone number courier ke liye nazar aa jata hai.',
       'Parcel deliver hone par number aur chat dono band ho jate hain.',
       'Aap mojood na hon to "🤖 AI" aap ki taraf se customer ko foran jawab deta hai: order accept hua ya nahi, der kyun, order kahan hai (courier aur tracking number), cancel kaise hota hai. Us ke jawab par "🤖 AI replied for you" likha hota hai.',

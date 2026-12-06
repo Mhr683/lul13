@@ -6228,6 +6228,14 @@ export const StorefrontView: React.FC = () => {
                         }}
                       />
                     </div>
+
+                    {/* Chat with the seller (guests too: the order's token proves it is theirs) */}
+                    <OrderChat
+                      key={trackedOrder.orderNumber}
+                      mode="customer"
+                      orderNumber={trackedOrder.orderNumber}
+                      token={trackingTokenInput || confirmedOrderAccessToken || tokenForOrder(trackedOrder.orderNumber) || ''}
+                    />
                   </div>
                 </div>
               )}

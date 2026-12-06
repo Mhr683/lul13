@@ -106,6 +106,7 @@ import {
   sendOrderShippedEmail,
   sendOrderCancelledEmail,
   sendSupportReplyEmail,
+  sendOrderChatMessageEmail,
   sendLoginCheckEmail,
   sendSellerStatusEmail,
   sendSellerEngagementEmail,
@@ -4606,7 +4607,20 @@ app.post('/api/orders/updates', async (req, res) => {
       if (q.empty) continue;
       const o = q.docs[0].data() as any;
       if (!o.orderAccessToken || o.orderAccessToken !== token) continue;
+      // The seller's chat messages the customer has not read yet (server/orderChat.ts)
+      let chat: any = null;
+      if (o.sellerId && o.sellerId !== HOUSE_SELLER_ID) {
+        try {
+          const c = (await adminDb.collection('order_chats').doc(q.docs[0].id).get()).data() as any;
+          const unread = Number(c?.unreadForCustomer) || 0;
+          if (unread > 0) {
+            const last = [...(c.messages || [])].reverse().find((m: any) => m.from === 'SELLER');
+            if (last) chat = { unread, at: last.at, text: String(last.text || '').slice(0, 140), sellerName: o.sellerName || 'Seller' };
+          }
+        } catch {}
+      }
       results.push({
+        ...(chat ? { chat } : {}),
         orderNumber: o.orderNumber,
         status: o.status,
         total: o.total,
@@ -5395,6 +5409,24 @@ registerOrderChatRoutes(app, {
   callerUid: callerUidOf,
   limitPerIp,
   HOUSE_SELLER_ID,
+  emailCustomer: async (order, text) => {
+    let storeCfg: any = DEFAULT_SETTINGS;
+    try {
+      const cfgDoc = await adminDb.collection('settings').doc('store_config').get();
+      if (cfgDoc.exists) storeCfg = cfgDoc.data();
+    } catch {}
+    await sendOrderChatMessageEmail(adminDb, {
+      to: order.customerEmail,
+      customerName: order.customerName,
+      orderNumber: order.orderNumber,
+      orderAccessToken: order.orderAccessToken,
+      shopName: order.sellerName || 'The seller',
+      message: text,
+      storeName: storeCfg?.storeName || 'Store',
+      supportEmail: storeCfg?.supportEmail,
+      appUrl: process.env.APP_URL || '',
+    });
+  },
   // Replies on the seller's behalf: the seller's own AI keys first, then the store's
   hasOwnAiKey: (sellerId) => Boolean(sellerAiKeys.get(sellerId)?.keys?.length),
   generateReply: async (sellerId, system, contents) => {
