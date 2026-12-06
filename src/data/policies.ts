@@ -3,7 +3,7 @@
 // server/policyRules.ts; keep them in step. Changing the Code of Conduct? Bump CONDUCT_VERSION
 // there and here so every seller accepts the new version.
 
-export const CONDUCT_VERSION = '2026-10-21b';
+export const CONDUCT_VERSION = '2026-12-06';
 export const RETURN_WINDOW_DAYS = 7;
 export const REINSTATEMENT_FEE = 5000;
 
@@ -56,6 +56,7 @@ export const SUPPLIER_CODE: { intro: string; sections: PolicySection[] } = {
       points: [
         'List real pictures of your own product, the correct material and accurate details. Stock photos of a different item and fake features are not allowed.',
         'Electronics and branded items need a brand approval certificate or a purchase invoice. Upload it in the product form; until then the product stays as a draft.',
+        'Write the real packed weight of every product (with its box). The customer’s delivery charge is worked out from it.',
       ],
     },
     {
@@ -77,6 +78,7 @@ export const SUPPLIER_CODE: { intro: string; sections: PolicySection[] } = {
       title: '4. Money and returns',
       points: [
         'Return shipping for wrong, damaged, poor quality or fake products is taken off your payout.',
+        'If the courier weighs a parcel heavier than the weight you wrote, the courier’s extra charge is taken from your commission balance (and from your next payout if it is not paid). You see the order and the reason in Earnings.',
         'Your money for an order is released 7 days after delivery, once the customer’s return period is over (and not while a return request is open).',
       ],
     },

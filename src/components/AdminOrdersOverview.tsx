@@ -6,6 +6,7 @@ import { OrderTimeline } from './OrderTimeline';
 import type { Order } from '../types/store';
 import { isDirectSource, normalizeSource } from '../services/productSource';
 import { CourierBookBox } from './CourierBookBox';
+import { CourierWeightCheck } from './CourierWeightCheck';
 import { courierApi } from '../services/courierClient';
 import { COURIER_CATALOG } from '../services/courierCatalog';
 import { HelpDot } from './HelpDot';
@@ -280,10 +281,13 @@ export const AdminOrdersOverview: React.FC = () => {
                         defaultCourier={couriers.def}
                         preferredCourier={(o as any).deliveryCourier}
                         apiBase="/api/couriers"
-                        defaultWeightKg={o.shippingCalculationSnapshot?.billableWeightKg}
+                        defaultWeightKg={o.shippingCalculationSnapshot?.actualWeightKg || o.shippingCalculationSnapshot?.billableWeightKg}
                         booking={o.courierBooking}
                         onBooked={(p) => updateOrderState(o.id, 'SHIPPED', p.trackingNumber, p.courierName)}
                       />
+                    )}
+                    {o.courierBooking?.trackingNumber && o.sellerId && o.sellerId !== 'house' && (
+                      <CourierWeightCheck orderId={o.id} declaredKg={o.shippingCalculationSnapshot?.actualWeightKg} />
                     )}
                     <OrderTimeline order={o} compact />
                     <div className="flex flex-wrap gap-2 pt-2 border-t border-black/10">

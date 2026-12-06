@@ -24,7 +24,7 @@ export const POLICY = {
   /** Return shipping charged to the seller when the return was their fault (PKR), unless set in store settings */
   DEFAULT_RETURN_CHARGE: 250,
   /** Bump when the Supplier Code of Conduct changes: every seller must accept the new version */
-  CONDUCT_VERSION: '2026-10-21b',
+  CONDUCT_VERSION: '2026-12-06',
 };
 
 export const RETURN_REASONS = ['DAMAGED', 'WRONG_ITEM', 'QUALITY', 'FAKE'] as const;

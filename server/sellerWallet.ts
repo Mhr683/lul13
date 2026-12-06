@@ -49,7 +49,7 @@ const DAY = 86_400_000;
 const money = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
 const str = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 
-type EntryType = 'COMMISSION' | 'REVERSAL' | 'DEPOSIT' | 'PENALTY' | 'PAYOUT' | 'ADJUST';
+type EntryType = 'COMMISSION' | 'REVERSAL' | 'DEPOSIT' | 'PENALTY' | 'PAYOUT' | 'ADJUST' | 'COURIER_WEIGHT';
 type Entry = { type: EntryType; amount: number; note: string; orderId?: string; orderNumber?: string; depositId?: string; by?: string };
 
 export function registerSellerWallet(app: express.Express, d: WalletDeps) {
@@ -511,6 +511,21 @@ export function registerSellerWallet(app: express.Express, d: WalletDeps) {
     onDelivered,
     onReturned,
     debtOf,
+    /**
+     * The courier charged more because the parcel weighed more than the seller declared: the extra is
+     * charged to the seller's balance (once per order) and taken from the next payout if not deposited.
+     * Returns null when this order was already charged.
+     */
+    chargeCourierWeight: async (sid: string, amount: number, orderId: string, orderNumber: string, note: string, by: string) => {
+      const ch = await post(sid, { type: 'COURIER_WEIGHT', amount: -money(amount), orderId, orderNumber, note, by }, `cw-${orderId}`);
+      if (ch) {
+        const s = ((await adminDb.collection('sellers').doc(sid).get()).data() || {}) as any;
+        await d
+          .postNotice(sid, String(s.shopName || 'Seller'), `Courier extra charge Rs ${money(amount)}: order ${orderNumber}`, `${note} It was taken from your commission balance (new balance Rs ${ch.after}). Write the real weight on your products so this does not happen again.`, 'WARNING', 'STORE')
+          .catch(() => {});
+      }
+      return ch;
+    },
     /** A payout took the seller's debt: it is credited back to the balance */
     creditFromPayout: (sid: string, amount: number, payoutId: string) =>
       post(sid, { type: 'PAYOUT', amount: money(amount), note: `Taken from payout ${payoutId}` }, `pay-${payoutId}`),

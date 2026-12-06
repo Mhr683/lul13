@@ -343,9 +343,23 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   'seller.product.weight': {
     title: 'Wazan aur Status',
     steps: [
-      'Packing ke saath andazan wazan (kg) likhein; delivery charge isi se banta hai.',
+      'Dabbe aur packing ke saath asal wazan (kg) likhein; customer ka delivery charge isi se banta hai.',
+      'Wazan bahut kam (0.1 kg se kam) ya bahut zyada (30 kg se zyada) ho to laal / peeli warning aati hai: number dobara check karein.',
+      'Courier parcel tol kar likhe hue wazan se bhari paye to us ka extra charge aap ke commission balance se katta hai (Earnings mein order aur wajah dikhti hai).',
       '"Live" = store mein nazar aata hai. "Draft" = chhupa hua (baad mein live kar sakte hain).',
     ],
+  },
+  'admin.order.courierWeight': {
+    title: 'Courier ne zyada wazan lagaya?',
+    what: 'Seller ne wazan kam likha aur courier ne tol kar zyada charge kiya: farq seller se katna.',
+    steps: [
+      'Ye sirf un seller orders par nazar aata hai jo store ke courier account se book hue.',
+      'Courier ke bill / portal mein dekhein ke us ne kitna wazan (kg) charge kiya.',
+      '"Courier charged more weight?" dabayein, woh wazan likhein aur "Check extra" dabayein.',
+      'Neeche dono rate aate hain: seller ke likhe wazan par aur courier ke wazan par. Farq "extra" hai.',
+      '"Charge Rs ... to the seller" dabayein: farq seller ke commission balance se katta hai aur seller ko wajah ka paigham jata hai.',
+    ],
+    tips: ['Ek order par sirf ek dafa charge hota hai.', 'Store ke apne products par ye nahi hota (koi seller nahi).'],
   },
   'seller.product.new': {
     title: 'Naya product daalna',

@@ -2563,7 +2563,7 @@ const SellerOrderCard: React.FC<{
             defaultCourier={apiCouriers.defaultCourier}
             preferredCourier={(o as any).deliveryCourier}
             apiBase="/api/seller/couriers"
-            defaultWeightKg={o.shippingCalculationSnapshot?.billableWeightKg}
+            defaultWeightKg={o.shippingCalculationSnapshot?.actualWeightKg || o.shippingCalculationSnapshot?.billableWeightKg}
             booking={o.courierBooking}
             onBooked={(p) => act(o, { status: 'SHIPPED', courierName: p.courierName, trackingNumber: p.trackingNumber })}
           />
@@ -3221,6 +3221,16 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
             <div>
               <label className={labelCls}>Weight (kg) <HelpDot id="seller.product.weight" /></label>
               <input className={inputCls} value={editing.weightKg} onChange={set('weightKg')} inputMode="decimal" />
+              {(() => {
+                const w = Number(editing.weightKg);
+                if (!(w > 0)) return <span className="block mt-1 text-[11px] font-semibold text-rose-700">Enter the packed weight of the product.</span>;
+                if (w < 0.1) return <span className="block mt-1 text-[11px] font-semibold text-rose-700">{w} kg is very low. Weigh the product with its box and packing.</span>;
+                if (w > 30) return <span className="block mt-1 text-[11px] font-semibold text-amber-800">{w} kg is very heavy. Check the number (kg, not grams).</span>;
+                return null;
+              })()}
+              <span className="block mt-1 text-[11px] text-[#575653]">
+                Write the real weight with the box. If the courier weighs the parcel heavier, its extra charge is taken from your balance.
+              </span>
             </div>
           )}
           <div>

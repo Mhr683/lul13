@@ -48,6 +48,8 @@ export interface CourierDeps {
   applyOrderStatusWithStock: (ref: FirebaseFirestore.DocumentReference, updates: Record<string, any> & { status: string }) => Promise<unknown>;
   appendTrackingEvent: (existing: any, event: { at: string; status?: string; location?: string; note: string }) => any[];
   forgetOrders: (sellerId: string) => void;
+  /** Charges a seller the courier's extra for a wrong weight (seller wallet); null = already charged */
+  chargeCourierWeight?: (sellerId: string, amount: number, orderId: string, orderNumber: string, note: string, by: string) => Promise<{ after: number } | null>;
 }
 
 const str = (v: unknown, max = 300) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -739,7 +741,8 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
     if (!city) throw new CourierError('The delivery city is missing on this order.');
     const items: any[] = Array.isArray(o.items) ? o.items : [];
     const pieces = Math.max(1, Math.min(99, Number(opts.body?.pieces) || items.reduce((n, it) => n + (Number(it.quantity) || 0), 0) || 1));
-    const weightKg = Math.max(0.1, Math.min(100, Number(opts.body?.weightKg) || Number(o.shippingCalculationSnapshot?.billableWeightKg) || 0.5));
+    // The real weight the seller declared (the same weight the customer's delivery charge was priced on)
+    const weightKg = Math.max(0.1, Math.min(100, Number(opts.body?.weightKg) || Number(o.shippingCalculationSnapshot?.actualWeightKg) || Number(o.shippingCalculationSnapshot?.billableWeightKg) || 0.5));
     const cod = o.paymentMethod === 'COD' && o.paymentStatus !== 'PAID' ? Number(o.total) || 0 : 0;
 
     phase = 'book';
@@ -1068,6 +1071,63 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
     }
     return out.sort((a, b) => a.fee - b.fee);
   };
+
+  // ---------------------------------------------------------------- wrong weight: courier's extra to the seller
+  // The courier weighed the parcel and charged more than for the weight the seller wrote on the product.
+  // The owner enters the weight the courier charged (from the courier's invoice / portal); the extra
+  // (courier's rate at that weight minus its rate at the declared weight) is charged to the seller's
+  // commission balance, once per order. House products have no seller: the store keeps the cost.
+  const requireFullAdmin: express.RequestHandler = (req, res, next) =>
+    d.requireAdmin(req, res, () => {
+      if (!['SUPER_ADMIN', 'ADMIN'].includes(String((req as any).user?.role || ''))) {
+        return res.status(403).json({ error: 'Only the store owner or an admin can do this.' });
+      }
+      next();
+    });
+  app.post('/api/admin/wallet/courier-weight', requireFullAdmin, async (req, res) => {
+    try {
+      const orderId = str(req.body?.orderId, 128);
+      const chargedKg = Math.round(Number(req.body?.chargedWeightKg) * 100) / 100;
+      const confirm = req.body?.confirm === true;
+      if (!orderId) return res.status(400).json({ error: 'Choose the order.' });
+      if (!(chargedKg >= 0.1 && chargedKg <= 100)) return res.status(400).json({ error: 'Enter the weight the courier charged (0.1 – 100 kg).' });
+      const oSnap = await adminDb.collection('orders').doc(orderId).get();
+      const o = oSnap.data() as any;
+      if (!o) return res.status(404).json({ error: 'Order not found.' });
+      const b = o.courierBooking || {};
+      const courierId = String(b.courierId || '') as CourierId;
+      if (!b.trackingNumber || !ADAPTERS[courierId]?.quote) return res.status(400).json({ error: 'This order was not booked with a connected courier, so there is no courier charge to compare.' });
+      const sellerId = String(o.sellerId || '');
+      if (!sellerId || sellerId === 'house') return res.status(400).json({ error: "This is the store's own product: there is no seller to charge." });
+      if (!d.chargeCourierWeight) return res.status(503).json({ error: 'The seller balance is not available right now.' });
+      const declaredKg = Math.max(0.1, Number(o.shippingCalculationSnapshot?.actualWeightKg) || Number(o.shippingCalculationSnapshot?.billableWeightKg) || 0.5);
+      if (chargedKg <= declaredKg) return res.status(400).json({ error: `The seller declared ${declaredKg} kg; the courier's weight is not more, so there is nothing to charge.` });
+      const cfg = await loadConfig();
+      const acc = cfg.accounts?.[courierId];
+      if (!acc) return res.status(400).json({ error: 'This courier is not connected any more.' });
+      const addr = o.shippingAddress || {};
+      const destCity = String(addr.city || '').trim() || String(o.shippingAddressSummary || '').split(',').map((x: string) => x.trim()).filter(Boolean).slice(-2, -1)[0] || '';
+      if (!destCity) return res.status(400).json({ error: 'The delivery city is missing on this order.' });
+      const origin = await originOf(courierId, acc, sellerId);
+      const cod = Number(b.codAmount) || 0;
+      const [atDeclared, atCharged] = await Promise.all([
+        ADAPTERS[courierId].quote!(acc, { originCity: origin, destCity, weightKg: declaredKg, codAmount: cod }),
+        ADAPTERS[courierId].quote!(acc, { originCity: origin, destCity, weightKg: chargedKg, codAmount: cod }),
+      ]);
+      const extra = Math.round((atCharged - atDeclared) * 100) / 100;
+      const result = { declaredKg, chargedKg, atDeclared: Math.round(atDeclared * 100) / 100, atCharged: Math.round(atCharged * 100) / 100, extra: Math.max(0, extra) };
+      // First call shows the figures; the charge is made only when the owner confirms them
+      if (!confirm || !(extra > 0)) return res.json({ success: true, charged: false, ...result });
+      const note = `Order ${o.orderNumber}: the courier weighed the parcel at ${chargedKg} kg, but the product weight written was ${declaredKg} kg. The courier charged Rs ${result.atCharged} instead of Rs ${result.atDeclared}; the difference Rs ${result.extra} is yours to pay.`;
+      const ch = await d.chargeCourierWeight(sellerId, result.extra, orderId, String(o.orderNumber || ''), note, String((req as any).user?.email || 'admin'));
+      if (!ch) return res.status(409).json({ error: 'This order was already charged for the courier weight.' });
+      await adminDb.collection('order_private').doc(orderId).set({ courierWeightCheck: { ...result, at: new Date().toISOString() } }, { merge: true });
+      d.forgetOrders(sellerId);
+      res.json({ success: true, charged: true, balance: ch.after, ...result });
+    } catch (err) {
+      fail(res, err, 'courier weight');
+    }
+  });
 
   return { cancelBooking, quoteParcels };
 }

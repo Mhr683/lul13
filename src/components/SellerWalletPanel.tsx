@@ -27,6 +27,7 @@ const TYPE_LABEL: Record<string, string> = {
   PENALTY: 'Penalty',
   PAYOUT: 'From payout',
   ADJUST: 'Correction',
+  COURIER_WEIGHT: 'Courier extra (wrong weight)',
 };
 const STATUS_TONE: Record<string, string> = { PENDING: chipTone.amber, APPROVED: chipTone.green, REJECTED: chipTone.red };
 const STATUS_LABEL: Record<string, string> = { PENDING: 'Waiting for the store', APPROVED: 'Approved', REJECTED: 'Not approved' };

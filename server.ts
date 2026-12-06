@@ -5594,6 +5594,7 @@ const courierModule = registerCourierRoutes(app, {
   applyOrderStatusWithStock: (ref, updates) => applyOrderStatusWithStock(ref, updates as any),
   appendTrackingEvent,
   forgetOrders: marketplace.forgetOrders,
+  chargeCourierWeight: (sid, amount, orderId, orderNumber, note, by) => sellerWallet ? sellerWallet.chargeCourierWeight(sid, amount, orderId, orderNumber, note, by) : Promise.resolve(null),
 });
 courierCancelBooking = courierModule.cancelBooking;
 courierQuoteParcels = courierModule.quoteParcels;
