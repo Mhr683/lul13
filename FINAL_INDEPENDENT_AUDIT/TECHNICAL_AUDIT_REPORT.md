@@ -57,3 +57,18 @@ disabled / revoked sessions), FIA-11 (Low: parallel cancels / approvals). Still 
 Gitleaks, OWASP ZAP, card-gateway sandboxes, real courier booking, real e-mail / WhatsApp, refresh-token
 revocation). Details: BLOCKED_TEST_RESOLUTION.md. Open: SEC-12, SEC-13 (hardening), FIA-08 / 06 / 07 (info).
 Not verified (still): memory-leak profiling; Playwright end-to-end in a browser (the staging suite drives the same APIs the pages use).
+
+## Round 3 — technical changes (commit `63d172e`)
+
+| Area | Change | Verified by |
+|---|---|---|
+| Admin authorization | Deny by default: a staff route without a section is open only to owner / admin. Section map extended (couriers, catalog saves, tickets, AI keys, AI tools, media) | S3-A01–A17, `scripts/check-admin-routes.mjs` (CI) |
+| Role / session source of truth | Role read from Firestore on every staff request; account check (disabled / deleted / revoked) on every request; both fail closed (503) | S3-F04–F18, S2-U04, 2 server instances |
+| Courier booking | Firestore transaction claim per order (`courierAttempt`), UNCLEAR state after an ambiguous courier answer, reconcile button, stale-claim rule; in-memory double-click guard | S3-T01–T21 incl. T06 (parallel), T06b (2 instances), T06c (restart), T12–T13b (timeout) |
+| Database rules | Role-section helpers mirror `ROLE_TABS`; seller records owner / admin only; e-mail log server-write only. Role lookup placed first to stay under Firestore's 1,000-expression limit for product writes (found in testing: the first version refused a Product Manager's product save) | RL01–RL18, CR-R01–R22 |
+| Marketing vault | GCM tag length enforced | Semgrep re-scan |
+| Admin UI | Ticket polling only for roles with Notifications; courier "booking unclear" state + reconcile button; help guides updated | tsc, build, help-guide review |
+| CI | `.github/workflows/security.yml`: typecheck, route check, both builds, npm audit, rules tests on emulators, gitleaks (full history), semgrep (new findings fail) | workflow committed; runs on the next push |
+
+Performance note: each staff request now does one extra small Firestore read (role) plus the Firebase Auth
+account lookup that was cached before. Staff traffic is small; customer requests are unchanged.

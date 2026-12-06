@@ -1,0 +1,1357 @@
+{
+	"@programName": "ZAP",
+	"@version": "2.17.1",
+	"@generated": "Sat, 5 Dec 2026 16:49:13",
+	"created": "2026-12-06T00:49:13.730210100Z",
+	"insights":[
+		{
+			"level": "Medium",
+			"reason": "Exceeded Low",
+			"site": "",
+			"key": "insight.memory.usage",
+			"description": "Percentage of memory used",
+			"statistic": "90"
+		},
+		{
+			"level": "Low",
+			"reason": "Warning",
+			"site": "",
+			"key": "insight.log.error",
+			"description": "ZAP errors logged - see the zap.log file for details",
+			"statistic": "1"
+		},
+		{
+			"level": "Low",
+			"reason": "Warning",
+			"site": "",
+			"key": "insight.log.warn",
+			"description": "ZAP warnings logged - see the zap.log file for details",
+			"statistic": "55"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.code.2xx",
+			"description": "Percentage of responses with status code 2xx",
+			"statistic": "92"
+		},
+		{
+			"level": "Info",
+			"reason": "Exceeded Low",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.code.4xx",
+			"description": "Percentage of responses with status code 4xx",
+			"statistic": "7"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.endpoint.ctype.application/javascript",
+			"description": "Percentage of endpoints with content type application/javascript",
+			"statistic": "3"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.endpoint.ctype.application/json",
+			"description": "Percentage of endpoints with content type application/json",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.endpoint.ctype.application/manifest+json",
+			"description": "Percentage of endpoints with content type application/manifest+json",
+			"statistic": "2"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.endpoint.ctype.application/xml",
+			"description": "Percentage of endpoints with content type application/xml",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.endpoint.ctype.image/png",
+			"description": "Percentage of endpoints with content type image/png",
+			"statistic": "3"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.endpoint.ctype.text/html",
+			"description": "Percentage of endpoints with content type text/html",
+			"statistic": "97"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.endpoint.ctype.text/plain",
+			"description": "Percentage of endpoints with content type text/plain",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.endpoint.method.GET",
+			"description": "Percentage of endpoints with method GET",
+			"statistic": "100"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.endpoint.total",
+			"description": "Count of total endpoints",
+			"statistic": "959"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3100",
+			"key": "insight.response.slow",
+			"description": "Percentage of slow responses",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.code.2xx",
+			"description": "Percentage of responses with status code 2xx",
+			"statistic": "93"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.code.3xx",
+			"description": "Percentage of responses with status code 3xx",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Exceeded Low",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.code.4xx",
+			"description": "Percentage of responses with status code 4xx",
+			"statistic": "6"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.ctype.application/javascript",
+			"description": "Percentage of endpoints with content type application/javascript",
+			"statistic": "2"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.ctype.application/json",
+			"description": "Percentage of endpoints with content type application/json",
+			"statistic": "2"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.ctype.application/manifest+json",
+			"description": "Percentage of endpoints with content type application/manifest+json",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.ctype.application/xml",
+			"description": "Percentage of endpoints with content type application/xml",
+			"statistic": "2"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.ctype.image/png",
+			"description": "Percentage of endpoints with content type image/png",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.ctype.image/svg+xml",
+			"description": "Percentage of endpoints with content type image/svg+xml",
+			"statistic": "2"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.ctype.text/css",
+			"description": "Percentage of endpoints with content type text/css",
+			"statistic": "2"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.ctype.text/html",
+			"description": "Percentage of endpoints with content type text/html",
+			"statistic": "98"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.ctype.text/plain",
+			"description": "Percentage of endpoints with content type text/plain",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.method.GET",
+			"description": "Percentage of endpoints with method GET",
+			"statistic": "100"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.endpoint.total",
+			"description": "Count of total endpoints",
+			"statistic": "945"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3201",
+			"key": "insight.response.slow",
+			"description": "Percentage of slow responses",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.code.2xx",
+			"description": "Percentage of responses with status code 2xx",
+			"statistic": "93"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.code.3xx",
+			"description": "Percentage of responses with status code 3xx",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Exceeded Low",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.code.4xx",
+			"description": "Percentage of responses with status code 4xx",
+			"statistic": "6"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.ctype.application/javascript",
+			"description": "Percentage of endpoints with content type application/javascript",
+			"statistic": "2"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.ctype.application/json",
+			"description": "Percentage of endpoints with content type application/json",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.ctype.application/manifest+json",
+			"description": "Percentage of endpoints with content type application/manifest+json",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.ctype.application/xml",
+			"description": "Percentage of endpoints with content type application/xml",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.ctype.image/png",
+			"description": "Percentage of endpoints with content type image/png",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.ctype.image/svg+xml",
+			"description": "Percentage of endpoints with content type image/svg+xml",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.ctype.text/css",
+			"description": "Percentage of endpoints with content type text/css",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.ctype.text/html",
+			"description": "Percentage of endpoints with content type text/html",
+			"statistic": "98"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.ctype.text/plain",
+			"description": "Percentage of endpoints with content type text/plain",
+			"statistic": "1"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.method.GET",
+			"description": "Percentage of endpoints with method GET",
+			"statistic": "100"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.endpoint.total",
+			"description": "Count of total endpoints",
+			"statistic": "945"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://127.0.0.1:3202",
+			"key": "insight.response.slow",
+			"description": "Percentage of slow responses",
+			"statistic": "1"
+		}
+	],
+	"site":[ 
+		{
+			"@name": "http://127.0.0.1:3202",
+			"@host": "127.0.0.1",
+			"@port": "3202",
+			"@ssl": "false",
+			"alerts": [ 
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-4",
+					"alert": "CSP: Wildcard Directive",
+					"name": "CSP: Wildcard Directive",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "3",
+							"uri": "http://127.0.0.1:3202/admin",
+							"nodeName": "http:\/\/127.0.0.1:3202\/admin",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nscript-src, style-src, img-src, connect-src, frame-src, font-src, media-src, manifest-src, worker-src"
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:</p><p>script-src, style-src, img-src, connect-src, frame-src, font-src, media-src, manifest-src, worker-src</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "19"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-5",
+					"alert": "CSP: script-src unsafe-inline",
+					"name": "CSP: script-src unsafe-inline",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "6",
+							"uri": "http://127.0.0.1:3202/admin",
+							"nodeName": "http:\/\/127.0.0.1:3202\/admin",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+							"otherinfo": "script-src includes unsafe-inline."
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>script-src includes unsafe-inline.</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "19"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-6",
+					"alert": "CSP: style-src unsafe-inline",
+					"name": "CSP: style-src unsafe-inline",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "10",
+							"uri": "http://127.0.0.1:3202/admin",
+							"nodeName": "http:\/\/127.0.0.1:3202\/admin",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+							"otherinfo": "style-src includes unsafe-inline."
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>style-src includes unsafe-inline.</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "19"
+				},
+				{
+					"pluginid": "90003",
+					"alertRef": "90003",
+					"alert": "Sub Resource Integrity Attribute Missing",
+					"name": "Sub Resource Integrity Attribute Missing",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>The integrity attribute is missing on a script or link tag served by an external server. The integrity tag prevents an attacker who have gained access to this server from injecting a malicious content.</p>",
+					"instances":[ 
+						{
+							"id": "26",
+							"uri": "http://127.0.0.1:3202/admin",
+							"nodeName": "http:\/\/127.0.0.1:3202\/admin",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<link\r\n        href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap\"\r\n        rel=\"stylesheet\"\r\n      />",
+							"otherinfo": ""
+						},
+						{
+							"id": "23",
+							"uri": "http://127.0.0.1:3202/admin",
+							"nodeName": "http:\/\/127.0.0.1:3202\/admin",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<link\r\n      href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap\"\r\n      rel=\"stylesheet\"\r\n      media=\"print\"\r\n      onload=\"this.media='all'\"\r\n    />",
+							"otherinfo": ""
+						}
+					],
+					"count": "2",
+					"systemic": false,
+					"solution": "<p>Provide a valid integrity attribute to the tag.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Subresource_Integrity</p>",
+					"cweid": "345",
+					"wascid": "15",
+					"sourceid": "19"
+				},
+				{
+					"pluginid": "10096",
+					"alertRef": "10096",
+					"alert": "Timestamp Disclosure - Unix",
+					"name": "Timestamp Disclosure - Unix",
+					"riskcode": "1",
+					"confidence": "1",
+					"riskdesc": "Low (Low)",
+					"desc": "<p>A timestamp was disclosed by the application/web server. - Unix</p>",
+					"instances":[ 
+						{
+							"id": "62",
+							"uri": "http://127.0.0.1:3202/assets/search-w7TIA0g-.js",
+							"nodeName": "http:\/\/127.0.0.1:3202\/assets\/search-w7TIA0g-.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "1732584193",
+							"otherinfo": "1732584193, which evaluates to: 2024-11-25 17:23:13."
+						},
+						{
+							"id": "65",
+							"uri": "http://127.0.0.1:3202/assets/search-w7TIA0g-.js",
+							"nodeName": "http:\/\/127.0.0.1:3202\/assets\/search-w7TIA0g-.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "1735328473",
+							"otherinfo": "1735328473, which evaluates to: 2024-12-27 11:41:13."
+						},
+						{
+							"id": "63",
+							"uri": "http://127.0.0.1:3202/assets/search-w7TIA0g-.js",
+							"nodeName": "http:\/\/127.0.0.1:3202\/assets\/search-w7TIA0g-.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "1770035416",
+							"otherinfo": "1770035416, which evaluates to: 2026-02-02 04:30:16."
+						},
+						{
+							"id": "64",
+							"uri": "http://127.0.0.1:3202/assets/search-w7TIA0g-.js",
+							"nodeName": "http:\/\/127.0.0.1:3202\/assets\/search-w7TIA0g-.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "1804603682",
+							"otherinfo": "1804603682, which evaluates to: 2027-03-09 06:48:02."
+						},
+						{
+							"id": "66",
+							"uri": "http://127.0.0.1:3202/assets/search-w7TIA0g-.js",
+							"nodeName": "http:\/\/127.0.0.1:3202\/assets\/search-w7TIA0g-.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "1839030562",
+							"otherinfo": "1839030562, which evaluates to: 2028-04-10 18:49:22."
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Manually confirm that the timestamp data is not sensitive, and that the data cannot be aggregated to disclose exploitable patterns.</p>",
+					"otherinfo": "<p>1732584193, which evaluates to: 2024-11-25 17:23:13.</p>",
+					"reference": "<p>https://cwe.mitre.org/data/definitions/200.html</p>",
+					"cweid": "497",
+					"wascid": "13",
+					"sourceid": "2624"
+				},
+				{
+					"pluginid": "10027",
+					"alertRef": "10027",
+					"alert": "Information Disclosure - Suspicious Comments",
+					"name": "Information Disclosure - Suspicious Comments",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The response appears to contain suspicious comments which may help an attacker.</p>",
+					"instances":[ 
+						{
+							"id": "15",
+							"uri": "http://127.0.0.1:3202/admin",
+							"nodeName": "http:\/\/127.0.0.1:3202\/admin",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "design files loaded later.\r\n         2. Brows",
+							"otherinfo": "The following pattern was used: \\bLATER\\b and was detected in likely comment: \"<!-- Old browsers (e.g. the Chrome an old phone came with):\r\n         1. Chrome 61-98 does not understand \"@layer\" in the design\", see evidence field for the suspicious comment/snippet."
+						},
+						{
+							"id": "20",
+							"uri": "http://127.0.0.1:3202/admin",
+							"nodeName": "http:\/\/127.0.0.1:3202\/admin",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "ilter console.error from triggering UI overl",
+							"otherinfo": "The following pattern was used: \\bFROM\\b and was detected in likely comment: \"// Filter console.error from triggering UI overlay on expected dev HMR closure\", see evidence field for the suspicious comment/snippet."
+						}
+					],
+					"count": "2",
+					"systemic": false,
+					"solution": "<p>Remove all comments that return information that may help an attacker and fix any underlying problems they refer to.</p>",
+					"otherinfo": "<p>The following pattern was used: \\bLATER\\b and was detected in likely comment: \"<!-- Old browsers (e.g. the Chrome an old phone came with):</p><p>         1. Chrome 61-98 does not understand \"@layer\" in the design\", see evidence field for the suspicious comment/snippet.</p>",
+					"reference": "",
+					"cweid": "615",
+					"wascid": "13",
+					"sourceid": "19"
+				},
+				{
+					"pluginid": "10109",
+					"alertRef": "10109",
+					"alert": "Modern Web Application",
+					"name": "Modern Web Application",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The application appears to be a modern web application. If you need to explore it automatically then the Client Spider may well be more effective than the standard one.</p>",
+					"instances":[ 
+						{
+							"id": "22",
+							"uri": "http://127.0.0.1:3202/admin",
+							"nodeName": "http:\/\/127.0.0.1:3202\/admin",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script>\r\n      (function () {\r\n        var w = window;\r\n        try { if (typeof globalThis === 'undefined') w.globalThis = w; } catch (e) {}\r\n        if (!w.queueMicrotask) w.queueMicrotask = function (f) { Promise.resolve().then(f); };\r\n        if (!Promise.allSettled) Promise.allSettled = function (list) {\r\n          return Promise.all(Array.prototype.map.call(list, function (p) {\r\n            return Promise.resolve(p).then(function (v) { return { status: 'fulfilled', value: v }; },\r\n              function (r) { return { status: 'rejected', reason: r }; });\r\n          }));\r\n        };\r\n        function def(o, n, f) { if (!o[n]) try { Object.defineProperty(o, n, { value: f, configurable: true, writable: true }); } catch (e) {} }\r\n        def(Array.prototype, 'flat', function (d) {\r\n          d = d === undefined ? 1 : d;\r\n          return Array.prototype.reduce.call(this, function (a, v) {\r\n            return a.concat(Array.isArray(v) && d > 0 ? v.flat(d - 1) : [v]);\r\n          }, []);\r\n        });\r\n        def(Array.prototype, 'flatMap', function (f, t) { return Array.prototype.map.call(this, f, t).flat(); });\r\n        def(Array.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; });\r\n        def(String.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this.charAt(n) || undefined; });\r\n        def(String.prototype, 'replaceAll', function (a, b) {\r\n          if (a instanceof RegExp) return this.replace(a, b);\r\n          return this.split(a).join(typeof b === 'function' ? b(a) : b);\r\n        });\r\n        def(String.prototype, 'trimStart', String.prototype.trimLeft);\r\n        def(String.prototype, 'trimEnd', String.prototype.trimRight);\r\n        def(Object, 'fromEntries', function (it) { var o = {}; Array.from(it).forEach(function (p) { o[p[0]] = p[1]; }); return o; });\r\n        def(Object, 'hasOwn', function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); });\r\n\r\n        // Errors before the store has started are sent to the server (.private/client-errors.log)\r\n        w.__anokhaErrors = [];\r\n        function report(kind, msg) {\r\n          try {\r\n            var data = JSON.stringify({ kind: kind, msg: String(msg).slice(0, 1500), ua: navigator.userAgent, page: location.pathname + location.hash });\r\n            if (navigator.sendBeacon) navigator.sendBeacon('/api/client-error', data);\r\n            else { var x = new XMLHttpRequest(); x.open('POST', '/api/client-error'); x.send(data); }\r\n          } catch (e) {}\r\n        }\r\n        w.__anokhaReport = report;\r\n        // The installed app (home-screen icon) says that it started, to see whether its page runs at all\r\n        try {\r\n          if (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches && /Android/.test(navigator.userAgent)) {\r\n            report('app-start', 'installed app started');\r\n          }\r\n        } catch (e) {}\r\n        // A new version was put live while this page was open (or an old copy of the page was shown): its\r\n        // script files are gone. Load the page again once, at once, instead of staying blank.\r\n        function reloadOnce() {\r\n          try {\r\n            var last = Number(sessionStorage.getItem('anokhaReloadAt') || 0);\r\n            if (Date.now() - last < 30000) return false;\r\n            sessionStorage.setItem('anokhaReloadAt', String(Date.now()));\r\n          } catch (e) {}\r\n          location.reload();\r\n          return true;\r\n        }\r\n        w.addEventListener('vite:preloadError', function (e) {\r\n          if (reloadOnce() && e && e.preventDefault) e.preventDefault();\r\n        });\r\n        w.addEventListener('error', function (e) {\r\n          var src = e && e.target && (e.target.src || e.target.href);\r\n          if (src && /\\/assets\\//.test(src) && reloadOnce()) return;\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var m = (e && (e.message || (e.error && e.error.message))) || (e && e.target && e.target.src ? 'failed to load ' + e.target.src : 'error');\r\n          if (e && e.filename) m += ' @ ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno;\r\n          w.__anokhaErrors.push(m);\r\n          report('error', m);\r\n        }, true);\r\n        w.addEventListener('unhandledrejection', function (e) {\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var r = e && e.reason;\r\n          var m = 'promise: ' + ((r && (r.stack || r.message)) || r);\r\n          w.__anokhaErrors.push(m);\r\n          report('promise', m);\r\n        });\r\n      })();\r\n    </script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						},
+						{
+							"id": "41",
+							"uri": "http://127.0.0.1:3202/seller",
+							"nodeName": "http:\/\/127.0.0.1:3202\/seller",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script>\r\n      (function () {\r\n        var w = window;\r\n        try { if (typeof globalThis === 'undefined') w.globalThis = w; } catch (e) {}\r\n        if (!w.queueMicrotask) w.queueMicrotask = function (f) { Promise.resolve().then(f); };\r\n        if (!Promise.allSettled) Promise.allSettled = function (list) {\r\n          return Promise.all(Array.prototype.map.call(list, function (p) {\r\n            return Promise.resolve(p).then(function (v) { return { status: 'fulfilled', value: v }; },\r\n              function (r) { return { status: 'rejected', reason: r }; });\r\n          }));\r\n        };\r\n        function def(o, n, f) { if (!o[n]) try { Object.defineProperty(o, n, { value: f, configurable: true, writable: true }); } catch (e) {} }\r\n        def(Array.prototype, 'flat', function (d) {\r\n          d = d === undefined ? 1 : d;\r\n          return Array.prototype.reduce.call(this, function (a, v) {\r\n            return a.concat(Array.isArray(v) && d > 0 ? v.flat(d - 1) : [v]);\r\n          }, []);\r\n        });\r\n        def(Array.prototype, 'flatMap', function (f, t) { return Array.prototype.map.call(this, f, t).flat(); });\r\n        def(Array.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; });\r\n        def(String.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this.charAt(n) || undefined; });\r\n        def(String.prototype, 'replaceAll', function (a, b) {\r\n          if (a instanceof RegExp) return this.replace(a, b);\r\n          return this.split(a).join(typeof b === 'function' ? b(a) : b);\r\n        });\r\n        def(String.prototype, 'trimStart', String.prototype.trimLeft);\r\n        def(String.prototype, 'trimEnd', String.prototype.trimRight);\r\n        def(Object, 'fromEntries', function (it) { var o = {}; Array.from(it).forEach(function (p) { o[p[0]] = p[1]; }); return o; });\r\n        def(Object, 'hasOwn', function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); });\r\n\r\n        // Errors before the store has started are sent to the server (.private/client-errors.log)\r\n        w.__anokhaErrors = [];\r\n        function report(kind, msg) {\r\n          try {\r\n            var data = JSON.stringify({ kind: kind, msg: String(msg).slice(0, 1500), ua: navigator.userAgent, page: location.pathname + location.hash });\r\n            if (navigator.sendBeacon) navigator.sendBeacon('/api/client-error', data);\r\n            else { var x = new XMLHttpRequest(); x.open('POST', '/api/client-error'); x.send(data); }\r\n          } catch (e) {}\r\n        }\r\n        w.__anokhaReport = report;\r\n        // The installed app (home-screen icon) says that it started, to see whether its page runs at all\r\n        try {\r\n          if (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches && /Android/.test(navigator.userAgent)) {\r\n            report('app-start', 'installed app started');\r\n          }\r\n        } catch (e) {}\r\n        // A new version was put live while this page was open (or an old copy of the page was shown): its\r\n        // script files are gone. Load the page again once, at once, instead of staying blank.\r\n        function reloadOnce() {\r\n          try {\r\n            var last = Number(sessionStorage.getItem('anokhaReloadAt') || 0);\r\n            if (Date.now() - last < 30000) return false;\r\n            sessionStorage.setItem('anokhaReloadAt', String(Date.now()));\r\n          } catch (e) {}\r\n          location.reload();\r\n          return true;\r\n        }\r\n        w.addEventListener('vite:preloadError', function (e) {\r\n          if (reloadOnce() && e && e.preventDefault) e.preventDefault();\r\n        });\r\n        w.addEventListener('error', function (e) {\r\n          var src = e && e.target && (e.target.src || e.target.href);\r\n          if (src && /\\/assets\\//.test(src) && reloadOnce()) return;\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var m = (e && (e.message || (e.error && e.error.message))) || (e && e.target && e.target.src ? 'failed to load ' + e.target.src : 'error');\r\n          if (e && e.filename) m += ' @ ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno;\r\n          w.__anokhaErrors.push(m);\r\n          report('error', m);\r\n        }, true);\r\n        w.addEventListener('unhandledrejection', function (e) {\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var r = e && e.reason;\r\n          var m = 'promise: ' + ((r && (r.stack || r.message)) || r);\r\n          w.__anokhaErrors.push(m);\r\n          report('promise', m);\r\n        });\r\n      })();\r\n    </script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						}
+					],
+					"count": "2",
+					"systemic": false,
+					"solution": "<p>This is an informational alert and so no changes are required.</p>",
+					"otherinfo": "<p>No links have been found while there are scripts, which is an indication that this is a modern web application.</p>",
+					"reference": "",
+					"cweid": "-1",
+					"wascid": "-1",
+					"sourceid": "19"
+				},
+				{
+					"pluginid": "10104",
+					"alertRef": "10104",
+					"alert": "User Agent Fuzzer",
+					"name": "User Agent Fuzzer",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>Check for differences in response based on fuzzed User Agent (eg. mobile sites, access as a Search Engine Crawler). Compares the response statuscode and the hashcode of the response body with the original response.</p>",
+					"instances":[ 
+						{
+							"id": "137",
+							"uri": "http://127.0.0.1:3202",
+							"nodeName": "http:\/\/127.0.0.1:3202",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "135",
+							"uri": "http://127.0.0.1:3202",
+							"nodeName": "http:\/\/127.0.0.1:3202",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "136",
+							"uri": "http://127.0.0.1:3202/",
+							"nodeName": "http:\/\/127.0.0.1:3202\/",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "3",
+					"systemic": true,
+					"solution": "",
+					"otherinfo": "",
+					"reference": "<p>https://owasp.org/www-project-web-security-testing-guide/</p>",
+					"cweid": "0",
+					"wascid": "0",
+					"sourceid": "5824"
+				}
+			]
+		},
+		{
+			"@name": "http://127.0.0.1:3201",
+			"@host": "127.0.0.1",
+			"@port": "3201",
+			"@ssl": "false",
+			"alerts": [ 
+				{
+					"pluginid": "90003",
+					"alertRef": "90003",
+					"alert": "Sub Resource Integrity Attribute Missing",
+					"name": "Sub Resource Integrity Attribute Missing",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>The integrity attribute is missing on a script or link tag served by an external server. The integrity tag prevents an attacker who have gained access to this server from injecting a malicious content.</p>",
+					"instances":[ 
+						{
+							"id": "31",
+							"uri": "http://127.0.0.1:3201/seller",
+							"nodeName": "http:\/\/127.0.0.1:3201\/seller",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<link\r\n        href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap\"\r\n        rel=\"stylesheet\"\r\n      />",
+							"otherinfo": ""
+						},
+						{
+							"id": "30",
+							"uri": "http://127.0.0.1:3201/seller",
+							"nodeName": "http:\/\/127.0.0.1:3201\/seller",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<link\r\n      href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap\"\r\n      rel=\"stylesheet\"\r\n      media=\"print\"\r\n      onload=\"this.media='all'\"\r\n    />",
+							"otherinfo": ""
+						}
+					],
+					"count": "2",
+					"systemic": false,
+					"solution": "<p>Provide a valid integrity attribute to the tag.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Subresource_Integrity</p>",
+					"cweid": "345",
+					"wascid": "15",
+					"sourceid": "17"
+				},
+				{
+					"pluginid": "10096",
+					"alertRef": "10096",
+					"alert": "Timestamp Disclosure - Unix",
+					"name": "Timestamp Disclosure - Unix",
+					"riskcode": "1",
+					"confidence": "1",
+					"riskdesc": "Low (Low)",
+					"desc": "<p>A timestamp was disclosed by the application/web server. - Unix</p>",
+					"instances":[ 
+						{
+							"id": "55",
+							"uri": "http://127.0.0.1:3201/assets/search-w7TIA0g-.js",
+							"nodeName": "http:\/\/127.0.0.1:3201\/assets\/search-w7TIA0g-.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "1732584193",
+							"otherinfo": "1732584193, which evaluates to: 2024-11-25 17:23:13."
+						},
+						{
+							"id": "58",
+							"uri": "http://127.0.0.1:3201/assets/search-w7TIA0g-.js",
+							"nodeName": "http:\/\/127.0.0.1:3201\/assets\/search-w7TIA0g-.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "1735328473",
+							"otherinfo": "1735328473, which evaluates to: 2024-12-27 11:41:13."
+						},
+						{
+							"id": "56",
+							"uri": "http://127.0.0.1:3201/assets/search-w7TIA0g-.js",
+							"nodeName": "http:\/\/127.0.0.1:3201\/assets\/search-w7TIA0g-.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "1770035416",
+							"otherinfo": "1770035416, which evaluates to: 2026-02-02 04:30:16."
+						},
+						{
+							"id": "57",
+							"uri": "http://127.0.0.1:3201/assets/search-w7TIA0g-.js",
+							"nodeName": "http:\/\/127.0.0.1:3201\/assets\/search-w7TIA0g-.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "1804603682",
+							"otherinfo": "1804603682, which evaluates to: 2027-03-09 06:48:02."
+						},
+						{
+							"id": "59",
+							"uri": "http://127.0.0.1:3201/assets/search-w7TIA0g-.js",
+							"nodeName": "http:\/\/127.0.0.1:3201\/assets\/search-w7TIA0g-.js",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "1839030562",
+							"otherinfo": "1839030562, which evaluates to: 2028-04-10 18:49:22."
+						}
+					],
+					"count": "5",
+					"systemic": true,
+					"solution": "<p>Manually confirm that the timestamp data is not sensitive, and that the data cannot be aggregated to disclose exploitable patterns.</p>",
+					"otherinfo": "<p>1732584193, which evaluates to: 2024-11-25 17:23:13.</p>",
+					"reference": "<p>https://cwe.mitre.org/data/definitions/200.html</p>",
+					"cweid": "497",
+					"wascid": "13",
+					"sourceid": "2617"
+				},
+				{
+					"pluginid": "10027",
+					"alertRef": "10027",
+					"alert": "Information Disclosure - Suspicious Comments",
+					"name": "Information Disclosure - Suspicious Comments",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The response appears to contain suspicious comments which may help an attacker.</p>",
+					"instances":[ 
+						{
+							"id": "52",
+							"uri": "http://127.0.0.1:3201/admin",
+							"nodeName": "http:\/\/127.0.0.1:3201\/admin",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "design files loaded later.\r\n         2. Brows",
+							"otherinfo": "The following pattern was used: \\bLATER\\b and was detected in likely comment: \"<!-- Old browsers (e.g. the Chrome an old phone came with):\r\n         1. Chrome 61-98 does not understand \"@layer\" in the design\", see evidence field for the suspicious comment/snippet."
+						},
+						{
+							"id": "53",
+							"uri": "http://127.0.0.1:3201/admin",
+							"nodeName": "http:\/\/127.0.0.1:3201\/admin",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "ilter console.error from triggering UI overl",
+							"otherinfo": "The following pattern was used: \\bFROM\\b and was detected in likely comment: \"// Filter console.error from triggering UI overlay on expected dev HMR closure\", see evidence field for the suspicious comment/snippet."
+						},
+						{
+							"id": "27",
+							"uri": "http://127.0.0.1:3201/seller",
+							"nodeName": "http:\/\/127.0.0.1:3201\/seller",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "design files loaded later.\r\n         2. Brows",
+							"otherinfo": "The following pattern was used: \\bLATER\\b and was detected in likely comment: \"<!-- Old browsers (e.g. the Chrome an old phone came with):\r\n         1. Chrome 61-98 does not understand \"@layer\" in the design\", see evidence field for the suspicious comment/snippet."
+						},
+						{
+							"id": "28",
+							"uri": "http://127.0.0.1:3201/seller",
+							"nodeName": "http:\/\/127.0.0.1:3201\/seller",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "ilter console.error from triggering UI overl",
+							"otherinfo": "The following pattern was used: \\bFROM\\b and was detected in likely comment: \"// Filter console.error from triggering UI overlay on expected dev HMR closure\", see evidence field for the suspicious comment/snippet."
+						}
+					],
+					"count": "4",
+					"systemic": false,
+					"solution": "<p>Remove all comments that return information that may help an attacker and fix any underlying problems they refer to.</p>",
+					"otherinfo": "<p>The following pattern was used: \\bLATER\\b and was detected in likely comment: \"<!-- Old browsers (e.g. the Chrome an old phone came with):</p><p>         1. Chrome 61-98 does not understand \"@layer\" in the design\", see evidence field for the suspicious comment/snippet.</p>",
+					"reference": "",
+					"cweid": "615",
+					"wascid": "13",
+					"sourceid": "135"
+				},
+				{
+					"pluginid": "10109",
+					"alertRef": "10109",
+					"alert": "Modern Web Application",
+					"name": "Modern Web Application",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The application appears to be a modern web application. If you need to explore it automatically then the Client Spider may well be more effective than the standard one.</p>",
+					"instances":[ 
+						{
+							"id": "54",
+							"uri": "http://127.0.0.1:3201/admin",
+							"nodeName": "http:\/\/127.0.0.1:3201\/admin",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script>\r\n      (function () {\r\n        var w = window;\r\n        try { if (typeof globalThis === 'undefined') w.globalThis = w; } catch (e) {}\r\n        if (!w.queueMicrotask) w.queueMicrotask = function (f) { Promise.resolve().then(f); };\r\n        if (!Promise.allSettled) Promise.allSettled = function (list) {\r\n          return Promise.all(Array.prototype.map.call(list, function (p) {\r\n            return Promise.resolve(p).then(function (v) { return { status: 'fulfilled', value: v }; },\r\n              function (r) { return { status: 'rejected', reason: r }; });\r\n          }));\r\n        };\r\n        function def(o, n, f) { if (!o[n]) try { Object.defineProperty(o, n, { value: f, configurable: true, writable: true }); } catch (e) {} }\r\n        def(Array.prototype, 'flat', function (d) {\r\n          d = d === undefined ? 1 : d;\r\n          return Array.prototype.reduce.call(this, function (a, v) {\r\n            return a.concat(Array.isArray(v) && d > 0 ? v.flat(d - 1) : [v]);\r\n          }, []);\r\n        });\r\n        def(Array.prototype, 'flatMap', function (f, t) { return Array.prototype.map.call(this, f, t).flat(); });\r\n        def(Array.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; });\r\n        def(String.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this.charAt(n) || undefined; });\r\n        def(String.prototype, 'replaceAll', function (a, b) {\r\n          if (a instanceof RegExp) return this.replace(a, b);\r\n          return this.split(a).join(typeof b === 'function' ? b(a) : b);\r\n        });\r\n        def(String.prototype, 'trimStart', String.prototype.trimLeft);\r\n        def(String.prototype, 'trimEnd', String.prototype.trimRight);\r\n        def(Object, 'fromEntries', function (it) { var o = {}; Array.from(it).forEach(function (p) { o[p[0]] = p[1]; }); return o; });\r\n        def(Object, 'hasOwn', function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); });\r\n\r\n        // Errors before the store has started are sent to the server (.private/client-errors.log)\r\n        w.__anokhaErrors = [];\r\n        function report(kind, msg) {\r\n          try {\r\n            var data = JSON.stringify({ kind: kind, msg: String(msg).slice(0, 1500), ua: navigator.userAgent, page: location.pathname + location.hash });\r\n            if (navigator.sendBeacon) navigator.sendBeacon('/api/client-error', data);\r\n            else { var x = new XMLHttpRequest(); x.open('POST', '/api/client-error'); x.send(data); }\r\n          } catch (e) {}\r\n        }\r\n        w.__anokhaReport = report;\r\n        // The installed app (home-screen icon) says that it started, to see whether its page runs at all\r\n        try {\r\n          if (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches && /Android/.test(navigator.userAgent)) {\r\n            report('app-start', 'installed app started');\r\n          }\r\n        } catch (e) {}\r\n        // A new version was put live while this page was open (or an old copy of the page was shown): its\r\n        // script files are gone. Load the page again once, at once, instead of staying blank.\r\n        function reloadOnce() {\r\n          try {\r\n            var last = Number(sessionStorage.getItem('anokhaReloadAt') || 0);\r\n            if (Date.now() - last < 30000) return false;\r\n            sessionStorage.setItem('anokhaReloadAt', String(Date.now()));\r\n          } catch (e) {}\r\n          location.reload();\r\n          return true;\r\n        }\r\n        w.addEventListener('vite:preloadError', function (e) {\r\n          if (reloadOnce() && e && e.preventDefault) e.preventDefault();\r\n        });\r\n        w.addEventListener('error', function (e) {\r\n          var src = e && e.target && (e.target.src || e.target.href);\r\n          if (src && /\\/assets\\//.test(src) && reloadOnce()) return;\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var m = (e && (e.message || (e.error && e.error.message))) || (e && e.target && e.target.src ? 'failed to load ' + e.target.src : 'error');\r\n          if (e && e.filename) m += ' @ ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno;\r\n          w.__anokhaErrors.push(m);\r\n          report('error', m);\r\n        }, true);\r\n        w.addEventListener('unhandledrejection', function (e) {\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var r = e && e.reason;\r\n          var m = 'promise: ' + ((r && (r.stack || r.message)) || r);\r\n          w.__anokhaErrors.push(m);\r\n          report('promise', m);\r\n        });\r\n      })();\r\n    </script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						},
+						{
+							"id": "29",
+							"uri": "http://127.0.0.1:3201/seller",
+							"nodeName": "http:\/\/127.0.0.1:3201\/seller",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script>\r\n      (function () {\r\n        var w = window;\r\n        try { if (typeof globalThis === 'undefined') w.globalThis = w; } catch (e) {}\r\n        if (!w.queueMicrotask) w.queueMicrotask = function (f) { Promise.resolve().then(f); };\r\n        if (!Promise.allSettled) Promise.allSettled = function (list) {\r\n          return Promise.all(Array.prototype.map.call(list, function (p) {\r\n            return Promise.resolve(p).then(function (v) { return { status: 'fulfilled', value: v }; },\r\n              function (r) { return { status: 'rejected', reason: r }; });\r\n          }));\r\n        };\r\n        function def(o, n, f) { if (!o[n]) try { Object.defineProperty(o, n, { value: f, configurable: true, writable: true }); } catch (e) {} }\r\n        def(Array.prototype, 'flat', function (d) {\r\n          d = d === undefined ? 1 : d;\r\n          return Array.prototype.reduce.call(this, function (a, v) {\r\n            return a.concat(Array.isArray(v) && d > 0 ? v.flat(d - 1) : [v]);\r\n          }, []);\r\n        });\r\n        def(Array.prototype, 'flatMap', function (f, t) { return Array.prototype.map.call(this, f, t).flat(); });\r\n        def(Array.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; });\r\n        def(String.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this.charAt(n) || undefined; });\r\n        def(String.prototype, 'replaceAll', function (a, b) {\r\n          if (a instanceof RegExp) return this.replace(a, b);\r\n          return this.split(a).join(typeof b === 'function' ? b(a) : b);\r\n        });\r\n        def(String.prototype, 'trimStart', String.prototype.trimLeft);\r\n        def(String.prototype, 'trimEnd', String.prototype.trimRight);\r\n        def(Object, 'fromEntries', function (it) { var o = {}; Array.from(it).forEach(function (p) { o[p[0]] = p[1]; }); return o; });\r\n        def(Object, 'hasOwn', function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); });\r\n\r\n        // Errors before the store has started are sent to the server (.private/client-errors.log)\r\n        w.__anokhaErrors = [];\r\n        function report(kind, msg) {\r\n          try {\r\n            var data = JSON.stringify({ kind: kind, msg: String(msg).slice(0, 1500), ua: navigator.userAgent, page: location.pathname + location.hash });\r\n            if (navigator.sendBeacon) navigator.sendBeacon('/api/client-error', data);\r\n            else { var x = new XMLHttpRequest(); x.open('POST', '/api/client-error'); x.send(data); }\r\n          } catch (e) {}\r\n        }\r\n        w.__anokhaReport = report;\r\n        // The installed app (home-screen icon) says that it started, to see whether its page runs at all\r\n        try {\r\n          if (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches && /Android/.test(navigator.userAgent)) {\r\n            report('app-start', 'installed app started');\r\n          }\r\n        } catch (e) {}\r\n        // A new version was put live while this page was open (or an old copy of the page was shown): its\r\n        // script files are gone. Load the page again once, at once, instead of staying blank.\r\n        function reloadOnce() {\r\n          try {\r\n            var last = Number(sessionStorage.getItem('anokhaReloadAt') || 0);\r\n            if (Date.now() - last < 30000) return false;\r\n            sessionStorage.setItem('anokhaReloadAt', String(Date.now()));\r\n          } catch (e) {}\r\n          location.reload();\r\n          return true;\r\n        }\r\n        w.addEventListener('vite:preloadError', function (e) {\r\n          if (reloadOnce() && e && e.preventDefault) e.preventDefault();\r\n        });\r\n        w.addEventListener('error', function (e) {\r\n          var src = e && e.target && (e.target.src || e.target.href);\r\n          if (src && /\\/assets\\//.test(src) && reloadOnce()) return;\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var m = (e && (e.message || (e.error && e.error.message))) || (e && e.target && e.target.src ? 'failed to load ' + e.target.src : 'error');\r\n          if (e && e.filename) m += ' @ ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno;\r\n          w.__anokhaErrors.push(m);\r\n          report('error', m);\r\n        }, true);\r\n        w.addEventListener('unhandledrejection', function (e) {\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var r = e && e.reason;\r\n          var m = 'promise: ' + ((r && (r.stack || r.message)) || r);\r\n          w.__anokhaErrors.push(m);\r\n          report('promise', m);\r\n        });\r\n      })();\r\n    </script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						}
+					],
+					"count": "2",
+					"systemic": false,
+					"solution": "<p>This is an informational alert and so no changes are required.</p>",
+					"otherinfo": "<p>No links have been found while there are scripts, which is an indication that this is a modern web application.</p>",
+					"reference": "",
+					"cweid": "-1",
+					"wascid": "-1",
+					"sourceid": "135"
+				},
+				{
+					"pluginid": "10104",
+					"alertRef": "10104",
+					"alert": "User Agent Fuzzer",
+					"name": "User Agent Fuzzer",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>Check for differences in response based on fuzzed User Agent (eg. mobile sites, access as a Search Engine Crawler). Compares the response statuscode and the hashcode of the response body with the original response.</p>",
+					"instances":[ 
+						{
+							"id": "71",
+							"uri": "http://127.0.0.1:3201",
+							"nodeName": "http:\/\/127.0.0.1:3201",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "70",
+							"uri": "http://127.0.0.1:3201",
+							"nodeName": "http:\/\/127.0.0.1:3201",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "69",
+							"uri": "http://127.0.0.1:3201/",
+							"nodeName": "http:\/\/127.0.0.1:3201\/",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "3",
+					"systemic": true,
+					"solution": "",
+					"otherinfo": "",
+					"reference": "<p>https://owasp.org/www-project-web-security-testing-guide/</p>",
+					"cweid": "0",
+					"wascid": "0",
+					"sourceid": "5758"
+				}
+			]
+		},
+		{
+			"@name": "http://127.0.0.1:3100",
+			"@host": "127.0.0.1",
+			"@port": "3100",
+			"@ssl": "false",
+			"alerts": [ 
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-13",
+					"alert": "CSP: Failure to Define Directive with No Fallback",
+					"name": "CSP: Failure to Define Directive with No Fallback",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>The Content Security Policy fails to define one of the directives that has no fallback. Missing/excluding them is the same as allowing anything.</p>",
+					"instances":[ 
+						{
+							"id": "1",
+							"uri": "http://127.0.0.1:3100/",
+							"nodeName": "http:\/\/127.0.0.1:3100\/",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+							"otherinfo": "The directive(s): form-action is/are among the directives that do not fallback to default-src."
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>The directive(s): form-action is/are among the directives that do not fallback to default-src.</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "53"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-4",
+					"alert": "CSP: Wildcard Directive",
+					"name": "CSP: Wildcard Directive",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "4",
+							"uri": "http://127.0.0.1:3100/",
+							"nodeName": "http:\/\/127.0.0.1:3100\/",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+							"otherinfo": "The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:\nscript-src, style-src, img-src, connect-src, frame-src, font-src, media-src, manifest-src, worker-src"
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>The following directives either allow wildcard sources (or ancestors), are not defined, or are overly broadly defined:</p><p>script-src, style-src, img-src, connect-src, frame-src, font-src, media-src, manifest-src, worker-src</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "16"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-5",
+					"alert": "CSP: script-src unsafe-inline",
+					"name": "CSP: script-src unsafe-inline",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "7",
+							"uri": "http://127.0.0.1:3100/",
+							"nodeName": "http:\/\/127.0.0.1:3100\/",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+							"otherinfo": "script-src includes unsafe-inline."
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>script-src includes unsafe-inline.</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "16"
+				},
+				{
+					"pluginid": "10055",
+					"alertRef": "10055-6",
+					"alert": "CSP: style-src unsafe-inline",
+					"name": "CSP: style-src unsafe-inline",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>Content Security Policy (CSP) is an added layer of security that helps to detect and mitigate certain types of attacks. Including (but not limited to) Cross Site Scripting (XSS), and data injection attacks. These attacks are used for everything from data theft to site defacement or distribution of malware. CSP provides a set of standard HTTP headers that allow website owners to declare approved sources of content that browsers should be allowed to load on that page \u2014 covered types are JavaScript, CSS, HTML frames, fonts, images and embeddable objects such as Java applets, ActiveX, audio and video files.</p>",
+					"instances":[ 
+						{
+							"id": "8",
+							"uri": "http://127.0.0.1:3100/",
+							"nodeName": "http:\/\/127.0.0.1:3100\/",
+							"method": "GET",
+							"param": "Content-Security-Policy",
+							"attack": "",
+							"evidence": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+							"otherinfo": "style-src includes unsafe-inline."
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Ensure that your web server, application server, load balancer, etc. is properly configured to set the Content-Security-Policy header.</p>",
+					"otherinfo": "<p>style-src includes unsafe-inline.</p>",
+					"reference": "<p>https://www.w3.org/TR/CSP/</p><p>https://caniuse.com/#search=content+security+policy</p><p>https://content-security-policy.com/</p><p>https://github.com/HtmlUnit/htmlunit-csp</p><p>https://web.dev/articles/csp#resource-options</p>",
+					"cweid": "693",
+					"wascid": "15",
+					"sourceid": "16"
+				},
+				{
+					"pluginid": "90003",
+					"alertRef": "90003",
+					"alert": "Sub Resource Integrity Attribute Missing",
+					"name": "Sub Resource Integrity Attribute Missing",
+					"riskcode": "2",
+					"confidence": "3",
+					"riskdesc": "Medium (High)",
+					"desc": "<p>The integrity attribute is missing on a script or link tag served by an external server. The integrity tag prevents an attacker who have gained access to this server from injecting a malicious content.</p>",
+					"instances":[ 
+						{
+							"id": "39",
+							"uri": "http://127.0.0.1:3100",
+							"nodeName": "http:\/\/127.0.0.1:3100",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<link\r\n        href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap\"\r\n        rel=\"stylesheet\"\r\n      />",
+							"otherinfo": ""
+						},
+						{
+							"id": "38",
+							"uri": "http://127.0.0.1:3100",
+							"nodeName": "http:\/\/127.0.0.1:3100",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<link\r\n      href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap\"\r\n      rel=\"stylesheet\"\r\n      media=\"print\"\r\n      onload=\"this.media='all'\"\r\n    />",
+							"otherinfo": ""
+						},
+						{
+							"id": "19",
+							"uri": "http://127.0.0.1:3100/",
+							"nodeName": "http:\/\/127.0.0.1:3100\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<link\r\n        href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap\"\r\n        rel=\"stylesheet\"\r\n      />",
+							"otherinfo": ""
+						},
+						{
+							"id": "17",
+							"uri": "http://127.0.0.1:3100/",
+							"nodeName": "http:\/\/127.0.0.1:3100\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<link\r\n      href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap\"\r\n      rel=\"stylesheet\"\r\n      media=\"print\"\r\n      onload=\"this.media='all'\"\r\n    />",
+							"otherinfo": ""
+						}
+					],
+					"count": "4",
+					"systemic": false,
+					"solution": "<p>Provide a valid integrity attribute to the tag.</p>",
+					"otherinfo": "",
+					"reference": "<p>https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Subresource_Integrity</p>",
+					"cweid": "345",
+					"wascid": "15",
+					"sourceid": "78"
+				},
+				{
+					"pluginid": "10027",
+					"alertRef": "10027",
+					"alert": "Information Disclosure - Suspicious Comments",
+					"name": "Information Disclosure - Suspicious Comments",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The response appears to contain suspicious comments which may help an attacker.</p>",
+					"instances":[ 
+						{
+							"id": "32",
+							"uri": "http://127.0.0.1:3100",
+							"nodeName": "http:\/\/127.0.0.1:3100",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "design files loaded later.\r\n         2. Brows",
+							"otherinfo": "The following pattern was used: \\bLATER\\b and was detected in likely comment: \"<!-- Old browsers (e.g. the Chrome an old phone came with):\r\n         1. Chrome 61-98 does not understand \"@layer\" in the design\", see evidence field for the suspicious comment/snippet."
+						},
+						{
+							"id": "34",
+							"uri": "http://127.0.0.1:3100",
+							"nodeName": "http:\/\/127.0.0.1:3100",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "ilter console.error from triggering UI overl",
+							"otherinfo": "The following pattern was used: \\bFROM\\b and was detected in likely comment: \"// Filter console.error from triggering UI overlay on expected dev HMR closure\", see evidence field for the suspicious comment/snippet."
+						},
+						{
+							"id": "12",
+							"uri": "http://127.0.0.1:3100/",
+							"nodeName": "http:\/\/127.0.0.1:3100\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "design files loaded later.\r\n         2. Brows",
+							"otherinfo": "The following pattern was used: \\bLATER\\b and was detected in likely comment: \"<!-- Old browsers (e.g. the Chrome an old phone came with):\r\n         1. Chrome 61-98 does not understand \"@layer\" in the design\", see evidence field for the suspicious comment/snippet."
+						},
+						{
+							"id": "13",
+							"uri": "http://127.0.0.1:3100/",
+							"nodeName": "http:\/\/127.0.0.1:3100\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "ilter console.error from triggering UI overl",
+							"otherinfo": "The following pattern was used: \\bFROM\\b and was detected in likely comment: \"// Filter console.error from triggering UI overlay on expected dev HMR closure\", see evidence field for the suspicious comment/snippet."
+						},
+						{
+							"id": "49",
+							"uri": "http://127.0.0.1:3100/seller",
+							"nodeName": "http:\/\/127.0.0.1:3100\/seller",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "design files loaded later.\r\n         2. Brows",
+							"otherinfo": "The following pattern was used: \\bLATER\\b and was detected in likely comment: \"<!-- Old browsers (e.g. the Chrome an old phone came with):\r\n         1. Chrome 61-98 does not understand \"@layer\" in the design\", see evidence field for the suspicious comment/snippet."
+						},
+						{
+							"id": "50",
+							"uri": "http://127.0.0.1:3100/seller",
+							"nodeName": "http:\/\/127.0.0.1:3100\/seller",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "ilter console.error from triggering UI overl",
+							"otherinfo": "The following pattern was used: \\bFROM\\b and was detected in likely comment: \"// Filter console.error from triggering UI overlay on expected dev HMR closure\", see evidence field for the suspicious comment/snippet."
+						}
+					],
+					"count": "6",
+					"systemic": false,
+					"solution": "<p>Remove all comments that return information that may help an attacker and fix any underlying problems they refer to.</p>",
+					"otherinfo": "<p>The following pattern was used: \\bLATER\\b and was detected in likely comment: \"<!-- Old browsers (e.g. the Chrome an old phone came with):</p><p>         1. Chrome 61-98 does not understand \"@layer\" in the design\", see evidence field for the suspicious comment/snippet.</p>",
+					"reference": "",
+					"cweid": "615",
+					"wascid": "13",
+					"sourceid": "78"
+				},
+				{
+					"pluginid": "10109",
+					"alertRef": "10109",
+					"alert": "Modern Web Application",
+					"name": "Modern Web Application",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>The application appears to be a modern web application. If you need to explore it automatically then the Client Spider may well be more effective than the standard one.</p>",
+					"instances":[ 
+						{
+							"id": "35",
+							"uri": "http://127.0.0.1:3100",
+							"nodeName": "http:\/\/127.0.0.1:3100",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<noscript>\r\n      <link\r\n        href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap\"\r\n        rel=\"stylesheet\"\r\n      />\r\n    </noscript>",
+							"otherinfo": "A noScript tag has been found, which is an indication that the application works differently with JavaScript enabled compared to when it is not."
+						},
+						{
+							"id": "14",
+							"uri": "http://127.0.0.1:3100/",
+							"nodeName": "http:\/\/127.0.0.1:3100\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<noscript>\r\n      <link\r\n        href=\"https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap\"\r\n        rel=\"stylesheet\"\r\n      />\r\n    </noscript>",
+							"otherinfo": "A noScript tag has been found, which is an indication that the application works differently with JavaScript enabled compared to when it is not."
+						},
+						{
+							"id": "42",
+							"uri": "http://127.0.0.1:3100/admin",
+							"nodeName": "http:\/\/127.0.0.1:3100\/admin",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script>\r\n      (function () {\r\n        var w = window;\r\n        try { if (typeof globalThis === 'undefined') w.globalThis = w; } catch (e) {}\r\n        if (!w.queueMicrotask) w.queueMicrotask = function (f) { Promise.resolve().then(f); };\r\n        if (!Promise.allSettled) Promise.allSettled = function (list) {\r\n          return Promise.all(Array.prototype.map.call(list, function (p) {\r\n            return Promise.resolve(p).then(function (v) { return { status: 'fulfilled', value: v }; },\r\n              function (r) { return { status: 'rejected', reason: r }; });\r\n          }));\r\n        };\r\n        function def(o, n, f) { if (!o[n]) try { Object.defineProperty(o, n, { value: f, configurable: true, writable: true }); } catch (e) {} }\r\n        def(Array.prototype, 'flat', function (d) {\r\n          d = d === undefined ? 1 : d;\r\n          return Array.prototype.reduce.call(this, function (a, v) {\r\n            return a.concat(Array.isArray(v) && d > 0 ? v.flat(d - 1) : [v]);\r\n          }, []);\r\n        });\r\n        def(Array.prototype, 'flatMap', function (f, t) { return Array.prototype.map.call(this, f, t).flat(); });\r\n        def(Array.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; });\r\n        def(String.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this.charAt(n) || undefined; });\r\n        def(String.prototype, 'replaceAll', function (a, b) {\r\n          if (a instanceof RegExp) return this.replace(a, b);\r\n          return this.split(a).join(typeof b === 'function' ? b(a) : b);\r\n        });\r\n        def(String.prototype, 'trimStart', String.prototype.trimLeft);\r\n        def(String.prototype, 'trimEnd', String.prototype.trimRight);\r\n        def(Object, 'fromEntries', function (it) { var o = {}; Array.from(it).forEach(function (p) { o[p[0]] = p[1]; }); return o; });\r\n        def(Object, 'hasOwn', function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); });\r\n\r\n        // Errors before the store has started are sent to the server (.private/client-errors.log)\r\n        w.__anokhaErrors = [];\r\n        function report(kind, msg) {\r\n          try {\r\n            var data = JSON.stringify({ kind: kind, msg: String(msg).slice(0, 1500), ua: navigator.userAgent, page: location.pathname + location.hash });\r\n            if (navigator.sendBeacon) navigator.sendBeacon('/api/client-error', data);\r\n            else { var x = new XMLHttpRequest(); x.open('POST', '/api/client-error'); x.send(data); }\r\n          } catch (e) {}\r\n        }\r\n        w.__anokhaReport = report;\r\n        // The installed app (home-screen icon) says that it started, to see whether its page runs at all\r\n        try {\r\n          if (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches && /Android/.test(navigator.userAgent)) {\r\n            report('app-start', 'installed app started');\r\n          }\r\n        } catch (e) {}\r\n        // A new version was put live while this page was open (or an old copy of the page was shown): its\r\n        // script files are gone. Load the page again once, at once, instead of staying blank.\r\n        function reloadOnce() {\r\n          try {\r\n            var last = Number(sessionStorage.getItem('anokhaReloadAt') || 0);\r\n            if (Date.now() - last < 30000) return false;\r\n            sessionStorage.setItem('anokhaReloadAt', String(Date.now()));\r\n          } catch (e) {}\r\n          location.reload();\r\n          return true;\r\n        }\r\n        w.addEventListener('vite:preloadError', function (e) {\r\n          if (reloadOnce() && e && e.preventDefault) e.preventDefault();\r\n        });\r\n        w.addEventListener('error', function (e) {\r\n          var src = e && e.target && (e.target.src || e.target.href);\r\n          if (src && /\\/assets\\//.test(src) && reloadOnce()) return;\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var m = (e && (e.message || (e.error && e.error.message))) || (e && e.target && e.target.src ? 'failed to load ' + e.target.src : 'error');\r\n          if (e && e.filename) m += ' @ ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno;\r\n          w.__anokhaErrors.push(m);\r\n          report('error', m);\r\n        }, true);\r\n        w.addEventListener('unhandledrejection', function (e) {\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var r = e && e.reason;\r\n          var m = 'promise: ' + ((r && (r.stack || r.message)) || r);\r\n          w.__anokhaErrors.push(m);\r\n          report('promise', m);\r\n        });\r\n      })();\r\n    </script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						},
+						{
+							"id": "51",
+							"uri": "http://127.0.0.1:3100/seller",
+							"nodeName": "http:\/\/127.0.0.1:3100\/seller",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "<script>\r\n      (function () {\r\n        var w = window;\r\n        try { if (typeof globalThis === 'undefined') w.globalThis = w; } catch (e) {}\r\n        if (!w.queueMicrotask) w.queueMicrotask = function (f) { Promise.resolve().then(f); };\r\n        if (!Promise.allSettled) Promise.allSettled = function (list) {\r\n          return Promise.all(Array.prototype.map.call(list, function (p) {\r\n            return Promise.resolve(p).then(function (v) { return { status: 'fulfilled', value: v }; },\r\n              function (r) { return { status: 'rejected', reason: r }; });\r\n          }));\r\n        };\r\n        function def(o, n, f) { if (!o[n]) try { Object.defineProperty(o, n, { value: f, configurable: true, writable: true }); } catch (e) {} }\r\n        def(Array.prototype, 'flat', function (d) {\r\n          d = d === undefined ? 1 : d;\r\n          return Array.prototype.reduce.call(this, function (a, v) {\r\n            return a.concat(Array.isArray(v) && d > 0 ? v.flat(d - 1) : [v]);\r\n          }, []);\r\n        });\r\n        def(Array.prototype, 'flatMap', function (f, t) { return Array.prototype.map.call(this, f, t).flat(); });\r\n        def(Array.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this[n]; });\r\n        def(String.prototype, 'at', function (n) { n = Math.trunc(n) || 0; if (n < 0) n += this.length; return this.charAt(n) || undefined; });\r\n        def(String.prototype, 'replaceAll', function (a, b) {\r\n          if (a instanceof RegExp) return this.replace(a, b);\r\n          return this.split(a).join(typeof b === 'function' ? b(a) : b);\r\n        });\r\n        def(String.prototype, 'trimStart', String.prototype.trimLeft);\r\n        def(String.prototype, 'trimEnd', String.prototype.trimRight);\r\n        def(Object, 'fromEntries', function (it) { var o = {}; Array.from(it).forEach(function (p) { o[p[0]] = p[1]; }); return o; });\r\n        def(Object, 'hasOwn', function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); });\r\n\r\n        // Errors before the store has started are sent to the server (.private/client-errors.log)\r\n        w.__anokhaErrors = [];\r\n        function report(kind, msg) {\r\n          try {\r\n            var data = JSON.stringify({ kind: kind, msg: String(msg).slice(0, 1500), ua: navigator.userAgent, page: location.pathname + location.hash });\r\n            if (navigator.sendBeacon) navigator.sendBeacon('/api/client-error', data);\r\n            else { var x = new XMLHttpRequest(); x.open('POST', '/api/client-error'); x.send(data); }\r\n          } catch (e) {}\r\n        }\r\n        w.__anokhaReport = report;\r\n        // The installed app (home-screen icon) says that it started, to see whether its page runs at all\r\n        try {\r\n          if (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches && /Android/.test(navigator.userAgent)) {\r\n            report('app-start', 'installed app started');\r\n          }\r\n        } catch (e) {}\r\n        // A new version was put live while this page was open (or an old copy of the page was shown): its\r\n        // script files are gone. Load the page again once, at once, instead of staying blank.\r\n        function reloadOnce() {\r\n          try {\r\n            var last = Number(sessionStorage.getItem('anokhaReloadAt') || 0);\r\n            if (Date.now() - last < 30000) return false;\r\n            sessionStorage.setItem('anokhaReloadAt', String(Date.now()));\r\n          } catch (e) {}\r\n          location.reload();\r\n          return true;\r\n        }\r\n        w.addEventListener('vite:preloadError', function (e) {\r\n          if (reloadOnce() && e && e.preventDefault) e.preventDefault();\r\n        });\r\n        w.addEventListener('error', function (e) {\r\n          var src = e && e.target && (e.target.src || e.target.href);\r\n          if (src && /\\/assets\\//.test(src) && reloadOnce()) return;\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var m = (e && (e.message || (e.error && e.error.message))) || (e && e.target && e.target.src ? 'failed to load ' + e.target.src : 'error');\r\n          if (e && e.filename) m += ' @ ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno;\r\n          w.__anokhaErrors.push(m);\r\n          report('error', m);\r\n        }, true);\r\n        w.addEventListener('unhandledrejection', function (e) {\r\n          var root = document.getElementById('root');\r\n          if (root && root.firstChild) return;\r\n          var r = e && e.reason;\r\n          var m = 'promise: ' + ((r && (r.stack || r.message)) || r);\r\n          w.__anokhaErrors.push(m);\r\n          report('promise', m);\r\n        });\r\n      })();\r\n    </script>",
+							"otherinfo": "No links have been found while there are scripts, which is an indication that this is a modern web application."
+						}
+					],
+					"count": "4",
+					"systemic": false,
+					"solution": "<p>This is an informational alert and so no changes are required.</p>",
+					"otherinfo": "<p>A noScript tag has been found, which is an indication that the application works differently with JavaScript enabled compared to when it is not.</p>",
+					"reference": "",
+					"cweid": "-1",
+					"wascid": "-1",
+					"sourceid": "78"
+				},
+				{
+					"pluginid": "10104",
+					"alertRef": "10104",
+					"alert": "User Agent Fuzzer",
+					"name": "User Agent Fuzzer",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>Check for differences in response based on fuzzed User Agent (eg. mobile sites, access as a Search Engine Crawler). Compares the response statuscode and the hashcode of the response body with the original response.</p>",
+					"instances":[ 
+						{
+							"id": "3247",
+							"uri": "http://127.0.0.1:3100/api/orders/track?orderNumber=ORD-000000&phone=03000000000",
+							"nodeName": "http:\/\/127.0.0.1:3100\/api\/orders\/track (orderNumber,phone)",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "3246",
+							"uri": "http://127.0.0.1:3100/api/orders/track?orderNumber=ORD-000000&phone=03000000000",
+							"nodeName": "http:\/\/127.0.0.1:3100\/api\/orders\/track (orderNumber,phone)",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.0)",
+							"evidence": "",
+							"otherinfo": ""
+						},
+						{
+							"id": "3245",
+							"uri": "http://127.0.0.1:3100/api/orders/track?orderNumber=ORD-000000&phone=03000000000",
+							"nodeName": "http:\/\/127.0.0.1:3100\/api\/orders\/track (orderNumber,phone)",
+							"method": "GET",
+							"param": "Header User-Agent",
+							"attack": "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1)",
+							"evidence": "",
+							"otherinfo": ""
+						}
+					],
+					"count": "3",
+					"systemic": true,
+					"solution": "",
+					"otherinfo": "",
+					"reference": "<p>https://owasp.org/www-project-web-security-testing-guide/</p>",
+					"cweid": "0",
+					"wascid": "0",
+					"sourceid": "8945"
+				}
+			]
+		}
+	],
+	"sequences":[
+	]
+
+}

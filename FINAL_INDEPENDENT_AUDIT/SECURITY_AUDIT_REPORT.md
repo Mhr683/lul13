@@ -49,3 +49,18 @@ reconciliation 15 / 15. Found and fixed FIA-09 (Medium: staff roles beyond their
 disabled / revoked sessions), FIA-11 (Low: parallel cancels / approvals). Still blocked: 8 tests (Semgrep,
 Gitleaks, OWASP ZAP, card-gateway sandboxes, real courier booking, real e-mail / WhatsApp, refresh-token
 revocation). Details: BLOCKED_TEST_RESOLUTION.md. Open: SEC-12, SEC-13 (hardening), FIA-08 / 06 / 07 (info).
+## Round 3 — security findings and fixes
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| FIA-12 | Medium | Limited staff roles reached other sections (courier keys / booking / labels with customer address and support tickets for Product Manager; product and category edits and bulk import for Order Manager; AI keys for both); unclassified routes open to all staff | Fixed (deny by default), staging-verified, **deploy pending** |
+| FIA-13 | Medium | Duplicate courier bookings (3 parcels from parallel clicks, 4 across instances, retry after timeout) | Fixed (database claim + reconcile), staging-verified, **deploy pending** |
+| FIA-14 | Low | Role cached 5 min; account check cached 60 s and fail-open | Fixed (fresh, fail closed), staging-verified, **deploy pending** |
+| FIA-15 | Medium | Firestore rules let every staff role write catalog / orders / coupons / reviews / supplier data / e-mail log / tickets and read seller private data directly from the browser | Fixed in `firestore.rules`, emulator-verified, **publish pending** |
+| FIA-16 | Info | All staff read orders (customer contact) for the Dashboard; Order roles read per-order supplier cost | Open, owner decision |
+| FIA-17 | Low | Old, unused Firebase web key still accepted by Firebase Auth | Open, owner deletes it (credential change) |
+| ZAP-01 | Low (hardening) | Store / admin CSP has no `script-src` / `default-src` / `form-action` | Open, plan in OWASP_ZAP_REPORT.md |
+| SG-01 | Low | GCM tag length not enforced in the marketing vault | Fixed |
+
+Tool results: gitleaks 0 real secrets (history and tree); Semgrep 1 real finding fixed, 47 reviewed;
+ZAP 0 high, 0 confirmed vulnerabilities. Details in the three tool reports.

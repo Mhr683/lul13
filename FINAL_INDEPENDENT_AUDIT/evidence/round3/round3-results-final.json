@@ -1,0 +1,639 @@
+[
+ {
+  "id": "A01",
+  "group": "R3 Staff reach on every admin route",
+  "name": "PRODUCT_MANAGER cannot book couriers",
+  "status": "PASS",
+  "info": "403"
+ },
+ {
+  "id": "A02",
+  "group": "R3 Staff reach on every admin route",
+  "name": "PRODUCT_MANAGER cannot change courier accounts / keys",
+  "status": "PASS",
+  "info": "403"
+ },
+ {
+  "id": "A03",
+  "group": "R3 Staff reach on every admin route",
+  "name": "PRODUCT_MANAGER cannot read courier settings",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A04",
+  "group": "R3 Staff reach on every admin route",
+  "name": "PRODUCT_MANAGER cannot download courier labels (customer address)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A05",
+  "group": "R3 Staff reach on every admin route",
+  "name": "PRODUCT_MANAGER cannot run the courier sync",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A06",
+  "group": "R3 Staff reach on every admin route",
+  "name": "PRODUCT_MANAGER cannot read customers' support tickets",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A07",
+  "group": "R3 Staff reach on every admin route",
+  "name": "PRODUCT_MANAGER cannot reply to / close support tickets",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A08",
+  "group": "R3 Staff reach on every admin route",
+  "name": "ORDER_MANAGER cannot change or add products",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A09",
+  "group": "R3 Staff reach on every admin route",
+  "name": "ORDER_MANAGER cannot delete products",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A10",
+  "group": "R3 Staff reach on every admin route",
+  "name": "ORDER_MANAGER cannot import products in bulk",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A11",
+  "group": "R3 Staff reach on every admin route",
+  "name": "ORDER_MANAGER cannot change categories",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A12",
+  "group": "R3 Staff reach on every admin route",
+  "name": "ORDER_MANAGER / PRODUCT_MANAGER cannot read or change the AI keys",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A13",
+  "group": "R3 Staff reach on every admin route",
+  "name": "ORDER_MANAGER keeps courier access (Orders section)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A14",
+  "group": "R3 Staff reach on every admin route",
+  "name": "ORDER_MANAGER keeps support tickets (Notifications section)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A15",
+  "group": "R3 Staff reach on every admin route",
+  "name": "PRODUCT_MANAGER keeps catalog editing (Catalog section)",
+  "status": "PASS",
+  "info": "200"
+ },
+ {
+  "id": "A16",
+  "group": "R3 Staff reach on every admin route",
+  "name": "customer cannot reach courier / ticket / catalog admin routes",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "A17",
+  "group": "R3 Staff reach on every admin route",
+  "name": "no sign-in: courier booking refused (401)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "T01",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "admin connects Trax; the key comes back masked only",
+  "status": "PASS",
+  "info": "200"
+ },
+ {
+  "id": "T02",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "confirmed order books with Trax; tracking number saved on the order",
+  "status": "PASS",
+  "info": "200 TRXSTG1272"
+ },
+ {
+  "id": "T03",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "booking sends the right city, COD amount and order reference",
+  "status": "PASS",
+  "info": "city 1 cod 1250/1250"
+ },
+ {
+  "id": "T04",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "seller's pickup address is created once from the seller's details",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "T05",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "booking the same order again is refused; no second parcel",
+  "status": "PASS",
+  "info": "400 Already booked with Trax: TRXSTG1272."
+ },
+ {
+  "id": "T06",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "3 booking requests at once → exactly one parcel booked",
+  "status": "PASS",
+  "info": "200,409,409 parcels 1"
+ },
+ {
+  "id": "T06b",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "4 requests split over 2 server instances → exactly one parcel",
+  "status": "PASS",
+  "info": "409,409,200,409 parcels 1"
+ },
+ {
+  "id": "T06c",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "booking left unfinished by a stopped server → not booked again until the portal is checked",
+  "status": "PASS",
+  "info": "400 BOOKING_UNCLEAR"
+ },
+ {
+  "id": "T06d",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "booking still running elsewhere → refused (409), even with the confirmation",
+  "status": "PASS",
+  "info": "409 BOOKING_IN_PROGRESS"
+ },
+ {
+  "id": "T07",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "seller A cannot book seller B's order",
+  "status": "PASS",
+  "info": "400 Order not found."
+ },
+ {
+  "id": "T08",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "city the courier does not serve → clear message, nothing booked",
+  "status": "PASS",
+  "info": "400 Trax does not deliver to \"Atlantis\", or the city name is spelled differently."
+ },
+ {
+  "id": "T09",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "order without a delivery city → clear message, nothing booked",
+  "status": "PASS",
+  "info": "400 The delivery city is missing on this order."
+ },
+ {
+  "id": "T10",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "courier rejects the address → its reason is shown, order not marked booked",
+  "status": "PASS",
+  "info": "400 The consignee address is invalid."
+ },
+ {
+  "id": "T11",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "courier API error (HTTP 500) → clean 400 message, no crash, not booked, claim released",
+  "status": "PASS",
+  "info": "400 Internal server error (mock)"
+ },
+ {
+  "id": "T12",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "courier does not answer → gives up after ~25 s, says a parcel may exist, order kept \"unclear\"",
+  "status": "PASS",
+  "info": "400 BOOKING_UNCLEAR after 25s"
+ },
+ {
+  "id": "T13",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "after an unclear booking, a plain retry is refused and nothing is sent to the courier",
+  "status": "PASS",
+  "info": "400 BOOKING_UNCLEAR"
+ },
+ {
+  "id": "T13b",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "after \"checked the portal: not booked\" the order books once and the claim is cleared",
+  "status": "PASS",
+  "info": "200"
+ },
+ {
+  "id": "T14",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "tracking \"picked up\" → order SHIPPED",
+  "status": "PASS",
+  "info": "SHIPPED"
+ },
+ {
+  "id": "T15",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "tracking \"delivered\" → order DELIVERED and COD marked paid; booking closed",
+  "status": "PASS",
+  "info": "DELIVERED PAID"
+ },
+ {
+  "id": "T16",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "a later check changes nothing again (no double events)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "T17",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "cancelling a booked order cancels the parcel with the courier",
+  "status": "PASS",
+  "info": "200 200 CANCELLED active=false"
+ },
+ {
+  "id": "T18",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "courier refuses the cancel → order still cancelled and says to cancel in the portal",
+  "status": "PASS",
+  "info": "note saved"
+ },
+ {
+  "id": "T19",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "a cancelled order cannot be booked",
+  "status": "PASS",
+  "info": "400 Only confirmed orders that are not shipped yet can be booked."
+ },
+ {
+  "id": "T20",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "customer cannot download the courier label",
+  "status": "PASS",
+  "info": "403"
+ },
+ {
+  "id": "T21",
+  "group": "R3 Courier integration (Trax stand-in, no real booking)",
+  "name": "no courier key is sent to or stored in the evidence (calls recorded without keys)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "E01",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "order confirmation e-mail goes to the customer",
+  "status": "PASS",
+  "info": "201 2 mails"
+ },
+ {
+  "id": "E02",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "new-order alert goes to the store owner (admin)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "E03",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "exactly one customer e-mail and one owner alert for the order (no duplicates)",
+  "status": "PASS",
+  "info": "customer.a@staging.test | owner@staging.test"
+ },
+ {
+  "id": "E04",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "customer e-mail shows no commission, supplier cost or seller earning",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "E05",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "seller notification: seller A's Seller Center shows new orders waiting",
+  "status": "PASS",
+  "info": "200 newOrders=1"
+ },
+ {
+  "id": "E06",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "seller B's alerts work separately (no access to seller A's orders)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "E07",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "order cancellation e-mail goes to the customer",
+  "status": "PASS",
+  "info": "1 mails"
+ },
+ {
+  "id": "E08",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "3 cancels at once → one cancellation, one e-mail (no duplicate)",
+  "status": "PASS",
+  "info": "200,409,409 mails 1"
+ },
+ {
+  "id": "E09",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "e-mail service down → the order is still placed (201)",
+  "status": "PASS",
+  "info": "201"
+ },
+ {
+  "id": "E10",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "the failed e-mail is recorded as FAILED in the e-mail log",
+  "status": "PASS",
+  "info": "2 log rows: FAILED,FAILED"
+ },
+ {
+  "id": "E11",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "staff can re-send the e-mail after a failure",
+  "status": "PASS",
+  "info": "200 1"
+ },
+ {
+  "id": "E12",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "re-send goes only to the order's own customer (a different address in the request is ignored)",
+  "status": "PASS",
+  "info": "customer.a@staging.test"
+ },
+ {
+  "id": "E13",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "PRODUCT_MANAGER and customers cannot trigger re-sends",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "E14",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "every e-mail in the run went to a synthetic @staging.test address",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "E15",
+  "group": "R3 Notifications (e-mail stand-in, synthetic recipients only)",
+  "name": "WhatsApp order / cancellation messages",
+  "status": "N/A",
+  "info": "not part of this release: the store sends no WhatsApp messages to customers or sellers (only click-to-chat links); the only WhatsApp API use is the owner-approval message of the daily video, which is off (DAILY_VIDEO_HANDOFF blank)"
+ },
+ {
+  "id": "G01",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "checkout reports card payments off (no gateway offered)",
+  "status": "PASS",
+  "info": "[]"
+ },
+ {
+  "id": "G02",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "a CARD order is refused while gateways are off",
+  "status": "PASS",
+  "info": "400"
+ },
+ {
+  "id": "G03",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "Tazapay \"paid\" webhook without signature refused (401)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "G04",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "Tazapay webhook with a forged signature refused (401)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "G05",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "Verifone \"complete\" IPN with a forged hash refused (401)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "G06",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "unsigned Payoneer \"charged\" notice does not mark anything paid",
+  "status": "PASS",
+  "info": "PENDING / PENDING"
+ },
+ {
+  "id": "G07",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "payment status needs the order token (none → 403)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "G08",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "payment status with a wrong token → 403",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "G09",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "with the right token the status stays PENDING (no gateway, no change)",
+  "status": "PASS",
+  "info": "200 PENDING"
+ },
+ {
+  "id": "G10",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "a customer cannot set an order to paid",
+  "status": "PASS",
+  "info": "403"
+ },
+ {
+  "id": "G11",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "COD order is created unpaid (paid only on delivery)",
+  "status": "PASS",
+  "info": "PENDING"
+ },
+ {
+  "id": "G12",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "RAAST / bank transfer without transaction ID refused",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "G13",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "RAAST order with transaction ID waits for staff verification (not PAID)",
+  "status": "PASS",
+  "info": "201 PENDING_VERIFICATION"
+ },
+ {
+  "id": "G14",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "staff approval marks the RAAST transfer PAID once",
+  "status": "PASS",
+  "info": "200"
+ },
+ {
+  "id": "G15",
+  "group": "R3 Card gateways switched off (Tazapay / Verifone / Payoneer)",
+  "name": "wallet QR payment refused while it is not set up",
+  "status": "PASS",
+  "info": "400"
+ },
+ {
+  "id": "F01",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "expired ID token refused (401)",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "F02",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "customer token with added admin claims gives no admin access",
+  "status": "PASS",
+  "info": "403"
+ },
+ {
+  "id": "F03",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "token edited to another user's id gives no access",
+  "status": "PASS",
+  "info": "403"
+ },
+ {
+  "id": "F04",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "ORDER_MANAGER reads the order queue before the change",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "F05",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "role changed in Admin → Team (Orders removed) → the same token loses Orders at once",
+  "status": "PASS",
+  "info": "200 403"
+ },
+ {
+  "id": "F06",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "removed from the team → no staff access with the old token, at once",
+  "status": "PASS",
+  "info": "200 403"
+ },
+ {
+  "id": "F07",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "role given back → access returns at once (no stale lock-out)",
+  "status": "PASS",
+  "info": "200"
+ },
+ {
+  "id": "F07b",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "role edited directly in the database → refused on the very next request",
+  "status": "PASS",
+  "info": "0s"
+ },
+ {
+  "id": "F12",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "role changed through instance 1 → instance 2 refuses at once (no remembered role)",
+  "status": "PASS",
+  "info": "200 → 403"
+ },
+ {
+  "id": "F13",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "account disabled → refused at once on the other instance too",
+  "status": "PASS",
+  "info": "401"
+ },
+ {
+  "id": "F14",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "parallel requests: all allowed before the change, all refused after it",
+  "status": "PASS",
+  "info": "200,200,200,200,200,200 | 403,403,403,403,403,403"
+ },
+ {
+  "id": "F08",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "disabled staff account → old token refused at once",
+  "status": "PASS",
+  "info": "401"
+ },
+ {
+  "id": "F09",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "seller whose sessions were revoked → old token refused",
+  "status": "PASS",
+  "info": "200 → 401"
+ },
+ {
+  "id": "F10",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "deleted staff account → old token refused",
+  "status": "PASS",
+  "info": "200 → 401"
+ },
+ {
+  "id": "F11",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "revoked refresh token cannot be exchanged for a new ID token (S03)",
+  "status": "BLOCKED",
+  "info": "Google's token service enforces this, the Auth emulator does not; needs a second (test) Firebase project"
+ },
+ {
+  "id": "F15",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "Firebase unreachable → account check refuses (throws, the server answers 503), never allows",
+  "status": "PASS",
+  "info": "refused"
+ },
+ {
+  "id": "F16",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "deleted account → refused",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "F17",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "no remembered answer: a disable right after a good check counts on the next call",
+  "status": "PASS",
+  "info": ""
+ },
+ {
+  "id": "F18",
+  "group": "R3 Firebase sessions and staff permission changes",
+  "name": "login-check lookup unreachable → refused, never allowed",
+  "status": "PASS",
+  "info": "refused"
+ }
+]

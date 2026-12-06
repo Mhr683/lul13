@@ -49,3 +49,23 @@ Prices, commissions, business rules, design, features, security controls, user a
 
 No production data was changed in round 2. The staging environment (outside the repository) used its own
 emulator data; its scripts are in `evidence/round2/staging-scripts/`.
+## Round 3 — commit `63d172e` (not yet deployed; see DEPLOYMENT_VERIFICATION.md)
+
+| File | Change |
+|---|---|
+| `src/services/adminRoles.ts` | New section entries (couriers, catalog saves, helpline tickets, AI keys, AI tools, AI command, media); `hasFullAdminAccess` |
+| `server.ts` | Deny by default for staff routes without a section; role read fresh every request (role cache removed); 503 when the role / session check cannot run; session and login check before step-up in `staffCanUse` |
+| `server/stepUp.ts` | `AccountCheckUnavailable`; `hasLiveSession` / `hasLiveStepUp` without caches, fail closed; seller guard always checks the live session |
+| `server/couriers.ts` | Database booking claim in a transaction; UNCLEAR state for ambiguous outcomes; `confirmNotBooked` reconcile; stale-claim rule (3 min); in-memory double-click guard |
+| `src/services/courierClient.ts` | Passes the server's error `code` to the screen |
+| `src/components/CourierBookBox.tsx` | "Booking unclear" state and the "I checked the courier portal: it is NOT booked there, book now" button |
+| `src/components/AdminDashboardView.tsx` | Support-ticket polling only for roles with the Notifications section |
+| `firestore.rules` | Role-section helpers (`canCatalog`, `canOrders`, `canInbox`, `canReviews`, `canCoupons`); seller records owner / admin only; e-mail log server-write only |
+| `ai-marketing/server/vault.ts` | GCM decryption requires the full 16-byte tag |
+| `src/data/helpGuides.ts`, `src/data/helpGuidesMore.ts` | Admin "?" guides: team roles and sections, immediate role / account changes, courier "booking unclear" steps (Admin couriers + Seller book & ship) |
+| `.github/workflows/security.yml` (new) | CI: typecheck, admin route check, builds, npm audit, Firestore rules tests, gitleaks, semgrep |
+| `scripts/check-admin-routes.mjs` (new) | Admin route / section check and matrix printer |
+| `tests/firestore-rules.test.mjs` (new) | Role-by-role database rules test (emulator only) |
+| `.gitleaksignore`, `.semgrepignore` (new) | Reviewed gitleaks fingerprints (no values); semgrep exclusions for non-code folders |
+
+No product, price, commission, order or customer record was changed in round 3. No design change.

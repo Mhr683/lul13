@@ -45,3 +45,33 @@ None. Prices, commissions and business rules were not changed.
 | Wallet deposits: duplicate TID 409, foreign screenshot refused, minimum Rs 100, parallel approvals credit once, ledger = balance | Pass | W02–W07, K05–K06 |
 | Payout after the return window = gross − return charges − wallet debt; recorded once under parallel requests; order marked paid | Pass | W09–W14 |
 | **Tazapay / Verifone sandbox end to end** | **Blocked**: gateways are off on the live store; needs the owner's sandbox accounts | — |
+## Round 3 — card gateways switched off, verified (staging)
+
+The card gateways (Tazapay, Verifone, Payoneer) are **off** in this release: `syncCheckout` leaves the
+checkout unchanged when no gateway is ready, and the live store offers COD, NayaPay, Raast / bank transfer
+only. Round 3 checked that "off" really means off and that the notification endpoints cannot be abused.
+
+| ID | Test | Result |
+|---|---|---|
+| S3-G01 | checkout reports card payments off (no gateway offered) | PASS |
+| S3-G02 | a CARD order is refused while gateways are off | PASS |
+| S3-G03 | Tazapay "paid" webhook without signature refused (401) | PASS |
+| S3-G04 | Tazapay webhook with a forged signature refused (401) | PASS |
+| S3-G05 | Verifone "complete" IPN with a forged hash refused (401) | PASS |
+| S3-G06 | unsigned Payoneer "charged" notice does not mark anything paid (it only triggers a lookup at Payoneer) | PASS |
+| S3-G07 / G08 | payment status needs the order's token (none / wrong → 403) | PASS |
+| S3-G09 | with the right token the status stays PENDING | PASS |
+| S3-G10 | a customer cannot set an order to paid | PASS |
+| S3-G11 | COD order is created unpaid (paid only on delivery) | PASS |
+| S3-G12 / G13 / G14 | Raast / bank transfer: no TID refused; with TID waits for staff; staff approval marks PAID once | PASS |
+| S3-G15 | wallet QR payment refused while it is not set up | PASS |
+
+### Sandbox payments: N/A for this release
+
+Tazapay and Verifone sandbox payments are marked **N/A (out of scope)**, not passed: the gateways are
+switched off and cannot be switched on without the owner, and G01–G06 show they cannot be reached or
+abused while off. **Before either gateway is switched on**, a sandbox run becomes mandatory: the owner
+provides sandbox merchant accounts and keys, the auditor runs a full sandbox payment, a failed payment, a
+replayed webhook and a refund in staging.
+
+No real or sandbox payment was made in round 3. Prices and commissions were not changed.

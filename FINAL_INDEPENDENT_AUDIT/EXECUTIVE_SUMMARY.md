@@ -1,67 +1,75 @@
 # Executive Summary — Final Independent Security & Technical Verification
 
 Project: Anokha Shopping Hub (store, Seller Center, Admin, AI Marketing) · Date: 2026-12-05
-Round 1: `1f47c34` → fixes `2d2c483`, products hidden `63ae675` · Round 2 (blocked-test resolution):
-fixes `8790fcc`, deployed and verified live.
+Round 1: `1f47c34` → `2d2c483`, `63ae675` · Round 2: `8790fcc` (live) · **Round 3: `63d172e`
+(committed, staging-verified, deploy waiting for the owner's authorization)**
 
 ## Final verdict: **BLOCKED**
 
 | Rule | Status |
 |---|---|
 | Mandatory tests failed | **0** |
-| Mandatory tests that could not be executed | **8**: refresh-token revocation (emulator limit), real courier booking, real e-mail / WhatsApp delivery, Semgrep, Gitleaks, OWASP ZAP, Tazapay sandbox, Verifone sandbox. Exact requirements: BLOCKED_TEST_RESOLUTION.md §8 |
+| Mandatory tests blocked | **5**: refresh-token revocation (S2-S03 / S3-F11, needs a test Firebase project), real courier booking (S2-N04), real e-mail delivery (S2-N05), **production verification of round 3** (deploy not yet authorized) |
+| Live store | still on round-2 code: **3 Medium issues fixed in code are not live yet** (FIA-12, FIA-13, FIA-15) |
 
-Round 2 built an isolated staging environment (Firebase emulators, `demo-` project, synthetic accounts,
-no personal data, no real payments) and executed the round-1 blocked groups there: 150 staging tests, an
-isolated restore and a live catalog reconciliation. It found and fixed three issues (FIA-09 Medium,
-FIA-10 Low, FIA-11 Low). Unconditional release approval is **not** given while 8 tests are blocked.
+The verdict is not PASS because the round-3 fixes are not deployed and verified in production, and
+because 4 other mandatory tests cannot run without the owner's accounts / approvals. It is not FAIL
+because no test fails on the final code.
+
+## What round 3 did
+
+1. **Admin permission matrix** for all 85 staff routes; unclassified routes now **deny by default**;
+   a CI script fails the build if a route is left without a section (FIA-12, Medium).
+2. **Role and session changes apply on the next request** on every server, read from the database; if
+   the check cannot run the request is refused (503), never allowed (FIA-14, Low).
+3. **One courier booking per order**, guaranteed by a database claim across servers and restarts; a
+   timeout marks the booking "unclear" and blocks retries until staff check the courier portal
+   (FIA-13, Medium; 3 parcels → 1 and 4 parcels → 1 in tests).
+4. **Database rules follow the same role sections**, so a team member cannot bypass the server from the
+   browser (FIA-15, Medium, found in round 3).
+5. **Security tools run for real:** gitleaks (0 real secrets in the full history), Semgrep (1 real
+   finding fixed), OWASP ZAP against staging only (0 high, 0 confirmed vulnerabilities).
+6. **CI** for every push / pull request: typecheck, route check, builds, dependency audit, rules tests,
+   gitleaks, Semgrep.
+7. **Admin "?" help guide** updated (team roles, immediate role / account changes, courier "unclear").
 
 ## Acceptance targets
 
 | Target | Required | Actual |
 |---|---|---|
-| Unresolved Critical / High / Medium vulnerabilities | 0 | **0** (FIA-09 Medium found and fixed in round 2) |
-| Unresolved Low vulnerabilities | 0 | **2 hardening notes** (SEC-12, SEC-13) + 1 info (FIA-08) |
-| Unresolved technical bugs | 0 | **0** |
-| Exposed credentials | 0 | **0** |
-| Confirmed unauthorized-access vulnerabilities | 0 | **0 open** (FIA-09 confirmed with real staging sign-ins, fixed, re-tested) |
-| Unexpected console errors / failed API requests / build errors | 0 | **0** |
-| Regression failures | 0 | **0** (after round-2 fixes: 92 / 92 live, 101 / 101 probes, 9 / 9 fixes, 15 / 15 catalog, unit files OK) |
+| Unresolved Critical / High | 0 | **0** |
+| Unresolved Medium | 0 | **0 in code; 3 live until the deploy** (FIA-12, FIA-13, FIA-15) |
+| Unresolved Low | 0 | FIA-17 (old Firebase key: owner deletes), ZAP-01 (CSP hardening), SEC-12, SEC-13 |
+| Exposed credentials | 0 | **0** (staging test password reset; never in production) |
 | Failed tests | 0 | **0** |
-| Blocked tests | 0 | **8** |
-| Skipped tests | 0 | **0** |
-| Acceptance pass rate | 100 % | **98.1 %** (470 / 479 tests; 99.8 % of executed tests, 470 / 471) |
-| Database integrity | verified | **verified** (backup + staging transactions) |
-| Financial calculations | verified | **verified for manual payments**: totals, commission, seller earning, wallet, payouts, parallel safety. Card gateways untested (off on the live store; sandbox accounts needed) |
-| Customer and seller data isolation | verified | **verified** with real staging sign-ins (customers, sellers, staff roles, database rules) |
-| Backup restoration | verified | **verified**: restore into an isolated database, 1,696 / 1,696 documents identical |
-| Latest production deployment | verified | **verified**: server restarted on `8790fcc`, live bundle = local build |
-| Existing functionality | preserved | **preserved** (no design, price, commission or feature change) |
+| Blocked tests | 0 | **5** |
+| N/A (justified, not passed) | — | 3 (WhatsApp order messages: no such feature; Tazapay / Verifone sandbox: gateways off) |
+| Acceptance pass rate | 100 % | **98.5 %** (611 / 620; accepted note FIA-07 and N/A not counted as passed) |
+| Regression on the final code (staging) | 0 failures | **0** (round-3 89 / 0, round-2 147 / 0, rules 18 / 18 + 22 / 22, tsc, builds, audit) |
+| Production deployment of round 3 | verified | **BLOCKED** (needs the owner's OK) |
+| Existing functionality | preserved | preserved: no design, price, commission or feature change; no product drafted or deleted; no real payment, courier booking or customer message |
 
-## Issues found and fixed
+## Issues found and fixed (all rounds)
 
-| ID | Severity | Issue | Fix |
+| ID | Severity | Issue | Status |
 |---|---|---|---|
-| FIA-01 | Low | Men's beanie under Women's Accessories | Category corrected |
-| FIA-02 | Low | Slider showed "Cash on Delivery" on a download | Chips follow the product type |
-| FIA-03 | Low | Unknown `/api/...` returned the store page with 200 | `/api/health` + JSON 404 |
-| FIA-04 | Low | Marketing site without HSTS / CSP | Headers added |
-| FIA-05 | Low (data) | 9 products with a dead supplier picture | Hidden (DRAFT) on the owner's instruction; not deleted |
-| FIA-09 | **Medium** | Product Manager could read / cancel customers' orders (incl. a paid download link), see the order queue, chats and sellers' wallets; Order Manager could see wallets and supplier costs | Staff routes now follow each role's sections |
-| FIA-10 | Low | Disabled staff / revoked sessions kept access up to 1 hour | Live account check (60 s) for staff and sellers |
-| FIA-11 | Low | Parallel cancels / payment approvals of one order all went through | Re-checked inside the transaction; one cancel at a time |
+| FIA-01 – 05 | Low | Category, slider chip, API 404, marketing headers, 9 dead pictures | live |
+| FIA-09 | Medium | Product / Order Manager over-reach (round 2) | live |
+| FIA-10, FIA-11 | Low | Revoked sessions; parallel cancels | live |
+| FIA-12 | Medium | Remaining staff over-reach; unclassified routes open | `63d172e`, deploy pending |
+| FIA-13 | Medium | Duplicate courier bookings | `63d172e`, deploy pending |
+| FIA-14 | Low | Cached roles / fail-open session check | `63d172e`, deploy pending |
+| FIA-15 | Medium | Database rules not role-limited | `63d172e`, publish pending |
+| SG-01 | Low | GCM tag length | `63d172e` (marketing app) |
 
-## Product counts
+## What the owner needs to do
 
-Live: **752** active products (the 9 hidden ones still exist as DRAFT and are absent from the catalog,
-search, sitemap, shop page and product pages). Pictures: 833 distinct (main + gallery), all load; the
-earlier figure of 726 counted distinct main pictures only.
+1. **Authorize the deploy** ("deploy karo"): publish the new database rules and restart the store server;
+   then the auditor verifies production and the verdict can be re-evaluated.
+2. Sign in to Admin once after the deploy to confirm the login works.
+3. Optional, to clear the other blocked tests: a test Firebase project (F11), one Trax test booking
+   ("haan test karo"), one test e-mail to your own address.
+4. Delete the old unused Firebase browser key in Google Cloud Console (FIA-17).
 
-## What the owner can do next
-
-1. Open Admin once and confirm the sign-in works as usual (the login check is unchanged; staff checks were tightened).
-2. To clear the 8 blocked tests, see BLOCKED_TEST_RESOLUTION.md §8 (sandbox accounts, download approvals, one courier test booking).
-3. Ask the seller to add pictures to the 9 hidden products and publish them again.
-
-Package: 14 reports in this folder, `evidence/` and `evidence/round2/`, zipped as
+Package: 17 required reports plus the earlier round reports, `evidence/` (rounds 1–3), zipped as
 `FINAL_INDEPENDENT_AUDIT.zip`. No passwords, keys, tokens or customer details are included.

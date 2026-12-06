@@ -97,3 +97,51 @@ staging (round 2).
 
 - `POST /api/track/events` shows `net::ERR_ABORTED` in the browser on page changes: the server answered 204; the browser cancels the beacon when the page changes. Not an error.
 - One `502` for a product picture seen in the browser log was from an earlier page load; re-requested it answered 200 (supplier host slow on the first, uncached fetch). Not reproducible.
+
+## Round 3 — final remediation (staging, tools, CI)
+
+Tools added: gitleaks 8.30.1, Semgrep 1.188.0 (Python 3.12 venv), OWASP ZAP 2.17.1 (JDK 21), a local mock
+of the courier / e-mail APIs, a second staging server instance (port 3101) on the same emulator data.
+Full list with one line per test: COMPLETE_TEST_INVENTORY.md.
+
+| # | Suite | Passed | Failed | Blocked | N/A | Before fix | Log |
+|---|---|---|---|---|---|---|---|
+| 21 | Round-3 suite (staff reach, courier, notifications, gateways off, Firebase sessions), 2 instances | 89 | 0 | 1 (F11) | 1 (E15) | 64 pass / 25 fail / 1 blocked / 1 N/A | `round3/round3-final.log`, `round3-before-fix.log` |
+| 22 | Database rules per role (staging data) | 18 | 0 | 0 | 0 | 13 run: 3 pass / 10 fail | `round3/rules-after-fix.json`, `rules-before-fix.json` |
+| 23 | Database rules test kept in the repo (synthetic data, CI) | 22 | 0 | 0 | 0 | — | `round3/ci-rules-test.log` |
+| 24 | Round-2 suite re-run on the final code | 147 | 0 | 3 | 0 | — | `round3/staging-tests-final.log` |
+| 25 | Admin route check (85 routes) | 1 | 0 | 0 | 0 | — | `scripts/check-admin-routes.mjs` |
+| 26 | tsc / builds / npm audit (final code) | 3 | 0 | 0 | 0 | — | this report |
+| 27 | Gitleaks history + tree, 3 key-restriction checks, staging password reset | 6 | 0 | 0 | 0 | — | GITLEAKS_SECURITY_REPORT.md |
+| 28 | Semgrep (1 real finding fixed) | 1 | 0 | 0 | 0 | 48 findings | SEMGREP_SECURITY_REPORT.md |
+| 29 | OWASP ZAP against staging (0 high, 0 confirmed) | 1 | 0 | 0 | 0 | — | OWASP_ZAP_REPORT.md |
+| 30 | Production verification of round 3 | 0 | 0 | 1 | 0 | — | DEPLOYMENT_VERIFICATION.md |
+| 31 | Tazapay / Verifone sandbox | 0 | 0 | 0 | 2 | — | PAYMENT_SECURITY_REPORT.md |
+
+Before-fix runs used the old code (`38cb5da`) with the same tests: the 25 failures were the bugs FIA-12
+(A01–A11), FIA-13 (T06–T06d, T12–T13b), FIA-14 (F07b, F14, F15–F18) and one test-script encoding fault
+(T01). The before-fix logs still show that encoding fault in arrow characters; the final logs do not.
+
+E05 / F09 (seller notification / revoked seller): the first round-3 run failed them because the test did
+not enter the seller's emailed login code. The test setup was corrected (it reads the code from the mock
+e-mail); no assertion was weakened and the login check stayed on. With the corrected setup they pass on
+the old and the final code.
+
+## Totals (all rounds, exact)
+
+| Count | Number |
+|---|---|
+| Tests | **620** |
+| Passed | **611** |
+| Failed | **0** |
+| Blocked | **5** (S2-S03, S3-F11 refresh-token revocation; S2-N04 real courier booking; S2-N05 real e-mail; T3-PROD-VERIFY) |
+| N/A (justified, not passed) | **3** (S3-E15 WhatsApp order messages: not in this release; Tazapay and Verifone sandbox: gateways off) |
+| Accepted note (not passed) | **1** (FIA-07) |
+| Skipped | 0 |
+
+Check: 611 + 0 + 5 + 3 + 1 = 620. Acceptance pass rate 611 / 620 = **98.5 %** (target 100 %: not met).
+Pass rate of executed tests (passed + failed): 611 / 611 = 100 %.
+
+Correction of the round-2 statistics: round 2 listed 479 tests, 470 passed, 8 blocked; 470 + 8 = 478.
+The 479th was FIA-07, an accepted note, which is now shown in its own column and never counted as passed.
+The 5 round-2 tool / sandbox tests that could not run then are replaced by their round-3 results.

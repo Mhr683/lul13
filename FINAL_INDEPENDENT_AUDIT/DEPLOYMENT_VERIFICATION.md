@@ -40,3 +40,30 @@ The audit report folder and `FINAL_INDEPENDENT_AUDIT.zip` are committed after `2
 | Regression on live | 92 / 92 live suite, 101 / 101 security probes, 9 / 9 round-1 fixes, 15 / 15 catalog reconciliation (`evidence/round2/`) |
 | AI Marketing app | Not changed in round 2 (process untouched) |
 | Staging | Separate process on 127.0.0.1:3100 with emulators; never connected to the live database |
+## Round 3 — deployment status: **BLOCKED (waiting for the owner's authorization)**
+
+| Step | Status |
+|---|---|
+| Code committed | `63d172e` on `main` |
+| Full regression before deploy (staging) | PASS: round-3 suite 89 / 0 fail / 1 blocked / 1 N/A; round-2 suite 147 / 0 fail / 3 blocked; database rules 18 / 18 and 22 / 22; admin route check; tsc 0 errors; both builds OK; npm audit 0 |
+| Production Firestore rules publish | **Not done**: the auditor's attempt was stopped by the permission control; publishing production rules needs the owner's explicit OK. Live rules backed up first (`backups\rules\live-rules-2026-12-06T00-24-06-694Z.rules`) |
+| Store server restart on `63d172e` | **Not done**, same reason. The live server (started 2026-12-05 12:26) still runs round-2 code `8790fcc` |
+| Frontend bundle | The regression build (`vite build`) writes the `dist/` folder the live server serves, so the **round-3 browser code is already live**: help-guide text, the "booking unclear" screen state (shown only when the server answers `BOOKING_UNCLEAR`, which the old server never does) and the support-ticket poll limited to roles that have the Notifications section. All three work with the round-2 server; nothing breaks, but the help guide describes behaviour (instant role changes, single booking) that becomes true only after the server restart |
+
+### Production check made now (read-only, 2026-12-05 16:40)
+
+| Check | Result |
+|---|---|
+| `https://anokhashopinghub.shop/api/health` | 200 |
+| Store home / robots.txt / sitemap.xml | 200 / 200 / 200 |
+| Seller and Admin sites | 302 to their sign-in pages (as before) |
+| Active products (public catalog API) | **752** (the 9 hidden products stay hidden) |
+
+### To finish the deploy (owner says "deploy karo")
+
+1. Publish `firestore.rules` (script compiles the rules with Firebase's test endpoint first, publishes, then
+   reads the live rules back and compares with the repository).
+2. Restart the store server (stop the `node` process with `--dns-result-order`; the watchdog restarts it in
+   about 20 s on `63d172e`).
+3. Verify: health, 752 products, drafts hidden, sitemap / robots / headers, Store / Seller / Admin
+   reachable, owner signs in to Admin once, live rules = repository rules.

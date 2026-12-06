@@ -1,0 +1,58 @@
+---
+# OWASP ZAP automation plan: STAGING ONLY (127.0.0.1:3100 store, :3201 seller, :3202 admin).
+# Anything outside these local addresses is excluded, so the scanner cannot touch production.
+env:
+  contexts:
+    - name: staging
+      urls:
+        - http://127.0.0.1:3100/
+        - http://127.0.0.1:3201/seller
+        - http://127.0.0.1:3202/admin
+      includePaths:
+        - "http://127\\.0\\.0\\.1:(3100|3201|3202)(/.*)?"
+      excludePaths:
+        - "^(?!http://127\\.0\\.0\\.1:(3100|3201|3202)(/|$)).*"
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+  - type: requestor
+    requests:
+      - url: http://127.0.0.1:3100/api/health
+      - url: http://127.0.0.1:3100/api/products
+      - url: http://127.0.0.1:3100/api/categories
+      - url: http://127.0.0.1:3100/api/orders/track?orderNumber=ORD-000000&phone=03000000000
+      - url: http://127.0.0.1:3100/api/admin/team
+      - url: http://127.0.0.1:3100/api/couriers/settings
+      - url: http://127.0.0.1:3100/api/seller/me
+      - url: http://127.0.0.1:3100/sitemap.xml
+      - url: http://127.0.0.1:3100/robots.txt
+  - type: spider
+    parameters:
+      context: staging
+      maxDuration: 4
+      maxDepth: 6
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: activeScan
+    parameters:
+      context: staging
+      maxRuleDurationInMins: 2
+      maxScanDurationInMins: 25
+      threadPerHost: 4
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: C:\Users\KHANLA~1\ANOKHA~1\staging\zap
+      reportFile: zap-staging-report
+  - type: report
+    parameters:
+      template: traditional-md
+      reportDir: C:\Users\KHANLA~1\ANOKHA~1\staging\zap
+      reportFile: zap-staging-report

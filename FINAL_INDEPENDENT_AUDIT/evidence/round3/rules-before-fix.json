@@ -1,0 +1,80 @@
+[
+ {
+  "id": "RL01",
+  "name": "Product Manager cannot edit an order directly in the database",
+  "status": "FAIL",
+  "detail": "200"
+ },
+ {
+  "id": "RL02",
+  "name": "Order Manager can still save an order (own section)",
+  "status": "PASS",
+  "detail": "200"
+ },
+ {
+  "id": "RL03",
+  "name": "Order Manager cannot edit a product directly in the database",
+  "status": "FAIL",
+  "detail": "200"
+ },
+ {
+  "id": "RL04",
+  "name": "Product Manager can still save a product (own section)",
+  "status": "PASS",
+  "detail": "200"
+ },
+ {
+  "id": "RL05",
+  "name": "Order Manager cannot delete products directly",
+  "status": "FAIL",
+  "detail": "200"
+ },
+ {
+  "id": "RL06",
+  "name": "Order Manager cannot edit a category directly",
+  "status": "FAIL",
+  "detail": "200"
+ },
+ {
+  "id": "RL07",
+  "name": "Order Manager cannot write supplier / cost data of products",
+  "status": "FAIL",
+  "detail": "200"
+ },
+ {
+  "id": "RL08",
+  "name": "Product Manager cannot read sellers' private (KYC / bank) details",
+  "status": "FAIL",
+  "detail": "404"
+ },
+ {
+  "id": "RL09",
+  "name": "Order Manager cannot read seller shop records (Sellers section is owner / admin only)",
+  "status": "FAIL",
+  "detail": "200"
+ },
+ {
+  "id": "RL10",
+  "name": "Product Manager cannot create coupons (Coupons section is not theirs)",
+  "status": "PASS",
+  "detail": "403"
+ },
+ {
+  "id": "RL11",
+  "name": "Product Manager cannot read the e-mail log (customer addresses)",
+  "status": "FAIL",
+  "detail": "404"
+ },
+ {
+  "id": "RL12",
+  "name": "Product Manager cannot read support tickets",
+  "status": "FAIL",
+  "detail": "404"
+ },
+ {
+  "id": "RL13",
+  "name": "Product Manager cannot read order supplier data",
+  "status": "FAIL",
+  "detail": "200"
+ }
+]

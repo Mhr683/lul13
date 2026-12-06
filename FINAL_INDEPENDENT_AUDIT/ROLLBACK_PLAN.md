@@ -37,3 +37,15 @@ overwrites live products and must only be done with the owner's OK; a single-fie
 | Only the live session check | Remove the `hasLiveSession` lines in `requireAdmin` (server.ts 416–419) and the seller guard (stepUp.ts 523), restart the server |
 
 No data to undo in round 2. After any rollback run the live suite (92) and the probes (101) again.
+## Round 3 — commit `63d172e`
+
+| Change | Undo |
+|---|---|
+| All round-3 code | `git revert 63d172e` (new commit), `node node_modules\vite\bin\vite.js build`, then restart the store server (stop the `node` process whose command line has `--dns-result-order`; the watchdog starts it again in about 20 s) |
+| Firestore rules (once published) | The live rules from before the change are saved in `%USERPROFILE%\anokha-runtime\backups\rules\live-rules-2026-12-06T00-24-06-694Z.rules`. Firebase Console → Firestore → (database) → Rules → paste that file → Publish. Or Console → Rules → History → pick the previous version → Restore |
+| Only the courier claim | A stuck claim can be cleared by deleting the `courierAttempt` field of that order (Admin SDK or Console); booking then works as before |
+| Only "no role cache" | Not recommended (it re-opens FIA-14) |
+| CI workflow | Delete `.github/workflows/security.yml` (no effect on the live store) |
+
+No data to undo in round 3. After any rollback: run the round-2 and round-3 staging suites and the live
+verification suite again.
