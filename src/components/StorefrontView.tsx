@@ -915,16 +915,30 @@ export const StorefrontView: React.FC = () => {
 
   // A shopper from abroad without a saved address starts checkout with their own country
   // (smart routing's country), so shipping, the card option and the address form fit at once
+  // Shopper's choice: location auto-detect ON (map / GPS fills the address) or OFF (type any address by hand)
+  const [autoDetectLocation, setAutoDetectLocation] = useState<boolean>(() => {
+    try { return localStorage.getItem('checkout_auto_detect_location') !== 'off'; } catch { return true; }
+  });
+  const toggleAutoDetectLocation = () => {
+    setAutoDetectLocation((prev) => {
+      const next = !prev;
+      try { localStorage.setItem('checkout_auto_detect_location', next ? 'on' : 'off'); } catch { /* private mode */ }
+      return next;
+    });
+  };
+
   const visitorCountryApplied = useRef(false);
   useEffect(() => {
+    if (!autoDetectLocation) return;
     if (subView !== 'CHECKOUT' || visitorCountryApplied.current || addressPrefilledRef.current || streetAddress.trim()) return;
     if (!visitorCountry || visitorCountry === countryIso || countryIso !== 'PK') return;
     if (!ALL_WORLD_COUNTRIES.some((c) => c.isoCode === visitorCountry)) return;
     visitorCountryApplied.current = true;
     handleSelectCountryByIso(visitorCountry);
-  }, [subView, visitorCountry, countryIso, streetAddress]);
+  }, [subView, visitorCountry, countryIso, streetAddress, autoDetectLocation]);
 
   const handleAddressAutoDetected = (payload: DetectedAddressPayload) => {
+    if (!autoDetectLocation) return;
     // 1. Synchronize Country
     let currentCountryIso = countryIso;
     if (payload.countryIso) {
@@ -3931,6 +3945,36 @@ export const StorefrontView: React.FC = () => {
 
                     {/* Interactive Google Maps Live Address Auto-Detection */}
                     {!digitalCart && (
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 border border-black/15 bg-white">
+                      <div className="min-w-0">
+                        <span id="auto-detect-location-label" className="block text-xs font-semibold text-[#141413]">
+                          Auto-detect my location
+                        </span>
+                        <span className="block text-[11px] text-[#575653]">
+                          {autoDetectLocation
+                            ? 'ON: map / GPS address bhar dega.'
+                            : 'OFF: neeche koi bhi address khud likhein.'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={autoDetectLocation}
+                        aria-labelledby="auto-detect-location-label"
+                        onClick={toggleAutoDetectLocation}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                          autoDetectLocation ? 'bg-[#141413]' : 'bg-black/20'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                            autoDetectLocation ? 'translate-x-5' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                    )}
+                    {!digitalCart && autoDetectLocation && (
                     <Suspense fallback={<div className="h-12 border border-black/10 bg-black/[0.02]" />}>
                       <GoogleMapsAddressDetector
                         countryIso={countryIso}
