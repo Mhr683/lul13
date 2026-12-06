@@ -1,0 +1,8 @@
+# Not application code: dependencies, build output, audit reports and media
+node_modules/
+ai-marketing/node_modules/
+dist/
+ai-marketing/dist/
+FINAL_INDEPENDENT_AUDIT/
+voice-samples/
+*.min.js

@@ -11,7 +11,11 @@ export async function courierApi<T = any>(path: string, init: RequestInit = {}):
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error || (res.status >= 500 ? 'The server is not reachable right now. Please try again.' : 'Something went wrong.'));
+  if (!res.ok) {
+    const err: Error & { code?: string } = new Error(data?.error || (res.status >= 500 ? 'The server is not reachable right now. Please try again.' : 'Something went wrong.'));
+    if (typeof data?.code === 'string') err.code = data.code;
+    throw err;
+  }
   return data as T;
 }
 

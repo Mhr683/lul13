@@ -28,6 +28,8 @@ export const CourierBookBox: React.FC<{
   const [weight, setWeight] = useState(String(defaultWeightKg && defaultWeightKg > 0 ? defaultWeightKg : 0.5));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // The last booking got no clear answer from the courier: book again only after checking its portal
+  const [unclear, setUnclear] = useState(false);
 
   const printLabel = async () => {
     setError('');
@@ -53,16 +55,18 @@ export const CourierBookBox: React.FC<{
   }
   if (!couriers.length) return null;
 
-  const book = async () => {
+  const book = async (confirmNotBooked = false) => {
     setBusy(true);
     setError('');
     try {
       const r = await courierApi<{ courierName: string; trackingNumber: string }>(`${apiBase}/book`, {
         method: 'POST',
-        body: JSON.stringify({ orderId, courier, weightKg: Number(weight) || 0.5 }),
+        body: JSON.stringify({ orderId, courier, weightKg: Number(weight) || 0.5, ...(confirmNotBooked ? { confirmNotBooked: true } : {}) }),
       });
+      setUnclear(false);
       await onBooked({ courierName: r.courierName, trackingNumber: r.trackingNumber });
     } catch (e: any) {
+      setUnclear(e?.code === 'BOOKING_UNCLEAR');
       setError(e?.message || 'The parcel was not booked.');
     } finally {
       setBusy(false);
@@ -96,14 +100,24 @@ export const CourierBookBox: React.FC<{
         </label>
         <button
           type="button"
-          disabled={busy || !courier}
-          onClick={book}
+          disabled={busy || !courier || unclear}
+          onClick={() => book()}
           className="px-3 py-1.5 bg-[#141413] text-white rounded-lg font-semibold cursor-pointer disabled:opacity-50"
         >
           {busy ? 'Booking...' : 'Book & ship'}
         </button>
       </div>
       {error && <p className="text-rose-700">{error}</p>}
+      {unclear && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => book(true)}
+          className="px-3 py-1.5 border border-rose-400 text-rose-800 bg-white rounded-lg font-semibold cursor-pointer disabled:opacity-50"
+        >
+          I checked the courier portal: it is NOT booked there, book now
+        </button>
+      )}
     </div>
   );
 };

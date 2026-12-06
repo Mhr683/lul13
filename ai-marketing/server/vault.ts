@@ -22,7 +22,10 @@ export function open<T = any>(sealed: string | null | undefined): T | null {
   if (!sealed) return null;
   const [ver, iv, tag, body] = sealed.split('.');
   if (ver !== 'v1') throw new Error('Unknown secret format');
-  const d = crypto.createDecipheriv('aes-256-gcm', key(), Buffer.from(iv, 'base64'));
-  d.setAuthTag(Buffer.from(tag, 'base64'));
+  // The tag must be the full 16 bytes (a shortened tag would make forging easier)
+  const t = Buffer.from(tag, 'base64');
+  if (t.length !== 16) throw new Error('Damaged secret');
+  const d = crypto.createDecipheriv('aes-256-gcm', key(), Buffer.from(iv, 'base64'), { authTagLength: 16 });
+  d.setAuthTag(t);
   return JSON.parse(Buffer.concat([d.update(Buffer.from(body, 'base64')), d.final()]).toString('utf8'));
 }

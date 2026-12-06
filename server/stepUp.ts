@@ -64,48 +64,39 @@ export const sellerStepUpRequired = () => !isOff('SELLER_STEP_UP') && Boolean(ca
 export const hasStepUp = (decoded: any) =>
   Array.isArray(decoded?.stepUp) && typeof decoded?.auth_time === 'number' && decoded.stepUp.includes(decoded.auth_time);
 
+/** Thrown when Firebase Auth cannot answer; callers refuse the request (503), never allow it */
+export class AccountCheckUnavailable extends Error {}
+
 // A sign-in token keeps its claims for up to an hour, so after logout (which removes this sign-in
-// from the account's stepUp list) an old token would still look checked. This also asks the account
-// itself (cached 60 s; logout clears the cache at once). If Firebase cannot be reached, the token's
-// own claim is used, as before.
-const liveStepUp = new Map<string, { ok: boolean; at: number }>();
+// from the account's stepUp list) an old token would still look checked. The account itself is asked
+// on every request (no remembered answer, so it holds on every server instance at once).
 export async function hasLiveStepUp(adminAuth: { getUser: (uid: string) => Promise<any> }, decoded: any): Promise<boolean> {
   if (!hasStepUp(decoded)) return false;
-  const key = `${decoded.uid}|${decoded.auth_time}`;
-  const hit = liveStepUp.get(key);
-  if (hit && Date.now() - hit.at < 60_000) return hit.ok;
-  let ok = true;
+  let user: any;
   try {
-    const list = (await adminAuth.getUser(decoded.uid))?.customClaims?.stepUp;
-    ok = Array.isArray(list) && list.includes(decoded.auth_time);
-  } catch {
-    return true;
+    user = await adminAuth.getUser(decoded.uid);
+  } catch (err: any) {
+    throw new AccountCheckUnavailable(err?.message || 'account check failed');
   }
-  if (liveStepUp.size > 5000) liveStepUp.clear();
-  liveStepUp.set(key, { ok, at: Date.now() });
-  return ok;
+  const list = user?.customClaims?.stepUp;
+  return Array.isArray(list) && list.includes(decoded.auth_time);
 }
-const forgetLiveStepUp = (uid: string, authTime: number) => liveStepUp.delete(`${uid}|${authTime}`);
+const forgetLiveStepUp = (_uid: string, _authTime: number) => {};
 
-// Firebase accepts an ID token for up to an hour even after the account is disabled or its sessions
-// are revoked. Staff and seller requests also ask the account itself (cached 60 s). If Firebase
-// cannot be reached, the token is accepted, as before.
-const liveSession = new Map<string, { ok: boolean; at: number }>();
+// Firebase accepts an ID token for up to an hour even after the account is disabled, deleted or its
+// sessions are revoked. Staff and seller requests therefore ask the account itself on every request.
+// If Firebase cannot answer, AccountCheckUnavailable is thrown and the request is refused.
 export async function hasLiveSession(adminAuth: { getUser: (uid: string) => Promise<any> }, decoded: any): Promise<boolean> {
-  const key = `${decoded?.uid}|${decoded?.auth_time}`;
-  const hit = liveSession.get(key);
-  if (hit && Date.now() - hit.at < 60_000) return hit.ok;
-  let ok = true;
+  let user: any;
   try {
-    const user = await adminAuth.getUser(decoded.uid);
-    const validSince = user?.tokensValidAfterTime ? Date.parse(user.tokensValidAfterTime) : NaN;
-    ok = !user?.disabled && !(Number.isFinite(validSince) && Number(decoded.auth_time) * 1000 < validSince);
-  } catch {
-    return true;
+    user = await adminAuth.getUser(decoded.uid);
+  } catch (err: any) {
+    // A deleted account is a definite "no"; anything else means the check could not be made
+    if (/user-not-found|no user record/i.test(String(err?.code || err?.errorInfo?.code || err?.message || ''))) return false;
+    throw new AccountCheckUnavailable(err?.message || 'account check failed');
   }
-  if (liveSession.size > 5000) liveSession.clear();
-  liveSession.set(key, { ok, at: Date.now() });
-  return ok;
+  const validSince = user?.tokensValidAfterTime ? Date.parse(user.tokensValidAfterTime) : NaN;
+  return !user?.disabled && !(Number.isFinite(validSince) && Number(decoded.auth_time) * 1000 < validSince);
 }
 
 // 6 characters with at least one capital letter, one small letter and one digit (look-alikes such
@@ -514,17 +505,26 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
   });
 
   // Seller APIs need a checked sign-in once seller checks are on (the onboarding info stays open)
+  // A disabled / deleted account or revoked sessions are refused on every seller route, with or
+  // without the login check; if Firebase cannot answer, the request is refused (503).
   const sellerGuard: Handler = async (req, res, next) => {
-    if (!sellerStepUpRequired() || req.path === '/onboarding-config') return next();
+    if (req.path === '/onboarding-config') return next();
     const header = String(req.headers.authorization || '');
+    // No or unreadable token: the route's own requireSeller answers 401
     if (!header.startsWith('Bearer ')) return next();
+    let decoded: any;
     try {
-      const decoded = await adminAuth.verifyIdToken(header.slice(7).trim());
-      if (!(await hasLiveSession(adminAuth, decoded))) return res.status(401).json({ error: 'Please sign in again.', code: 'SESSION_ENDED' });
-      if (await hasLiveStepUp(adminAuth, decoded)) return next();
-      return res.status(403).json({ error: 'Please finish the login check first.', code: 'STEP_UP_REQUIRED' });
+      decoded = await adminAuth.verifyIdToken(header.slice(7).trim());
     } catch {
       return next();
+    }
+    try {
+      if (!(await hasLiveSession(adminAuth, decoded))) return res.status(401).json({ error: 'Please sign in again.', code: 'SESSION_ENDED' });
+      if (!sellerStepUpRequired() || (await hasLiveStepUp(adminAuth, decoded))) return next();
+      return res.status(403).json({ error: 'Please finish the login check first.', code: 'STEP_UP_REQUIRED' });
+    } catch (err: any) {
+      console.error('[seller guard] account check failed:', err?.message || err);
+      return res.status(503).json({ error: 'Could not check your sign-in right now. Please try again.', code: 'ACCESS_CHECK_UNAVAILABLE' });
     }
   };
   app.use('/api/seller', sellerGuard);

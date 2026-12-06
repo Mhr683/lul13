@@ -70,7 +70,24 @@ const API_AREAS: Array<[RegExp, AdminTab]> = [
   [/^\/api\/admin\/verify-payment/, 'ORDERS'],
   [/^\/api\/orders\/(update-status|confirm|cancel-fake)/, 'ORDERS'],
   [/^\/api\/email\/(send-payment-receipt|receipt|resend-receipt)/, 'ORDERS'],
+  // Courier accounts, bookings and labels (customer names, phones and addresses) live under Orders
+  [/^\/api\/couriers(\/|$)/, 'ORDERS'],
+  // Adding, changing and deleting products and categories (the public catalog reads are not admin routes)
+  [/^\/api\/catalog\/(products|categories)\/(save|batch)(\/|$)/, 'CATALOG'],
+  [/^\/api\/catalog\/products\/[^/]+$/, 'CATALOG'],
+  // Customers' support messages (name, phone, e-mail) are read and answered under Notifications
+  [/^\/api\/helpline\/tickets(\/|$)/, 'NOTIFICATIONS'],
+  [/^\/api\/admin\/ai-keys(\/|$)/, 'SETTINGS'],
+  // AI helpers: product texts / pictures / CSV rows are catalog work; the assistant is its own section
+  [/^\/api\/ai\/(enrich-csv-rows|generate-product-content|generate-product-images)(\/|$)/, 'CATALOG'],
+  [/^\/api\/ai\/command(\/|$)/, 'AI_COMMAND_CENTER'],
+  // Picture import for products; the store logo / payment QR upload is in Settings
+  [/^\/api\/media\/(batch-download|download-and-store)(\/|$)/, 'CATALOG'],
+  [/^\/api\/media\/upload(\/|$)/, 'SETTINGS'],
 ];
+
+/** Owner and admins: every section, including admin routes that belong to no section */
+export const hasFullAdminAccess = (role: string | null | undefined) => ROLE_TABS[String(role || '').toUpperCase()] === 'ALL';
 
 export function adminAreaOfPath(path: string): AdminTab | null {
   for (const [re, tab] of API_AREAS) if (re.test(path)) return tab;

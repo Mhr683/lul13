@@ -35,7 +35,7 @@ import { shipsToCountry } from './src/services/productShipping';
 import { walletQrReady } from './src/services/walletQr';
 import { startImportedPictureCopier } from './server/importedPictures';
 import { setupCardPayments } from './server/cardPayments';
-import { ROLE_LABELS, adminAreaOfPath, roleCanUseTab, type AdminTab } from './src/services/adminRoles';
+import { ROLE_LABELS, adminAreaOfPath, hasFullAdminAccess, roleCanUseTab, type AdminTab } from './src/services/adminRoles';
 import { CANCEL_POLICY, CANCEL_REASONS, cancelOptionFor, codPausedUntil, recentStrikes, type CancelOption, type CancelRequest } from './src/services/cancelPolicy';
 import { BUILT_IN_OWNER_EMAILS, isBuiltInOwnerEmail } from './src/config/owners';
 import { registerMarketplaceRoutes } from './server/marketplace';
@@ -198,10 +198,10 @@ const ALLOWED_ADMIN_ROLES = [
 // and the owner set from the admin panel (admin_config/owner). Email must be verified.
 const DEFAULT_OWNER_EMAIL = (process.env.ADMIN_OWNER_EMAIL || BUILT_IN_OWNER_EMAILS[0]).trim().toLowerCase();
 
-// Remembered for 5 minutes (cleared when the admin team changes)
+// Remembered for 30 seconds (cleared at once on this server when the owner login changes)
 let ownerEmailCache: { email: string; at: number } | null = null;
 async function getOwnerEmail(): Promise<string> {
-  if (ownerEmailCache && Date.now() - ownerEmailCache.at < 5 * 60 * 1000) return ownerEmailCache.email;
+  if (ownerEmailCache && Date.now() - ownerEmailCache.at < 30 * 1000) return ownerEmailCache.email;
   let email = DEFAULT_OWNER_EMAIL;
   try {
     const snap = await adminDb.collection('admin_config').doc('owner').get();
@@ -256,17 +256,11 @@ console.error = (...args: any[]) => {
   consoleError(...args);
 };
 
-// Every admin request needs the caller's role; remember it for 5 minutes instead of reading the
-// user's profile on each request (the team routes clear this when admins change)
-const roleCache = new Map<string, { role: string; email: string; at: number }>();
-const ROLE_CACHE_MS = 5 * 60 * 1000;
+// Every staff request reads the caller's role from users/{uid} (one read), never from a memory copy:
+// a role changed in Admin → Team or straight in the database counts on the very next request, on
+// every server instance. If the profile cannot be read, the request is refused (see requireAdmin).
 async function resolveUserRole(decoded: DecodedAuthUser): Promise<string> {
-  const email = String(decoded.email || '').trim().toLowerCase();
-  const hit = roleCache.get(decoded.uid);
-  if (hit && hit.email === email && Date.now() - hit.at < ROLE_CACHE_MS) return hit.role;
-  const role = await resolveUserRoleFresh(decoded);
-  roleCache.set(decoded.uid, { role, email, at: Date.now() });
-  return role;
+  return resolveUserRoleFresh(decoded);
 }
 
 async function resolveUserRoleFresh(decoded: DecodedAuthUser): Promise<string> {
@@ -392,12 +386,12 @@ async function requireAdmin(
   try {
     let role: string | undefined;
     try {
+      // The current role from the user's profile (no remembered copy)
       role = await resolveUserRole(decodedToken);
-    } catch {
-      try {
-        const clientUserSnap = await clientGetDoc(clientDoc(clientDb, 'users', decodedToken.uid));
-        role = clientUserSnap.data()?.role;
-      } catch {}
+    } catch (err: any) {
+      // Not verifiable right now: refuse (never fall back to an older answer)
+      console.error('[requireAdmin] role check failed:', err?.message || err);
+      return res.status(503).json({ error: 'Could not check your access right now. Please try again.', code: 'ACCESS_CHECK_UNAVAILABLE' });
     }
 
     if (!role || !ALLOWED_ADMIN_ROLES.includes(String(role).toUpperCase())) {
@@ -409,30 +403,37 @@ async function requireAdmin(
       });
     }
 
-    // The super admin's sign-in must also have passed the extra login checks (server/stepUp.ts)
-    if (String(role).toUpperCase() === 'SUPER_ADMIN' && adminStepUpRequired() && !(await hasLiveStepUp(admin.auth(), decodedToken))) {
-      return res.status(403).json({ error: 'Please finish the login check first.', code: 'STEP_UP_REQUIRED' });
+    // Team roles only reach their own admin sections (src/services/adminRoles.ts): a Product
+    // Manager cannot open payouts or settings through the API either. An admin route that belongs to
+    // no section is for the owner and admins only (closed by default for team roles).
+    const area = adminAreaOfPath(req.originalUrl.split('?')[0]);
+    if (area ? !roleCanUseTab(role, area) : !hasFullAdminAccess(role)) {
+      return res.status(403).json({
+        error: `Your role (${ROLE_LABELS[String(role).toUpperCase()] || role}) does not have access to this section.`,
+        code: 'ROLE_AREA_FORBIDDEN',
+      });
     }
-    // A disabled account or revoked sessions end admin access at once, not when the token expires
-    if (!(await hasLiveSession(admin.auth(), decodedToken))) {
-      return res.status(401).json({ error: 'Please sign in again.', code: 'SESSION_ENDED' });
+
+    // The account itself is asked on every request (Firebase Auth, no remembered answer): a disabled
+    // account or revoked sessions end access at once; if Firebase cannot answer, the request is refused
+    let live: boolean;
+    let stepped = true;
+    try {
+      live = await hasLiveSession(admin.auth(), decodedToken);
+      // The super admin's sign-in must also have passed the extra login checks (server/stepUp.ts)
+      if (live && String(role).toUpperCase() === 'SUPER_ADMIN' && adminStepUpRequired()) stepped = await hasLiveStepUp(admin.auth(), decodedToken);
+    } catch (err: any) {
+      console.error('[requireAdmin] session check failed:', err?.message || err);
+      return res.status(503).json({ error: 'Could not check your sign-in right now. Please try again.', code: 'ACCESS_CHECK_UNAVAILABLE' });
     }
+    if (!live) return res.status(401).json({ error: 'Please sign in again.', code: 'SESSION_ENDED' });
+    if (!stepped) return res.status(403).json({ error: 'Please finish the login check first.', code: 'STEP_UP_REQUIRED' });
 
     (req as any).user = {
       uid: decodedToken.uid,
       email: decodedToken.email,
       role: String(role).toUpperCase(),
     };
-
-    // Team roles only reach their own admin sections (src/services/adminRoles.ts): a Product
-    // Manager cannot open payouts or settings through the API either
-    const area = adminAreaOfPath(req.originalUrl.split('?')[0]);
-    if (area && !roleCanUseTab(role, area)) {
-      return res.status(403).json({
-        error: `Your role (${ROLE_LABELS[String(role).toUpperCase()] || role}) does not have access to this section.`,
-        code: 'ROLE_AREA_FORBIDDEN',
-      });
-    }
 
     next();
   } catch (err: any) {
@@ -450,9 +451,11 @@ async function staffCanUse(decoded: any, area: AdminTab): Promise<boolean> {
   try {
     const role = String((await resolveUserRole(decoded)) || '').toUpperCase();
     if (!ALLOWED_ADMIN_ROLES.includes(role) || !roleCanUseTab(role, area)) return false;
+    if (!(await hasLiveSession(admin.auth(), decoded))) return false;
     if (role === 'SUPER_ADMIN' && adminStepUpRequired() && !(await hasLiveStepUp(admin.auth(), decoded))) return false;
-    return await hasLiveSession(admin.auth(), decoded);
+    return true;
   } catch {
+    // Role or session could not be checked: no staff powers (the customer path still applies)
     return false;
   }
 }
@@ -636,7 +639,6 @@ app.post('/api/auth/sync', requireAuth, async (req, res) => {
     const decoded = await admin.auth().verifyIdToken(authHeader.slice(7).trim());
     // Sign-in: always the fresh role (this is where admin invites are applied); one profile read
     const { role, profile } = await resolveUserFresh(decoded);
-    roleCache.set(decoded.uid, { role, email: String(decoded.email || '').trim().toLowerCase(), at: Date.now() });
     res.json({ success: true, role, profile, emailVerified: Boolean(decoded.email_verified) });
   } catch (err) {
     console.error('[auth/sync] failed:', err);
@@ -647,11 +649,10 @@ app.post('/api/auth/sync', requireAuth, async (req, res) => {
 const normalizeEmail = (value: unknown) => String(value || '').trim().toLowerCase();
 const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
-// Any change to the admin team takes effect at once (forget the remembered roles)
+// Any change to the admin team takes effect at once (roles are read fresh; forget the owner login)
 app.use('/api/admin/team', (req, res, next) => {
   if (req.method !== 'GET')
     res.on('finish', () => {
-      roleCache.clear();
       ownerEmailCache = null;
     });
   next();

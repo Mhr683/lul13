@@ -70,6 +70,25 @@ service cloud.firestore {
       );
     }
 
+    // Team roles limited to their Admin sections, the same as the server (keep in sync with ROLE_TABS
+    // in src/services/adminRoles.ts): a role may change data directly only in its own sections.
+    // (The cheap role lookup comes first: product / order checks are close to Firestore's expression limit.)
+    function hasStaffRole(roles) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in roles;
+    }
+    // Products, categories, supplier / cost data (Catalog section)
+    function canCatalog() { return hasStaffRole(['ADMIN', 'MANAGER', 'PRODUCT_MANAGER']) || isSuperAdmin(); }
+    // Orders, their supplier data and the order e-mail log (Orders section)
+    function canOrders() { return hasStaffRole(['ADMIN', 'MANAGER', 'ORDER_MANAGER']) || isSuperAdmin(); }
+    // Support tickets (Notifications / inbox section)
+    function canInbox() { return hasStaffRole(['ADMIN', 'MANAGER', 'ORDER_MANAGER']) || isSuperAdmin(); }
+    // Review moderation (Reviews section)
+    function canReviews() { return hasStaffRole(['ADMIN', 'MANAGER', 'PRODUCT_MANAGER']) || isSuperAdmin(); }
+    // Coupons (Coupons section)
+    function canCoupons() { return hasStaffRole(['ADMIN', 'MANAGER']) || isSuperAdmin(); }
+
     // Validation Blueprints
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'email', 'name', 'role', 'createdAt']) &&
@@ -346,23 +365,23 @@ service cloud.firestore {
     match /products/{productId} {
       allow get: if isValidId(productId) && (resource.data.status == 'ACTIVE' || isAdmin());
       allow list: if resource.data.status == 'ACTIVE' || isAdmin();
-      allow create: if isSignedIn() && isValidId(productId) && isValidProduct(incoming()) && isAdmin();
+      allow create: if isSignedIn() && isValidId(productId) && isValidProduct(incoming()) && canCatalog();
       allow update: if isSignedIn() && isValidId(productId) && isValidProduct(incoming()) &&
         incoming().id == existing().id &&
         incoming().createdAt == existing().createdAt &&
-        isAdmin();
-      allow delete: if isSignedIn() && isValidId(productId) && isAdmin();
+        canCatalog();
+      allow delete: if isSignedIn() && isValidId(productId) && canCatalog();
     }
 
     // Collection 3: /categories/{categoryId}
     match /categories/{categoryId} {
       allow get: if isValidId(categoryId);
       allow list: if true;
-      allow create: if isSignedIn() && isValidId(categoryId) && isValidCategory(incoming()) && isAdmin();
+      allow create: if isSignedIn() && isValidId(categoryId) && isValidCategory(incoming()) && canCatalog();
       allow update: if isSignedIn() && isValidId(categoryId) && isValidCategory(incoming()) &&
         incoming().id == existing().id &&
-        isAdmin();
-      allow delete: if isSignedIn() && isValidId(categoryId) && isAdmin();
+        canCatalog();
+      allow delete: if isSignedIn() && isValidId(categoryId) && canCatalog();
     }
 
     // Collection 4: /orders/{orderId}
@@ -370,7 +389,7 @@ service cloud.firestore {
       allow get: if isValidId(orderId) && ( (isSignedIn() && existing().userId == request.auth.uid) || isAdmin() );
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       // Customers cannot create orders directly. Only admins (and server-side firebase-admin) create orders.
-      allow create: if isSignedIn() && isValidId(orderId) && isValidOrder(incoming()) && isAdmin();
+      allow create: if isSignedIn() && isValidId(orderId) && isValidOrder(incoming()) && canOrders();
       // Only admins edit orders from the browser, and never the stock-related parts: moving an order
       // into or out of a cancelled/returned state, the stockReleased flag and the tracking history are
       // changed only by the server (which adjusts stock in the same transaction). Customers cancel
@@ -379,7 +398,7 @@ service cloud.firestore {
         incoming().id == existing().id &&
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt &&
-        isAdmin() &&
+        canOrders() &&
         incoming().get('stockReleased', null) == existing().get('stockReleased', null) &&
         incoming().get('trackingEvents', null) == existing().get('trackingEvents', null) &&
         (
@@ -396,12 +415,12 @@ service cloud.firestore {
     match /coupons/{couponId} {
       allow get: if isValidId(couponId);
       allow list: if resource.data.active == true || isAdmin();
-      allow create: if isSignedIn() && isValidId(couponId) && isValidCoupon(incoming()) && isAdmin();
+      allow create: if isSignedIn() && isValidId(couponId) && isValidCoupon(incoming()) && canCoupons();
       allow update: if isSignedIn() && isValidId(couponId) && isValidCoupon(incoming()) &&
         incoming().id == existing().id &&
         incoming().createdAt == existing().createdAt &&
-        isAdmin();
-      allow delete: if isSignedIn() && isValidId(couponId) && isAdmin();
+        canCoupons();
+      allow delete: if isSignedIn() && isValidId(couponId) && canCoupons();
     }
 
     // Collection 6: /reviews/{reviewId}
@@ -413,7 +432,7 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(reviewId) && isValidReview(incoming()) &&
         incoming().userId == request.auth.uid &&
         exists(/databases/$(database)/documents/products/$(incoming().productId)) && (
-          isAdmin() || (
+          canReviews() || (
             incoming().status == 'PENDING' &&
             incoming().get('verifiedPurchase', false) == false &&
             incoming().get('helpfulCount', 0) == 0
@@ -424,13 +443,13 @@ service cloud.firestore {
         incoming().productId == existing().productId &&
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt && (
-          isAdmin() ||
+          canReviews() ||
           // The author may edit only while it waits for approval (not change an approved text)
           (existing().userId == request.auth.uid &&
            existing().status == 'PENDING' &&
            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'title', 'comment']))
         );
-      allow delete: if isSignedIn() && isValidId(reviewId) && isAdmin();
+      allow delete: if isSignedIn() && isValidId(reviewId) && canReviews();
     }
 
     // Collection 7: /audit_logs/{logId}
@@ -495,18 +514,20 @@ service cloud.firestore {
 
     // Collection 11: /email_logs/{logId}
     match /email_logs/{logId} {
-      allow read, write: if isSignedIn() && isAdmin();
+      // Written only by the server; read by the order team (it holds customer e-mail addresses)
+      allow read: if isSignedIn() && canOrders();
+      allow write: if false;
     }
 
     // Collection 12: /support_tickets/{ticketId}
     match /support_tickets/{ticketId} {
-      allow read, write: if isSignedIn() && isAdmin();
+      allow read, write: if isSignedIn() && canInbox();
     }
 
     // Collection 13: /product_private/{productId}
     // Supplier name, supplier link/SKU and cost prices. Admin-only; customers can never read it.
     match /product_private/{productId} {
-      allow read, write: if isSignedIn() && isValidId(productId) && isAdmin();
+      allow read, write: if isSignedIn() && isValidId(productId) && canCatalog();
     }
 
     // Collection 15/16: store owner + pending admin invites. Written only by the server.
@@ -522,22 +543,22 @@ service cloud.firestore {
     // Marketplace: seller shops, their private details and payouts. Written only by the server;
     // a seller can read their own records, admins can read all.
     match /sellers/{sellerUid} {
-      allow read: if isSignedIn() && (request.auth.uid == sellerUid || isAdmin());
+      allow read: if isSignedIn() && (request.auth.uid == sellerUid || isFullAdmin());
       allow write: if false;
     }
     match /seller_private/{sellerUid} {
-      allow read: if isSignedIn() && (request.auth.uid == sellerUid || isAdmin());
+      allow read: if isSignedIn() && (request.auth.uid == sellerUid || isFullAdmin());
       allow write: if false;
     }
     match /payouts/{payoutId} {
-      allow read: if isSignedIn() && (isAdmin() || resource.data.sellerId == request.auth.uid);
+      allow read: if isSignedIn() && (isFullAdmin() || resource.data.sellerId == request.auth.uid);
       allow write: if false;
     }
 
     // Collection 14: /order_private/{orderId}
     // Per-item supplier data for each order. Admin-only; written by the server on order creation.
     match /order_private/{orderId} {
-      allow read, write: if isSignedIn() && isValidId(orderId) && isAdmin();
+      allow read, write: if isSignedIn() && isValidId(orderId) && canOrders();
     }
   }
 }

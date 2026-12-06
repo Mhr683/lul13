@@ -1,4 +1,6 @@
 import type express from 'express';
+import crypto from 'crypto';
+import { FieldValue } from 'firebase-admin/firestore';
 import { COURIER_CATALOG, courierInfo, type CourierId } from '../src/services/courierCatalog';
 import { isDirectSource, normalizeSource } from '../src/services/productSource';
 
@@ -52,8 +54,15 @@ const str = (v: unknown, max = 300) => (typeof v === 'string' ? v.trim().slice(0
 const ACTIVE_STATUSES = ['CONFIRMED', 'PROCESSING', 'PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY'];
 const BOOKABLE_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'PACKED'];
 const SYNC_EVERY_MS = 2 * 3600_000;
+/** A booking claim older than this never finished (the server stopped while asking the courier) */
+const ATTEMPT_STALE_MS = 3 * 60_000;
 
-class CourierError extends Error {}
+class CourierError extends Error {
+  /** unclear: the request may have reached the courier but no answer came (a parcel may exist) */
+  constructor(message: string, public code?: string, public unclear = false) {
+    super(message);
+  }
+}
 
 // ---------------------------------------------------------------- small helpers
 
@@ -71,7 +80,13 @@ async function call(url: string, init: RequestInit & { timeoutMs?: number } = {}
     }
     return { ok: res.ok, status: res.status, json, text };
   } catch (err: any) {
-    throw new CourierError(err?.name === 'AbortError' ? 'The courier did not answer in time. Please try again.' : `Could not reach the courier (${err?.message || err}).`);
+    // A request that changes something (booking) and got no answer may still have been carried out
+    const sent = String(init.method || 'GET').toUpperCase() !== 'GET';
+    throw new CourierError(
+      err?.name === 'AbortError' ? 'The courier did not answer in time.' : `Could not reach the courier (${err?.message || err}).`,
+      undefined,
+      sent
+    );
   } finally {
     clearTimeout(t);
   }
@@ -484,7 +499,7 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
     return acc;
   };
   const fail = (res: express.Response, err: unknown, where: string) => {
-    if (err instanceof CourierError) return res.status(400).json({ error: err.message });
+    if (err instanceof CourierError) return res.status(err.code === 'BOOKING_IN_PROGRESS' ? 409 : 400).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     console.error(`[couriers] ${where} failed:`, err);
     return res.status(503).json({ error: 'Something went wrong. Please try again.' });
   };
@@ -598,7 +613,20 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
   // ---------------------------------------------------------------- booking
 
   const pickupJobs = new Map<string, Promise<string>>();
+  // One booking at a time per order: a double click or two people pressing "Book" together would
+  // otherwise both pass the "already booked" check and book (and pay for) two parcels
+  const bookingsInFlight = new Set<string>();
   const bookOrder = async (opts: { orderId: string; courier: CourierId; sellerUid?: string; by: string; body: any }) => {
+    if (!opts.orderId) throw new CourierError('Order not found.');
+    if (bookingsInFlight.has(opts.orderId)) throw new CourierError('This order is being booked right now. Please wait a moment.', 'BOOKING_IN_PROGRESS');
+    bookingsInFlight.add(opts.orderId);
+    try {
+      return await bookOrderOnce(opts);
+    } finally {
+      bookingsInFlight.delete(opts.orderId);
+    }
+  };
+  const bookOrderOnce = async (opts: { orderId: string; courier: CourierId; sellerUid?: string; by: string; body: any }) => {
     const cfg = await loadConfig();
     const acc = enabledAccount(cfg, opts.courier);
     const info = courierInfo(opts.courier)!;
@@ -622,6 +650,49 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
       }
     }
 
+    // Claim the booking in the database first (one transaction), so two requests — on this or another
+    // server, or after a restart — can never both send a parcel for the order. The claim stays while
+    // the courier is asked; a booking that got no clear answer stays "unclear" until someone has
+    // checked the courier's portal (the courier APIs have no way to look a booking up by our order).
+    const attemptId = crypto.randomUUID();
+    const startedAt = new Date().toISOString();
+    await adminDb.runTransaction(async (t) => {
+      const cur = ((await t.get(ref)).data() || {}) as any;
+      if (!BOOKABLE_STATUSES.includes(cur.status)) throw new CourierError('Only confirmed orders that are not shipped yet can be booked.');
+      if (cur.courierBooking?.active && cur.courierBooking?.trackingNumber && opts.body?.rebook !== true) {
+        throw new CourierError(`Already booked with ${cur.courierBooking.courier}: ${cur.courierBooking.trackingNumber}.`);
+      }
+      const a = cur.courierAttempt;
+      if (a) {
+        const age = Date.now() - Date.parse(a.startedAt || '');
+        if (a.state === 'IN_PROGRESS' && age < ATTEMPT_STALE_MS) {
+          throw new CourierError('This order is being booked right now. Please wait a moment.', 'BOOKING_IN_PROGRESS');
+        }
+        // "unclear", or a booking that never finished (the server stopped while asking the courier)
+        if (opts.body?.confirmNotBooked !== true) {
+          throw new CourierError(
+            `A booking sent to ${a.courierName || a.courier} on ${String(a.startedAt).slice(0, 16).replace('T', ' ')} UTC got no clear answer, so a parcel may already exist. ` +
+              `Check the ${a.courierName || a.courier} portal for order ${cur.orderNumber || opts.orderId}: if it is booked there, add that tracking number to the order; if it is not, book again and confirm.`,
+            'BOOKING_UNCLEAR'
+          );
+        }
+      }
+      t.update(ref, { courierAttempt: { id: attemptId, courier: opts.courier, courierName: info.name, state: 'IN_PROGRESS', startedAt, by: opts.by, ...(a ? { previous: { state: a.state, startedAt: a.startedAt }, confirmedNotBooked: true } : {}) } });
+    });
+    const releaseAttempt = async (unclear: boolean, note: string) => {
+      await adminDb
+        .runTransaction(async (t) => {
+          const cur = ((await t.get(ref)).data() || {}) as any;
+          if (cur.courierAttempt?.id !== attemptId) return;
+          t.update(ref, unclear ? { 'courierAttempt.state': 'UNCLEAR', 'courierAttempt.note': note.slice(0, 300), 'courierAttempt.endedAt': new Date().toISOString() } : { courierAttempt: FieldValue.delete() });
+        })
+        .catch((e) => console.error('[couriers] booking claim update failed:', e?.message || e));
+    };
+
+    let phase: 'pickup' | 'book' = 'pickup';
+    let bookedTn = '';
+    let saved = false;
+    try {
     // The seller ships from their own address (multi-vendor); house orders from the store's account address
     const sellerId = String(o.sellerId || '');
     let shipper = { name: '', phone: '', address: '', city: '', email: '' };
@@ -671,6 +742,7 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
     const weightKg = Math.max(0.1, Math.min(100, Number(opts.body?.weightKg) || Number(o.shippingCalculationSnapshot?.billableWeightKg) || 0.5));
     const cod = o.paymentMethod === 'COD' && o.paymentStatus !== 'PAID' ? Number(o.total) || 0 : 0;
 
+    phase = 'book';
     const result = await ADAPTERS[opts.courier].book(acc, {
       orderRef: String(o.orderNumber || opts.orderId),
       customerName: String(o.customerName || '').slice(0, 100),
@@ -685,6 +757,7 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
       pickupCode,
       shipper,
     });
+    bookedTn = result.trackingNumber;
 
     const now = new Date().toISOString();
     const booking = {
@@ -703,7 +776,9 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
       trackingNumber: result.trackingNumber,
       updatedAt: now,
       trackingEvents: d.appendTrackingEvent(o.trackingEvents, { at: now, note: `Parcel booked with ${info.name} (tracking ${result.trackingNumber}).` }),
+      courierAttempt: FieldValue.delete(),
     });
+    saved = true;
     // The parcel goes through the store's courier account and the courier takes its charge from the
     // store, so the delivery fee the customer paid is the store's, not the seller's (once per order)
     const shipFee = Number(o.shippingFee) || 0;
@@ -722,6 +797,24 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
     }
     if (sellerId) d.forgetOrders(sellerId);
     return { courierName: info.name, trackingNumber: result.trackingNumber, labelUrl: result.labelUrl || null, hasLabel: Boolean(result.labelUrl || ADAPTERS[opts.courier].label) };
+    } catch (err: any) {
+      if (saved) throw err;
+      // Booked with the courier but not saved here, or no clear answer to the booking request: keep the
+      // claim as "unclear" so nobody books a second parcel before checking the courier's portal
+      const unclear = Boolean(bookedTn) || (phase === 'book' && err instanceof CourierError && err.unclear);
+      if (!unclear) {
+        await releaseAttempt(false, '');
+        throw err;
+      }
+      const note = bookedTn
+        ? `${info.name} booked the parcel (tracking ${bookedTn}) but it could not be saved on the order.`
+        : `${info.name} gave no answer to the booking request (${err?.message || err}).`;
+      await releaseAttempt(true, note);
+      throw new CourierError(
+        `${note} A parcel may exist: check the ${info.name} portal for order ${o.orderNumber || opts.orderId} before booking again.`,
+        'BOOKING_UNCLEAR'
+      );
+    }
   };
 
   app.post('/api/couriers/book', d.requireAdmin, async (req, res) => {

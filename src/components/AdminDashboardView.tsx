@@ -400,8 +400,10 @@ export const AdminDashboardView: React.FC<{
   };
 
   // Customer inbox: checked every minute while the admin app is in front (the server keeps the list
-  // in memory, so this costs no database reads most of the time)
+  // in memory, so this costs no database reads most of the time). Only roles with Notifications read it.
+  const canSeeInbox = allowedTabs.includes('NOTIFICATIONS');
   useEffect(() => {
+    if (!canSeeInbox) return;
     fetchInboxTickets();
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') fetchInboxTickets();
@@ -412,7 +414,7 @@ export const AdminDashboardView: React.FC<{
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, []);
+  }, [canSeeInbox]);
 
   const handleSimulateIncomingMessage = async (e: React.FormEvent) => {
     e.preventDefault();

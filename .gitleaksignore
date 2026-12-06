@@ -1,0 +1,11 @@
+# Reviewed gitleaks findings (fingerprints only, no key values). See FINAL_INDEPENDENT_AUDIT/GITLEAKS_SECURITY_REPORT.md.
+# Public Firebase web config keys (meant to be in the browser; Gemini and Maps refused for them), an old Maps key that
+# Google now refuses for every tested API, and placeholder examples. A NEW finding still fails CI.
+2bd2ad5be45321b3a24831c7cc53ea34c0053949:ai-marketing/scripts/uploadpost-test.ts:generic-api-key:41
+7faa3f8d9f5994a76c91cbeb1c389fc96b579ed8:src/components/SupplierPriceSync.tsx:generic-api-key:28
+8e1d201af91a2594a042ed06f5899f3759dd883f:firebase-applet-config.json:gcp-api-key:4
+fcb99c64ae8dcdb3629943b251462baac03b91d8:firebase-applet-config.json:gcp-api-key:4
+cf739e84e517c05eac93200f0b109c9763d62824:firebase-applet-config.json:gcp-api-key:4
+cf739e84e517c05eac93200f0b109c9763d62824:.env.example:generic-api-key:15
+cf739e84e517c05eac93200f0b109c9763d62824:src/components/GoogleMapsAddressDetector.tsx:gcp-api-key:366
+cf739e84e517c05eac93200f0b109c9763d62824:server.ts:gcp-api-key:1393

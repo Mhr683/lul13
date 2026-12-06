@@ -471,6 +471,8 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Order cancel ho to Trax booking bhi khud cancel ho jati hai (parcel uthne se pehle).',
       'Store ke courier se book karein to delivery charge store ka hota hai (courier ka kharcha store deta hai), is liye woh aap ki kamai se nikal jata hai. Aap ki kamai = product ki qeemat − commission.',
       'Book shuda parcel ka "Out for delivery" / "Delivered" courier khud batata hai; seller khud nahi daba sakta.',
+      'Ek order ek hi dafa book hota hai: button do dafa dabane ya do jagah se ek saath book karne par doosri koshish ruk jati hai ("This order is being booked right now. Please wait a moment.").',
+      'Courier ne waqt par jawab na diya to "Booking unclear" aata hai aur dobara book karna band ho jata hai, taa ke do parcel na ban jayein. Pehle courier portal mein dekhein: booking wahan ho to tracking number order mein likh dein; na ho to "I checked the courier portal: it is NOT booked there, book now" dabayein.',
     ],
   },
   'seller.social': {
@@ -734,6 +736,8 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Key poori kabhi screen par nahi dikhti (sirf ••••1234).',
       'Trax: book shuda order cancel ho (customer, seller ya aap) to Trax booking bhi khud cancel hoti hai. Parcel uth chuka ho to order ki history mein likha aata hai, phir Trax portal mein khud cancel karein.',
       'Seller ka order aap ke courier account se book ho to customer ka diya delivery charge store ka ho jata hai (seller ki kamai se nikal jata hai), kyunke courier apna kharcha aap se kaat-ta hai. Payout ho chuka ho to kuch nahi badalta.',
+      'Courier keys, booking aur label sirf Admin, Manager aur Order Manager ke paas hain; Product Manager ko yeh hissa nazar nahi aata.',
+      'Ek order ek hi dafa book hota hai (do click ya do server se bhi). Courier jawab na de to "Booking unclear": pehle courier portal dekhein, booking na ho to "I checked the courier portal: it is NOT booked there, book now" dabayein.',
     ],
   },
   'admin.aiKeys': {
