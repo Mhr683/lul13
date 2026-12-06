@@ -44,10 +44,10 @@ export const OrderCancelBox: React.FC<{
     return () => clearInterval(t);
   }, [endsAt]);
 
-  if (result) return <div className="p-3 border border-emerald-200 bg-emerald-50 text-xs text-emerald-900">{result}</div>;
+  if (result) return <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-xs text-emerald-900">{result}</div>;
   if (option.mode === 'NONE') {
     if (['CANCELLED', 'REFUNDED', 'RETURNED', 'DELIVERED', 'QUOTE_REJECTED', 'QUOTE_EXPIRED'].includes(order.status)) return null;
-    return <div className="p-3 border border-black/10 bg-[#F7F6F2] text-[11px] text-[#575653]">{option.why}</div>;
+    return <div className="p-3 rounded-xl border border-black/10 bg-[#F7F6F2] text-[11px] text-[#575653]">{option.why}</div>;
   }
   const isRequest = option.mode === 'REQUEST';
   const free = option.mode === 'INSTANT' && !option.strike;
@@ -82,7 +82,7 @@ export const OrderCancelBox: React.FC<{
   };
 
   return (
-    <div className="p-3 border border-rose-200 bg-rose-50/40 text-xs space-y-2">
+    <div className="p-3 rounded-xl border border-rose-200 bg-rose-50/40 text-xs space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[#454441]">
           {isRequest
@@ -95,7 +95,7 @@ export const OrderCancelBox: React.FC<{
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 border border-rose-300 bg-white text-rose-700 font-semibold hover:bg-rose-50 cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-300 bg-white text-rose-700 font-semibold hover:bg-rose-50 cursor-pointer"
           >
             <XCircle className="w-3.5 h-3.5" /> {isRequest ? 'Request cancellation' : 'Cancel order'}
           </button>

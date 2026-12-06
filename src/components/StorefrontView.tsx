@@ -857,8 +857,8 @@ export const StorefrontView: React.FC = () => {
       if (orderParam) {
         setTrackingOrderInput(orderParam);
         if (tokenParam) setTrackingTokenInput(tokenParam);
-        setIsTrackingModalOpen(true);
-        handleTrackOrder(orderParam, tokenParam || '');
+        // The order opens on the tracking page (#track), which has everything: status, chat, cancel, returns
+        setSubView('ORDER_TRACKING');
       }
     }
   }, []);

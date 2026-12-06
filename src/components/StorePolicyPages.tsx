@@ -21,14 +21,9 @@ import {
   Send,
 } from 'lucide-react';
 import { StoreSettings, Order } from '../types/store';
-import { OrderTimeline } from './OrderTimeline';
-import { OrderDownloads } from './OrderDownloads';
-import { OrderChat } from './OrderChat';
-import { RateSellerCard } from './RateSellerCard';
-import { ReturnRequestCard } from './ReturnRequestCard';
+import { OrderTrackingPage } from './OrderTrackingPage';
 import { PolicyDocument } from './PolicyDocument';
 import { CUSTOMER_PROTECTION } from '../data/policies';
-import { getSavedOrders, tokenForOrder } from '../services/myOrders';
 
 export type PolicyPageType =
   | 'REFUND_POLICY'
@@ -66,24 +61,6 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
     settings.helplineWhatsAppFormatted ||
     (rawWa.startsWith('+') ? rawWa : `+${rawWa}`);
 
-  // Order Tracking states
-  const [trackOrderNumber, setTrackOrderNumber] = useState(initialOrderNumber);
-  const [trackPhone, setTrackPhone] = useState(initialPhone);
-  const [trackingLoading, setTrackingLoading] = useState(false);
-  const [trackingError, setTrackingError] = useState<string | null>(null);
-  const [trackedOrder, setTrackedOrder] = useState<Order | null>(null);
-  const [relatedOrders, setRelatedOrders] = useState<
-    Array<{ orderNumber: string; status: string; total: number; createdAt: string }>
-  >([]);
-  const [deviceOrders, setDeviceOrders] = useState(() => getSavedOrders());
-  const [copiedTracking, setCopiedTracking] = useState(false);
-
-  useEffect(() => {
-    const onChange = () => setDeviceOrders(getSavedOrders());
-    window.addEventListener('my-orders-changed', onChange);
-    return () => window.removeEventListener('my-orders-changed', onChange);
-  }, []);
-
   // Contact Form states
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -92,65 +69,6 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
   const [contactMessage, setContactMessage] = useState('');
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [contactSending, setContactSending] = useState(false);
-
-  // Auto-search if initial parameters provided
-  useEffect(() => {
-    if (page === 'ORDER_TRACKING' && initialOrderNumber.trim()) {
-      setTrackOrderNumber(initialOrderNumber.trim());
-      executeTrackOrder(initialOrderNumber.trim(), initialPhone.trim(), false, initialToken);
-    }
-  }, [page, initialOrderNumber, initialPhone, initialToken]);
-
-  // Keep the tracked order live: re-check every minute while the page is open and visible
-  const lastTrackRef = React.useRef<{ order: string; phone: string; token: string } | null>(null);
-  useEffect(() => {
-    if (page !== 'ORDER_TRACKING' || !trackedOrder) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible' && lastTrackRef.current) {
-        const last = lastTrackRef.current;
-        executeTrackOrder(last.order, last.phone, true, last.token);
-      }
-    }, 60_000);
-    return () => clearInterval(timer);
-  }, [page, trackedOrder?.orderNumber]);
-
-  const executeTrackOrder = async (orderRef: string, phoneRef: string, silent = false, tokenRef = '') => {
-    if (!orderRef.trim()) {
-      setTrackingError('Please enter your Order Reference (e.g. ORD-104928).');
-      return;
-    }
-    // An order placed from this device can be opened with its saved token instead of the phone
-    const token =
-      tokenRef ||
-      tokenForOrder(orderRef.trim().toUpperCase()) ||
-      (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('token') || '' : '');
-    lastTrackRef.current = { order: orderRef, phone: phoneRef, token };
-    if (!silent) setTrackingLoading(true);
-    setTrackingError(null);
-    try {
-      const params = new URLSearchParams();
-      params.set('order', orderRef.trim().toUpperCase());
-      if (phoneRef.trim()) {
-        params.set('phone', phoneRef.trim());
-      }
-      if (token) params.set('token', token);
-
-      const res = await fetch(`/api/orders/track?${params.toString()}`);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to locate order. Please check your order reference and phone number.');
-      }
-      setTrackedOrder(data.order);
-      setRelatedOrders(Array.isArray(data.relatedOrders) ? data.relatedOrders : []);
-    } catch (err: any) {
-      // A failed background refresh keeps showing the last known status
-      if (silent) return;
-      setTrackingError(err.message || 'Unable to find order matching these details.');
-      setTrackedOrder(null);
-    } finally {
-      setTrackingLoading(false);
-    }
-  };
 
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,14 +96,6 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
       setContactSubmitted(true);
     } finally {
       setContactSending(false);
-    }
-  };
-
-  const copyToClipboard = (text: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      setCopiedTracking(true);
-      setTimeout(() => setCopiedTracking(false), 2500);
     }
   };
 
@@ -277,6 +187,19 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
         };
     }
   };
+
+  // Order tracking has its own page layout
+  if (page === 'ORDER_TRACKING') {
+    return (
+      <OrderTrackingPage
+        settings={settings}
+        onNavigate={onNavigate}
+        initialOrderNumber={initialOrderNumber}
+        initialPhone={initialPhone}
+        initialToken={initialToken}
+      />
+    );
+  }
 
   const pageMeta = getPageTitleAndIcon();
 
@@ -596,345 +519,6 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
               </div>
             )}
 
-            {/* 6. ORDER TRACKING PAGE */}
-            {page === 'ORDER_TRACKING' && (
-              <div className="space-y-6">
-                <div className="space-y-2">
-                  <h2 className="text-xl font-bold text-[#141413]">
-                    Track Your Package Status
-                  </h2>
-                  <p className="text-xs text-[#575653] leading-relaxed">
-                    Enter your <strong>Order Reference</strong> (found in your SMS/Email invoice) and the <strong>Phone Number</strong> provided during checkout to verify and view live courier tracking information.
-                  </p>
-                </div>
-
-                {/* Orders placed from this device: one click, no order number or phone needed */}
-                {deviceOrders.length > 0 && (
-                  <div className="p-4 bg-white border border-black/15 rounded space-y-2">
-                    <strong className="block text-xs text-[#141413]">Your orders (on this device)</strong>
-                    <div className="flex flex-wrap gap-2">
-                      {deviceOrders.map((o) => (
-                        <button
-                          key={o.orderNumber}
-                          type="button"
-                          onClick={() => {
-                            setTrackOrderNumber(o.orderNumber);
-                            executeTrackOrder(o.orderNumber, '', false, o.token);
-                          }}
-                          className={`px-3 py-1.5 border text-xs font-mono font-semibold cursor-pointer ${
-                            trackedOrder?.orderNumber === o.orderNumber
-                              ? 'bg-[#141413] text-white border-[#141413]'
-                              : 'bg-[#FAF9F5] text-[#141413] border-black/20 hover:border-black'
-                          }`}
-                        >
-                          {o.orderNumber}
-                          <span className="ml-1.5 font-sans font-normal opacity-80">
-                            {new Date(o.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short' })}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Form Card */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    executeTrackOrder(trackOrderNumber, trackPhone);
-                  }}
-                  className="p-5 bg-[#FAF9F5] border border-black/15 rounded space-y-4"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-[#141413] mb-1 uppercase tracking-wider">
-                        Order Reference # *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={trackOrderNumber}
-                        onChange={(e) => setTrackOrderNumber(e.target.value.toUpperCase())}
-                        placeholder="e.g. ORD-104928"
-                        className="w-full px-3.5 py-2.5 bg-white border border-black/20 text-xs font-mono font-bold uppercase focus:border-black focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-[#141413] mb-1 uppercase tracking-wider">
-                        Customer Phone Number *
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        value={trackPhone}
-                        onChange={(e) => setTrackPhone(e.target.value)}
-                        placeholder="e.g. 03001234567"
-                        className="w-full px-3.5 py-2.5 bg-white border border-black/20 text-xs font-mono focus:border-black focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                    <span className="text-[11px] text-[#787774]">
-                      Fast lookup via nationwide courier partners (TCS, Leopards, PostEx, Trax, M&P).
-                    </span>
-                    <button
-                      type="submit"
-                      disabled={trackingLoading || !trackOrderNumber.trim() || !trackPhone.trim()}
-                      className="px-6 py-2.5 bg-[#141413] hover:bg-[#2A2A28] disabled:opacity-40 text-white font-bold text-xs rounded flex items-center gap-2 cursor-pointer transition-colors shadow-xs"
-                    >
-                      <Search className="w-4 h-4" />
-                      {trackingLoading ? 'Locating Order...' : 'Track Order'}
-                    </button>
-                  </div>
-                </form>
-
-                {/* Tracking Error Alert */}
-                {trackingError && (
-                  <div className="p-4 bg-red-50 border border-red-300 rounded text-red-900 text-xs flex items-start gap-2.5">
-                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <strong className="block">Order Lookup Notice:</strong>
-                      <p>{trackingError}</p>
-                      <p className="text-[11px] text-red-700 pt-1">
-                        Please confirm your phone number matches the number entered at checkout, or contact customer support on WhatsApp for manual verification.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Other orders placed with the same phone number */}
-                {trackedOrder && relatedOrders.length > 0 && (
-                  <div className="p-4 bg-white border border-black/15 rounded space-y-2">
-                    <strong className="block text-xs text-[#141413]">Is phone number ke aur orders</strong>
-                    <ul className="divide-y divide-black/[0.06]">
-                      {relatedOrders.map((o) => (
-                        <li key={o.orderNumber}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const phone = lastTrackRef.current?.phone || trackPhone;
-                              setTrackOrderNumber(o.orderNumber);
-                              executeTrackOrder(o.orderNumber, phone, false, tokenForOrder(o.orderNumber) || '');
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className="w-full flex items-center justify-between gap-3 py-2 text-xs text-left cursor-pointer hover:bg-black/[0.03]"
-                          >
-                            <span className="font-mono font-bold text-[#141413]">{o.orderNumber}</span>
-                            <span className="text-[#575653]">
-                              {new Date(o.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short' })}
-                            </span>
-                            <span className="font-semibold text-[#141413]">{o.status.replace(/_/g, ' ')}</span>
-                            <span className="font-mono text-[#141413]">PKR {Math.round(o.total).toLocaleString('en-PK')}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {/* Tracked Order Result Card */}
-                {trackedOrder && (
-                  <div className="space-y-6 pt-4 border-t border-black/[0.08]">
-                    {/* Header info bar */}
-                    <div className="p-5 bg-white border border-black/15 rounded-lg shadow-xs space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.06] pb-4">
-                        <div>
-                          <div className="text-[10px] font-bold text-[#8C6D46] uppercase tracking-widest">
-                            Order Dossier
-                          </div>
-                          <div className="text-xl font-mono font-bold text-[#141413]">
-                            #{trackedOrder.orderNumber}
-                          </div>
-                          <div className="text-[11px] text-[#787774]">
-                            Placed on {new Date(trackedOrder.createdAt).toLocaleDateString('en-PK', { dateStyle: 'long' })}
-                          </div>
-                        </div>
-
-                        {/* Status Badge */}
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${
-                              trackedOrder.status === 'DELIVERED'
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                : trackedOrder.status === 'SHIPPED'
-                                ? 'bg-blue-100 text-blue-800 border border-blue-300'
-                                : trackedOrder.status === 'CANCELLED'
-                                ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                                : 'bg-amber-100 text-amber-800 border border-amber-300'
-                            }`}
-                          >
-                            {trackedOrder.status === 'DELIVERED' && <CheckCircle2 className="w-3.5 h-3.5" />}
-                            {trackedOrder.status === 'SHIPPED' && <Truck className="w-3.5 h-3.5" />}
-                            {trackedOrder.status === 'CANCELLED' && <XCircle className="w-3.5 h-3.5" />}
-                            {trackedOrder.status !== 'DELIVERED' &&
-                              trackedOrder.status !== 'SHIPPED' &&
-                              trackedOrder.status !== 'CANCELLED' && <Clock3 className="w-3.5 h-3.5" />}
-                            <span>Status: {trackedOrder.status}</span>
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Live order progress, delivery reminder and tracking history */}
-                      <OrderTimeline order={trackedOrder} />
-
-                      {/* Digital / software items: download links and licence keys once paid */}
-                      <OrderDownloads order={trackedOrder} />
-
-                      {/* Chat with the seller (opens by itself when the seller wrote) */}
-                      <OrderChat
-                        key={trackedOrder.orderNumber}
-                        mode="customer"
-                        orderNumber={trackedOrder.orderNumber}
-                        token={(trackedOrder as any).orderAccessToken || lastTrackRef.current?.token || tokenForOrder(trackedOrder.orderNumber) || ''}
-                      />
-
-                      {/* Delivered: let the buyer rate the seller */}
-                      {trackedOrder.status === 'DELIVERED' && (
-                        <RateSellerCard
-                          orderNumber={trackedOrder.orderNumber}
-                          token={(trackedOrder as any).reviewToken || lastTrackRef.current?.token || tokenForOrder(trackedOrder.orderNumber) || ''}
-                          sellerId={(trackedOrder as any).sellerId}
-                          sellerName={(trackedOrder as any).sellerName}
-                        />
-                      )}
-
-                      {/* Customer Protection: return / replacement within 7 days of delivery */}
-                      {['DELIVERED', 'RETURNED', 'REFUNDED'].includes(trackedOrder.status) && (
-                        <ReturnRequestCard
-                          order={trackedOrder}
-                          token={(trackedOrder as any).reviewToken || lastTrackRef.current?.token || tokenForOrder(trackedOrder.orderNumber) || ''}
-                          onPolicy={() => onNavigate('REFUND_POLICY')}
-                        />
-                      )}
-
-                      {/* Courier Name & Tracking Number Dossier (High Priority User Request) */}
-                      <div className="p-4 bg-blue-50/80 border border-blue-200 rounded space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="space-y-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900 block">
-                              Assigned Courier Partner
-                            </span>
-                            <div className="text-base font-bold text-blue-950 flex items-center gap-2">
-                              <Truck className="w-4 h-4 text-blue-700" />
-                              <span>{trackedOrder.courierName || 'Courier not assigned yet'}</span>
-                            </div>
-                          </div>
-
-                          <div className="space-y-1 text-right">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900 block">
-                              Courier Consignment / Tracking #
-                            </span>
-                            <div className="flex items-center gap-2 font-mono text-sm font-bold text-blue-900 bg-white px-3 py-1.5 border border-blue-300 rounded">
-                              <span>{trackedOrder.trackingNumber || 'Pending Courier Handover'}</span>
-                              {trackedOrder.trackingNumber && (
-                                <button
-                                  type="button"
-                                  onClick={() => copyToClipboard(trackedOrder.trackingNumber || '')}
-                                  title="Copy tracking number"
-                                  className="text-blue-600 hover:text-blue-800 cursor-pointer p-0.5"
-                                >
-                                  <Copy className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                            {copiedTracking && (
-                              <div className="text-[10px] text-emerald-700 font-semibold">
-                                ✓ Copied to clipboard!
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {trackedOrder.status === 'SHIPPED' && (
-                          <p className="text-xs text-blue-800 leading-relaxed border-t border-blue-200/60 pt-2">
-                            Your shipment has been handed over to <strong>{trackedOrder.courierName || 'the courier partner'}</strong>. Delivery riders will contact you on your registered phone number prior to arrival.
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Delivery Address & Payment Summary */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-2">
-                        <div className="p-3.5 bg-[#FAF9F5] border border-black/[0.08] rounded space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#787774] block">
-                            Destination Address
-                          </span>
-                          <p className="text-[#141413] font-medium leading-relaxed">
-                            {trackedOrder.shippingAddressSummary || 'Customer delivery address on file.'}
-                          </p>
-                        </div>
-                        <div className="p-3.5 bg-[#FAF9F5] border border-black/[0.08] rounded space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#787774] block">
-                            Payment Details
-                          </span>
-                          <div className="flex justify-between">
-                            <span className="text-[#575653]">Payment Method:</span>
-                            <strong className="text-[#141413]">{trackedOrder.paymentMethod || 'COD'}</strong>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-[#575653]">Payment Status:</span>
-                            <strong className={trackedOrder.paymentStatus === 'PAID' ? 'text-emerald-700' : 'text-amber-800'}>
-                              {trackedOrder.paymentStatus}
-                            </strong>
-                          </div>
-                          <div className="flex justify-between border-t border-black/[0.06] pt-1">
-                            <span className="text-[#141413] font-semibold">Total Payable:</span>
-                            <strong className="text-sm font-mono text-[#141413]">
-                              {trackedOrder.currency || 'PKR'} {Number(trackedOrder.total).toLocaleString()}
-                            </strong>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Order Items Manifest */}
-                      {Array.isArray(trackedOrder.items) && trackedOrder.items.length > 0 && (
-                        <div className="space-y-2 pt-2">
-                          <div className="text-[11px] font-bold uppercase tracking-wider text-[#575653]">
-                            Items in this Consignment
-                          </div>
-                          <div className="divide-y divide-black/[0.06] border border-black/[0.08] rounded overflow-hidden">
-                            {trackedOrder.items.map((item, idx) => (
-                              <div key={idx} className="p-3 bg-white flex items-center justify-between text-xs">
-                                <div>
-                                  <strong className="text-[#141413] block">{item.name}</strong>
-                                  <span className="text-[11px] text-[#787774]">
-                                    Qty: {item.quantity} × {trackedOrder.currency || 'PKR'} {Number(item.price).toLocaleString()}
-                                  </span>
-                                </div>
-                                <div className="font-mono font-bold text-[#141413]">
-                                  {trackedOrder.currency || 'PKR'} {(Number(item.price) * Number(item.quantity)).toLocaleString()}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Inquire on WhatsApp regarding this specific order */}
-                      <div className="p-4 bg-emerald-50 border border-emerald-300 rounded flex flex-col sm:flex-row items-center justify-between gap-3">
-                        <div className="space-y-0.5 text-center sm:text-left">
-                          <strong className="text-xs font-bold text-emerald-950 block">
-                            Have questions regarding this shipment?
-                          </strong>
-                          <p className="text-[11px] text-emerald-800">
-                            Connect with customer support directly on WhatsApp with your Order Reference.
-                          </p>
-                        </div>
-                        <a
-                          href={`https://wa.me/${cleanWa}?text=${encodeURIComponent(`Assalam-o-Alaikum! I am checking on my Order #${trackedOrder.orderNumber}. Courier: ${trackedOrder.courierName || 'TCS'}, Tracking: ${trackedOrder.trackingNumber || 'N/A'}. Please give me an update.`)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded transition-colors shrink-0"
-                        >
-                          <MessageCircle className="w-4 h-4" />
-                          Chat on WhatsApp
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {/* Quick Navigation & Policy Sidebar */}

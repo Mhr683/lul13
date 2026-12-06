@@ -165,6 +165,8 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
     sellerName: order.sellerName || 'Seller',
     customerName: String(order.customerName || 'Customer').split(/\s+/)[0],
     messages: (chat?.messages || []).map((m: any) => ({ id: m.id, from: m.from, text: m.text, at: m.at, mine: m.from === me, ...(m.ai ? { ai: true } : {}) })),
+    // When the other side last read the chat: my messages up to then show as seen
+    theyReadAt: (me === 'CUSTOMER' ? chat?.sellerReadAt : chat?.customerReadAt) || null,
   });
 
   // The seller's "AI replies for me" switch (on unless switched off), kept in memory for 10 minutes
@@ -253,6 +255,8 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
         unreadForCustomer: from === 'SELLER' ? (Number(chat.unreadForCustomer) || 0) + 1 : 0,
         // The AI stays quiet for a while after the seller writes
         ...(from === 'SELLER' ? { lastSellerHumanAt: now } : {}),
+        // Whoever writes has read everything before it
+        ...(from === 'SELLER' ? { sellerReadAt: now } : { customerReadAt: now }),
       };
       tx.set(ref, next);
       return { chat: next, blocked: null };
@@ -278,7 +282,8 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
       const snap = await chats().doc(found.id).get();
       const chat = snap.exists ? (snap.data() as any) : null;
       if (chat && Number(chat.unreadForCustomer) > 0 && req.body?.markRead) {
-        chats().doc(found.id).update({ unreadForCustomer: 0 }).catch(() => {});
+        chat.customerReadAt = new Date().toISOString();
+        chats().doc(found.id).update({ unreadForCustomer: 0, customerReadAt: chat.customerReadAt }).catch(() => {});
       }
       res.setHeader('Cache-Control', 'no-store');
       res.json({ success: true, available: true, unread: Number(chat?.unreadForCustomer) || 0, ...view(chat, found.order, 'CUSTOMER') });
@@ -374,7 +379,8 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
       const snap = await chats().doc(orderId).get();
       const chat = snap.exists ? (snap.data() as any) : null;
       if (chat && Number(chat.unreadForSeller) > 0) {
-        await chats().doc(orderId).update({ unreadForSeller: 0, sellerHasUnread: false }).catch(() => {});
+        chat.sellerReadAt = new Date().toISOString();
+        await chats().doc(orderId).update({ unreadForSeller: 0, sellerHasUnread: false, sellerReadAt: chat.sellerReadAt }).catch(() => {});
         unreadCache.delete(uid);
         alertsCache.delete(uid);
       }
