@@ -193,6 +193,7 @@ function parseStoreRoute(): { view: StoreSubView; arg: string } {
   if (is('checkout')) return { view: 'CHECKOUT', arg: '' };
   if (hash === '#checkout/address') return { view: 'CHECKOUT', arg: 'address' };
   if (hash === '#checkout/payment') return { view: 'CHECKOUT', arg: 'payment' };
+  if (hash === '#order-placed') return { view: 'CHECKOUT', arg: 'done' };
   if (is('account')) return { view: 'ACCOUNT', arg: '' };
   if (is('wishlist')) return { view: 'WISHLIST', arg: '' };
   if (is('refund-policy')) return { view: 'REFUND_POLICY', arg: '' };
@@ -204,11 +205,29 @@ function parseStoreRoute(): { view: StoreSubView; arg: string } {
   return { view: 'HOME', arg: '' };
 }
 
-// Checkout step from the address: #checkout = order summary, #checkout/address, #checkout/payment
-function checkoutStepFromArg(arg: string): 0 | 1 | 2 {
-  return arg === 'payment' ? 2 : arg === 'address' ? 1 : 0;
+// The "order placed" page: a copy of what was ordered (the cart is emptied once the order is placed)
+const DONE_KEY = 'order_done_v1';
+type DoneSummary = {
+  orderNumbers: string[];
+  items: { name: string; variantLabel?: string; quantity: number; price: number; image?: string }[];
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  tax: number;
+  total: number;
+  paymentMethod: string;
+  address: string;
+  email: string;
+  digital: boolean;
+  quote: boolean;
+};
+
+// Checkout step from the address: #checkout = order summary, #checkout/address, #checkout/payment,
+// #order-placed = the "your order has been placed" page
+function checkoutStepFromArg(arg: string): 0 | 1 | 2 | 3 {
+  return arg === 'done' ? 3 : arg === 'payment' ? 2 : arg === 'address' ? 1 : 0;
 }
-function checkoutStepFromHash(): 0 | 1 | 2 {
+function checkoutStepFromHash(): 0 | 1 | 2 | 3 {
   const r = parseStoreRoute();
   return r.view === 'CHECKOUT' ? checkoutStepFromArg(r.arg) : 0;
 }
@@ -234,6 +253,7 @@ function storeRouteUrl(view: StoreSubView, arg: string): string {
     ORDER_TRACKING: '#track',
   };
   if (view === 'CHECKOUT' && (arg === 'address' || arg === 'payment')) return `/#checkout/${arg}`;
+  if (view === 'CHECKOUT' && arg === 'done') return '/#order-placed';
   if (view === 'PRODUCT_DETAIL') return `/#product/${encodeURIComponent(arg)}`;
   if (view === 'SHOP') return `/#shop/${encodeURIComponent(arg)}`;
   if (view === 'CAMPAIGN') return `/#campaign/${encodeURIComponent(arg)}`;
@@ -398,6 +418,8 @@ export const StorefrontView: React.FC = () => {
 
   const pendingProductIdRef = useRef('');
   const [pendingProductTick, setPendingProductTick] = useState(0);
+  // An order was just placed: the back button never returns to the (now empty) checkout steps
+  const orderDoneRef = useRef(false);
 
   // URL routing. Every screen has its own address, so the browser's and the phone's back button
   // return to the previous screen (product -> list -> home) instead of leaving the site.
@@ -434,6 +456,14 @@ export const StorefrontView: React.FC = () => {
         return;
       }
       const route = parseStoreRoute();
+      // Back from the "order placed" page (or past it): the home page, not the old checkout steps
+      if (route.view === 'CHECKOUT' && route.arg !== 'done' && orderDoneRef.current) {
+        window.history.replaceState({ inSite: true, y: 0 }, '', '/');
+        setCheckoutStep(0);
+        setSubView('HOME');
+        window.scrollTo(0, 0);
+        return;
+      }
       if (route.view === 'PRODUCT_DETAIL') {
         // Opened once the catalog is loaded (also for links such as a back-in-stock email)
         pendingProductIdRef.current = route.arg;
@@ -740,6 +770,29 @@ export const StorefrontView: React.FC = () => {
 
   const [orderNotes, setOrderNotes] = useState('');
   const [confirmedOrderNumber, setConfirmedOrderNumber] = useState<string | null>(null);
+  // What the "order placed" page shows; kept for this browser tab so a refresh shows it again
+  const [doneSummary, setDoneSummary] = useState<DoneSummary | null>(() => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(DONE_KEY) || 'null');
+      return s && Array.isArray(s.orderNumbers) && s.orderNumbers.length ? s : null;
+    } catch {
+      return null;
+    }
+  });
+  // A new cart means a new checkout: its steps are normal again
+  useEffect(() => {
+    if (cart.length > 0) orderDoneRef.current = false;
+  }, [cart.length]);
+  // The "order placed" address without an order to show (old link): the home page
+  useEffect(() => {
+    // On the "order placed" page (also after a refresh), back leads home, not to the old steps
+    if (subView === 'CHECKOUT' && checkoutStep === 3 && doneSummary) orderDoneRef.current = true;
+    if (subView === 'CHECKOUT' && checkoutStep === 3 && !doneSummary) {
+      window.history.replaceState({ inSite: true, y: 0 }, '', '/');
+      setCheckoutStep(0);
+      setSubView('HOME');
+    }
+  }, [subView, checkoutStep, doneSummary]);
   const [confirmedSplitOrders, setConfirmedSplitOrders] = useState<Order[]>([]);
   const [confirmedOrderAccessToken, setConfirmedOrderAccessToken] = useState<string | null>(null);
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
@@ -1483,7 +1536,7 @@ export const StorefrontView: React.FC = () => {
         : subView === 'CAMPAIGN'
           ? openCampaign?.slug || campaignSlugRef.current
           : subView === 'CHECKOUT'
-            ? checkoutStep === 1 ? 'address' : checkoutStep === 2 ? 'payment' : ''
+            ? checkoutStep === 1 ? 'address' : checkoutStep === 2 ? 'payment' : checkoutStep === 3 ? 'done' : ''
             : '';
   // Each checkout step (summary, address, payment) opens at the top of the page
   // Not when the page was loaded on checkout (a refresh keeps the browser's own scroll position)
@@ -1675,6 +1728,32 @@ export const StorefrontView: React.FC = () => {
       } catch {}
       setConfirmedOrderNumber(order.orderNumber);
       setConfirmedSplitOrders(order.splitOrders || []);
+      // The "order placed" page (the cart is already empty now: this is the copy taken before)
+      {
+        const parts = order.splitOrders?.length ? order.splitOrders : [order];
+        const serverTotal = parts.reduce((s: number, o: any) => s + (Number(o.total) || 0), 0);
+        const summary: DoneSummary = {
+          orderNumbers: parts.map((o: any) => o.orderNumber),
+          items: cart.map((it) => ({ name: it.name, variantLabel: it.variantLabel, quantity: it.quantity, price: it.price, image: it.primaryImage })),
+          subtotal: cartSubtotal,
+          discount: discountAmount,
+          shipping: shippingFee,
+          tax: taxAmount,
+          total: serverTotal > 0 ? serverTotal : grandTotal,
+          paymentMethod: String(order.paymentMethod || paymentMethod),
+          address: digitalCart
+            ? ''
+            : [streetAddress, addressLine2, effectiveTehsil, district || intlCity, stateProvince, country].filter(Boolean).join(', '),
+          email: customerEmail.trim(),
+          digital: digitalCart,
+          quote: isQuoteFlow,
+        };
+        setDoneSummary(summary);
+        orderDoneRef.current = true;
+        try {
+          sessionStorage.setItem(DONE_KEY, JSON.stringify(summary));
+        } catch {}
+      }
       if (order.orderAccessToken) {
         setConfirmedOrderAccessToken(order.orderAccessToken);
         // Lets this device show the orders' updates and list them under "your orders"
@@ -3397,365 +3476,121 @@ export const StorefrontView: React.FC = () => {
         {/* ======================== 4. MULTI-STEP CHECKOUT VIEW ======================== */}
         {subView === 'CHECKOUT' && (
           <div className="max-w-[1120px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
-            {checkoutStep === 3 && confirmedOrderNumber ? (() => {
-              const confirmedOrder = orders.find((o) => o.orderNumber === confirmedOrderNumber);
-              const isOrderPaid = confirmedOrder?.paymentStatus === 'PAID';
-              const isCod = paymentMethod === 'COD' || confirmedOrder?.paymentMethod === 'COD';
-              const isPendingVerification = !isOrderPaid && !isCod;
-
-              const activeTid = confirmedOrder?.paymentReference || wireReferenceNumber || 'TID-PENDING';
-              const activeRecipientEmail = customerEmail || userProfile?.email || 'customer@gmail.com';
-              const activeStoreName = settings.storeName || 'Online Store';
-              const activeTotalPkr = Math.round(confirmedOrder?.total ?? grandTotal);
-
-              const paymentMethodLabel =
-                paymentMethod === 'HBL_BANK' || paymentMethod === 'BANK_ACCOUNT'
-                  ? 'Direct Bank Account / 1Link Transfer'
-                  : paymentMethod === 'RAAST_IBAN'
-                  ? 'Advance RAAST Instant Transfer'
-                  : paymentMethod === 'NAYAPAY'
-                  ? 'Advance NayaPay Digital Wallet'
-                  : paymentMethod === 'WALLET_QR'
-                  ? 'Advance JazzCash / Easypaisa (QR)'
-                  : paymentMethod === 'BANK_TRANSFER'
-                  ? 'Advance Bank Wire Transfer'
-                  : paymentMethod === 'COD'
-                  ? 'Cash on Delivery (Courier Doorstep)'
-                  : paymentMethod;
-
-              const fallbackOrderForModal: Order = confirmedOrder || {
-                id: `ord-${confirmedOrderNumber}`,
-                orderNumber: confirmedOrderNumber,
-                userId: firebaseUser?.uid || 'guest-checkout',
-                customerName: customerName || userProfile?.name || 'Valued Patron',
-                customerEmail: activeRecipientEmail,
-                status: isOrderPaid ? 'CONFIRMED' : 'PENDING',
-                paymentStatus: isOrderPaid ? 'PAID' : isCod ? 'PENDING' : 'PENDING_VERIFICATION',
-                paymentMethod,
-                paymentSubMethod,
-                paymentReference: activeTid,
-                district,
-                tehsil: effectiveTehsil,
-                total: grandTotal,
-                currency: settings.currency || 'PKR',
-                shippingAddressSummary: `${streetAddress}, ${effectiveTehsil ? `Tehsil ${effectiveTehsil}, ` : ''}District ${district}, ${country}`,
-                createdAt: new Date().toISOString(),
-              };
-
+            {checkoutStep === 3 && doneSummary ? (() => {
+              const s = doneSummary;
+              const confirmedOrder = orders.find((o) => o.orderNumber === s.orderNumbers[0]);
+              const isCod = s.paymentMethod === 'COD';
+              const isPaid = confirmedOrder?.paymentStatus === 'PAID';
+              const many = s.orderNumbers.length > 1;
+              const payLine = s.quote
+                ? 'We are working out the delivery cost. You will see the quote on your order page.'
+                : isPaid
+                ? 'Your payment has been received.'
+                : isCod
+                ? `Pay ${formatMoney(s.total)} in cash when the parcel arrives.`
+                : 'We are checking your payment. You will get an e-mail as soon as it is confirmed.';
               return (
-                <div className="bg-white border border-black/[0.08] p-8 sm:p-10 max-w-2xl mx-auto space-y-6">
-                  <div className={`w-10 h-10 ${isOrderPaid ? 'bg-emerald-600 text-white' : 'bg-[#141413] text-[#FBFBF9]'} flex items-center justify-center`}>
-                    <Check className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-xs uppercase tracking-widest text-[#8C6D46]">
-                      {isOrderPaid
-                        ? 'Order Confirmed & Paid'
-                        : isCod
-                        ? 'Cash on Delivery Order Logged'
-                        : 'Order Placed — Awaiting Payment Verification'}
+                <div className="max-w-xl mx-auto space-y-5">
+                  {/* The one thing the customer needs to know: it worked */}
+                  <div className="bg-white border border-black/[0.08] rounded-2xl p-6 sm:p-8 text-center space-y-3">
+                    <div className="w-16 h-16 mx-auto rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                      <Check className="w-9 h-9" strokeWidth={3} />
                     </div>
-                    <h1 className="text-2xl sm:text-3xl font-display font-medium text-[#141413] mt-1">
-                      {isOrderPaid
-                        ? `Order ${confirmedOrderNumber} Confirmed — Payment Verified`
-                        : isCod
-                        ? `Order ${confirmedOrderNumber} Placed — Cash on Delivery`
-                        : `Order ${confirmedOrderNumber} Placed — Awaiting Payment Verification`}
-                    </h1>
+                    <h1 className="text-2xl sm:text-3xl font-display font-medium text-[#141413]">Your order has been placed!</h1>
+                    <p className="text-sm text-[#575653]">Thank you for shopping with {settings.storeName || 'us'}.</p>
+                    <div className="inline-flex flex-wrap justify-center gap-2 pt-1">
+                      {s.orderNumbers.map((n) => (
+                        <span key={n} className="px-3 py-1.5 rounded-full bg-[#F3F2EE] font-mono text-sm font-bold text-[#141413]">
+                          {n}
+                        </span>
+                      ))}
+                    </div>
+                    {many && <p className="text-xs text-[#575653]">Your items come from {s.orderNumbers.length} sellers, so they arrive in {s.orderNumbers.length} parcels.</p>}
+                    <p className="text-sm font-medium text-[#141413]">{payLine}</p>
+                    {s.email && <p className="text-xs text-[#575653]">A confirmation e-mail has been sent to <strong className="text-[#141413]">{s.email}</strong>.</p>}
                   </div>
 
-                  {/* Payment Status Notification Banner */}
-                  {isOrderPaid ? (
-                    <div className="p-5 bg-emerald-50 border border-emerald-500/50 space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
-                            ✓
+                  {/* Order summary */}
+                  <div className="bg-white border border-black/[0.08] rounded-2xl p-5 space-y-4">
+                    <h2 className="text-sm font-semibold uppercase tracking-wider text-[#141413]">Order summary</h2>
+                    <div className="divide-y divide-black/[0.06]">
+                      {s.items.map((it, i) => (
+                        <div key={i} className="py-3 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-12 h-12 bg-[#F7F6F2] shrink-0 overflow-hidden rounded">
+                              <ProductImage src={it.image} alt={it.name} />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-[#141413] truncate">{it.name}</div>
+                              <div className="text-[11px] text-[#787774]">
+                                {it.variantLabel ? `${it.variantLabel} · ` : ''}Qty {it.quantity}
+                              </div>
+                            </div>
                           </div>
-                          <strong className="text-emerald-950 text-sm font-semibold">
-                            Payment Charged &amp; Confirmed!
-                          </strong>
+                          <div className="text-xs font-mono tabular-nums font-semibold whitespace-nowrap shrink-0">{formatMoney(it.price * it.quantity)}</div>
                         </div>
-                        <span className="px-2.5 py-0.5 bg-emerald-700 text-white font-mono text-[11px] font-bold tracking-wider">
-                          PAID · AUTO-CONFIRMED
-                        </span>
+                      ))}
+                    </div>
+                    <div className="pt-3 border-t border-black/[0.07] space-y-1.5 text-xs">
+                      <div className="flex justify-between text-[#575653]">
+                        <span>Subtotal</span>
+                        <span className="font-mono tabular-nums">{formatMoney(s.subtotal)}</span>
                       </div>
-                      <p className="text-xs text-emerald-800 leading-relaxed">
-                        <strong className="text-emerald-950 font-bold">{activeStoreName}</strong> has received your advance payment. The amount has been credited to the store's merchant account and your order is now <strong>CONFIRMED</strong>. Packaging and fulfillment have started.
-                      </p>
-                    </div>
-                  ) : isCod ? (
-                    <div className="p-4 bg-amber-50 border border-amber-300 space-y-1">
-                      <strong className="text-amber-950 text-xs font-semibold">
-                        Cash on Delivery (COD) Registered
-                      </strong>
-                      <p className="text-[11px] text-amber-800">
-                        Payment will be collected at your doorstep in cash by the courier upon delivery.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="p-5 bg-amber-50 border border-amber-400 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <div className="w-5 h-5 rounded-full bg-amber-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
-                            ⏳
-                          </div>
-                          <strong className="text-amber-950 text-sm font-semibold">
-                            Payment Pending Verification
-                          </strong>
+                      {s.discount > 0 && (
+                        <div className="flex justify-between text-[#166534]">
+                          <span>Discount</span>
+                          <span className="font-mono tabular-nums">-{formatMoney(s.discount)}</span>
                         </div>
-                        <span className="px-2.5 py-0.5 bg-amber-800 text-white font-mono text-[11px] font-bold tracking-wider">
-                          UNPAID · PENDING VERIFICATION
-                        </span>
+                      )}
+                      {!s.digital && (
+                        <div className="flex justify-between text-[#575653]">
+                          <span>Delivery</span>
+                          <span className="font-mono tabular-nums">{s.quote ? 'Quote coming' : s.shipping > 0 ? formatMoney(s.shipping) : 'Free'}</span>
+                        </div>
+                      )}
+                      {s.tax > 0 && (
+                        <div className="flex justify-between text-[#575653]">
+                          <span>Tax</span>
+                          <span className="font-mono tabular-nums">{formatMoney(s.tax)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-base font-semibold text-[#141413] pt-2 border-t border-black/[0.07]">
+                        <span>Total</span>
+                        <span className="font-mono tabular-nums">{formatMoney(s.total)}</span>
                       </div>
-                      <div className="text-xs text-amber-900 leading-relaxed space-y-2 bg-white/90 p-3.5 border border-amber-300/80 rounded">
-                        <p className="font-semibold text-amber-950 flex items-center gap-1.5">
-                          <span>⚠️ Account Charge &amp; Verification Notice:</span>
-                        </p>
-                        <p>
-                          <strong>No money has been deducted from your bank or wallet automatically.</strong> The website is not connected to a live payment gateway yet, so a manual bank / wallet transfer is required.
-                        </p>
-                        <p>
-                          Your order and payment reference (<strong className="font-mono text-amber-950 font-bold">{activeTid}</strong>) have been recorded as <strong>PENDING</strong>. Once the store receives your transfer and confirms it, the order status changes to <strong>&apos;PAID&apos;</strong> and <strong>&apos;CONFIRMED&apos;</strong> and processing begins.
-                        </p>
+                      <div className="flex justify-between text-[#575653] pt-1">
+                        <span>Payment</span>
+                        <span>{isCod ? 'Cash on Delivery' : isPaid ? 'Paid' : 'Advance payment'}</span>
                       </div>
                     </div>
-                  )}
-
-                  {/* Items from several sellers: one order (and parcel) per seller */}
-                  {confirmedSplitOrders.length > 1 && (
-                    <div className="p-4 bg-sky-50 border border-sky-300 text-xs space-y-2">
-                      <strong className="block text-sky-950">
-                        Your order will arrive in {confirmedSplitOrders.length} separate parcels (each seller ships their own parcel):
-                      </strong>
-                      <ul className="space-y-1">
-                        {confirmedSplitOrders.map((o) => (
-                          <li key={o.orderNumber} className="flex flex-wrap justify-between gap-2 font-mono">
-                            <span className="font-bold text-[#141413]">{o.orderNumber}</span>
-                            <span className="font-sans text-[#141413]">{o.sellerName || activeStoreName}</span>
-                            <span className="text-[#141413]">{formatMoney(o.total)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <span className="block text-sky-900">
-                        Total: <strong>{formatMoney(confirmedSplitOrders.reduce((s, o) => s + (Number(o.total) || 0), 0))}</strong> · each order has its own tracking.
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Payment & Order Summary Dossier */}
-                  <div className="p-4 bg-[#F7F6F2] border border-black/[0.06] text-xs space-y-2 font-mono tabular-nums">
-                    <div className="flex justify-between items-center pb-1.5 border-b border-black/[0.06]">
-                      <span className="text-[#787774]">Store Name:</span>
-                      <strong className="text-[#141413] font-semibold">{activeStoreName}</strong>
-                    </div>
-                    <div className="flex justify-between items-center pb-1.5 border-b border-black/[0.06]">
-                      <span className="text-[#787774]">Order Reference:</span>
-                      <strong className="text-[#141413] font-semibold">{confirmedOrderNumber}</strong>
-                    </div>
-                    <div className="flex justify-between items-center pb-1.5 border-b border-black/[0.06]">
-                      <span className="text-[#787774]">Payment Status:</span>
-                      <strong className={isOrderPaid ? "text-emerald-700 font-bold" : isCod ? "text-amber-800" : "text-amber-800 font-bold"}>
-                        {isOrderPaid
-                          ? 'PAID · Advance Payment Received'
-                          : isCod
-                          ? 'PENDING (Due on Delivery)'
-                          : 'PENDING VERIFICATION · Unpaid'}
-                      </strong>
-                    </div>
-                    <div className="flex justify-between items-center pb-1.5 border-b border-black/[0.06]">
-                      <span className="text-[#787774]">Order Status:</span>
-                      <strong className={isOrderPaid ? "text-emerald-700 font-bold" : "text-amber-800 font-semibold"}>
-                        {isOrderPaid ? 'CONFIRMED · In Fulfillment' : 'PENDING · Awaiting Payment'}
-                      </strong>
-                    </div>
-                    <div className="flex justify-between items-center pb-1.5 border-b border-black/[0.06]">
-                      <span className="text-[#787774]">Payment Protocol:</span>
-                      <span className="text-[#141413] font-medium">{paymentMethodLabel}</span>
-                    </div>
-                    {!isCod && (
-                      <div className="flex justify-between items-center pb-1.5 border-b border-black/[0.06]">
-                        <span className="text-[#787774]">Payment Reference / TID:</span>
-                        <span className="text-[#8C6D46] font-bold font-mono">{activeTid}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between items-center pb-1.5 border-b border-black/[0.06]">
-                      <span className="text-[#787774]">{isOrderPaid ? 'Total Amount Paid:' : 'Total Payable:'}</span>
-                      <strong className="text-[#141413] font-bold">
-                        PKR {activeTotalPkr.toLocaleString()}
-                      </strong>
-                    </div>
-                    <div className="flex justify-between items-center pb-1.5 border-b border-black/[0.06]">
-                      <span className="text-[#787774]">District:</span>
-                      <strong className="text-[#141413] font-semibold">{confirmedOrder?.district || district}</strong>
-                    </div>
-                    {(confirmedOrder?.tehsil || effectiveTehsil) && (
-                      <div className="flex justify-between items-center pb-1.5 border-b border-black/[0.06]">
-                        <span className="text-[#787774]">Tehsil:</span>
-                        <strong className="text-[#141413] font-semibold">{confirmedOrder?.tehsil || effectiveTehsil}</strong>
-                      </div>
-                    )}
-                    <div className="flex justify-between items-center">
-                      <span className="text-[#787774]">Destination:</span>
-                      <span className="text-[#141413] text-right truncate max-w-[280px]">
-                        {streetAddress}, {effectiveTehsil ? `${effectiveTehsil}, ` : ''}{district}, {country}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Transactional Real Email Notice */}
-                  <div className="p-4 bg-emerald-50/80 border border-emerald-300 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Mail className="w-4 h-4 text-emerald-700" />
-                        <strong className="text-emerald-950 text-xs">
-                          Confirmation Email Dispatched
-                        </strong>
-                      </div>
-                      <span className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded ${isOrderPaid ? 'text-emerald-800 bg-emerald-100 border border-emerald-300' : 'text-amber-800 bg-amber-100 border border-amber-300'}`}>
-                        {isOrderPaid ? '✓ Payment Received' : '⏳ Awaiting Verification'}
-                      </span>
-                    </div>
-                    <div className="text-xs text-emerald-900 space-y-1">
-                      <div>
-                        <span className="text-emerald-700">Recipient Email: </span>
-                        <strong className="font-mono text-slate-900">{activeRecipientEmail}</strong>
-                      </div>
-                      <div>
-                        <span className="text-emerald-700">Order Reference: </span>
-                        <span className="font-mono text-[11px] font-semibold text-slate-800">
-                          Order #{confirmedOrderNumber} | {activeStoreName}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-emerald-800 pt-1 leading-relaxed">
-                        A real transactional email has been sent to your email inbox via Resend with complete order details and itemized invoice.
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        disabled={isResendingReceipt}
-                        onClick={() => handleResendReceipt(confirmedOrderNumber, activeRecipientEmail)}
-                        className="px-3.5 py-1.5 border border-emerald-600 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer flex items-center gap-1.5 shadow-xs"
-                      >
-                        <Mail className="w-3.5 h-3.5" />
-                        {isResendingReceipt ? 'Sending...' : '↺ Resend Email'}
-                      </button>
-                    </div>
-                    {resendStatus && (
-                      <div className="text-[11px] font-medium text-emerald-800 bg-emerald-100 p-2 border border-emerald-300 rounded">
-                        {resendStatus}
+                    {s.address && (
+                      <div className="pt-3 border-t border-black/[0.07] text-xs">
+                        <div className="text-[#787774] mb-0.5">Delivery to</div>
+                        <div className="text-[#141413] leading-relaxed">{s.address}</div>
                       </div>
                     )}
                   </div>
 
-                  {/* WhatsApp Order Confirmation (Instant Dispatch Verification) */}
-                  {(() => {
-                    const rawWa = settings.whatsappNumber || settings.helplineWhatsApp || '923001234567';
-                    const cleanWa = rawWa.replace(/[^0-9]/g, '');
-                    const activeMethod = isCod
-                      ? 'Cash on Delivery (COD)'
-                      : isOrderPaid
-                      ? 'Paid in Advance'
-                      : 'Bank/Raast Transfer (TID submitted)';
-                    const waMsg = `Assalam-o-Alaikum! I have placed Order #${confirmedOrderNumber} on ${activeStoreName}.\n\nCustomer: ${customerName || userProfile?.name || 'Customer'}\nPhone: ${customerPhone || 'On file'}\nTotal: PKR ${activeTotalPkr.toLocaleString()}\nPayment Method: ${activeMethod}\n\nPlease confirm my order. Thank you!`;
-                    const waUrl = `https://wa.me/${cleanWa}?text=${encodeURIComponent(waMsg)}`;
-
-                    return (
-                      <div className="p-4 bg-emerald-50 border-2 border-emerald-500 rounded space-y-2.5 shadow-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <MessageCircle className="w-5 h-5 text-emerald-700" />
-                            <strong className="text-emerald-950 text-sm font-bold">
-                              Confirm on WhatsApp
-                            </strong>
-                          </div>
-                          <span className="text-[10px] font-bold text-emerald-800 bg-emerald-200/90 px-2 py-0.5 rounded uppercase tracking-wider">
-                            Priority Dispatch
-                          </span>
-                        </div>
-                        <p className="text-xs text-emerald-900 leading-relaxed">
-                          Click the button below to send a pre-filled confirmation message with your Order Reference <strong className="font-mono text-emerald-950 font-bold">#{confirmedOrderNumber}</strong> directly to our WhatsApp support team for instant order verification.
-                        </p>
-                        <div className="pt-1">
-                          <a
-                            href={waUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded transition-colors shadow-xs w-full sm:w-auto cursor-pointer"
-                          >
-                            <MessageCircle className="w-4 h-4 fill-white text-emerald-600" />
-                            Confirm on WhatsApp (#{confirmedOrderNumber})
-                          </a>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Guest & Member Live Order Tracking Card */}
-                  <div className="p-4 bg-amber-50/90 border border-amber-300 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Package className="w-4 h-4 text-amber-800" />
-                        <strong className="text-amber-950 text-xs font-semibold">
-                          Live Order Tracking Link
-                        </strong>
-                      </div>
-                      <span className="text-[10px] font-mono font-medium text-amber-900 bg-amber-200/60 px-2 py-0.5 rounded">
-                        Guest & Member Access
-                      </span>
-                    </div>
-                    <p className="text-xs text-amber-900 leading-relaxed">
-                      You can track your order status, payment verification, and courier dispatch anytime at the link below:
-                    </p>
-                    <div className="p-2.5 bg-white border border-amber-200/80 rounded font-mono text-[11px] text-amber-950 truncate select-all flex items-center justify-between gap-2">
-                      <span className="truncate">
-                        {typeof window !== 'undefined'
-                          ? `${window.location.origin}/track?order=${confirmedOrderNumber}${confirmedOrderAccessToken ? `&token=${confirmedOrderAccessToken}` : ''}`
-                          : `/track?order=${confirmedOrderNumber}`}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTrackingOrderInput(confirmedOrderNumber);
-                          if (confirmedOrderAccessToken) setTrackingTokenInput(confirmedOrderAccessToken);
-                          setIsTrackingModalOpen(true);
-                          handleTrackOrder(confirmedOrderNumber, confirmedOrderAccessToken || '');
-                        }}
-                        className="px-4 py-2 bg-[#141413] hover:bg-[#2A2A28] text-white text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-xs"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                        Track Order Status
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const trackUrl = `${window.location.origin}/track?order=${confirmedOrderNumber}${confirmedOrderAccessToken ? `&token=${confirmedOrderAccessToken}` : ''}`;
-                          navigator.clipboard?.writeText(trackUrl);
-                          showToast?.('Tracking link copied to clipboard!');
-                        }}
-                        className="px-3 py-2 border border-amber-400 text-amber-950 hover:bg-amber-100 text-xs font-medium cursor-pointer"
-                      >
-                        📋 Copy Tracking Link
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-2">
+                  {/* Next: follow the order, or keep shopping */}
+                  <div className="flex flex-col sm:flex-row gap-3">
                     <button
-                      onClick={() => setSubView('ACCOUNT')}
-                      className="px-6 py-3 bg-[#141413] text-[#FBFBF9] text-xs font-medium cursor-pointer hover:bg-[#2A2A28] text-center"
+                      type="button"
+                      onClick={() => openOrderTracking(s.orderNumbers[0])}
+                      className="flex-1 px-6 py-3.5 bg-[#141413] text-[#FBFBF9] text-sm font-semibold rounded-xl cursor-pointer hover:bg-[#2A2A28] flex items-center justify-center gap-2"
                     >
-                      View Order Timeline & Account
+                      <Package className="w-4 h-4" /> Track my order
                     </button>
                     <button
-                      onClick={() => setSubView('HOME')}
-                      className="px-6 py-3 border border-black/20 text-xs font-medium cursor-pointer hover:border-[#141413] text-center"
+                      type="button"
+                      onClick={() => {
+                        window.history.replaceState({ inSite: true, y: 0 }, '', '/');
+                        setCheckoutStep(0);
+                        setSubView('HOME');
+                        window.scrollTo(0, 0);
+                      }}
+                      className="flex-1 px-6 py-3.5 border border-black/20 text-sm font-semibold rounded-xl cursor-pointer hover:border-[#141413] flex items-center justify-center gap-2"
                     >
-                      Return to Storefront
+                      <ShoppingBag className="w-4 h-4" /> Continue shopping
                     </button>
                   </div>
                 </div>
