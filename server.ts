@@ -4913,7 +4913,8 @@ function courierParcelsOf(items: any[]): Array<{ sellerId: string; weightKg: num
       catalogProducts: g.products,
       settings: (catalogStore.settings() as any) || DEFAULT_SETTINGS,
       merchandiseSubtotalPkr: g.subtotal,
-    } as any).billableWeightKg,
+      // Owner's choice (2026-12-06): courier rates use the products' real weight only, not the box size
+    } as any).actualWeightKg,
     codAmount: g.subtotal,
   }));
 }
