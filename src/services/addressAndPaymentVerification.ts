@@ -76,10 +76,14 @@ export function getCitiesForState(countryIsoCode: string, stateIsoCode: string):
   // City lists ship for Pakistan only; other countries use their state/region as the "city"
   if (countryIsoCode === 'PK') {
     const toCity = (name: string, stateCode: string): ICity => ({ name, countryCode: 'PK', stateCode });
+    // Real districts only (towns such as Mailsi are tehsils, picked in the next box)
+    if (stateIsoCode && PK_DISTRICTS_BY_STATE[stateIsoCode]?.length) {
+      return PK_DISTRICTS_BY_STATE[stateIsoCode].map((name) => toCity(name, stateIsoCode));
+    }
     if (stateIsoCode && stateIsoCode !== 'CENTRAL' && GEO_PK_CITIES[stateIsoCode]?.length) {
       return GEO_PK_CITIES[stateIsoCode].map((name) => toCity(name, stateIsoCode));
     }
-    const allPk = Object.entries(GEO_PK_CITIES).flatMap(([st, names]) => names.map((n) => toCity(n, st)));
+    const allPk = Object.entries(PK_DISTRICTS_BY_STATE).flatMap(([st, names]) => names.map((n) => toCity(n, st)));
     if (allPk.length > 0) return allPk;
   }
 
@@ -577,11 +581,29 @@ export const PAKISTAN_DISTRICT_TEHSILS: Record<string, string[]> = {
   ghanche: ['Khaplu', 'Mashabrum', 'Doghani'],
 };
 
+// The districts of each province (keys of PAKISTAN_DISTRICT_TEHSILS), for the "District" list. The
+// general city list mixes towns (Mailsi, Burewala ...) with districts; towns are tehsils, chosen next.
+const PK_DISTRICT_KEYS_BY_STATE: Record<string, string[]> = {
+  PB: ['lahore', 'rawalpindi', 'faisalabad', 'multan', 'gujranwala', 'sialkot', 'gujrat', 'sargodha', 'bahawalpur', 'sahiwal', 'sheikhupura', 'rahim yar khan', 'jhelum', 'kasur', 'okara', 'attock', 'chakwal', 'dera ghazi khan', 'muzaffargarh', 'bahawalnagar', 'bhakkar', 'chiniot', 'hafizabad', 'jhang', 'khanewal', 'khushab', 'layyah', 'lodhran', 'mandi bahauddin', 'mianwali', 'nankana sahib', 'narowal', 'pakpattan', 'rajanpur', 'toba tek singh', 'vehari'],
+  IS: ['islamabad'],
+  SD: ['karachi', 'karachi central', 'karachi east', 'karachi south', 'karachi west', 'korangi', 'malir', 'keamari', 'hyderabad', 'sukkur', 'larkana', 'mirpur khas', 'shaheed benazirabad', 'badin', 'dadu', 'ghotki', 'jacobabad', 'jamshoro', 'khairpur', 'kashmore', 'matiari', 'naushahro feroze', 'sanghar', 'shikarpur', 'sujawal', 'thatta', 'tando allahyar', 'tando muhammad khan', 'tharparkar', 'umerkot'],
+  KP: ['peshawar', 'abbottabad', 'mardan', 'swat', 'dera ismail khan', 'bannu', 'charsadda', 'nowshera', 'haripur', 'kohat', 'mansehra', 'swabi', 'malakand', 'dir lower', 'dir upper', 'chitral', 'buner', 'hangu', 'karak', 'lakki marwat', 'tank', 'battagram', 'kohistan', 'bajaur', 'mohmand', 'khyber', 'kurram', 'orakzai', 'north waziristan', 'south waziristan'],
+  TA: ['bajaur', 'mohmand', 'khyber', 'kurram', 'orakzai', 'north waziristan', 'south waziristan'],
+  BA: ['quetta', 'gwadar', 'kech', 'khuzdar', 'hub', 'lasbela', 'sibi', 'loralai', 'pishin', 'zhob', 'chaman', 'jaffarabad', 'nasirabad', 'kalat', 'nushki', 'panjgur', 'awaran', 'dera bugti', 'kohlu', 'ziarat', 'qila saifullah', 'qila abdullah', 'mastung', 'kharan', 'washuk'],
+  JK: ['muzaffarabad', 'mirpur', 'poonch', 'kotli', 'bhimber', 'bagh', 'haveli', 'sudhanoti', 'neelum', 'jhelum valley'],
+  GB: ['gilgit', 'skardu', 'hunza', 'nagar', 'diamer', 'astore', 'ghizer', 'ghanche'],
+};
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+export const PK_DISTRICTS_BY_STATE: Record<string, string[]> = Object.fromEntries(
+  Object.entries(PK_DISTRICT_KEYS_BY_STATE).map(([st, keys]) => [st, keys.map(titleCase).sort((a, b) => a.localeCompare(b))])
+);
+
 export function getTehsilsForDistrict(districtName: string): string[] {
   if (!districtName) return ['City Center', 'Saddar', 'Rural Tehsil'];
   const clean = districtName.toLowerCase().replace(/tehsil|district|city/gi, '').trim();
-  const entry = Object.entries(PAKISTAN_DISTRICT_TEHSILS).find(([key]) => {
-    return clean === key || clean.includes(key) || key.includes(clean);
+  // The exact district first ("Karachi Central" must not take all of Karachi)
+  const entry = Object.entries(PAKISTAN_DISTRICT_TEHSILS).find(([key]) => clean === key) || Object.entries(PAKISTAN_DISTRICT_TEHSILS).find(([key]) => {
+    return clean.includes(key) || key.includes(clean);
   });
   if (entry && entry[1].length > 0) {
     return entry[1];

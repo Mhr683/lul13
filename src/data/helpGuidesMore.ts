@@ -461,7 +461,7 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
     steps: [
       'Laptop par menu mein "Account → Seller rules"; mobile par "More → Seller rules"; ya upar apni tasveer wale menu se.',
       'Poore qawaid parhein.',
-      'Qawaid badlen to Seller Center dobara manzoori maangta hai: parh kar "I have read these rules" dabayein.',
+      'Qawaid badlen to Seller Center dobara manzoori maangta hai: qawaid ek band dabbe "Seller rules ... Read ▾" mein hote hain. Parhna ho to use dabayein (khul jata hai), phir "I have read these rules" par tick lagayein aur "Accept" dabayein.',
     ],
     tips: ['Qawaid todne par warning, phir account rok diya ja sakta hai.'],
   },

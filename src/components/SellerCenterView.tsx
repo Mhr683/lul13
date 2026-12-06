@@ -1156,12 +1156,22 @@ const ConductGate: React.FC<{ shopName: string; onAccepted: (version: string) =>
       <div className={`${ui.card} p-5 sm:p-7 space-y-4`}>
         <div>
           <div className={ui.label}>Seller rules</div>
-          <h1 className="text-[22px] font-bold tracking-tight">Please read and accept</h1>
+          <h1 className="text-[22px] font-bold tracking-tight">Accept the seller rules</h1>
           <p className="text-[12.5px] text-[#6B6963] mt-1">
             {shopName}: to keep selling, accept the store's Supplier Code of Conduct. Several rules are applied automatically.
           </p>
         </div>
-        <PolicyDocument intro={SUPPLIER_CODE.intro} sections={SUPPLIER_CODE.sections} />
+        {/* Closed by default: open it to read, or just tick and accept */}
+        <details className="group rounded-xl border border-[#E7E5DF]">
+          <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <span className="text-[13px] font-semibold">Seller rules (Supplier Code of Conduct)</span>
+            <span className="text-xs font-semibold text-[#0E7A43] group-open:hidden">Read ▾</span>
+            <span className="text-xs font-semibold text-[#0E7A43] hidden group-open:inline">Hide ▴</span>
+          </summary>
+          <div className="px-4 pb-4 border-t border-[#EFEDE8] pt-3 max-h-[60vh] overflow-y-auto">
+            <PolicyDocument intro={SUPPLIER_CODE.intro} sections={SUPPLIER_CODE.sections} compact />
+          </div>
+        </details>
         <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F7F6F2] border border-[#E7E5DF] text-[13px] font-semibold cursor-pointer">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#0E7A43]" />
           I have read these rules and my shop will follow them.

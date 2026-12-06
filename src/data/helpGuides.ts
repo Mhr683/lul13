@@ -150,7 +150,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   'seller.tab.RULES': {
     title: 'Seller rules',
     what: 'Dukaan chalane ke qawaid. Inhein manna zaroori hai.',
-    steps: ['"Seller rules" kholein aur poore parhein.', 'Qawaid badlen to Seller Center dobara manzoori maangta hai: parh kar "I have read these rules" dabayein.'],
+    steps: ['"Seller rules" kholein aur poore parhein.', 'Qawaid badlen to Seller Center dobara manzoori maangta hai: qawaid "Read ▾" wale dabbe mein hain (parhna ho to kholein), phir "I have read these rules" par tick lagayein aur "Accept" dabayein.'],
     tips: ['Qawaid todne par warning, phir account rok diya ja sakta hai.'],
   },
 

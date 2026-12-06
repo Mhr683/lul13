@@ -106,6 +106,12 @@ const CITY_SHORT: Record<string, string> = {
   khairpurtamewali: 'khairpurtamiwali', khairpurtamewala: 'khairpurtamiwali',
 };
 
+/** Only an exact name (a tehsil town such as Mailsi), never a near match, so a common word cannot pick a wrong town */
+function exactCity<T>(list: T[], name: string | undefined, nameOf: (c: T) => string): T | undefined {
+  const want = norm(String(name || '').replace(/\b(city|saddar|cantt|rural|tehsil)\b/gi, ''));
+  return want.length >= 4 ? list.find((c) => norm(nameOf(c)) === want) : undefined;
+}
+
 function matchCity<T>(list: T[], name: string, nameOf: (c: T) => string): T | undefined {
   const typed = norm(name);
   const want = CITY_SHORT[typed] || typed;
@@ -154,6 +160,8 @@ interface BookInput {
   customerPhone: string;
   address: string;
   city: string;
+  /** The tehsil / town: used instead of the district when the courier delivers to that exact town */
+  altCity?: string;
   codAmount: number;
   pieces: number;
   weightKg: number;
@@ -176,7 +184,7 @@ interface Adapter {
   track(acc: CourierAccount, trackingNumber: string): Promise<TrackResult>;
   label?(acc: CourierAccount, trackingNumber: string): Promise<{ pdf?: Buffer; url?: string }>;
   /** What the courier charges the store for one parcel (all its charges and tax), in PKR */
-  quote?(acc: CourierAccount, p: { originCity: string; destCity: string; weightKg: number; codAmount: number }): Promise<number>;
+  quote?(acc: CourierAccount, p: { originCity: string; destCity: string; altCity?: string; weightKg: number; codAmount: number }): Promise<number>;
   /** City of the account's default pickup address (where the store's own parcels leave from) */
   homeCity?(acc: CourierAccount): Promise<string>;
   /** Cancels a booked parcel (only works before the courier picks it up) */
@@ -342,7 +350,7 @@ const trax: Adapter = {
       const r = await call(`${TRAX_API}/cities`, { headers: traxHeaders(acc) });
       return Array.isArray(r.json?.cities) ? r.json.cities : [];
     });
-    const dest = matchCity(cities, i.city, (c: any) => c.name || '');
+    const dest = exactCity(cities, i.altCity, (c: any) => c.name || '') || matchCity(cities, i.city, (c: any) => c.name || '');
     if (!dest) throw new CourierError(`Trax does not deliver to "${i.city}", or the city name is spelled differently.`);
     const pickup = i.pickupCode || acc.options?.pickupAddressId;
     if (!pickup) throw new CourierError('Choose the Trax pickup address in Admin → Couriers first.');
@@ -401,7 +409,7 @@ const trax: Adapter = {
       return Array.isArray(r.json?.cities) ? r.json.cities : [];
     });
     const from = matchCity(cities, p.originCity, (c: any) => c.name || '');
-    const to = matchCity(cities, p.destCity, (c: any) => c.name || '');
+    const to = exactCity(cities, p.altCity, (c: any) => c.name || '') || matchCity(cities, p.destCity, (c: any) => c.name || '');
     if (!from) throw new CourierError(`Trax does not pick up from "${p.originCity}".`);
     if (!to) throw new CourierError(`Trax does not deliver to "${p.destCity}".`);
     const r = await call(`${TRAX_API}/charges_calculate`, {
@@ -752,6 +760,7 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
       customerPhone: String(o.customerPhone || addr.phoneNumber || ''),
       address: [addr.line1, addr.line2, addr.area].filter(Boolean).join(', ') || String(o.shippingAddressSummary || ''),
       city,
+      altCity: String(addr.area || ''),
       codAmount: cod,
       pieces,
       weightKg,
@@ -1038,7 +1047,8 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
   const quoteParcels = async (
     parcels: Array<{ sellerId: string; weightKg: number; codAmount: number }>,
     destCity: string,
-    only?: CourierId
+    only?: CourierId,
+    altCity = ''
   ): Promise<Array<{ id: CourierId; label: string; fee: number; perSeller: Record<string, number> }>> => {
     const cfg = await loadConfig();
     if (cfg.liveDeliveryRates === false || !destCity || !parcels.length) return [];
@@ -1056,10 +1066,10 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
           // COD amount changes the cash-handling charge only in big steps, so it is rounded for the cache
           const cod = Math.ceil(p.codAmount / 5000) * 5000;
           const w = Math.max(0.1, Math.ceil(p.weightKg * 10) / 10);
-          const key = `${c.id}|${norm(origin)}|${norm(destCity)}|${w}|${cod}`;
+          const key = `${c.id}|${norm(origin)}|${norm(destCity)}|${norm(altCity)}|${w}|${cod}`;
           let base = rateCache.get(key);
           if (!base || Date.now() - base.at > 6 * 3600_000) {
-            base = { at: Date.now(), v: await adapter.quote(acc, { originCity: origin, destCity, weightKg: w, codAmount: cod }) };
+            base = { at: Date.now(), v: await adapter.quote(acc, { originCity: origin, destCity, altCity, weightKg: w, codAmount: cod }) };
             rateCache.set(key, base);
           }
           perSeller[p.sellerId] = Math.ceil(base.v * (1 + markup / 100));
@@ -1111,8 +1121,8 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
       const origin = await originOf(courierId, acc, sellerId);
       const cod = Number(b.codAmount) || 0;
       const [atDeclared, atCharged] = await Promise.all([
-        ADAPTERS[courierId].quote!(acc, { originCity: origin, destCity, weightKg: declaredKg, codAmount: cod }),
-        ADAPTERS[courierId].quote!(acc, { originCity: origin, destCity, weightKg: chargedKg, codAmount: cod }),
+        ADAPTERS[courierId].quote!(acc, { originCity: origin, destCity, altCity: String(addr.area || ''), weightKg: declaredKg, codAmount: cod }),
+        ADAPTERS[courierId].quote!(acc, { originCity: origin, destCity, altCity: String(addr.area || ''), weightKg: chargedKg, codAmount: cod }),
       ]);
       const extra = Math.round((atCharged - atDeclared) * 100) / 100;
       const result = { declaredKg, chargedKg, atDeclared: Math.round(atDeclared * 100) / 100, atCharged: Math.round(atCharged * 100) / 100, extra: Math.max(0, extra) };

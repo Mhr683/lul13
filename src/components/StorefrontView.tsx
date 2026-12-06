@@ -1363,7 +1363,7 @@ export const StorefrontView: React.FC = () => {
       fetch('/api/checkout/courier-rates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ city: district, items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })) }),
+        body: JSON.stringify({ city: district, area: isCustomTehsil ? customTehsil : tehsil, items: cart.map((c) => ({ productId: c.productId, quantity: c.quantity })) }),
       })
         .then((r) => r.json())
         .then((d) => {
@@ -1380,7 +1380,7 @@ export const StorefrontView: React.FC = () => {
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subView, isNationalPakistan, district, rateCartKey]);
+  }, [subView, isNationalPakistan, district, tehsil, customTehsil, isCustomTehsil, rateCartKey]);
   const chosenRate = courierRates.find((c) => c.id === chosenCourier) || null;
 
   // A card can only pay a known total: without a shipping rate for this country the quote is needed first

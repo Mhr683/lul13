@@ -3765,7 +3765,7 @@ app.post('/api/orders/create', async (req, res) => {
     let deliveryCourier = '';
     if (wantCourier && destIso === 'PK' && paymentMethod !== 'MANUAL_QUOTE' && courierQuoteParcels) {
       try {
-        const q = await courierQuoteParcels(courierParcelsOf(items), city, wantCourier as any);
+        const q = await courierQuoteParcels(courierParcelsOf(items), city, wantCourier as any, tehsil);
         if (q[0]) {
           courierFees = q[0].perSeller;
           deliveryCourier = q[0].id;
@@ -4925,7 +4925,7 @@ app.post('/api/checkout/courier-rates', limitPerIp('courier-rates', 30), async (
     const city = String(req.body?.city || '').trim().slice(0, 80);
     const parcels = courierParcelsOf(req.body?.items);
     if (!city || !parcels.length || !courierQuoteParcels) return res.json({ couriers: [] });
-    res.json({ couriers: (await courierQuoteParcels(parcels, city)).map(({ id, label, fee }) => ({ id, label, fee })) });
+    res.json({ couriers: (await courierQuoteParcels(parcels, city, undefined, String(req.body?.area || '').trim().slice(0, 80))).map(({ id, label, fee }) => ({ id, label, fee })) });
   } catch (err: any) {
     console.error('[courier-rates] failed:', err?.message || err);
     res.json({ couriers: [] });
