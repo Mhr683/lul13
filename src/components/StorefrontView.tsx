@@ -135,6 +135,7 @@ const GoogleMapsAddressDetector = lazy(() =>
 );
 const StorePolicyPages = lazy(() => import('./StorePolicyPages').then((m) => ({ default: m.StorePolicyPages })));
 import { AuthModal } from './AuthPanel';
+import { CheckoutEmailVerify, loadVerifiedEmails } from './CheckoutEmailVerify';
 import { MyProfilePanel, useCustomerBook } from './MyProfilePanel';
 import type { SavedAddress } from '../services/customerProfile';
 import type { ShippingAddress } from '../services/intlAddress';
@@ -287,6 +288,7 @@ export const StorefrontView: React.FC = () => {
     acceptOrRejectShippingQuote,
     submitReview,
     showToast,
+    authReady,
   } = useStore();
 
   // Live flash deals become the price (the normal price shows crossed out); re-checked every minute
@@ -694,6 +696,35 @@ export const StorefrontView: React.FC = () => {
     chooseSavedAddress(addressBook.addresses.find((a) => a.id === addressBook.defaultId) || addressBook.addresses[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addressBook]);
+
+  // Owner's rule: only signed-in customers go past the order summary. "Proceed" asks a guest to log
+  // in or sign up, then carries on to the delivery address by itself.
+  const [proceedAfterLogin, setProceedAfterLogin] = useState(false);
+  useEffect(() => {
+    if (!firebaseUser || !proceedAfterLogin) return;
+    setProceedAfterLogin(false);
+    setAuthModalOpen(false);
+    setCheckoutStep(1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [firebaseUser, proceedAfterLogin]);
+  // A guest who lands on the address / payment step (refresh, old link) goes back to the summary
+  useEffect(() => {
+    if (authReady && !firebaseUser && subView === 'CHECKOUT' && (checkoutStep === 1 || checkoutStep === 2)) setCheckoutStep(0);
+  }, [authReady, firebaseUser, subView, checkoutStep]);
+
+  // E-mail proved with a 6-digit code (server/checkoutEmail.ts); the account's own proved e-mail counts
+  const [verifiedEmails, setVerifiedEmails] = useState<string[]>([]);
+  useEffect(() => {
+    if (!firebaseUser || subView !== 'CHECKOUT') return;
+    let live = true;
+    loadVerifiedEmails()
+      .then((list) => live && setVerifiedEmails(list))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [firebaseUser, subView]);
+  const emailProved = verifiedEmails.includes(customerEmail.trim().toLowerCase());
   const [shippingMethodId, setShippingMethodId] = useState(SHIPPING_METHODS[0].id);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [paymentSubMethod, setPaymentSubMethod] = useState<'RAAST' | 'RAAST_SWIFT' | 'NAYAPAY' | 'BANK' | 'JAZZCASH_EASYPAISA'>('RAAST');
@@ -1501,6 +1532,10 @@ export const StorefrontView: React.FC = () => {
       );
       return;
     }
+    if (!emailProved) {
+      setCheckoutErrorBanner('Verify your e-mail first: press "Send 6-digit code" under the e-mail and type the code from your inbox.');
+      return;
+    }
     setCheckoutErrorBanner(null);
     setCheckoutStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1522,6 +1557,17 @@ export const StorefrontView: React.FC = () => {
           ? 'Please enter a valid e-mail and mobile number before continuing.'
           : 'Please complete all required delivery details (Receiver Phone, Email and Complete Street Address) before continuing.'
       );
+      setCheckoutStep(1);
+      return;
+    }
+
+    if (!firebaseUser) {
+      setProceedAfterLogin(true);
+      setAuthModalOpen(true);
+      return;
+    }
+    if (!emailProved) {
+      setCheckoutErrorBanner('Verify your e-mail first: press "Send 6-digit code" under the e-mail and type the code from your inbox.');
       setCheckoutStep(1);
       return;
     }
@@ -1914,7 +1960,15 @@ export const StorefrontView: React.FC = () => {
         </div>
       </header>
 
-      <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setProceedAfterLogin(false);
+        }}
+        onSuccess={() => setAuthModalOpen(false)}
+        subtitle={proceedAfterLogin ? 'Log in or create a free account to place your order. Your cart stays as it is.' : undefined}
+      />
 
       {/* Mobile Slide-Over Navigation Drawer with Accordion Sections */}
       {mobileMenuOpen && (
@@ -4025,7 +4079,7 @@ export const StorefrontView: React.FC = () => {
                               addressVerification.emailValid ? 'text-emerald-700' : 'text-rose-700'
                             }`}
                           >
-                            {addressVerification.emailValid ? '✓ Verified' : '✕ Wrong Email'}
+                            {!addressVerification.emailValid ? '✕ Wrong Email' : emailProved ? '✓ Verified' : 'Not verified yet'}
                           </span>
                         </div>
                         <input
@@ -4040,6 +4094,17 @@ export const StorefrontView: React.FC = () => {
                               : 'border-rose-600 bg-rose-50/30'
                           }`}
                         />
+                        {!emailProved && (
+                          <CheckoutEmailVerify
+                            email={customerEmail}
+                            formatOk={addressVerification.emailValid}
+                            onVerified={(em) => {
+                              setVerifiedEmails((l) => (l.includes(em) ? l : [em, ...l]));
+                              setCheckoutErrorBanner(null);
+                              showToast('E-mail verified.');
+                            }}
+                          />
+                        )}
                       </div>
 
                       {/* Complete 250+ World Countries Selector */}
@@ -5223,17 +5288,28 @@ export const StorefrontView: React.FC = () => {
                     <CurrencyNote />
                   </div>
                   {checkoutStep === 0 && (
-                    <button
-                      type="button"
-                      disabled={cart.length === 0}
-                      onClick={() => {
-                        setCheckoutStep(1);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="w-full py-3.5 bg-[#141413] text-[#FBFBF9] text-xs font-semibold uppercase tracking-widest hover:bg-[#2A2A28] cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-                    >
-                      Proceed {digitalCart ? 'to your details' : 'to delivery address'}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={cart.length === 0}
+                        onClick={() => {
+                          // Guests log in or sign up first, then go on to the address by themselves
+                          if (!firebaseUser) {
+                            setProceedAfterLogin(true);
+                            setAuthModalOpen(true);
+                            return;
+                          }
+                          setCheckoutStep(1);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="w-full py-3.5 bg-[#141413] text-[#FBFBF9] text-xs font-semibold uppercase tracking-widest hover:bg-[#2A2A28] cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                      >
+                        Proceed {digitalCart ? 'to your details' : 'to delivery address'}
+                      </button>
+                      {!firebaseUser && (
+                        <p className="text-[11px] text-center text-[#575653]">Log in or create a free account to place your order.</p>
+                      )}
+                    </>
                   )}
                 </aside>
               </div>

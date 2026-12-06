@@ -294,7 +294,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
 };
 
 // Full-screen modal wrapper for the storefront
-export const AuthModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+export const AuthModal: React.FC<{ open: boolean; onClose: () => void; onSuccess?: () => void; subtitle?: string }> = ({ open, onClose, onSuccess, subtitle }) => {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
@@ -312,8 +312,8 @@ export const AuthModal: React.FC<{ open: boolean; onClose: () => void }> = ({ op
         </button>
         <AuthPanel
           collectDelivery
-          subtitle="Sign in to see your orders and saved addresses. You do not need to sign in to place an order."
-          onSuccess={onClose}
+          subtitle={subtitle || 'Sign in to place orders and see your orders and saved addresses.'}
+          onSuccess={onSuccess || onClose}
         />
       </div>
     </div>

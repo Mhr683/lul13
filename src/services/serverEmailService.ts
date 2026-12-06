@@ -13,6 +13,7 @@ export interface EmailLogEntry {
     | 'RECEIPT_RESEND'
     | 'SUPPORT_REPLY'
     | 'ORDER_CHAT_MESSAGE'
+    | 'CHECKOUT_EMAIL_CODE'
     | 'BACK_IN_STOCK'
     | 'ABANDONED_CART'
     | 'QUESTION_ANSWERED'
@@ -378,6 +379,30 @@ export async function sendLoginCheckEmail(
     ? `${where} login: if this is you, open this link within 5 minutes:\n${params.link}\n\nIf this was not you, ignore this email and change your password.`
     : `${where} login code: ${params.code} (valid for 5 minutes).\n\nIf this was not you, ignore this email and change your password.`;
   return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'LOGIN_CHECK', metadata: { portal: params.portal } });
+}
+
+// ============================================================================
+// CHECKOUT E-MAIL CHECK (6-digit code the customer types at the delivery-address step)
+// ============================================================================
+export async function sendCheckoutEmailCode(
+  adminDb: FirebaseFirestore.Firestore | null | undefined,
+  params: { to: string; code: string; storeName?: string }
+): Promise<SendEmailResult> {
+  const storeName = params.storeName || 'Store';
+  // The subject is saved in email_logs, so it never contains the code
+  const subject = `Your e-mail verification code | ${storeName}`;
+  const html = wrapEmailHtml({
+    storeName,
+    bannerTitle: 'Verify your e-mail',
+    bannerSubtitle: 'For your order',
+    bannerColor: 'dark',
+    contentHtml: `
+      <p style="margin: 0 0 16px 0; font-size: 14px;">Enter this code at checkout to verify your e-mail. It works for 10 minutes.</p>
+      <p style="margin: 0 0 20px 0; font-size: 30px; letter-spacing: 6px; font-family: monospace; font-weight: 700; color: #111827;">${escapeHtml(params.code)}</p>
+      <p style="margin: 0; font-size: 12px; color: #6B7280;">If you did not ask for this, ignore this e-mail. Never share this code with anyone.</p>`,
+  });
+  const text = `Your ${storeName} e-mail verification code: ${params.code} (valid for 10 minutes).\n\nIf you did not ask for this, ignore this e-mail.`;
+  return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'CHECKOUT_EMAIL_CODE', metadata: {} });
 }
 
 // ============================================================================

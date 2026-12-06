@@ -107,12 +107,14 @@ import {
   sendOrderCancelledEmail,
   sendSupportReplyEmail,
   sendOrderChatMessageEmail,
+  sendCheckoutEmailCode,
   sendLoginCheckEmail,
   sendSellerStatusEmail,
   sendSellerEngagementEmail,
   sendHelplineAlertEmail,
 } from './src/services/serverEmailService';
 import { startSellerEngagement } from './server/sellerEngagement';
+import { registerCheckoutEmailRoutes, isEmailVerifiedFor, normEmail } from './server/checkoutEmail';
 
 dotenv.config();
 
@@ -3486,6 +3488,7 @@ app.post('/api/orders/create', async (req, res) => {
 
     // Optional Firebase ID token for logged-in users; guest if missing
     let userId: string | null = replay ? replay.userId || null : null;
+    let signedIn: { uid: string; email?: string; emailVerified?: boolean } | null = null;
     const authHeader = req.headers.authorization || req.headers.Authorization;
     if (!replay && authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
       const token = authHeader.slice(7).trim();
@@ -3493,12 +3496,24 @@ app.post('/api/orders/create', async (req, res) => {
         try {
           const decoded = await admin.auth().verifyIdToken(token);
           userId = decoded.uid;
+          signedIn = { uid: decoded.uid, email: decoded.email, emailVerified: Boolean(decoded.email_verified) };
         } catch (authErr: any) {
           return res.status(401).json({
-            error: 'Invalid or expired authentication token. Please sign in again or place order as guest.',
+            error: 'Your login has expired. Please log in again.',
             code: 'AUTH_TOKEN_INVALID',
           });
         }
+      }
+    }
+
+    // Owner's rule: only signed-in customers order, with an e-mail they proved (code at checkout).
+    // Orders replayed from the waiting queue were checked when they were first sent.
+    if (!replay) {
+      if (!signedIn) {
+        return res.status(401).json({ error: 'Please log in or create an account to place your order.', code: 'LOGIN_REQUIRED' });
+      }
+      if (!(await isEmailVerifiedFor(adminDb, signedIn, normEmail(customerEmail)))) {
+        return res.status(400).json({ error: 'Please verify your e-mail with the 6-digit code before placing the order.', code: 'EMAIL_NOT_VERIFIED' });
       }
     }
 
@@ -5400,6 +5415,17 @@ registerFeedbackRoutes(app, {
 
 // Customer's My Account: name / phone, profile photo and saved delivery addresses
 registerCustomerProfileRoutes(app, { adminDb, requireAuth });
+
+// E-mail check at checkout (6-digit code); orders need a proved e-mail (server/checkoutEmail.ts)
+registerCheckoutEmailRoutes(app, {
+  adminDb,
+  requireAuth,
+  limitPerIp,
+  sendCode: async (to, code) => {
+    const storeName = catalogStore.settings()?.storeName || 'Store';
+    return sendCheckoutEmailCode(adminDb, { to, code, storeName });
+  },
+});
 
 // Order chat between the customer and the seller (open while the order runs; no contact details)
 registerOrderChatRoutes(app, {
