@@ -2,21 +2,10 @@
 
 Severity scale: Critical / High / Medium / Low / Info. "Open" means known and not fixed.
 
-## IMPORTANT: round-3 fixes are not live yet
+## Round-3 fixes are live
 
-The round-3 fixes (FIA-12 … FIA-15) are committed (`63d172e`) and pass every staging test, but the
-production deploy (server restart + publishing the new database rules) is **waiting for the owner's
-authorization**. Until then the live store still has these issues. They matter only once team members
-(Admin / Manager / Product Manager / Order Manager accounts) exist. At the round-1 data check the live
-store had **one** staff account (the owner, SUPER_ADMIN) and no team accounts; FIA-13 (double courier
-booking) can affect the owner too.
-
-| ID | Severity | Issue (live until deployed) | Fixed in code |
-|---|---|---|---|
-| FIA-12 | Medium | Product Manager could change courier keys, book parcels, download labels (customer address), read / close support tickets; Order Manager could edit / delete products and categories and import in bulk; both could manage AI keys; unclassified staff routes were open to every staff role | `63d172e` (deny by default + new sections) |
-| FIA-13 | Medium | One order could be booked several times with the courier (parallel clicks, two servers, retry after a timeout) | `63d172e` (database claim + UNCLEAR reconcile) |
-| FIA-14 | Low | Role changes took up to 5 min to apply; the account check was cached 60 s and let requests through when Firebase could not be reached | `63d172e` (fresh reads, fail closed) |
-| FIA-15 | Medium | Database rules let every staff role write products, categories, orders, coupons, reviews, supplier data, the e-mail log and support tickets directly from the browser, and read seller private (KYC / bank) data, bypassing the server's role sections | `63d172e` `firestore.rules` (publish pending) |
+FIA-12, FIA-13, FIA-14, FIA-15 and SG-01 were deployed on 2026-12-06 (DEPLOYMENT_VERIFICATION.md). Live Medium issues: **0**.
+ZAP-01 (CSP) remains open: report-only CSP built and staging-tested, reverted before production because the Semgrep CI job failed on it.
 
 ## Open issues (not fixed)
 
@@ -31,8 +20,7 @@ booking) can affect the owner too.
 | FIA-07 | Info | Data history | `orders` | One cancelled test order keeps a copy of a removed product (accepted note) | None |
 | ZAP-01 | Low (hardening) | Browser protection | `server.ts` security headers | The store / admin Content-Security-Policy sets only `frame-ancestors`, `object-src`, `base-uri`; no `script-src` / `default-src` / `form-action` (ZAP Medium; no XSS found anywhere) | Report-only CSP first, then enforce, as its own tested release (OWASP_ZAP_REPORT.md) |
 
-Known unresolved Critical / High vulnerabilities: **0**. Medium: **0 in code**, **3 live until the
-deploy** (FIA-12, FIA-13, FIA-15). Exposed credentials: **0** (key#2 is a public-type key, not leaked
+Known unresolved Critical / High vulnerabilities: **0**. Medium: **0** (round-3 fixes live). Exposed credentials: **0** (key#2 is a public-type key, not leaked
 secret material).
 
 ## Resolved
@@ -55,4 +43,5 @@ secret material).
 | S2-N05 real e-mail / WhatsApp delivery | BLOCKED | Owner allows one test e-mail to their own address, or a Resend test key |
 | Tazapay / Verifone sandbox | N/A (gateways off; mandatory before switching on) | Owner's sandbox accounts |
 | S3-E15 WhatsApp order messages | N/A (feature not in this release) | — |
-| Production verification of round 3 | BLOCKED | Owner authorizes the deploy |
+| Production verification of round 3 | PASS (2026-12-06) | — |
+| T4-ADMIN-LOGIN owner Admin sign-in after deploy | BLOCKED | Owner signs in once |

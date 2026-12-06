@@ -9,10 +9,28 @@ Every test has one unique ID. Results come from the logs named in the last colum
 |---|---|---|---|---|---|---|
 | Round 1 (live) | 308 | 307 | 0 | 0 | 0 | 1 (FIA-07) |
 | Round 2 (staging) | 166 | 163 | 0 | 3 | 0 | 0 |
-| Round 3 (staging + tools) | 146 | 141 | 0 | 2 | 3 | 0 |
-| **All** | **620** | **611** | **0** | **5** | **3** | **1** |
+| Round 3 (staging + tools) | 146 | 142 | 0 | 1 | 3 | 0 |
+| Round 4 (production deploy + hardening) | 6 | 5 | 0 | 1 | 0 | 0 |
+| **All entries** | **626** | **617** | **0** | **5** | **3** | **1** |
 
-Check: 611 + 0 + 5 + 3 + 1 = 620 = 620.
+Check: 617 + 0 + 5 + 3 + 1 = 626 = 626.
+
+## Acceptance pass rate
+
+| Item | Number |
+|---|---|
+| Inventory entries | 626 |
+| Informational note (FIA-07, not a test) | 1 |
+| Tests | 625 |
+| Not applicable in this release (WhatsApp order messages, Tazapay / Verifone sandbox) | 3 |
+| **Mandatory applicable tests** (denominator; blocked tests included) | **622** |
+| Passed | 617 |
+| Failed | 0 |
+| Blocked (mandatory, not run) | 5 |
+| **Pass rate = 617 / 622** | **99.20 %** |
+
+The earlier figure "98.5 % (611 / 620)" divided by all entries, including the note and the N/A tests; the
+correct denominator is the mandatory applicable tests (before the deploy: 611 / 616 = 99.19 %).
 
 **Count correction (FIA-07):** round 2 reported 479 tests with 470 passed and 8 blocked (470 + 8 = 478). The
 479th was FIA-07, an *accepted note* (an old cancelled test order keeps its own copy of a removed product).
@@ -408,6 +426,17 @@ code; the S2 rows show that final run.
 | T3-PWRESET | Exposed staging test password reset; staging accounts absent from the production backup | PASS | GITLEAKS_SECURITY_REPORT.md |
 | T3-SEMGREP | Semgrep 1.188.0 (6 rule packs): 1 real finding fixed, 47 reviewed false positives, large files re-scanned | PASS | SEMGREP_SECURITY_REPORT.md |
 | T3-ZAP | OWASP ZAP 2.17.1 against staging only: 0 high, 0 confirmed vulnerabilities; 1 CSP hardening item open (ZAP-01) | PASS | OWASP_ZAP_REPORT.md |
-| T3-PROD-VERIFY | Production verification of the round-3 code and rules after deploy | BLOCKED | deploy waits for the owner's authorization (DEPLOYMENT_VERIFICATION.md) |
+| T3-PROD-VERIFY | Production verification of the round-3 code and rules after the authorized deploy: live suite 92/92, security probes 101/101, earlier fixes 9/9, catalog 15/15 (752 active, 9 hidden, 833 pictures) | PASS | evidence/round4/ (DEPLOYMENT_VERIFICATION.md) |
 | T3-SANDBOX-TAZAPAY | Tazapay sandbox payment | N/A | gateway switched off in this release; verified off by S3-G01..G15. Becomes mandatory before it is switched on |
 | T3-SANDBOX-VERIFONE | Verifone sandbox payment | N/A | same as Tazapay |
+
+## Round 4: production deployment and hardening
+
+| ID | Test | Result | Evidence |
+|---|---|---|---|
+| T4-RULES-LIVE | Published production Firestore rules are identical to the tested repository rules | PASS | evidence/round4/rules-release.txt |
+| T4-SERVER-VERSION | Live store server restarted on the deployed code (PID 9364, health 200) | PASS | DEPLOYMENT_VERIFICATION.md |
+| T4-ADMIN-LOGIN | Owner signs in to the live Admin dashboard after the deploy | BLOCKED | waits for the owner (password and robot check are the owner's) |
+| T4-KEY-SHIPPED | Only the current Firebase key is in the shipped store and marketing builds (old key unused) | PASS | fingerprint check, no key values printed |
+| T4-PEER-STRICT | CI installs dependencies with strict peer checks after the esbuild ^0.28 fix | PASS | GitHub Actions run #5 build + audit jobs |
+| T4-CSP-STAGING | Report-only CSP: no reports on store, product link, checkout, catalog, Seller, Admin (staging) | PASS | staging server log; change reverted before production (Semgrep CI) |

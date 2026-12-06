@@ -1,0 +1,6 @@
+﻿Production Firestore rules release (2026-12-06 01:51-01:55 UTC). Output of the release script (no secrets):
+read-only check : {"release":"cloud.firestore/<db>","liveRuleset":"f43f90f8-b95e-48fb-9586-2db399ff7593","liveUpdated":"2026-10-31T04:01:16.166267Z","sameAsRepo":false,"liveHasCanCatalog":false,"backupSaved":"live-rules-2026-12-06T01-51-53-221Z.rules"}
+publish attempt 1: POST projects/<project>:test -> 403 PERMISSION_DENIED (the service account may not call the separate test-compile endpoint; nothing changed)
+publish         : {"published":true,"newRuleset":"5f02c18b-925b-4516-a49f-486320e3ec1c","liveNowSameAsRepo":true}
+(rulesets.create compiles the rules server-side and refuses invalid rules; the same rules had passed 18 + 22 emulator tests and CI)
+Rollback: previous ruleset f43f90f8-b95e-48fb-9586-2db399ff7593 and its source file in anokha-runtime\backups\rules\ (kept outside git)

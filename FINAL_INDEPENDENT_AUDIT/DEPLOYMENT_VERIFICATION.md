@@ -40,30 +40,47 @@ The audit report folder and `FINAL_INDEPENDENT_AUDIT.zip` are committed after `2
 | Regression on live | 92 / 92 live suite, 101 / 101 security probes, 9 / 9 round-1 fixes, 15 / 15 catalog reconciliation (`evidence/round2/`) |
 | AI Marketing app | Not changed in round 2 (process untouched) |
 | Staging | Separate process on 127.0.0.1:3100 with emulators; never connected to the live database |
-## Round 3 — deployment status: **BLOCKED (waiting for the owner's authorization)**
+## Round 3 — production deployment (authorized by the owner, 2026-12-05 17:51–17:56 laptop clock (UTC−8) = 2026-12-06 01:51–01:56 UTC)
 
-| Step | Status |
-|---|---|
-| Code committed | `63d172e` on `main` |
-| Full regression before deploy (staging) | PASS: round-3 suite 89 / 0 fail / 1 blocked / 1 N/A; round-2 suite 147 / 0 fail / 3 blocked; database rules 18 / 18 and 22 / 22; admin route check; tsc 0 errors; both builds OK; npm audit 0 |
-| Production Firestore rules publish | **Not done**: the auditor's attempt was stopped by the permission control; publishing production rules needs the owner's explicit OK. Live rules backed up first (`backups\rules\live-rules-2026-12-06T00-24-06-694Z.rules`) |
-| Store server restart on `63d172e` | **Not done**, same reason. The live server (started 2026-12-05 12:26) still runs round-2 code `8790fcc` |
-| Frontend bundle | The regression build (`vite build`) writes the `dist/` folder the live server serves, so the **round-3 browser code is already live**: help-guide text, the "booking unclear" screen state (shown only when the server answers `BOOKING_UNCLEAR`, which the old server never does) and the support-ticket poll limited to roles that have the Notifications section. All three work with the round-2 server; nothing breaks, but the help guide describes behaviour (instant role changes, single booking) that becomes true only after the server restart |
-
-### Production check made now (read-only, 2026-12-05 16:40)
+### Before the deploy
 
 | Check | Result |
 |---|---|
-| `https://anokhashopinghub.shop/api/health` | 200 |
-| Store home / robots.txt / sitemap.xml | 200 / 200 / 200 |
-| Seller and Admin sites | 302 to their sign-in pages (as before) |
-| Active products (public catalog API) | **752** (the 9 hidden products stay hidden) |
+| Code to deploy | `4b89835` on `main` = round-3 code `63d172e` + CI-only changes (`.github/workflows/security.yml`, emulator section of `firebase.json`) + reports. `git diff 63d172e 4b89835` outside the report folder touches no application file |
+| GitHub CI on that code | Run #3 (`8081a13`) and run #4 (`4b89835`): **all 5 jobs passed** (typecheck + route check + builds, dependency audit, rules tests, gitleaks, Semgrep) |
+| Untested changes | none: working tree clean for tracked files; untracked `.claude/`, `package-lock.json`, `voice-samples/` are not used by the server |
+| Live versions before | Store server PID 2464 started 2026-12-05 12:26 (round-2 code `8790fcc`); live rules ruleset `f43f90f8…` (last changed 2026-10-31) = old rules without the role sections |
+| Backups | Live rules source → `anokha-runtime\backups\rules\live-rules-2026-12-06T01-51-53-221Z.rules`; front-end build, `firebase.json`, `firestore.rules`, version note → `anokha-runtime\backups\deploy-r3-2026-12-05T17-51-53\` (45 files). Database backup of 2026-12-05 19:11 UTC (verified) unchanged — the deploy writes no data |
+| Compatibility | The store server uses the Admin SDK (not limited by rules). The browser writes that the new rules narrow are staff writes only; the live store has one staff account (SUPER_ADMIN), which every new rule allows. The new rules also accept `WALLET_QR` orders, which the app already offers and the old live rules refused. `email_logs` is written only by the server (`serverEmailService.ts`) |
+| Order of steps (no gap) | 1 front-end build (works with old and new server) → 2 server restart (Admin SDK, unaffected by rules) → 3 rules publish (only narrows staff browser writes) → 4 marketing app restart |
 
-### To finish the deploy (owner says "deploy karo")
+### Deploy
 
-1. Publish `firestore.rules` (script compiles the rules with Firebase's test endpoint first, publishes, then
-   reads the live rules back and compares with the repository).
-2. Restart the store server (stop the `node` process with `--dns-result-order`; the watchdog restarts it in
-   about 20 s on `63d172e`).
-3. Verify: health, 752 products, drafts hidden, sitemap / robots / headers, Store / Seller / Admin
-   reachable, owner signs in to Admin once, live rules = repository rules.
+| Step | Result |
+|---|---|
+| 1 Front-end build | `vite build` from `4b89835` OK; bundle `main-B9XD7qnw.js` (same as the regression build) |
+| 2 Store server | PID 2464 stopped → watchdog started PID 9364 at 17:53:32; `/api/health` 200 after 49 s |
+| 3 Firestore rules | Production project / named database from `firebase-applet-config.json`; new ruleset `5f02c18b…` released; read back: **live rules = repository `firestore.rules`** (`evidence/round4/rules-release.txt`) |
+| 4 AI Marketing | server + worker restarted (17:55), 200 — GCM 16-byte tag check (SG-01) live |
+
+### After the deploy (production, read-only checks)
+
+| Check | Result |
+|---|---|
+| `/api/health` | 200 `{"ok":true}` |
+| Live suite | **92 / 92** (domains, DNS, TLS, headers, robots.txt, sitemap 772 URLs, catalog 752 active, unknown payment method refused, forged admin / seller tokens 401, closed rules for `seller_private`, `sellers`, `admin_config`) |
+| Security probes | **101 / 101** |
+| Earlier fixes (round 1) | **9 / 9** |
+| Catalog reconciliation | **15 / 15**: 752 ACTIVE; the 9 hidden products absent from catalog, bootstrap, sitemap, product pages, shop page; **833 / 833 pictures load**; 0 products without a picture |
+| Browser | Store home, search ("watch" → 26 results), Seller Center and Admin sign-in pages open with **no console errors** |
+| Server log since restart | only the 400 / 404 answers caused on purpose by the probes (bad JSON, `..` path); no other error |
+| Payment methods | unchanged code paths; unknown method refused (live suite); disabled Tazapay / Verifone refused (staging S3-G01…G15) |
+| Admin sign-in by the owner | **waiting for the owner** (the auditor does not enter passwords or solve the robot check) |
+
+### Rollback (prepared, not needed)
+
+| Part | How | Proven |
+|---|---|---|
+| Rules | publish the saved file `live-rules-2026-12-06T01-51-53-221Z.rules` with the same release script, or Firebase Console → Rules → History → `f43f90f8…` → Restore | same script just published and read back |
+| Server | `git revert 63d172e` (new commit) → restart (watchdog, ~50 s) | restart done in this deploy |
+| Front end | copy `backups\deploy-r3-…\dist` back over `dist\` | files present (45) |

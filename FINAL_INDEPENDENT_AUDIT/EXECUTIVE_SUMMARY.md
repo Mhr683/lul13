@@ -1,21 +1,33 @@
 # Executive Summary — Final Independent Security & Technical Verification
 
-Project: Anokha Shopping Hub (store, Seller Center, Admin, AI Marketing) · Date: 2026-12-05
-Round 1: `1f47c34` → `2d2c483`, `63ae675` · Round 2: `8790fcc` (live) · **Round 3: `63d172e`
-(committed, staging-verified, deploy waiting for the owner's authorization)**
+Project: Anokha Shopping Hub (store, Seller Center, Admin, AI Marketing) · Date: 2026-12-05/06
+Round 3 code `63d172e` **deployed to production** (owner-authorized) on 2026-12-06 01:51–01:56 UTC from `4b89835`.
 
 ## Final verdict: **BLOCKED**
 
 | Rule | Status |
 |---|---|
 | Mandatory tests failed | **0** |
-| Mandatory tests blocked | **5**: refresh-token revocation (S2-S03 / S3-F11, needs a test Firebase project), real courier booking (S2-N04), real e-mail delivery (S2-N05), **production verification of round 3** (deploy not yet authorized) |
-| Live store | still on round-2 code: **3 Medium issues fixed in code are not live yet** (FIA-12, FIA-13, FIA-15) |
+| Mandatory tests blocked | **5**: S2-S03 + S3-F11 refresh-token revocation (need a separate test Firebase project), S2-N04 real courier booking (owner's separate OK), S2-N05 real e-mail delivery (owner's OK for one test e-mail), T4-ADMIN-LOGIN (owner signs in once) |
+| Pass rate (mandatory applicable tests, blocked included) | **617 / 622 = 99.20 %** (626 entries − 1 note − 3 N/A) |
+| Live store | **round-3 fixes live**: FIA-12, FIA-13, FIA-14, FIA-15, SG-01; live rules = tested rules |
+| Unresolved Critical / High / Medium | **0 / 0 / 0** |
 
-The verdict is not PASS because the round-3 fixes are not deployed and verified in production, and
-because 4 other mandatory tests cannot run without the owner's accounts / approvals. It is not FAIL
-because no test fails on the final code.
+Not PASS: 5 mandatory tests cannot run without the owner. Not FAIL: no test fails.
 
+## Round 4 (deployment) in short
+
+1. Deploy: backup → build → server restart → rules publish → marketing restart; rollback files ready.
+2. Production after deploy: live suite 92/92, security probes 101/101, earlier fixes 9/9, catalog 15/15
+   (752 active, 9 hidden, 833/833 pictures), search, Store / Seller / Admin pages, no console errors.
+3. CI: all 5 jobs passed on the deployed code; npm peer conflict fixed at the root (esbuild ^0.28,
+   strict install passes).
+4. CSP (ZAP-01): a report-only policy was built and passed staging (0 reports, suites 89/0 and 147/0), but
+   the Semgrep CI job failed on that commit and the finding could not be identified in time, so the change was
+   **reverted and not deployed**. ZAP-01 stays open (Low).
+5. FIA-17: the old Firebase key is in no shipped build (only the current key); deleting it needs the owner's
+   OK in Google Cloud Console → APIs & Services → Credentials (check the key's usage under Metrics first,
+   then "Restrict key" to no APIs for a week, then delete).
 ## What round 3 did
 
 1. **Admin permission matrix** for all 85 staff routes; unclassified routes now **deny by default**;
