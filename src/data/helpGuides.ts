@@ -456,7 +456,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     tips: [
       'Har dot ke neeche woh waqt likha hota hai jab aap ne use dabaya.',
       'Customer ko har qadam ki khabar uske order page aur 🔔 ghanti mein milti hai.',
-      'Order cancel karna ho to "More" mein "Cancel order".',
+      'Order cancel karna ho to order card ke neeche laal "✕ Cancel order" (rider ko dene tak).',
     ],
   },
   'seller.order.ship': {
@@ -547,6 +547,16 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Customer ka email seller ko kabhi nahi dikhta.',
     ],
   },
+  'seller.order.cancel': {
+    title: 'Order cancel karna (seller)',
+    what: 'Jab tak parcel courier ke rider ko na diya jaye (Hand over to courier), aap order cancel kar sakte hain.',
+    steps: [
+      'Order card ke neeche laal "✕ Cancel order" dabayein.',
+      'Wajah likhein (customer ko nazar aati hai) aur OK dabayein. Stock wapis aa jata hai.',
+      'Courier ki booking ho chuki ho to woh bhi khud cancel ho jati hai.',
+      'Rider ko dene ke baad (Shipped) cancel nahi hota: wapsi ke liye "Delivery problem" istemal karein.',
+    ],
+  },
   'seller.order.cancelRequest': {
     title: 'Customer ki cancel darkhwast',
     steps: [
@@ -612,7 +622,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     steps: [
       'Upar filter: "To be shipped", "On the way", "Delivered", "Cancelled / returned".',
       'Order par click karein: customer, items, payment aur tracking nazar aate hain.',
-      'Bhejne se pehle rokna ho to "Cancel order".',
+      'Rider ko dene se pehle rokna ho to laal "✕ Cancel order".',
       'Wapis aaye to "Mark returned"; paise wapis kiye hon to "Record refund".',
       'Courier connected ho to "Book & ship" se booking bhi yahin se.',
     ],

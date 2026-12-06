@@ -2594,6 +2594,20 @@ const SellerOrderCard: React.FC<{
                   Send tracking on WhatsApp
                 </a>
               )}
+              {/* The seller can cancel until the parcel is handed to the courier's rider */}
+              {!shipped && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    const reason = window.prompt(`Reason for cancelling order ${o.orderNumber}? (the customer sees it; the stock is restored)`);
+                    if (reason !== null) act(o, { status: 'CANCELLED', reason: reason.trim() });
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-rose-300 text-rose-700 text-xs font-semibold hover:bg-rose-50 cursor-pointer disabled:opacity-50"
+                >
+                  ✕ Cancel order <HelpDot id="seller.order.cancel" />
+                </button>
+              )}
               <div className="ml-auto">
                 <MoreMenu
                   items={[
@@ -2607,15 +2621,6 @@ const SellerOrderCard: React.FC<{
                       onClick: () => {
                         const location = window.prompt('Where is the parcel now? (e.g. "Lahore hub")');
                         if (location && location.trim()) act(o, { location: location.trim() }, '/api/seller/orders/event');
-                      },
-                    },
-                    !shipped && {
-                      label: 'Cancel order',
-                      danger: true,
-                      disabled: busy,
-                      onClick: () => {
-                        const reason = window.prompt(`Reason for cancelling order ${o.orderNumber}? (the stock will be restored)`);
-                        if (reason !== null) act(o, { status: 'CANCELLED', reason: reason.trim() });
                       },
                     },
                   ]}
