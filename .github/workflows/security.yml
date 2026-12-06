@@ -23,12 +23,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-      # package-lock.json is not kept in git, so dependencies are resolved fresh
-      - run: npm install --no-audit --no-fund
+      # package-lock.json is not kept in git, so dependencies are resolved fresh.
+      # --legacy-peer-deps: vite 8 lists esbuild 0.27/0.28 as an optional peer while the project pins 0.25.
+      - run: npm install --no-audit --no-fund --legacy-peer-deps
       - name: Typecheck (lint)
         run: npm run lint
       - name: Admin route permission check (every staff route has a section; deny by default)
@@ -43,11 +44,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: npm install --package-lock-only --no-audit --no-fund
+      - run: npm install --package-lock-only --no-audit --no-fund --legacy-peer-deps
       # Fails on high / critical advisories in production dependencies
       - run: npm audit --omit=dev --audit-level=high
 
@@ -56,23 +57,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
       - name: Role-by-role rules test on the Firebase emulators (made-up data, demo project)
-        run: npx --yes firebase-tools@14 emulators:exec --only auth,firestore --project demo-rules-ci "node tests/firestore-rules.test.mjs"
+        run: npx --yes firebase-tools@15.38.1 emulators:exec --only auth,firestore --project demo-rules-ci "node tests/firestore-rules.test.mjs"
 
   gitleaks:
     name: Secret scan (gitleaks, full history)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: Install gitleaks 8.30.1 (checksum verified)
@@ -92,7 +93,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v5
