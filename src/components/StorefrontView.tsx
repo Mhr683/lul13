@@ -1429,16 +1429,19 @@ export const StorefrontView: React.FC = () => {
     });
   }, [countryIso, cart, products, settings, shippingMethodId, appliedCoupon, discountAmount]);
 
-  // Pakistan: each connected courier's real delivery charge (+ store margin) for this cart and city;
-  // the customer picks one. Without any (no courier connected / courier not answering) the fixed
-  // charge above is used, and the server does the same.
+  // Pakistan: every connected courier's real delivery charge (+ store margin) for this cart and city,
+  // for the customer to compare; the charge paid is that of the courier each seller ships with (plan).
+  // Without a full plan (no courier connected / not answering) the fixed charge above is used, and the
+  // server does the same.
   const [courierRates, setCourierRates] = useState<Array<{ id: string; label: string; fee: number }>>([]);
+  const [courierPlan, setCourierPlan] = useState<Array<{ sellerId: string; sellerName: string; courierId: string; label: string; fee: number }>>([]);
   const [courierRatesLoading, setCourierRatesLoading] = useState(false);
   const [chosenCourier, setChosenCourier] = useState('');
   const rateCartKey = cart.map((c) => `${c.productId}x${c.quantity}`).join(',');
   useEffect(() => {
     if (subView !== 'CHECKOUT' || !isNationalPakistan || !district || !cart.length) {
       setCourierRates([]);
+      setCourierPlan([]);
       return;
     }
     let stop = false;
@@ -1453,10 +1456,17 @@ export const StorefrontView: React.FC = () => {
         .then((d) => {
           if (stop) return;
           const list = Array.isArray(d?.couriers) ? d.couriers : [];
+          const plan = Array.isArray(d?.plan) ? d.plan : [];
           setCourierRates(list);
-          setChosenCourier((cur) => (list.some((c: any) => c.id === cur) ? cur : list[0]?.id || ''));
+          setCourierPlan(plan);
+          // The compare list opens on the courier the parcel really goes with
+          setChosenCourier((cur) => (list.some((c: any) => c.id === cur) ? cur : plan[0]?.courierId || list[0]?.id || ''));
         })
-        .catch(() => !stop && setCourierRates([]))
+        .catch(() => {
+          if (stop) return;
+          setCourierRates([]);
+          setCourierPlan([]);
+        })
         .finally(() => !stop && setCourierRatesLoading(false));
     }, 400);
     return () => {
@@ -1465,7 +1475,7 @@ export const StorefrontView: React.FC = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subView, isNationalPakistan, district, tehsil, customTehsil, isCustomTehsil, rateCartKey]);
-  const chosenRate = courierRates.find((c) => c.id === chosenCourier) || null;
+  const planFee = courierPlan.length ? courierPlan.reduce((s, p) => s + p.fee, 0) : null;
 
   // A card can only pay a known total: without a shipping rate for this country the quote is needed first
   const cardShippingKnown = !liveShippingCalc.requiresManualQuote;
@@ -1477,9 +1487,9 @@ export const StorefrontView: React.FC = () => {
   // Shipping fee in PKR (same unit as product prices and the server-side order total)
   const shippingFee = useMemo(() => {
     if (isQuoteFlow) return 0;
-    if (chosenRate && !liveShippingCalc.freeShippingApplied) return chosenRate.fee;
+    if (planFee !== null && !liveShippingCalc.freeShippingApplied) return planFee;
     return Number(liveShippingCalc.finalShippingFee.toFixed(2));
-  }, [isQuoteFlow, liveShippingCalc.finalShippingFee, liveShippingCalc.freeShippingApplied, chosenRate]);
+  }, [isQuoteFlow, liveShippingCalc.finalShippingFee, liveShippingCalc.freeShippingApplied, planFee]);
 
   // Tax: Sales tax applies to domestic Pakistan orders; international is export (0% PK sales tax, customs handled at destination DAP)
   const taxAmount = useMemo(() => {
@@ -1692,9 +1702,9 @@ export const StorefrontView: React.FC = () => {
         stateProvince: isNationalPakistan || hasStateList ? stateProvince : '',
         postalCode: postalRule.used ? postalCode.trim() : '',
         countryName: country,
-        shippingMethodId: chosenRate ? chosenRate.label : liveShippingCalc.carrier,
+        // The server prices each seller's parcel with that seller's courier by itself
+        shippingMethodId: courierPlan.length ? courierPlan.map((p) => p.label).filter((v, i, a) => a.indexOf(v) === i).join(' + ') : liveShippingCalc.carrier,
         shippingFee: shippingFee,
-        ...({ deliveryCourier: chosenRate && !isQuoteFlow ? chosenRate.id : undefined } as any),
         paymentMethod,
         paymentSubMethod,
         paymentReference: isCod || isCard ? undefined : effectiveTid,
@@ -5042,34 +5052,63 @@ export const StorefrontView: React.FC = () => {
                         <span className="font-mono tabular-nums">{creditAmount > 0 ? `-${formatMoney(creditAmount)}` : '—'}</span>
                       </label>
                     )}
-                    {!isQuoteFlow && courierRates.length > 0 && (
+                    {!isQuoteFlow && (courierRates.length > 0 || courierPlan.length > 0) && (
                       <div className="space-y-1.5">
-                        <span className="block font-medium text-[#141413]">Choose courier</span>
-                        {courierRates.map((c) => (
-                          <label
-                            key={c.id}
-                            className={`flex items-center justify-between gap-2 px-2.5 py-2 border cursor-pointer ${
-                              chosenCourier === c.id ? 'border-black bg-[#F7F6F2]' : 'border-black/[0.12]'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2">
-                              <input type="radio" name="delivery-courier" checked={chosenCourier === c.id} onChange={() => setChosenCourier(c.id)} />
-                              <span className="text-[#141413]">{c.label}</span>
+                        {courierRates.length > 0 && (
+                          <label className="block">
+                            <span className="block font-medium text-[#141413]">
+                              Courier charges for your parcel{' '}
+                              <span className="font-normal text-[#787774]">({liveShippingCalc.billableWeightKg} kg)</span>
                             </span>
-                            <span className="font-mono tabular-nums">
-                              {liveShippingCalc.freeShippingApplied ? <span className="text-emerald-700">FREE</span> : formatMoney(c.fee)}
-                            </span>
+                            <select
+                              value={chosenCourier}
+                              onChange={(e) => setChosenCourier(e.target.value)}
+                              aria-label="Compare courier charges"
+                              className="mt-1 w-full px-2.5 py-2 border border-black/[0.12] bg-white text-xs text-[#141413] cursor-pointer"
+                            >
+                              {courierRates.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.label} · {liveShippingCalc.freeShippingApplied ? 'FREE' : formatMoney(c.fee)}
+                                </option>
+                              ))}
+                            </select>
                           </label>
-                        ))}
+                        )}
+                        {courierPlan.length > 0 && (
+                          <div className="px-2.5 py-2 bg-[#F7F6F2] border border-black/[0.08] text-[11px] leading-relaxed text-[#575653] space-y-1">
+                            {courierPlan.length === 1 ? (
+                              <p>
+                                The seller sends this parcel with <strong className="text-[#141413]">{courierPlan[0].label}</strong>, so you pay{' '}
+                                {courierPlan[0].label}'s charge.
+                              </p>
+                            ) : (
+                              <>
+                                <p>Each seller sends their parcel with their own courier. You pay these charges:</p>
+                                {courierPlan.map((p) => (
+                                  <p key={p.sellerId} className="flex justify-between gap-2">
+                                    <span className="min-w-0 truncate">
+                                      {p.sellerName || 'Anokha store'} · {p.label}
+                                    </span>
+                                    <span className="font-mono tabular-nums shrink-0">
+                                      {liveShippingCalc.freeShippingApplied ? 'FREE' : formatMoney(p.fee)}
+                                    </span>
+                                  </p>
+                                ))}
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                     <div className="flex justify-between items-start text-[#575653]">
                       <div>
                         <span className="block font-medium text-[#141413]">
-                          {chosenRate && !isQuoteFlow ? `Delivery · ${chosenRate.label}` : liveShippingCalc.carrier}
+                          {planFee !== null && !isQuoteFlow
+                            ? `Delivery · ${courierPlan.length === 1 ? courierPlan[0].label : `${courierPlan.length} parcels`}`
+                            : liveShippingCalc.carrier}
                         </span>
                         <span className="block text-[10px] text-[#787774]">
-                          {chosenRate && !isQuoteFlow ? `${district} · ` : `${liveShippingCalc.zoneName} · `}
+                          {planFee !== null && !isQuoteFlow ? `${district} · ` : `${liveShippingCalc.zoneName} · `}
                           {liveShippingCalc.billableWeightKg}kg billable
                           {courierRatesLoading && isNationalPakistan ? ' · checking courier rates…' : ''}
                         </span>

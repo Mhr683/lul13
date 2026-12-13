@@ -13,6 +13,7 @@ interface Settings {
   defaultCourier: CourierId | null;
   allowSellers: boolean;
   sellerPickup: Record<string, Partial<Record<CourierId, string>>>;
+  sellerCourier?: Record<string, CourierId>;
   liveDeliveryRates: boolean;
   deliveryMarkupPercent: number;
   lastSyncAt: string | null;
@@ -141,11 +142,18 @@ export const AdminCouriersPanel: React.FC = () => {
                       )}
                     </div>
                     <p className="text-[#575653]">Where to find the key: {c.howTo}</p>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      {c.fields.map((f) => (
+                    {[c.fields.filter((f) => !f.group), c.fields.filter((f) => f.group === 'rate')].filter((g) => g.length).map((group, gi) => (
+                    <div key={gi} className={gi ? 'p-2.5 border border-dashed border-black/20 bg-white/60 space-y-2' : ''}>
+                    {gi > 0 && (
+                      <p className="font-semibold">
+                        Rate card (your {c.name} agreement): checkout shows {c.name}’s charge from these numbers. Prices include tax.
+                      </p>
+                    )}
+                    <div className={`grid grid-cols-1 ${gi ? 'sm:grid-cols-2 lg:grid-cols-3' : 'md:grid-cols-2'} gap-2`}>
+                      {group.map((f) => (
                         <label key={f.key} className="space-y-1">
                           <span className="font-semibold">
-                            {f.label}
+                            {f.group ? f.label.replace(/^Rate card · /, '') : f.label}
                             {f.required ? ' *' : ''}
                           </span>
                           {f.key === c.pickupField && pickups[c.id]?.length ? (
@@ -164,6 +172,7 @@ export const AdminCouriersPanel: React.FC = () => {
                           ) : (
                             <input
                               type={f.secret && !String(d[f.key] || '').startsWith('saved ') ? 'password' : 'text'}
+                              inputMode={f.group === 'rate' ? 'decimal' : undefined}
                               value={d[f.key] || ''}
                               onFocus={(e) => f.secret && String(d[f.key] || '').startsWith('saved ') && e.target.select()}
                               onChange={(e) => setDrafts((x) => ({ ...x, [c.id]: { ...d, [f.key]: e.target.value } }))}
@@ -176,6 +185,8 @@ export const AdminCouriersPanel: React.FC = () => {
                         </label>
                       ))}
                     </div>
+                    </div>
+                    ))}
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -235,7 +246,8 @@ export const AdminCouriersPanel: React.FC = () => {
                       disabled={busy === 'general'}
                       onChange={(e) => saveGeneral({ liveDeliveryRates: e.target.checked })}
                     />
-                    Customers choose the courier at checkout and pay its real rate (by weight and city) + margin
+                    Checkout shows every courier’s real rate (by weight and city) + margin; the customer pays the rate of the courier each
+                    seller ships with (the seller chooses it in Seller Center → Profile; otherwise "Courier chosen first")
                   </label>
                   {s.liveDeliveryRates && (
                     <label className="flex items-center gap-2">
@@ -284,6 +296,7 @@ export const AdminCouriersPanel: React.FC = () => {
                   pickups={pickups}
                   busy={busy === 'general'}
                   onSave={(sellerPickup) => saveGeneral({ sellerPickup })}
+                  shipsWith={s.sellerCourier || {}}
                 />
               )}
 
@@ -307,21 +320,24 @@ const SellerPickupTable: React.FC<{
   pickups: Record<string, Pickup[]>;
   busy: boolean;
   onSave: (v: Record<string, Partial<Record<CourierId, string>>>) => void;
-}> = ({ sellers, couriers, value, pickups, busy, onSave }) => {
+  /** The courier each seller chose in Seller Center (read only here) */
+  shipsWith: Record<string, CourierId>;
+}> = ({ sellers, couriers, value, pickups, busy, onSave, shipsWith }) => {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return (
     <div className="p-3 border border-black/15 space-y-2">
       <div className="font-bold text-sm">Seller pickup addresses</div>
       <p className="text-[#575653]">
-        Add each seller's address as a pickup address in the courier's portal, then choose it here. Empty = the default pickup address
-        above.
+        PostEx and Trax make each seller's pickup address by themselves at the seller's first booking (from the seller's profile). You only
+        need to choose one here to use a different address. "Ships with" is the courier the seller chose in Seller Center.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-left">
           <thead>
             <tr className="border-b border-black/10">
               <th className="py-1 pr-2">Seller</th>
+              <th className="py-1 pr-2">Ships with</th>
               {couriers.map((c) => (
                 <th key={c.id} className="py-1 pr-2">
                   {c.label}
@@ -333,6 +349,9 @@ const SellerPickupTable: React.FC<{
             {sellers.map((sl) => (
               <tr key={sl.id} className="border-b border-black/[0.06]">
                 <td className="py-1 pr-2">{sl.shopName}</td>
+                <td className="py-1 pr-2 whitespace-nowrap">
+                  {shipsWith[sl.id] ? COURIER_CATALOG.find((x) => x.id === shipsWith[sl.id])?.label : <span className="text-[#787774]">Not chosen</span>}
+                </td>
                 {couriers.map((c) => {
                   const cur = v[sl.id]?.[c.id] || '';
                   const set = (val: string) => setV((x) => ({ ...x, [sl.id]: { ...(x[sl.id] || {}), [c.id]: val } }));

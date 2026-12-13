@@ -3774,18 +3774,20 @@ app.post('/api/orders/create', async (req, res) => {
     };
     if (canQueue && firestoreQuotaHit()) return queueInstead();
 
-    // The courier the customer chose at checkout: its real rate (+ the store's margin) is the delivery
-    // charge of each seller's parcel, priced again here so the page cannot send its own number. If the
-    // courier cannot give a rate now, the fixed delivery charge from Settings is used.
-    const wantCourier = String(req.body.deliveryCourier || '').toUpperCase().slice(0, 20);
+    // Each seller's parcel is charged at the real rate (+ the store's margin) of the courier that seller
+    // ships with, priced again here so the page cannot send its own number. If any parcel cannot be
+    // priced now, the fixed delivery charge from Settings is used for the cart (as the checkout shows).
     let courierFees: Record<string, number> | null = null;
-    let deliveryCourier = '';
-    if (wantCourier && destIso === 'PK' && paymentMethod !== 'MANUAL_QUOTE' && courierQuoteParcels) {
+    const deliveryCourierOf: Record<string, string> = {};
+    if (destIso === 'PK' && paymentMethod !== 'MANUAL_QUOTE' && courierPlanDelivery) {
       try {
-        const q = await courierQuoteParcels(courierParcelsOf(items), city, wantCourier as any, tehsil);
-        if (q[0]) {
-          courierFees = q[0].perSeller;
-          deliveryCourier = q[0].id;
+        const q = await courierPlanDelivery(courierParcelsOf(items), city, tehsil);
+        if (q.plan.length) {
+          courierFees = {};
+          for (const p of q.plan) {
+            courierFees[p.sellerId] = p.fee;
+            deliveryCourierOf[p.sellerId] = p.courierId;
+          }
         }
       } catch (rateErr: any) {
         console.warn('[orders/create] courier rate failed, fixed charge used:', rateErr?.message);
@@ -4064,7 +4066,7 @@ app.post('/api/orders/create', async (req, res) => {
           const calc = !shipItems.length
             ? { ...baseCalc, finalShippingFee: 0, baseFee: 0, additionalWeightFee: 0, requiresManualQuote: false, estimatedDelivery: 'No delivery needed' }
             : courierFee !== undefined && !baseCalc.requiresManualQuote && !baseCalc.freeShippingApplied
-            ? { ...baseCalc, carrier: courierInfo(deliveryCourier)?.label || deliveryCourier, finalShippingFee: courierFee, baseFee: courierFee, additionalWeightFee: 0 }
+            ? { ...baseCalc, carrier: courierInfo(deliveryCourierOf[sid])?.label || deliveryCourierOf[sid], finalShippingFee: courierFee, baseFee: courierFee, additionalWeightFee: 0 }
             : baseCalc;
           const groupShipping = isQuoteRequest ? 0 : Number(calc.finalShippingFee.toFixed(2));
           const groupTaxable = Math.max(0, groupSubtotal - groupDiscount);
@@ -4211,8 +4213,8 @@ app.post('/api/orders/create', async (req, res) => {
             shippingFee: g.shippingFee,
             total: g.total,
             currency: 'PKR',
-            // The courier the customer chose (and paid for) at checkout; booking uses it first
-            ...(deliveryCourier && courierFees?.[g.sellerId] !== undefined ? { deliveryCourier } : {}),
+            // The seller's courier the customer paid for at checkout; booking uses it first
+            ...(deliveryCourierOf[g.sellerId] && courierFees?.[g.sellerId] !== undefined ? { deliveryCourier: deliveryCourierOf[g.sellerId] } : {}),
             // Live USD→PKR of the day (the admin's manual rate only if no live rate is known)
             exchangeRateSnapshot: Math.round(exchangeRates.usdToPkr() * 100) / 100 || Number(storeSettings?.usdToPkrRate) || 278.5,
             ...(couponData ? { couponCode: couponData.code } : welcomeUsed ? { couponCode: String(welcome.code).toUpperCase() } : {}),
@@ -4907,7 +4909,7 @@ function isStockReleased(order: any): boolean {
 // Set once the courier module is up: cancels the courier booking of a cancelled order
 let courierCancelBooking: ((orderId: string) => Promise<void>) | null = null;
 // Set once the courier module is up: live delivery charges from the connected couriers
-let courierQuoteParcels: ReturnType<typeof registerCourierRoutes>['quoteParcels'] | null = null;
+let courierPlanDelivery: ReturnType<typeof registerCourierRoutes>['planDelivery'] | null = null;
 // Set once the seller wallet is up: dues when a seller holds the COD cash (server/sellerWallet.ts)
 let sellerWallet: ReturnType<typeof registerSellerWallet> | null = null;
 
@@ -4945,8 +4947,8 @@ app.post('/api/checkout/courier-rates', limitPerIp('courier-rates', 30), async (
   try {
     const city = String(req.body?.city || '').trim().slice(0, 80);
     const parcels = courierParcelsOf(req.body?.items);
-    if (!city || !parcels.length || !courierQuoteParcels) return res.json({ couriers: [] });
-    res.json({ couriers: (await courierQuoteParcels(parcels, city, undefined, String(req.body?.area || '').trim().slice(0, 80))).map(({ id, label, fee }) => ({ id, label, fee })) });
+    if (!city || !parcels.length || !courierPlanDelivery) return res.json({ couriers: [], plan: [], fee: null });
+    res.json(await courierPlanDelivery(parcels, city, String(req.body?.area || '').trim().slice(0, 80)));
   } catch (err: any) {
     console.error('[courier-rates] failed:', err?.message || err);
     res.json({ couriers: [] });
@@ -5647,7 +5649,7 @@ const courierModule = registerCourierRoutes(app, {
   chargeCourierWeight: (sid, amount, orderId, orderNumber, note, by) => sellerWallet ? sellerWallet.chargeCourierWeight(sid, amount, orderId, orderNumber, note, by) : Promise.resolve(null),
 });
 courierCancelBooking = courierModule.cancelBooking;
-courierQuoteParcels = courierModule.quoteParcels;
+courierPlanDelivery = courierModule.planDelivery;
 // Customer Protection Policy (returns within 7 days) and the Supplier Code of Conduct rules
 registerPolicyRoutes(app, {
   adminDb,

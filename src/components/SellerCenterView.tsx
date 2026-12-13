@@ -40,6 +40,7 @@ import {
   ShieldCheck,
   Trash2,
   TrendingUp,
+  CheckCircle2,
 } from 'lucide-react';
 import { SellerAiAssistant } from './SellerAiAssistant';
 import { SellerHelpButton, SellerHelpPanel } from './SellerHelpPanel';
@@ -810,6 +811,7 @@ export const SellerCenterView: React.FC = () => {
         ) : (
           <Loading text="Loading your profile..." />
         ))}
+      {tab === 'PROFILE' && sellerPrivate && <SellerCourierChoice />}
       {tab === 'PROFILE' && (
         // The rules this shop has agreed to follow
         <details className={`group ${ui.card}`}>
@@ -1995,10 +1997,18 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
   );
 };
 
-// The store's connected courier accounts (asked once per visit; [] when none or not open for sellers)
-let sellerCouriersPromise: Promise<{ couriers: Array<{ id: string; label: string }>; defaultCourier: string | null }> | null = null;
+// The store's connected courier accounts (asked once per visit; [] when none or not open for sellers),
+// each with whether it picks up in the seller's city, and the courier the seller ships with
+type SellerCouriers = {
+  couriers: Array<{ id: string; label: string; picksUp?: boolean | null }>;
+  defaultCourier: string | null;
+  chosen?: string | null;
+  city?: string;
+};
+let sellerCouriersPromise: Promise<SellerCouriers> | null = null;
+const sellerCouriersListeners = new Set<(v: SellerCouriers) => void>();
 function useSellerCouriers() {
-  const [v, setV] = useState<{ couriers: Array<{ id: string; label: string }>; defaultCourier: string | null }>({ couriers: [], defaultCourier: null });
+  const [v, setV] = useState<SellerCouriers>({ couriers: [], defaultCourier: null });
   useEffect(() => {
     if (!sellerCouriersPromise) {
       sellerCouriersPromise = courierApi('/api/seller/couriers').catch(() => {
@@ -2008,12 +2018,85 @@ function useSellerCouriers() {
     }
     let live = true;
     sellerCouriersPromise.then((r) => live && setV(r));
+    sellerCouriersListeners.add(setV);
     return () => {
       live = false;
+      sellerCouriersListeners.delete(setV);
     };
   }, []);
   return v;
 }
+
+// Profile: the courier this seller ships with. Only couriers that pick up in the seller's city can be
+// chosen; the customer pays this courier's charge at checkout, and "Book & ship" opens on it.
+export const SellerCourierChoice = () => {
+  const v = useSellerCouriers();
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  if (!v.couriers.length) return null;
+  const choose = async (id: string) => {
+    setBusy(id);
+    setMsg(null);
+    try {
+      await courierApi('/api/seller/couriers/choose', { method: 'POST', body: JSON.stringify({ courier: id }) });
+      const next = { ...v, chosen: id, defaultCourier: id };
+      sellerCouriersPromise = Promise.resolve(next);
+      sellerCouriersListeners.forEach((f) => f(next));
+      setMsg({ ok: true, text: 'Saved. Your parcels go with this courier.' });
+    } catch (e: any) {
+      setMsg({ ok: false, text: e?.message || 'Could not save.' });
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <div className={`${ui.card} p-5 sm:p-6 space-y-3`}>
+      <div className="flex items-center gap-2">
+        <Truck className="w-4 h-4" />
+        <strong className="text-[14px]">Your courier</strong>
+        <HelpDot id="seller.courier" />
+      </div>
+      <p className="text-[12px] text-[#6B6963]">
+        Choose the courier that picks up parcels from you{v.city ? ` in ${v.city}` : ''}. Customers see every courier’s charge at checkout, but
+        they pay the charge of your courier, and your parcels are booked with it.
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        {v.couriers.map((c) => {
+          const active = (v.chosen || v.defaultCourier) === c.id;
+          const blocked = c.picksUp === false;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              disabled={blocked || !!busy || (active && !!v.chosen)}
+              onClick={() => choose(c.id)}
+              className={`text-left px-3 py-2.5 border text-[12.5px] transition-colors ${
+                active ? 'border-[#141413] bg-[#F7F6F2]' : 'border-black/[0.12] hover:border-black/40'
+              } ${blocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <strong>{c.label}</strong>
+                {active && <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />}
+              </span>
+              <span className={`block text-[11px] ${blocked ? 'text-rose-700' : 'text-[#6B6963]'}`}>
+                {busy === c.id
+                  ? 'Saving...'
+                  : blocked
+                    ? `No pickup in ${v.city || 'your city'}`
+                    : c.picksUp
+                      ? `Picks up in ${v.city}`
+                      : 'Pickup not checked yet'}
+                {active && !v.chosen ? ' · store’s choice for now' : ''}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {!v.city && <p className="text-[11.5px] text-amber-800">Add your warehouse city in your profile so the right couriers can be checked.</p>}
+      {msg && <p className={`text-[12px] ${msg.ok ? 'text-emerald-800' : 'text-rose-700'}`}>{msg.text}</p>}
+    </div>
+  );
+};
 // The order's road from "accepted" to "delivered". Each dot is one job; the seller presses the next
 // one when it is done and the customer gets an update in their order bell (tracking line).
 const FULFIL_STEPS: { key: string; label: string; button: string }[] = [

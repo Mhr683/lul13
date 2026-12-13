@@ -10,6 +10,8 @@ export interface CourierField {
   secret?: boolean;
   required?: boolean;
   hint?: string;
+  /** 'rate': a number of the courier's rate card (shown in its own box) */
+  group?: 'rate';
 }
 
 export interface CourierInfo {
@@ -36,8 +38,21 @@ export const COURIER_CATALOG: CourierInfo[] = [
         label: 'Default pickup address code',
         hint: 'Optional. Press "Test connection" to see your pickup addresses.',
       },
+      // PostEx gives no rates by API: the rates of the store's PostEx agreement, for checkout
+      {
+        key: 'rateCityHalf',
+        label: 'Rate card · same city · up to 0.5 kg (Rs)',
+        group: 'rate',
+        hint: 'PostEx gives no rates by API. Copy them from your PostEx agreement, tax included. Empty: PostEx is not priced at checkout.',
+      },
+      { key: 'rateCity1', label: 'Rate card · same city · up to 1 kg (Rs)', group: 'rate' },
+      { key: 'rateCityExtra', label: 'Rate card · same city · each extra kg (Rs)', group: 'rate' },
+      { key: 'rateOtherHalf', label: 'Rate card · other city · up to 0.5 kg (Rs)', group: 'rate' },
+      { key: 'rateOther1', label: 'Rate card · other city · up to 1 kg (Rs)', group: 'rate' },
+      { key: 'rateOtherExtra', label: 'Rate card · other city · each extra kg (Rs)', group: 'rate' },
+      { key: 'rateCodPercent', label: 'Rate card · cash handling (% of COD, optional)', group: 'rate' },
     ],
-    howTo: 'PostEx merchant portal → Settings / Integration → API token (or ask your PostEx account manager).',
+    howTo: 'PostEx merchant portal → Setting → Developers Guide → API Token.',
     pickupField: 'pickupAddressCode',
   },
   {
