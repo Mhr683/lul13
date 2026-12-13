@@ -33,6 +33,7 @@ import { UserRole, Order, OrderItem, OrderStatus, PaymentStatus, OrderShipment }
 import { ShippingCalculationService, generateCourierTrackingUrl } from './src/services/shippingService';
 import { shipsToCountry } from './src/services/productShipping';
 import { walletQrReady } from './src/services/walletQr';
+import { CUSTOMER_PROTECTION } from './src/data/policies';
 import { startImportedPictureCopier } from './server/importedPictures';
 import { setupCardPayments } from './server/cardPayments';
 import { ROLE_LABELS, adminAreaOfPath, hasFullAdminAccess, roleCanUseTab, type AdminTab } from './src/services/adminRoles';
@@ -609,6 +610,62 @@ app.use('/api', (_req, res, next) => {
 });
 
 app.disable('x-powered-by');
+
+// Strict Content-Security-Policy, first in REPORT-ONLY mode (audit item ZAP-01): browsers report what it
+// would block (to /api/csp-report, logged below) but block nothing, so no page can break. Once a week of
+// reports shows nothing legitimate is caught, it can be switched to the enforced header.
+// Inline scripts are allowed only by their exact hash (the three in index.html and the home-page one).
+const HOME_INTRO_SCRIPT =
+  "document.documentElement.classList.add('app-js');setTimeout(function(){document.documentElement.classList.remove('app-js')},8000)";
+let cspInlineHashes = '';
+let cspHashesFileAt = 0;
+let cspHashesCheckedAt = 0;
+const cspScriptHashes = () => {
+  const now = Date.now();
+  if (now - cspHashesCheckedAt < 60_000) return cspInlineHashes;
+  cspHashesCheckedAt = now;
+  try {
+    const file = path.join(process.cwd(), 'dist', 'index.html');
+    const at = fs.statSync(file).mtimeMs;
+    if (at !== cspHashesFileAt) {
+      // Browsers hash the script text after turning CRLF line ends into LF, so the same is done here
+      const bodies = [...fs.readFileSync(file, 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1].replace(/\r\n?/g, '\n'));
+      bodies.push(HOME_INTRO_SCRIPT);
+      const sha = (s: string) => `'sha256-${crypto.createHash('sha256').update(s, 'utf8').digest('base64')}'`;
+      // The two inline handlers in index.html (font stylesheet switch, "reload" button of the error box)
+      const handlers = ["this.media='all'", 'location.reload()'].map(sha).join(' ');
+      cspInlineHashes = `${[...new Set(bodies.map(sha))].join(' ')} 'unsafe-hashes' ${handlers}`;
+      cspHashesFileAt = at;
+    }
+  } catch {}
+  return cspInlineHashes;
+};
+const cspReportOnly = (extraScriptHash = '') =>
+  [
+    "default-src 'self'",
+    `script-src 'self' ${cspScriptHashes()}${extraScriptHash ? ' ' + extraScriptHash : ''} https://apis.google.com https://www.gstatic.com https://www.googletagmanager.com https://*.google-analytics.com https://connect.facebook.net https://challenges.cloudflare.com https://maps.googleapis.com https://maps.gstatic.com`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' blob: https:",
+    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://challenges.cloudflare.com https://www.exchangerate-api.com https://marketing.anokhashopinghub.shop",
+    "frame-src 'self' https://challenges.cloudflare.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://www.google.com https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://td.doubleclick.net",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'self'",
+    "form-action 'self'",
+    'report-uri /api/csp-report',
+  ].join('; ');
+// Product / shop link pages for visitors move on to the app with a one-line script whose text depends on
+// the page: it is allowed by its own hash (if it were blocked, the meta refresh next to it still works)
+const cspRedirectScript = (res: { setHeader: (name: string, value: string) => unknown }, target: string) => {
+  const js = `location.replace(${JSON.stringify(target)});`;
+  res.setHeader('Content-Security-Policy-Report-Only', cspReportOnly(`'sha256-${crypto.createHash('sha256').update(js, 'utf8').digest('base64')}'`));
+  return `<script>${js}</script>`;
+};
+
 app.use((req, res, next) => {
   // Visitors who typed http:// move to https:// (Cloudflare tells us the scheme the visitor used)
   const visitHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
@@ -628,9 +685,56 @@ app.use((req, res, next) => {
   // No plugins (Flash/Java objects) and no <base> tag pointing scripts elsewhere. Scripts are not
   // limited here: payment pages, Google Maps and Firebase load their own scripts.
   res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
+  if (req.method === 'GET' && !req.path.startsWith('/api/')) res.setHeader('Content-Security-Policy-Report-Only', cspReportOnly());
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self), payment=(self)');
+  // Answers to signed-in requests are private: never kept by the browser or a proxy (a route that sends
+  // public data may still set its own Cache-Control afterwards, which replaces this default)
+  if (req.path.startsWith('/api/') && req.headers.authorization) res.setHeader('Cache-Control', 'no-store');
   next();
 });
+
+// Browsers send what the report-only policy above would have blocked. Logged in short form (directive,
+// the blocked origin, the page path; no query strings, so no personal data), at most 300 per hour.
+let cspReportsHour = 0;
+let cspReportsWindow = 0;
+app.post(
+  '/api/csp-report',
+  express.json({ type: ['application/csp-report', 'application/reports+json', 'application/json'], limit: '16kb' }),
+  (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const now = Date.now();
+    if (now - cspReportsWindow > 3_600_000) {
+      cspReportsWindow = now;
+      cspReportsHour = 0;
+    }
+    if (cspReportsHour < 300) {
+      const list = Array.isArray(req.body) ? req.body : [req.body];
+      for (const item of list.slice(0, 5)) {
+        const r: any = (item && (item['csp-report'] || item.body)) || {};
+        const origin = (u: unknown) => {
+          const s = String(u || '');
+          try {
+            return /^https?:/i.test(s) ? new URL(s).origin : s.slice(0, 40);
+          } catch {
+            return s.slice(0, 40);
+          }
+        };
+        const page = (() => {
+          try {
+            return new URL(String(r['document-uri'] || r.documentURL || '')).pathname.slice(0, 80);
+          } catch {
+            return '';
+          }
+        })();
+        const directive = String(r['effective-directive'] || r.effectiveDirective || r['violated-directive'] || '').slice(0, 40);
+        if (!directive) continue;
+        cspReportsHour++;
+        console.warn(`[csp-report] ${directive} blocked=${origin(r['blocked-uri'] || r.blockedURL)} page=${page}`);
+      }
+    }
+    res.status(204).end();
+  }
+);
 
 // ============================================================================
 // Accounts, admin access & team management
@@ -1890,7 +1994,7 @@ ${image ? `<meta property="og:image" content="${escAttr(image)}">` : ''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escAttr(title)}">
 ${image ? `<meta name="twitter:image" content="${escAttr(image)}">` : ''}
-${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n<script>location.replace(${JSON.stringify(target)});</script>`}
+${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n${cspRedirectScript(res, target)}`}
 <link rel="canonical" href="${escAttr(pageUrl)}">
 </head><body style="font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px">
 <p><a href="/">${escAttr(store)}</a>${slug ? ` › <a href="/c/${slug}">${escAttr(p.category)}</a>` : ''}</p>
@@ -1944,7 +2048,7 @@ ${jsonLd(listLd)}
 <meta property="og:description" content="${escAttr(description)}">
 <meta property="og:url" content="${escAttr(pageUrl)}">
 ${items[0]?.primaryImage ? `<meta property="og:image" content="${escAttr(absImage(origin, items[0].primaryImage))}">` : ''}
-${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n<script>location.replace(${JSON.stringify(target)});</script>`}
+${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n${cspRedirectScript(res, target)}`}
 <link rel="canonical" href="${escAttr(pageUrl)}">
 </head><body style="font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px">
 <p><a href="/">${escAttr(store)}</a> › ${escAttr(name)}</p>
@@ -1953,6 +2057,101 @@ ${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n<s
 ${productLinks(shown)}
 <p><a href="${escAttr(target)}">See all ${escAttr(name)}</a></p>
 ${others.length ? `<h2>Other categories</h2>\n<ul>\n${others.map((c) => `<li><a href="/c/${catSlug(c)}">${escAttr(c)}</a></li>`).join('\n')}\n</ul>` : ''}
+</body></html>`);
+});
+
+// Policy and contact pages at real addresses (/privacy-policy, /terms, /refund-policy, /shipping-policy,
+// /contact). The store shows them at #privacy-policy etc., which crawlers never receive (the part after
+// "#" stays in the browser), so Google and Meta (Facebook / Instagram commerce and app reviews ask for a
+// privacy-policy link) only saw the home page. These pages carry the same text from the store settings;
+// a person is sent on to the store's own page, a crawler reads the text here.
+const POLICY_CRAWLER = /googlebot|google-inspectiontool|bingbot|yandex|duckduckbot|baiduspider|applebot|slurp|facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|whatsapp/i;
+const policyHtml = (text: string) => {
+  const inline = (s: string) => escAttr(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  const out: string[] = [];
+  let list = false;
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const t = raw.trim();
+    const item = t.startsWith('- ');
+    if (list && !item) { out.push('</ul>'); list = false; }
+    if (!t) continue;
+    if (t.startsWith('#### ')) out.push(`<h3>${inline(t.slice(5))}</h3>`);
+    else if (t.startsWith('### ')) out.push(`<h2>${inline(t.slice(4))}</h2>`);
+    else if (t.startsWith('## ')) out.push(`<h2>${inline(t.slice(3))}</h2>`);
+    else if (item) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inline(t.slice(2))}</li>`); }
+    else out.push(`<p>${inline(t)}</p>`);
+  }
+  if (list) out.push('</ul>');
+  return out.join('\n');
+};
+const POLICY_PAGES: Record<string, { hash: string; title: string; field?: string }> = {
+  'privacy-policy': { hash: '#privacy-policy', title: 'Privacy Policy', field: 'privacyPolicy' },
+  terms: { hash: '#terms', title: 'Terms & Conditions', field: 'termsAndConditions' },
+  'refund-policy': { hash: '#refund-policy', title: 'Refund & Return Policy', field: 'refundPolicy' },
+  'shipping-policy': { hash: '#shipping-policy', title: 'Shipping & Delivery Policy', field: 'shippingPolicy' },
+  contact: { hash: '#contact', title: 'Contact Us' },
+};
+const POLICY_ALIASES: Record<string, string> = {
+  privacy: 'privacy-policy', 'terms-and-conditions': 'terms', 'terms-of-service': 'terms', returns: 'refund-policy',
+  'return-policy': 'refund-policy', 'returns-policy': 'refund-policy', refund: 'refund-policy', shipping: 'shipping-policy',
+  'delivery-policy': 'shipping-policy', 'contact-us': 'contact',
+};
+app.get([...Object.keys(POLICY_PAGES), ...Object.keys(POLICY_ALIASES)].map((k) => `/${k}`), (req, res) => {
+  const asked = req.path.slice(1).toLowerCase();
+  if (POLICY_ALIASES[asked]) return res.redirect(301, `/${POLICY_ALIASES[asked]}`);
+  const key = asked;
+  const page = POLICY_PAGES[key];
+  const s: any = catalogStore.settings() || {};
+  const store = String(s.storeName || 'Anokha Shopping Hub');
+  const origin = pageOrigin(req);
+  const pageUrl = `${origin}/${key}`;
+  const target = `/${page.hash}`;
+  const crawler = POLICY_CRAWLER.test(String(req.get('user-agent') || ''));
+  const email = String(s.helplineEmail || s.supportEmail || s.contactEmail || '').trim();
+  const phone = String(s.helplinePhone || '').trim();
+  const wa = String(s.helplineWhatsApp || s.whatsappNumber || '').replace(/[^\d]/g, '');
+  const contactBlock = [
+    '<h2>Contact</h2><ul>',
+    email ? `<li>E-mail: <a href="mailto:${escAttr(email)}">${escAttr(email)}</a></li>` : '',
+    phone ? `<li>Phone: ${escAttr(phone)}</li>` : '',
+    wa ? `<li>WhatsApp: <a href="https://wa.me/${wa}">+${wa}</a></li>` : '',
+    s.address ? `<li>Address: ${escAttr(s.address)}</li>` : '',
+    `<li>Website: <a href="${escAttr(origin)}/">${escAttr(origin.replace(/^https?:\/\//, ''))}</a></li>`,
+    '</ul>',
+  ].join('\n');
+  let body = '';
+  if (key === 'refund-policy') {
+    body = `<p>${escAttr(CUSTOMER_PROTECTION.intro)}</p>\n${CUSTOMER_PROTECTION.sections
+      .map((sec) => `<h2>${escAttr(sec.title)}</h2>\n<ul>\n${sec.points.map((p) => `<li>${escAttr(p)}</li>`).join('\n')}\n</ul>`)
+      .join('\n')}${String(s.refundPolicy || '').trim() ? `\n<h2>More details</h2>\n${policyHtml(s.refundPolicy)}` : ''}`;
+  } else if (key === 'contact') {
+    body = `<p>${escAttr(store)} is an online shopping store in Pakistan. For questions about an order, delivery, a return or a refund, or about selling on the store, contact customer support below. Please keep your order number ready.</p>`;
+  } else if (page.field) {
+    body = String(s[page.field] || '').trim() ? policyHtml(s[page.field]) : `<p>The full ${escAttr(page.title.toLowerCase())} is shown in the store.</p>`;
+  }
+  const title = `${page.title} | ${store}`;
+  const description = key === 'contact' ? `Contact ${store}: customer support by WhatsApp, phone and e-mail.` : `${page.title} of ${store}, the online shopping store in Pakistan.`;
+  res.setHeader('Cache-Control', 'public, max-age=600');
+  res.type('html').send(`<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escAttr(title)}</title>
+<meta name="description" content="${escAttr(description)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${escAttr(store)}">
+<meta property="og:title" content="${escAttr(title)}">
+<meta property="og:description" content="${escAttr(description)}">
+<meta property="og:url" content="${escAttr(pageUrl)}">
+<meta property="og:image" content="${escAttr(origin)}/og-image.jpg">
+${crawler ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n${cspRedirectScript(res, target)}`}
+<link rel="canonical" href="${escAttr(pageUrl)}">
+</head><body style="font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px;line-height:1.55">
+<p><a href="/">${escAttr(store)}</a> › ${escAttr(page.title)}</p>
+<h1>${escAttr(page.title)}</h1>
+${body}
+${contactBlock}
+<p>${Object.entries(POLICY_PAGES).filter(([k]) => k !== key).map(([k, v]) => `<a href="/${k}">${escAttr(v.title)}</a>`).join(' · ')}</p>
 </body></html>`);
 });
 
@@ -2197,7 +2396,7 @@ ${image ? `<meta property="og:image" content="${escAttr(image)}">` : ''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escAttr(title)}">
 ${image ? `<meta name="twitter:image" content="${escAttr(image)}">` : ''}
-${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n<script>location.replace(${JSON.stringify(target)});</script>`}
+${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n${cspRedirectScript(res, target)}`}
 <link rel="canonical" href="${escAttr(`${origin}/s/${encodeURIComponent(id)}`)}">
 </head><body style="font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px">
 <p><a href="/">${escAttr(store)}</a></p>
@@ -8086,6 +8285,7 @@ async function startServer() {
       const rows = [
         `  <url><loc>${origin}/</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
         `  <url><loc>${origin}/sell</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>`,
+        ...Object.keys(POLICY_PAGES).map((k) => `  <url><loc>${origin}/${k}</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>`),
       ];
       for (const p of live.slice(0, 40000)) {
         if (p.sellerId) shops.add(String(p.sellerId));
@@ -8126,7 +8326,7 @@ async function startServer() {
       // the same content (people saw a flash of plain text, counts and prices on opening); search
       // engines and browsers without JavaScript still get it. Shown anyway if the app has not started
       // after 8 s, so nobody is left with a blank page.
-      return `<style>html.app-js #seo-intro{visibility:hidden}</style><script>document.documentElement.classList.add('app-js');setTimeout(function(){document.documentElement.classList.remove('app-js')},8000)</script><div id="seo-intro" style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:24px;color:#141413">
+      return `<style>html.app-js #seo-intro{visibility:hidden}</style><script>${HOME_INTRO_SCRIPT}</script><div id="seo-intro" style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:24px;color:#141413">
 <h1>${escAttr(store)}: Online Shopping in Pakistan with Cash on Delivery</h1>
 <p>Shop ${live.length ? `${live.length.toLocaleString('en-PK')} products` : 'products'} from trusted Pakistani sellers in one place${catList.length ? `: ${escAttr(catList.slice(0, 6).map(([c]) => c).join(', '))} and more` : ''}. Pay cash when your parcel arrives, with delivery to every city in Pakistan${freeAbove > 0 ? `, free delivery on orders above ${pkr(freeAbove)}` : ''}, 7-day returns and live order tracking.</p>
 ${catList.length ? `<h2>Shop by category</h2>\n<ul>\n${catList.map(([c, n]) => `<li><a href="/c/${catSlug(c)}">${escAttr(c)}</a> (${n})</li>`).join('\n')}\n</ul>` : ''}
