@@ -758,7 +758,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       '"Customers choose the courier..." par tick: checkout par customer jure hue courier chunta hai; delivery charge = courier ka asal rate (wazan + shehar, Trax API se) + aap ka margin (shuru mein 15%).',
       'Sellers ko ijazat dena ho to "Sellers can book..." par tick.',
       'Trax: seller pehli dafa book kare to us ka address (seller profile se) khud aap ke Trax account mein pickup address ban jata hai; rider seller ke paas jata hai. Seller address badle to naya khud ban jata hai.',
-      'Doosre courier: "Seller pickup addresses" mein har seller ka pickup address chunein (courier portal mein pehle banayein).',
+      'PostEx (aur doosre courier): seller ka pickup address khud nahi banta. Pehle PostEx portal mein seller ka address banayein, phir "Seller pickup addresses" mein us seller ke saamne chunein. Chuna na ho to us seller ki PostEx booking ruk jati hai (taake rider store ke address par na jaye).',
       '"Check deliveries now" se foran delivery ki khabar lein (warna har 2 ghante khud).',
     ],
     tips: [

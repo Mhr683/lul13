@@ -743,6 +743,14 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
         });
       }
     }
+    // A courier that cannot make the seller's pickup address by itself (PostEx) would otherwise fall back
+    // to the store's own pickup address: the rider would go to the store, not to the seller
+    if (sellerId && sellerId !== 'house' && !pickupCode && info.pickupField && !adapter.addPickup) {
+      throw new CourierError(
+        `This seller has no ${info.name} pickup address yet. Add the seller's address in the ${info.name} portal, then choose it in Admin → Couriers → Seller pickup addresses.`,
+        'NO_SELLER_PICKUP'
+      );
+    }
 
     const addr = o.shippingAddress || {};
     const city = String(addr.city || '').trim() || String(o.shippingAddressSummary || '').split(',').map((x: string) => x.trim()).filter(Boolean).slice(-2, -1)[0] || '';
