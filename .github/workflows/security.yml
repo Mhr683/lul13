@@ -90,7 +90,7 @@ jobs:
   semgrep:
     name: Static analysis (semgrep)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
@@ -105,14 +105,17 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          ARGS="--config p/javascript --config p/typescript --config p/nodejsscan --config p/owasp-top-ten --config p/secrets --config p/react --metrics=off --timeout 120"
-          # Full report for review (does not fail the job; reviewed findings are in SEMGREP_SECURITY_REPORT.md)
-          semgrep scan $ARGS --sarif --output semgrep.sarif || true
+          ARGS="--config p/javascript --config p/typescript --config p/nodejsscan --config p/owasp-top-ten --config p/secrets --config p/react --metrics=off"
+          # The gate runs first and without a per-rule time limit: some nodejsscan rules take minutes on
+          # server.ts, and a rule that timed out on only one of the two compared scans made an old finding
+          # look new (a false failure). No rule is skipped or silenced; it only gets the time it needs.
           if [ -n "${BASE:-}" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            semgrep scan $ARGS --baseline-commit "$BASE" --error
+            semgrep scan $ARGS --timeout 0 --timeout-threshold 0 --baseline-commit "$BASE" --error
           else
             echo "No base commit to compare with; full report only."
           fi
+          # Full report for review (does not fail the job; reviewed findings are in SEMGREP_SECURITY_REPORT.md)
+          semgrep scan $ARGS --timeout 120 --sarif --output semgrep.sarif || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
