@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useLayoutEffect, useDeferredValue } from 'react';
 import { Search, X, ArrowRight, ArrowLeft, Store } from 'lucide-react';
 import { Product } from '../types/store';
 import { ProductImage } from './ProductImage';
@@ -24,14 +24,23 @@ const SHOW = 8;
 const PANEL_W = 520;
 const GAP = 12;
 
+/** A live product with its search text, made once per catalog (not again on every key pressed) */
+type Entry = { p: Product; cat: string; sub: string; text: string };
+const buildIndex = (products: Product[]): Entry[] =>
+  products
+    .filter((p) => p.status === 'ACTIVE')
+    .map((p) => ({
+      p,
+      cat: p.category.toLowerCase(),
+      sub: (p.subcategory || '').toLowerCase(),
+      text: `${p.name} ${p.category} ${p.subcategory || ''} ${p.brand} ${p.sku} ${p.shortDescription || ''} ${p.description || ''} ${p.seoKeywords || ''}`.toLowerCase(),
+    }));
+
 /** Does the product match the words typed (with a few everyday synonyms)? */
-function matches(p: Product, q: string, tokens: string[]) {
-  const cat = p.category.toLowerCase();
-  const sub = (p.subcategory || '').toLowerCase();
+function matches({ cat, sub, text }: Entry, q: string, tokens: string[]) {
   if ((q.includes('kid') || q.includes('child') || q.includes('bach')) && (cat === 'children' || /kid|boy|girl|baby/.test(sub))) return true;
   if ((q.includes('perfume') || q.includes('fragrance') || q.includes('scent') || q.includes('attar')) && cat === 'fragrance') return true;
   if ((q.includes('watch') || q.includes('ghari')) && (cat === 'watches' || cat === 'horology')) return true;
-  const text = `${p.name} ${p.category} ${p.subcategory || ''} ${p.brand} ${p.sku} ${p.shortDescription || ''} ${p.description || ''} ${p.seoKeywords || ''}`.toLowerCase();
   return tokens.every((t) => text.includes(t));
 }
 
@@ -135,20 +144,26 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
     };
   }, [isOpen, sheet]);
 
-  const q = query.trim().toLowerCase();
+  // The box and the letters typed show at once; the results follow right after, in a render React can
+  // pause for the next key (a slow phone took up to ~0.8 s per key when everything ran at once)
+  const typedQ = query.trim().toLowerCase();
+  const q = useDeferredValue(typedQ);
+  const listOpen = useDeferredValue(isOpen);
+  const index = useMemo(() => (listOpen ? buildIndex(products) : []), [products, listOpen]);
   const { results, total } = useMemo(() => {
-    const live = products.filter((p) => p.status === 'ACTIVE' && (category === 'ALL' || p.category.toLowerCase() === category.toLowerCase()));
+    const cat = category.toLowerCase();
+    const live = index.filter((e) => category === 'ALL' || e.cat === cat);
     if (!q) {
-      const top = [...live].sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
+      const top = live.map((e) => e.p).sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
       return { results: top.slice(0, SHOW), total: 0 };
     }
     const tokens = q.split(/\s+/).filter(Boolean);
-    const found = live.filter((p) => matches(p, q, tokens));
+    const found = live.filter((e) => matches(e, q, tokens)).map((e) => e.p);
     return { results: found.slice(0, SHOW), total: found.length };
-  }, [products, q, category]);
+  }, [index, q, category]);
 
   // Shops (from the catalog, no extra download), found by name or shop ID, shown above the products
-  const shopList = useMemo(() => listShops(products as any), [products]);
+  const shopList = useMemo(() => (listOpen ? listShops(products as any) : []), [products, listOpen]);
   const shops = useMemo(() => (q && onSelectShop ? findShops(shopList, q) : []), [shopList, q, onSelectShop]);
   const pickShop = (id: string) => close(() => onSelectShop?.(id));
 
@@ -163,7 +178,9 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
     e.preventDefault();
     if (active >= 0 && results[active]) return pick(results[active]);
     // A shop's name or ID typed and Enter (Search on the phone) pressed: the shop itself opens
-    if (shops.length && shops[0].strong) return pickShop(shops[0].id);
+    // (checked against what is typed now, even if the list below has not caught up yet)
+    const hits = typedQ === q ? shops : typedQ && onSelectShop ? findShops(listShops(products as any), typedQ) : [];
+    if (hits.length && hits[0].strong) return pickShop(hits[0].id);
     if (query.trim()) seeAll();
   };
   const onArrows = (e: React.KeyboardEvent) => {
@@ -303,7 +320,7 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
               </li>
             ))}
           </ul>
-        ) : shops.length ? null : (
+        ) : shops.length || !listOpen ? null : (
           <div className="px-6 py-10 text-center">
             <Search className="w-7 h-7 mx-auto text-[#C9C6BE]" />
             <p className="mt-2 text-[13px] font-semibold text-[#141413]">Nothing found for &ldquo;{query.trim()}&rdquo;</p>
@@ -346,7 +363,7 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
             </button>
             {field(sheetInputRef, true)}
           </div>
-          {body}
+          {listOpen && body}
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, Suspense, lazy } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import {
   Search,
   ShoppingBag,
@@ -276,6 +276,35 @@ function cartLinkToken(): string {
   } catch {}
   return t;
 }
+
+/** Opens / closes the phone menu from anywhere in the store page */
+type MobileMenuApi = { open: () => void; close: () => void };
+/** The phone menu with its own state: opening it, or a section inside it, re-draws only the menu.
+ * render() is the menu itself (written in StorefrontView, so it uses the page's current values). */
+const MobileMenuHost: React.FC<{
+  apiRef: React.MutableRefObject<MobileMenuApi | null>;
+  render: (expanded: string | null, setExpanded: (id: string | null) => void, ready: boolean) => React.ReactNode;
+}> = ({ apiRef, render }) => {
+  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  // "ready": the longer part of the menu (sections, policies, the ~150-option currency list) is added
+  // one frame after the menu has appeared, so the tap shows the menu at once on slow phones
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!open) return setReady(false);
+    let t = 0;
+    const f = requestAnimationFrame(() => (t = window.setTimeout(() => setReady(true), 0)));
+    // no frames (e.g. a hidden window): shown after 0.1 s anyway
+    const backup = window.setTimeout(() => setReady(true), 100);
+    return () => {
+      cancelAnimationFrame(f);
+      clearTimeout(t);
+      clearTimeout(backup);
+    };
+  }, [open]);
+  apiRef.current = { open: () => setOpen(true), close: () => setOpen(false) };
+  return open ? <>{render(expanded, setExpanded, ready)}</> : null;
+};
 
 // The customer store. The admin console (/admin) and Seller Center (/seller) are separate apps with
 // their own links, so nothing here leads to the admin console.
@@ -579,8 +608,10 @@ export const StorefrontView: React.FC = () => {
   const [activeCollection, setActiveCollection] = useState<'ALL' | 'NEW_ARRIVALS' | 'BEST_SELLERS' | 'OFFERS'>('ALL');
   // "Shop by type": physical, digital products, services, wholesale, rent, ... (src/services/productTypes.ts)
   const [activeType, setActiveType] = useState<ProductType | 'ALL'>('ALL');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [mobileExpandedSection, setMobileExpandedSection] = useState<string | null>(null);
+  // The phone menu keeps its open/closed state (and which section is open) in MobileMenuHost, so a
+  // tap on ☰ re-draws only the menu, not the whole store page (that took ~0.5 s on a slow phone)
+  const menuApi = useRef<MobileMenuApi | null>(null);
+  const setMobileMenuOpen = useCallback((open: boolean) => (open ? menuApi.current?.open() : menuApi.current?.close()), []);
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [activeBrand, setActiveBrand] = useState<string>('ALL');
   const [priceCeiling, setPriceCeiling] = useState<number>(500000);
@@ -2063,7 +2094,9 @@ export const StorefrontView: React.FC = () => {
       />
 
       {/* Mobile Slide-Over Navigation Drawer with Accordion Sections */}
-      {mobileMenuOpen && (
+      <MobileMenuHost
+        apiRef={menuApi}
+        render={(mobileExpandedSection, setMobileExpandedSection, menuReady) => (
         <div className="fixed inset-0 z-50 flex xl:hidden">
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
@@ -2123,6 +2156,9 @@ export const StorefrontView: React.FC = () => {
                 <User className="w-4 h-4 text-neutral-500" />
               </button>
 
+              {/* The rest of the menu is added one frame later (see MobileMenuHost) */}
+              {menuReady && (
+              <>
               {/* On phones these two live here instead of the header row */}
               <button
                 type="button"
@@ -2272,10 +2308,13 @@ export const StorefrontView: React.FC = () => {
                   Privacy Policy
                 </button>
               </div>
+              </>
+              )}
             </div>
           </div>
         </div>
-      )}
+        )}
+      />
 
       {/* Asked when the back button would leave the store */}
       {exitConfirmOpen && (

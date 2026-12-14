@@ -46,6 +46,11 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export async function getAuthToken(): Promise<string | null> {
+  // Right after a page opens, the saved sign-in is still being read: wait for it (at most 8 s), so a
+  // panel that loads at once (admin team, login security, helpline tickets) does not get "Unauthorized"
+  if (!auth.currentUser) {
+    await Promise.race([auth.authStateReady().catch(() => undefined), new Promise((r) => setTimeout(r, 8000))]);
+  }
   const user = auth.currentUser;
   if (!user) return null;
   try {

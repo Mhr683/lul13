@@ -222,7 +222,9 @@ export const HeroSlider: React.FC<{
       <style>{`
         @keyframes hs-zoom { from { transform: scale(1) } to { transform: scale(1.08) } }
         @keyframes hs-up { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
-        @keyframes hs-bar { from { width: 0 } to { width: 100% } }
+        /* the progress line grows with transform, not width: a width animation made the phone lay out and
+           re-paint the page on every frame for the whole 9 s (taps felt slow, measured ~0.4 s) */
+        @keyframes hs-bar { from { transform: scaleX(0) } to { transform: scaleX(1) } }
         .hs-zoom { animation: hs-zoom 9s ease-out forwards }
         .hs-up { animation: hs-up .6s ease-out both }
         /* product ads: the picture flies in from the side, then keeps floating gently; offers pop in */
@@ -422,8 +424,8 @@ export const HeroSlider: React.FC<{
                   {i === active && (
                     <span
                       key={`${active}-${paused}`}
-                      className="block h-full bg-white"
-                      style={{ animation: paused || hold ? 'none' : `hs-bar ${s.kind === 'VIDEO' && AUTO_VIDEO ? VIDEO_MS : AUTO_MS}ms linear forwards`, width: paused || hold ? '100%' : undefined }}
+                      className="block h-full w-full bg-white origin-left"
+                      style={{ animation: paused || hold ? 'none' : `hs-bar ${s.kind === 'VIDEO' && AUTO_VIDEO ? VIDEO_MS : AUTO_MS}ms linear forwards` }}
                     />
                   )}
                 </span>
