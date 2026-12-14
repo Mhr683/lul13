@@ -1,7 +1,14 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Download, Laptop, Smartphone, Apple, CheckCircle2, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { PWAInstallModal } from './PWAInstallModal';
+// The install guide's code loads only when someone opens it
+const PWAInstallModalLazy = lazy(() => import('./PWAInstallModal').then((m) => ({ default: m.PWAInstallModal })));
+const PWAInstallModal: React.FC<{ isOpen: boolean; onClose: () => void }> = (props) =>
+  props.isOpen ? (
+    <Suspense fallback={null}>
+      <PWAInstallModalLazy {...props} />
+    </Suspense>
+  ) : null;
 import { useStore } from '../context/StoreContext';
 import { portalAppName, portalFromLocation } from '../portalBranding';
 

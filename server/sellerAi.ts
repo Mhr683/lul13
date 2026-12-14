@@ -1308,7 +1308,8 @@ Rules: exactly ${n} scenes, one per picture in order, each with a short punchy c
       // this store's own /media files come from this computer; any other address must be public
       const r = target === url ? await safeFetch(target, { signal: ctrl.signal }) : await fetch(target, { signal: ctrl.signal });
       const type = String(r.headers.get('content-type') || '').split(';')[0];
-      if (!r.ok || !type.startsWith('image/')) return null;
+      // an SVG picture can carry script, so only plain picture types are passed on
+      if (!r.ok || !type.startsWith('image/') || type.toLowerCase().includes('svg')) return null;
       const buf = Buffer.from(await r.arrayBuffer());
       return buf.length > 8 * 1024 * 1024 ? null : { buf, type };
     } finally {

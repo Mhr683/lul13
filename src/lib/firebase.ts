@@ -1,5 +1,12 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  GoogleAuthProvider,
+  type Auth,
+} from 'firebase/auth';
 import {
   getFirestore,
   initializeFirestore,
@@ -27,7 +34,12 @@ function createDb(): Firestore {
   }
 }
 export const db = createDb();
-export const auth = getAuth(app);
+// The same sign-in storage as getAuth(), but without the Google pop-up helper: getAuth() loads Google's
+// sign-in frame (about 130 KB of scripts) on every page open, even for visitors who never sign in.
+// The helper is passed only where Google sign-in is used (StoreContext signInWithGoogle).
+export const auth: Auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+});
 export const googleProvider = new GoogleAuthProvider();
 // Always show Google's account chooser, so a person can sign in with their own Gmail whichever
 // Google account the browser is already signed in to ("Use another account" adds a new one)

@@ -66,7 +66,8 @@ import { registerMarketingInternal } from './server/marketingInternal';
 import { registerGrowthRoutes, referralCreditOf, phoneKey, emailKey } from './server/growth';
 import { createAnalytics } from './server/analytics';
 import { createAds } from './server/ads';
-import { effectivePrice, isFlashActive, welcomeOf, referralOf, DEFAULT_NEW_SELLER_FREE_DAYS } from './src/services/promotions';
+import { effectivePrice, isFlashActive, isCampaignLive, withFlashPrices, welcomeOf, referralOf, DEFAULT_NEW_SELLER_FREE_DAYS } from './src/services/promotions';
+import { heroSlides } from './src/services/heroSlides';
 import { findVariant, hasVariants, variantPrice } from './src/services/productVariants';
 import { cleanLineOptions, linePrice, optionsKey, optionsSummary, productTypeOf, typeInfo, type LineOptions } from './src/services/productTypes';
 import { withKeyPool, aiKeyStatus } from './server/aiFallback';
@@ -680,7 +681,11 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   // Browsers remember to use https only; other sites may not show our pages in a frame (clickjacking)
+  // (no includeSubDomains/preload: the owner wants every subdomain checked and approved first)
   if (req.headers['cf-visitor']) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  // This page's window cannot be reached by pages it opens on other sites, except the Google sign-in
+  // pop-up, which must report back (same as the marketing app)
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   // No plugins (Flash/Java objects) and no <base> tag pointing scripts elsewhere. Scripts are not
   // limited here: payment pages, Google Maps and Firebase load their own scripts.
@@ -1884,6 +1889,123 @@ const seoTitleName = (p: any) => {
   return base;
 };const productLinks = (items: any[]) =>
   `<ul>\n${items.map((p) => `<li><a href="/p/${escAttr(encodeURIComponent(p.id))}">${escAttr(p.name)}</a> · ${pkr(priceOf(p))}</li>`).join('\n')}\n</ul>`;
+// ---- Faster first open (people, not crawlers) ----
+// The same small WebP copies the app asks for (src/services/imageUrl.ts), so a picture named in the
+// page head is the one the app then shows, and the browser does not download it twice.
+const OWN_MEDIA = /^https?:\/\/(?:[\w-]+\.)?anokhashopinghub\.shop(\/media\/[\w.-]+)$/i;
+const smallCopySource = (src: unknown): string => {
+  const s = String(src || '').trim();
+  const own = OWN_MEDIA.exec(s);
+  if (own) return own[1];
+  if (/^\/media\/[\w.-]+\.(jpe?g|png|webp)$/i.test(s)) return s;
+  if (/^https:\/\//i.test(s) && !/\.(svg|gif)(\?|#|$)/i.test(s) && s.length < 2000) return s;
+  return '';
+};
+/** `<link rel=preload>` for the first picture the app shows (srcset and sizes exactly as the app's <img>) */
+const imagePreload = (src: unknown, widths: number[], sizes: string, fallbackWidth: number) => {
+  const s = smallCopySource(src);
+  if (!s) return '';
+  const id = Buffer.from(s, 'utf8').toString('base64url');
+  return `<link rel="preload" as="image" fetchpriority="high" href="/img/w${fallbackWidth}/${id}.webp" imagesrcset="${widths
+    .map((w) => `/img/w${w}/${id}.webp ${w}w`)
+    .join(', ')}" imagesizes="${escAttr(sizes)}">`;
+};
+// The catalog the store page downloads first (StoreContext), asked for while the scripts still load
+const CATALOG_PRELOAD = '<link rel="preload" href="/api/catalog/products" as="fetch" crossorigin="anonymous">';
+/** A picture in the size the app asks for (same addresses as the app's <img srcset>) */
+const smallCopyUrl = (src: unknown, width: number) => {
+  const s = smallCopySource(src);
+  return s ? `/img/w${width}/${Buffer.from(s, 'utf8').toString('base64url')}.webp` : '';
+};
+const firstScreenImg = (src: unknown, sizes: string, fit: 'cover' | 'contain') => {
+  if (!smallCopySource(src)) return '';
+  const set = [480, 800, 1200].map((w) => `${smallCopyUrl(src, w)} ${w}w`).join(', ');
+  return `<img src="${smallCopyUrl(src, 800)}" srcset="${set}" sizes="${escAttr(sizes)}" alt="" fetchpriority="high" decoding="async" style="width:100%;height:100%;object-fit:${fit}">`;
+};
+// First screen drawn into the page itself: the app-install and delivery strips, the header with the logo and the first
+// picture (the home page's first slide, or the product's first photo), at the same place and size as
+// the app draws them. People see the store at once instead of a blank page while the scripts load
+// (~4 s on a slow phone); the app replaces it with the real page as soon as it starts. Measured
+// against the app at 375 / 768 / 1280 px (13 Dec 2026).
+const FIRST_SCREEN_CSS = `<style>
+#fs-app{background:#141413;height:45px}
+#fs-ann{background:#141413;height:28.5px;border-top:1px solid rgba(255,255,255,.08);box-sizing:border-box}
+#fs-hdr{height:111.5px;box-sizing:border-box;background:#FBFBF9;border-bottom:1px solid rgba(0,0,0,.07);padding:14px 16px 0 60px}
+#fs-hdr img{height:24px;width:auto}
+#fs-hdr span{font:800 18px/24px system-ui,sans-serif;color:#14532D;text-transform:uppercase}
+#fs-hero{position:relative;overflow:hidden;background:#141413;height:420px}
+#fs-shade{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(to top,rgba(0,0,0,.9),rgba(0,0,0,.55),transparent)}
+#fs-prod{max-width:1360px;margin:0 auto;padding:94px 24px 0;box-sizing:border-box}
+#fs-pimg{aspect-ratio:4/3;width:100%;box-sizing:border-box;background:#F7F6F2;border:1px solid rgba(0,0,0,.07);overflow:hidden}
+@media (max-width:380px){#fs-hero{height:370px}}
+@media (min-width:640px){#fs-ann{height:32px}#fs-hdr{height:119.5px;padding-left:24px}#fs-hero{height:400px}}
+@media (min-width:1024px){#fs-hdr{height:114px}#fs-hero{height:480px}#fs-pimg{width:calc((100% - 528px) / 12 * 7 + 288px)}}
+</style>`;
+const firstScreenTop = () => {
+  const s: any = catalogStore.settings() || {};
+  const logo = smallCopyUrl(s.logoUrl, 320);
+  const name = String(s.storeName || 'Anokha Shopping Hub');
+  return `<div id="fs-app"></div><div id="fs-ann"></div><div id="fs-hdr">${logo ? `<img src="${logo}" alt="" height="24">` : ''}${!logo || !s.logoHasName ? ` <span>${escAttr(name.split(/\s+/)[0] || '')}</span>` : ''}</div>`;
+};
+const homeFirstScreen = () => {
+  try {
+    const s: any = catalogStore.settings() || {};
+    const campaigns = (Array.isArray(s.campaigns) ? s.campaigns : []).filter((c: any) => isCampaignLive(c));
+    const first = heroSlides(withFlashPrices(liveProducts()), campaigns, s)[0];
+    const shade = first && first.kind !== 'STORE' && first.kind !== 'CAMPAIGN' ? '<div id="fs-shade"></div>' : '';
+    return `${FIRST_SCREEN_CSS}<div id="first-screen" aria-hidden="true">${firstScreenTop()}<div id="fs-hero">${first?.image ? firstScreenImg(first.image, '100vw', 'cover') : ''}${shade}</div></div>`;
+  } catch {
+    return '';
+  }
+};
+// Phones ran the app's 1.4 MB of scripts before drawing anything, so the first screen above was only
+// shown together with the app (~3 s). The script is still downloaded at once (modulepreload); it is only
+// started right after the browser has painted the first screen (next frame), or after 1.5 s at the
+// latest (a tab opened in the background has no frames). Returns the page and the starter's hash for
+// the report-only CSP.
+const startAfterFirstPaint = (html: string): { html: string; hash: string } => {
+  const m = /<script type="module" crossorigin src="(\/assets\/[\w.-]+\.js)"><\/script>/.exec(html);
+  if (!m) return { html, hash: '' };
+  // the scripts it needs at once are fetched together with it (in parallel), also after the first paint,
+  // so on a slow connection the first picture is not queued behind 1.4 MB of scripts
+  const preloadTag = /<link rel="modulepreload" crossorigin href="(\/assets\/[\w.-]+\.js)">\s*/g;
+  const deps = [...html.matchAll(preloadTag)].map((x) => x[1]);
+  // the catalog download (CATALOG_PRELOAD) also starts with the app instead of before the first paint
+  const catalog = html.includes(CATALOG_PRELOAD);
+  const js = `(function(){var d=0;function go(){if(d)return;d=1;${JSON.stringify(deps)}.forEach(function(h){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href=h;document.head.appendChild(l)});${catalog ? `var c=document.createElement('link');c.rel='preload';c.as='fetch';c.crossOrigin='anonymous';c.href='/api/catalog/products';document.head.appendChild(c);` : ''}var s=document.createElement('script');s.type='module';s.crossOrigin='';s.src=${JSON.stringify(m[1])};document.head.appendChild(s)}requestAnimationFrame(function(){setTimeout(go,0)});setTimeout(go,1500)})();`;
+  return {
+    html: html.replace(preloadTag, '').replace(CATALOG_PRELOAD, '').replace(m[0], `<script>${js}</script>`),
+    hash: `'sha256-${crypto.createHash('sha256').update(js, 'utf8').digest('base64')}'`,
+  };
+};
+const productFirstScreen = (image: unknown) =>
+  `${FIRST_SCREEN_CSS}<div id="first-screen" aria-hidden="true">${firstScreenTop()}<div id="fs-prod"><div id="fs-pimg">${firstScreenImg(image, '(min-width: 1024px) 50vw, 100vw', 'contain')}</div></div></div>`;
+// Anything that reads link previews or indexes pages keeps the plain product page below; real browsers
+// get the store page straight away (before: a second page load through a redirect, ~1 s on mobile)
+const PREVIEW_OR_CRAWLER =
+  /bot\b|bot\/|crawl|spider|slurp|facebookexternalhit|facebookcatalog|meta-external|whatsapp|telegram|slack|discord|pinterest|skype|embedly|vkshare|quora link preview|linkedin|redditbot|applebot|google-inspectiontool|bingpreview/i;
+/** Link-preview readers and crawlers (headless Chrome too, except Lighthouse / PageSpeed, which must see what people see) */
+const isPreviewOrCrawler = (userAgent: string) => {
+  const ua = userAgent.slice(0, 1000);
+  const lower = ua.toLowerCase();
+  if (lower.includes('headlesschrome/') && !lower.includes('lighthouse')) return true;
+  // Reviewed (Semgrep regex_dos): a plain list of words with no nested repeats, on at most 1000 characters.
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos
+  return PREVIEW_OR_CRAWLER.test(ua);
+};
+let spaIndexHtml = '';
+let spaIndexAt = 0;
+/** The store page (dist/index.html), read again after a new build */
+const storeIndexHtml = (): string => {
+  const file = path.join(process.cwd(), 'dist', 'index.html');
+  const at = fs.statSync(file).mtimeMs;
+  if (!spaIndexHtml || at !== spaIndexAt) {
+    spaIndexHtml = fs.readFileSync(file, 'utf8');
+    spaIndexAt = at;
+  }
+  return spaIndexHtml;
+};
+
 app.get('/p/:id', (req, res) => {
   const id = String(req.params.id || '').slice(0, 128);
   const p = catalogStore.ready ? catalogStore.product(id) : null;
@@ -1891,6 +2013,34 @@ app.get('/p/:id', (req, res) => {
   const bot = isSearchBot(req);
   const target = `/#product/${encodeURIComponent(id)}`;
   if (!p || p.status !== 'ACTIVE') return res.redirect(302, '/');
+  if (process.env.NODE_ENV === 'production' && !isPreviewOrCrawler(String(req.get('user-agent') || ''))) {
+    try {
+      const gallery = [...(Array.isArray(p.images) ? p.images : []), p.primaryImage].filter(Boolean);
+      const name = `${seoTitleName(p)} Price in Pakistan | ${String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub')}`;
+      // the app opens products from "#product/<id>": the address is changed before it starts (no reload);
+      // the one-line script is allowed by its own hash in the report-only CSP
+      const js = `history.replaceState(null,'',${JSON.stringify(target).replace(/</g, '\\u003c')});`;
+      const head = [
+        `<script>${js}</script>`,
+        imagePreload(gallery[0], [480, 800, 1200], '(min-width: 1024px) 50vw, 100vw', 800),
+        CATALOG_PRELOAD,
+      ].join('\n    ');
+      const html = storeIndexHtml()
+        .replace(/<title>[^<]*<\/title>/, `<title>${escAttr(name)}</title>`)
+        .replace(/<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${escAttr(`${origin}/p/${encodeURIComponent(id)}`)}" />`)
+        .replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    ${head}`)
+        .replace('<div id="root"></div>', `<div id="root">${productFirstScreen(gallery[0])}</div>`);
+      const started = startAfterFirstPaint(html);
+      res.setHeader('Content-Security-Policy-Report-Only', cspReportOnly(`'sha256-${crypto.createHash('sha256').update(js, 'utf8').digest('base64')}' ${started.hash}`.trim()));
+      // a fresh copy each time: after a deploy an old copy would point at scripts that are gone
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Vary', 'User-Agent');
+      return res.type('html').send(started.html);
+    } catch {
+      /* no build yet: the plain page below */
+    }
+  }
+  res.setHeader('Vary', 'User-Agent');
   const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
   const price = Number(effectivePrice(p as any)) || Number(p.price) || 0;
   // "... Price in Pakistan" is how people in Pakistan search for products on Google. Google shows about
@@ -2097,6 +2247,9 @@ const POLICY_ALIASES: Record<string, string> = {
   'delivery-policy': 'shipping-policy', 'contact-us': 'contact',
 };
 app.get([...Object.keys(POLICY_PAGES), ...Object.keys(POLICY_ALIASES)].map((k) => `/${k}`), (req, res) => {
+  // Reviewed (Semgrep open-redirect): the redirect target is one of the fixed addresses in POLICY_ALIASES,
+  // never text from the request.
+  // nosemgrep: ajinabraham.njsscan.redirect.open_redirect.express_open_redirect
   const asked = req.path.slice(1).toLowerCase();
   if (POLICY_ALIASES[asked]) return res.redirect(301, `/${POLICY_ALIASES[asked]}`);
   const key = asked;
@@ -2106,6 +2259,8 @@ app.get([...Object.keys(POLICY_PAGES), ...Object.keys(POLICY_ALIASES)].map((k) =
   const origin = pageOrigin(req);
   const pageUrl = `${origin}/${key}`;
   const target = `/${page.hash}`;
+  // Reviewed: POLICY_CRAWLER is a plain list of words (no nested repeats), so a long User-Agent cannot slow it down.
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos
   const crawler = POLICY_CRAWLER.test(String(req.get('user-agent') || ''));
   const email = String(s.helplineEmail || s.supportEmail || s.contactEmail || '').trim();
   const phone = String(s.helplinePhone || '').trim();
@@ -8312,6 +8467,7 @@ async function startServer() {
     // people and search engines get the same content.
     let homeHtml = '';
     let homeBuiltAt = 0;
+    let homeStartHash = '';
     let homeIndexAt = 0;
     const homeIntro = () => {
       const s: any = catalogStore.settings() || {};
@@ -8343,11 +8499,19 @@ ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
         const indexAt = fs.statSync(indexFile).mtimeMs;
         // made again after a new build, and every 10 minutes for new products
         if (!homeHtml || indexAt !== homeIndexAt || Date.now() - homeBuiltAt > 10 * 60_000) {
-          homeHtml = fs.readFileSync(indexFile, 'utf8').replace('<div id="root"></div>', `<div id="root">${homeIntro()}</div>`);
+          const started = startAfterFirstPaint(
+            fs
+              .readFileSync(indexFile, 'utf8')
+              .replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    ${CATALOG_PRELOAD}`)
+              .replace('<div id="root"></div>', `<div id="root">${homeFirstScreen()}${homeIntro()}</div>`)
+          );
+          homeHtml = started.html;
+          homeStartHash = started.hash;
           homeIndexAt = indexAt;
           homeBuiltAt = Date.now();
         }
         res.setHeader('Cache-Control', 'no-cache');
+        if (homeStartHash) res.setHeader('Content-Security-Policy-Report-Only', cspReportOnly(homeStartHash));
         res.type('html').send(homeHtml);
       } catch {
         next();
@@ -8402,10 +8566,26 @@ ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
       res.setHeader('Cache-Control', 'no-store');
       res.status(404).type('text/plain').send('Not found');
     });
+    // Addresses the store app opens by path (src/components/StorefrontView.tsx parseStoreRoute)
+    const KNOWN_APP_PATHS = new Set(['/', '/index.html', '/catalog', '/checkout', '/account', '/wishlist', '/track', '/track-order', '/order-tracking', '/vendor']);
     app.get('*', (req, res) => {
       res.setHeader('Cache-Control', 'no-cache');
       const portal = /^\/(seller|admin)(\/|$)/i.exec(req.path)?.[1]?.toLowerCase();
-      if (!portal) return res.sendFile(path.join(distPath, 'index.html'));
+      if (!portal) {
+        // Addresses the store app opens by path (src/components/StorefrontView.tsx parseStoreRoute)
+        let asked = req.path.toLowerCase();
+        while (asked.length > 1 && asked.endsWith('/')) asked = asked.slice(0, -1);
+        const known = KNOWN_APP_PATHS.has(asked) || asked.startsWith('/vendor/');
+        if (known) return res.sendFile(path.join(distPath, 'index.html'));
+        // Anything else is "not found" for search engines (before: 200 with the home page, a "soft 404");
+        // people still get the store, which opens its home page
+        try {
+          const html = storeIndexHtml().replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="robots" content="noindex">');
+          return res.status(404).type('html').send(html);
+        } catch {
+          return res.status(404).sendFile(path.join(distPath, 'index.html'));
+        }
+      }
       // A new build replaces index.html: the kept copies are made again, so a new version of Seller
       // Center / admin goes live without restarting the server
       try {

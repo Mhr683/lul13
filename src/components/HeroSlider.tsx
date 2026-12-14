@@ -4,38 +4,21 @@ import type { Product, StoreSettings } from '../types/store';
 import type { Campaign } from '../services/promotions';
 import { formatPKR } from '../services/abstractions';
 import { formatMoney } from '../services/currency';
-import { typeInfo } from '../services/productTypes';
+import { heroSlides, pctOff, type HeroSlideData } from '../services/heroSlides';
 
 // Home page hero: slides that move by themselves (and with a swipe) — live campaigns, flash deals
 // with a running countdown, product videos, big discounts, new arrivals and the store's own slide.
 // Everything comes from the catalog already loaded in the browser: no extra database reads.
 // Below it, a strip of trending products scrolls on its own.
 
-type Slide = {
-  key: string;
-  kind: 'CAMPAIGN' | 'FLASH' | 'VIDEO' | 'SALE' | 'NEW' | 'STORE';
-  badge: string;
-  title: string;
-  subtitle?: string;
-  image?: string;
-  video?: string;
-  price?: number;
-  oldPrice?: number;
-  endsAt?: string;
-  // Offers shown as chips on a product ad (free delivery, Cash on Delivery, best seller)
-  promos?: string[];
-  cta: string;
-  accent: string;
-  open: () => void;
-};
-
 type P = Product & { flashActive?: boolean };
+
+// The slides and their order come from services/heroSlides (the server picks the same first picture)
+type Slide = HeroSlideData<P> & { open: () => void };
 
 // Product ads show the whole picture big with only the price and offers (no description)
 const isProductSlide = (s: Slide) => s.kind === 'FLASH' || s.kind === 'VIDEO' || s.kind === 'SALE' || s.kind === 'NEW';
 
-const isDirectVideo = (u?: string) => !!u && (/\.(mp4|webm|mov)(\?|#|$)/i.test(u) || /^\/media\/[\w.-]+\.(mp4|webm|mov)$/i.test(u));
-const pctOff = (price: number, old?: number) => (old && old > price ? Math.round(((old - price) / old) * 100) : 0);
 const AUTO_MS = 5000;
 const VIDEO_MS = 9000;
 
@@ -160,131 +143,18 @@ export const HeroSlider: React.FC<{
   // slides (and the autoplay timer) from being rebuilt each time
   const handlers = useRef({ onOpenProduct, onOpenCampaign, onShopAll });
   handlers.current = { onOpenProduct, onOpenCampaign, onShopAll };
-  const slides = useMemo<Slide[]>(() => {
-    const onOpenProduct = (p: Product) => handlers.current.onOpenProduct(p);
-    const onOpenCampaign = (c: Campaign) => handlers.current.onOpenCampaign(c);
-    const onShopAll = () => handlers.current.onShopAll();
-    const live = products.filter((p) => p.status === 'ACTIVE' && p.stock > 0 && p.primaryImage);
-    const freeFrom = Number(settings.domesticFreeShippingThreshold) || 0;
-    // Delivery chips follow the product's kind: downloads have no courier and no Cash on Delivery
-    const promosOf = (p: P) => {
-      const t = typeInfo(p.productType);
-      const pay = t.cod ? 'Cash on Delivery' : t.id === 'DIGITAL' || t.id === 'SOFTWARE' ? 'Instant download' : 'Pay in advance';
-      return [p.bestSeller ? 'Best seller' : '', t.ships && freeFrom > 0 && p.price >= freeFrom ? 'Free delivery' : '', pay].filter(Boolean).slice(0, 2);
-    };
-    const used = new Set<string>();
-    const take = (list: P[], n: number) => {
-      const out: P[] = [];
-      for (const p of list) {
-        if (out.length >= n) break;
-        if (!used.has(p.id)) {
-          used.add(p.id);
-          out.push(p);
-        }
-      }
-      return out;
-    };
-    const s: Slide[] = [];
-    for (const c of campaigns.slice(0, 3)) {
-      s.push({
-        key: `c-${c.id}`,
-        kind: 'CAMPAIGN',
-        badge: c.badge || 'Special offer',
-        title: c.title,
-        subtitle: c.subtitle,
-        image: c.bannerUrl,
-        cta: 'Shop the sale',
-        accent: 'from-[#7C2D12] to-[#B45309]',
-        open: () => onOpenCampaign(c),
-      });
-    }
-    const flash = take(
-      live.filter((p) => p.flashActive).sort((a, b) => pctOff(b.price, b.compareAtPrice) - pctOff(a.price, a.compareAtPrice)),
-      3
-    );
-    for (const p of flash) {
-      s.push({
-        key: `f-${p.id}`,
-        kind: 'FLASH',
-        badge: `Flash deal${pctOff(p.price, p.compareAtPrice) ? ` · ${pctOff(p.price, p.compareAtPrice)}% off` : ''}`,
-        title: p.name,
-        image: p.primaryImage,
-        price: p.price,
-        oldPrice: p.compareAtPrice,
-        endsAt: p.flashEndsAt,
-        promos: promosOf(p),
-        cta: 'Grab the deal',
-        accent: 'from-[#7F1D1D] to-[#DC2626]',
-        open: () => onOpenProduct(p),
-      });
-    }
-    for (const p of take(live.filter((p) => isDirectVideo(p.videoUrl)), 2)) {
-      s.push({
-        key: `v-${p.id}`,
-        kind: 'VIDEO',
-        badge: 'Watch it in action',
-        title: p.name,
-        promos: promosOf(p),
-        image: p.primaryImage,
-        video: p.videoUrl,
-        price: p.price,
-        oldPrice: p.compareAtPrice,
-        cta: 'Watch & shop',
-        accent: 'from-[#111827] to-[#1F2937]',
-        open: () => onOpenProduct(p),
-      });
-    }
-    const sale = take(
-      live.filter((p) => pctOff(p.price, p.compareAtPrice) >= 10).sort((a, b) => pctOff(b.price, b.compareAtPrice) - pctOff(a.price, a.compareAtPrice)),
-      2
-    );
-    for (const p of sale) {
-      s.push({
-        key: `s-${p.id}`,
-        kind: 'SALE',
-        badge: `Save ${pctOff(p.price, p.compareAtPrice)}%`,
-        title: p.name,
-        promos: promosOf(p),
-        image: p.primaryImage,
-        price: p.price,
-        oldPrice: p.compareAtPrice,
-        cta: 'Shop now',
-        accent: 'from-[#064E3B] to-[#0E7A43]',
-        open: () => onOpenProduct(p),
-      });
-    }
-    const fresh = take(
-      [...live].sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || String(b.createdAt).localeCompare(String(a.createdAt))),
-      Math.max(2, 6 - s.length)
-    );
-    for (const p of fresh) {
-      s.push({
-        key: `n-${p.id}`,
-        kind: 'NEW',
-        badge: p.featured ? 'Top pick' : 'Just in',
-        title: p.name,
-        promos: promosOf(p),
-        image: p.primaryImage,
-        price: p.price,
-        oldPrice: p.compareAtPrice,
-        cta: 'View product',
-        accent: 'from-[#1E3A8A] to-[#2563EB]',
-        open: () => onOpenProduct(p),
-      });
-    }
-    s.push({
-      key: 'store',
-      kind: 'STORE',
-      badge: settings.heroEyebrow || 'Cash on Delivery · All over Pakistan',
-      title: settings.heroTitle || settings.tagline || `Welcome to ${settings.storeName || 'our store'}`,
-      subtitle: settings.heroSubtitle || 'Quality products at fair prices, delivered to your door. Order now and pay when your parcel arrives.',
-      image: settings.heroImageUrl || undefined,
-      cta: 'Shop all products',
-      accent: 'from-[#141413] to-[#3F3F3A]',
-      open: onShopAll,
-    });
-    return s.slice(0, 9);
-  }, [products, campaigns, settings]);
+  const slides = useMemo<Slide[]>(
+    () =>
+      heroSlides(products, campaigns, settings).map((d) => ({
+        ...d,
+        open: d.product
+          ? () => handlers.current.onOpenProduct(d.product as Product)
+          : d.campaign
+            ? () => handlers.current.onOpenCampaign(d.campaign as Campaign)
+            : () => handlers.current.onShopAll(),
+      })),
+    [products, campaigns, settings]
+  );
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -538,22 +408,25 @@ export const HeroSlider: React.FC<{
             <ChevronRight className="w-5 h-5" />
           </button>
           {/* Dots; the current one fills up until the next slide */}
-          <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">
+          {/* The dots stay small, but each one's tap area is 24 px wide and high (easier to hit on a phone) */}
+          <div className="absolute bottom-3 left-0 right-0 flex justify-center">
             {slides.map((s, i) => (
               <button
                 key={s.key}
                 type="button"
                 onClick={() => go(i)}
                 aria-label={`Go to slide ${i + 1}`}
-                className={`h-1.5 rounded-full overflow-hidden bg-white/35 cursor-pointer transition-all ${i === active ? 'w-8' : 'w-1.5'}`}
+                className="h-6 -my-[9px] px-[9px] flex items-center cursor-pointer"
               >
-                {i === active && (
-                  <span
-                    key={`${active}-${paused}`}
-                    className="block h-full bg-white"
-                    style={{ animation: paused || hold ? 'none' : `hs-bar ${s.kind === 'VIDEO' && AUTO_VIDEO ? VIDEO_MS : AUTO_MS}ms linear forwards`, width: paused || hold ? '100%' : undefined }}
-                  />
-                )}
+                <span className={`block h-1.5 rounded-full overflow-hidden bg-white/35 transition-all ${i === active ? 'w-8' : 'w-1.5'}`}>
+                  {i === active && (
+                    <span
+                      key={`${active}-${paused}`}
+                      className="block h-full bg-white"
+                      style={{ animation: paused || hold ? 'none' : `hs-bar ${s.kind === 'VIDEO' && AUTO_VIDEO ? VIDEO_MS : AUTO_MS}ms linear forwards`, width: paused || hold ? '100%' : undefined }}
+                    />
+                  )}
+                </span>
               </button>
             ))}
           </div>

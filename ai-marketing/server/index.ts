@@ -14,12 +14,33 @@ openDb();
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 'loopback');
-app.use((_req, res, next) => {
+// The public addresses of this app; only these are sent from http:// to https://
+const HTTPS_HOSTS = new Set(['marketing.anokhashopinghub.shop']);
+/** The scheme the visitor used, as Cloudflare reports it ({"scheme":"http"}); '' when not behind Cloudflare */
+const visitorScheme = (req: express.Request) => {
+  try {
+    return String(JSON.parse(String(req.headers['cf-visitor'] || '{}')).scheme || '');
+  } catch {
+    return '';
+  }
+};
+app.use((req, res, next) => {
+  // Visitors who typed http:// move to https://. Before, http://marketing.<store>/ answered the
+  // dashboard over plain http. Only GET/HEAD: a form sent over http is not silently dropped.
+  // Reviewed (Semgrep open-redirect): the host must be in the fixed HTTPS_HOSTS list and the path stays on that host.
+  // nosemgrep: ajinabraham.njsscan.redirect.open_redirect.express_open_redirect
+  const host = HTTPS_HOSTS.has(String(req.hostname || '').toLowerCase()) ? String(req.hostname).toLowerCase() : '';
+  const plainHttp = visitorScheme(req) === 'http';
+  if (host && plainHttp && (req.method === 'GET' || req.method === 'HEAD')) {
+    // nosemgrep: ajinabraham.njsscan.redirect.open_redirect.express_open_redirect
+    return res.redirect(301, `https://${host}${req.originalUrl.startsWith('/') ? req.originalUrl : '/'}`);
+  }
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
   // Same as the store: browsers keep to https for a year, and no site may frame or inject a base/plugin
-  res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  // (only on https answers: an http answer cannot set it, and browsers ignore it there)
+  if (!plainHttp) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
   // Google sign-in opens a popup that must be able to talk back to this page
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');

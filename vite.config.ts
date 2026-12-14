@@ -179,6 +179,8 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+        // Firestore pulls in re2js (~150 KB) only for "pipeline" queries, which the store never uses
+        re2js: path.resolve(__dirname, 'src/lib/re2jsStub.ts'),
       },
     },
     server: {

@@ -65,13 +65,13 @@ export const BrandLogo: React.FC<{
   // An uploaded logo that already shows the name: the picture alone, a little taller
   if (settings?.logoUrl && settings.logoHasName) {
     return (
-      <span className={`inline-flex items-center min-w-0 ${className}`} aria-label={name}>
+      <span className={`inline-flex items-center min-w-0 ${className}`} role="img" aria-label={name}>
         <BrandMark size={Math.round(dims.mark * 1.5)} />
       </span>
     );
   }
   return (
-    <span className={`inline-flex items-center gap-2 min-w-0 ${className}`} aria-label={name}>
+    <span className={`inline-flex items-center gap-2 min-w-0 ${className}`} role="img" aria-label={name}>
       {showMark && <BrandMark size={dims.mark} className={size === 'sm' ? 'max-[360px]:h-5 max-[360px]:w-auto' : ''} />}
       <span className="flex flex-col leading-none min-w-0" aria-hidden="true">
         <span

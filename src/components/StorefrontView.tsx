@@ -58,13 +58,11 @@ import { GlobalHeaderSearch } from './GlobalHeaderSearch';
 import { HeaderNavDropdowns } from './HeaderNavDropdowns';
 import { buildNavSections, productMatchesNav } from '../data/navMatch';
 import type { DetectedAddressPayload } from './GoogleMapsAddressDetector';
-import { CustomerHelplineDrawer } from './CustomerHelplineDrawer';
 import { PWAInstallButton } from './PWAInstallButton';
 import { BrandLogo } from './BrandLogo';
 import { ProductTypeBadge, ProductTypeIcon } from './ProductTypeIcon';
 import { ProductTypePanel } from './ProductTypePanel';
 import { PRODUCT_TYPES, optionsKey, optionsSummary, productTypeOf, typeInfo, wholesaleUnitPrice, type LineOptions, type ProductType } from '../services/productTypes';
-import { SellerShopPage } from './SellerShopPage';
 import { ProductReactions } from './ProductReactions';
 import { ProductRatingBadge, SellerRatingBadge, SellerScoreCards, useShopInfo, rankScore } from './SellerRating';
 import { ProductGallery } from './ProductGallery';
@@ -113,7 +111,6 @@ const PdpSellerRating: React.FC<{ sellerId: string }> = ({ sellerId }) => {
     </div>
   ) : null;
 };
-import { PWAInstallModal } from './PWAInstallModal';
 import { SHIPPING_METHODS, calculateShippingFee, formatDualPrice, formatPKR } from '../services/abstractions';
 import { ShippingCalculationService, ShippingCalculationResponse } from '../services/shippingService';
 import {
@@ -134,6 +131,9 @@ const GoogleMapsAddressDetector = lazy(() =>
   import('./GoogleMapsAddressDetector').then((m) => ({ default: m.GoogleMapsAddressDetector }))
 );
 const StorePolicyPages = lazy(() => import('./StorePolicyPages').then((m) => ({ default: m.StorePolicyPages })));
+// Opened only on a tap (help drawer) or on a shop's own page
+const CustomerHelplineDrawer = lazy(() => import('./CustomerHelplineDrawer').then((m) => ({ default: m.CustomerHelplineDrawer })));
+const SellerShopPage = lazy(() => import('./SellerShopPage').then((m) => ({ default: m.SellerShopPage })));
 import { AuthModal } from './AuthPanel';
 import { CheckoutEmailVerify, loadVerifiedEmails } from './CheckoutEmailVerify';
 import { MyProfilePanel, useCustomerBook } from './MyProfilePanel';
@@ -382,6 +382,9 @@ export const StorefrontView: React.FC = () => {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [isHelplineOpen, setIsHelplineOpen] = useState(false);
+  // the help drawer's code is downloaded the first time it opens; it then stays (keeps its chat)
+  const helplineUsed = useRef(false);
+  if (isHelplineOpen) helplineUsed.current = true;
   const [helplineInitialTab, setHelplineInitialTab] = useState<'AI_CHAT' | 'WHATSAPP' | 'EMAIL' | 'PHONE'>('AI_CHAT');
   const [helplineOrderNumber, setHelplineOrderNumber] = useState<string | undefined>(undefined);
 
@@ -2349,7 +2352,9 @@ export const StorefrontView: React.FC = () => {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1">
+      {/* On a product page the reviews and related items load a moment later; at least one screen
+          of height keeps the footer below the fold so it does not jump down when they arrive */}
+      <main className={`flex-1 ${subView === 'PRODUCT_DETAIL' || openingProductLink ? 'min-h-screen' : ''}`}>
         {/* A shared product link: shown until the product opens (not the home page) */}
         {subView === 'HOME' && openingProductLink && (
           <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-sm text-[#575653]">
@@ -2414,7 +2419,7 @@ export const StorefrontView: React.FC = () => {
                       </span>
                       <span className="text-[10.5px] sm:text-xs font-semibold text-[#141413] text-center leading-tight">{t.label}</span>
                       {/* No product counts for customers; only say when a type has nothing yet */}
-                      {!n && <span className="text-[9.5px] text-[#8A8780]">Coming soon</span>}
+                      {!n && <span className="text-[9.5px] text-[#6B6862]">Coming soon</span>}
                     </button>
                   );
                 })}
@@ -3121,6 +3126,7 @@ export const StorefrontView: React.FC = () => {
 
         {/* ======================== SELLER SHOP PAGE ======================== */}
         {subView === 'SHOP' && shopSellerId && (
+          <Suspense fallback={<div className="min-h-screen" />}>
           <SellerShopPage
             sellerId={shopSellerId}
             products={products}
@@ -3133,6 +3139,7 @@ export const StorefrontView: React.FC = () => {
             }}
             showToast={showToast}
           />
+          </Suspense>
         )}
 
         {/* ======================== 3. PRODUCT DETAIL VIEW (PDP) ======================== */}
@@ -3334,6 +3341,7 @@ export const StorefrontView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setDetailQty((q) => Math.max(detailMinQty, q - 1))}
+                          aria-label="One less"
                           className="p-3 text-[#141413] hover:bg-black/5 cursor-pointer"
                         >
                           <Minus className="w-3.5 h-3.5" />
@@ -3346,6 +3354,7 @@ export const StorefrontView: React.FC = () => {
                           onClick={() =>
                             setDetailQty((q) => Math.min(detailStock || 1, q + 1))
                           }
+                          aria-label="One more"
                           className="p-3 text-[#141413] hover:bg-black/5 cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -5813,7 +5822,7 @@ export const StorefrontView: React.FC = () => {
                     window.history.pushState({ inSite: true, y: 0 }, '', '#refund-policy');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="hover:text-white cursor-pointer transition-colors text-left"
+                  className="hover:text-white cursor-pointer transition-colors text-left py-1"
                 >
                   Refund &amp; Return Policy
                 </button>
@@ -5826,7 +5835,7 @@ export const StorefrontView: React.FC = () => {
                     window.history.pushState({ inSite: true, y: 0 }, '', '#terms');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="hover:text-white cursor-pointer transition-colors text-left"
+                  className="hover:text-white cursor-pointer transition-colors text-left py-1"
                 >
                   Terms &amp; Conditions
                 </button>
@@ -5839,7 +5848,7 @@ export const StorefrontView: React.FC = () => {
                     window.history.pushState({ inSite: true, y: 0 }, '', '#privacy-policy');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="hover:text-white cursor-pointer transition-colors text-left"
+                  className="hover:text-white cursor-pointer transition-colors text-left py-1"
                 >
                   Privacy Policy
                 </button>
@@ -5852,7 +5861,7 @@ export const StorefrontView: React.FC = () => {
                     window.history.pushState({ inSite: true, y: 0 }, '', '#shipping-policy');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="hover:text-white cursor-pointer transition-colors text-left"
+                  className="hover:text-white cursor-pointer transition-colors text-left py-1"
                 >
                   Shipping &amp; Delivery Policy
                 </button>
@@ -5865,7 +5874,7 @@ export const StorefrontView: React.FC = () => {
                     window.history.pushState({ inSite: true, y: 0 }, '', '#contact');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="hover:text-white cursor-pointer transition-colors text-left"
+                  className="hover:text-white cursor-pointer transition-colors text-left py-1"
                 >
                   Contact Us
                 </button>
@@ -5885,7 +5894,7 @@ export const StorefrontView: React.FC = () => {
                       setSubView('CATALOG');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="hover:text-white cursor-pointer transition-colors text-left"
+                    className="hover:text-white cursor-pointer transition-colors text-left py-1"
                   >
                     {c.name}
                   </button>
@@ -5921,10 +5930,10 @@ export const StorefrontView: React.FC = () => {
                   </a>
                 </li>
               )}
-              <li className="text-[11px] text-white/40 pt-1">
+              <li className="text-[11px] text-white/60 pt-1">
                 Nationwide Courier: TCS · Leopards · PostEx · Trax · M&amp;P
               </li>
-              <li className="text-[11px] text-white/40">
+              <li className="text-[11px] text-white/60">
                 Operating Hours: {settings.helplineHours || 'Mon–Sat: 9:00 AM – 9:00 PM'}
               </li>
             </ul>
@@ -6210,13 +6219,17 @@ export const StorefrontView: React.FC = () => {
       {/* "The seller answered your question" notice (questions asked from this phone) */}
       <QuestionAnswerNotifier />
 
-      {/* Customer Helpline Drawer Modal */}
-      <CustomerHelplineDrawer
-        isOpen={isHelplineOpen}
-        onClose={() => setIsHelplineOpen(false)}
-        initialTab={helplineInitialTab}
-        initialOrderNumber={helplineOrderNumber}
-      />
+      {/* Customer Helpline Drawer Modal (its code loads the first time it is opened, then stays) */}
+      {helplineUsed.current && (
+        <Suspense fallback={null}>
+          <CustomerHelplineDrawer
+            isOpen={isHelplineOpen}
+            onClose={() => setIsHelplineOpen(false)}
+            initialTab={helplineInitialTab}
+            initialOrderNumber={helplineOrderNumber}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

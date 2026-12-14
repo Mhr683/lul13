@@ -65,10 +65,12 @@
           if (reloadOnce() && e && e.preventDefault) e.preventDefault();
         });
         w.addEventListener('error', function (e) {
+          // a picture of the first screen the server draws is not an app error
+          if (e && e.target && e.target.closest && e.target.closest('#first-screen')) return;
           var src = e && e.target && (e.target.src || e.target.href);
           if (src && /\/assets\//.test(src) && reloadOnce()) return;
           var root = document.getElementById('root');
-          if (root && root.firstChild) return;
+          if (root && root.firstChild && !document.getElementById('first-screen') && !document.getElementById('seo-intro')) return;
           var m = (e && (e.message || (e.error && e.error.message))) || (e && e.target && e.target.src ? 'failed to load ' + e.target.src : 'error');
           if (e && e.filename) m += ' @ ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno;
           w.__anokhaErrors.push(m);
@@ -76,7 +78,7 @@
         }, true);
         w.addEventListener('unhandledrejection', function (e) {
           var root = document.getElementById('root');
-          if (root && root.firstChild) return;
+          if (root && root.firstChild && !document.getElementById('first-screen') && !document.getElementById('seo-intro')) return;
           var r = e && e.reason;
           var m = 'promise: ' + ((r && (r.stack || r.message)) || r);
           w.__anokhaErrors.push(m);
@@ -349,7 +351,8 @@
           var started = Date.now();
           var check = function () {
             var root = document.getElementById('root');
-            if (!root || root.firstChild || document.getElementById('anokha-fail')) return;
+            // (the picture and text the server draws into #root before the app starts do not count)
+            if (!root || (root.firstChild && !document.getElementById('first-screen') && !document.getElementById('seo-intro')) || document.getElementById('anokha-fail')) return;
             var errs = window.__anokhaErrors || [];
             if (!errs.length && Date.now() - started < 44000) return setTimeout(check, 5000);
             var why = errs.length ? errs[0] : 'The store did not start (no error message).';

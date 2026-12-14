@@ -3,6 +3,8 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
+  getRedirectResult,
+  browserPopupRedirectResolver,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
@@ -14,6 +16,9 @@ import {
 import { portalFromLocation } from '../portalBranding';
 import { findVariant, hasVariants, variantPrice } from '../services/productVariants';
 import { cleanLineOptions, linePrice, optionsKey, productTypeOf, typeInfo, type LineOptions } from '../services/productTypes';
+
+// Set just before this tab goes to Google's sign-in page, so the sign-in is finished on return
+const GOOGLE_REDIRECT_KEY = 'anokha-google-redirect';
 
 export interface AuthResult {
   ok: boolean;
@@ -798,16 +803,35 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [isAdmin, orders, orderPrivate]
   );
 
+  // Coming back from Google's sign-in page (the redirect fallback below): finish that sign-in. The
+  // Google helper is no longer loaded on every page open (lib/firebase.ts), so it is asked for here,
+  // and only when this tab really went to Google.
+  useEffect(() => {
+    try {
+      if (!sessionStorage.getItem(GOOGLE_REDIRECT_KEY)) return;
+      sessionStorage.removeItem(GOOGLE_REDIRECT_KEY);
+    } catch {
+      return;
+    }
+    getRedirectResult(auth, browserPopupRedirectResolver).catch((error) => {
+      console.error('Sign-in failed:', error);
+      showToast(friendlyAuthError(error));
+    });
+  }, []);
+
   // Auth Actions
   const signInWithGoogle = async (): Promise<AuthResult> => {
     try {
-      await signInWithPopup(auth, googleProvider);
+      await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
       showToast('Signed in successfully.');
       return { ok: true };
     } catch (error: any) {
       if (error?.code === 'auth/popup-blocked' || error?.code === 'auth/operation-not-supported-in-this-environment') {
         // Popups are blocked inside some embedded previews / in-app browsers
-        await signInWithRedirect(auth, googleProvider);
+        try {
+          sessionStorage.setItem(GOOGLE_REDIRECT_KEY, '1');
+        } catch {}
+        await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
         return { ok: true };
       }
       console.error('Sign-in failed:', error);

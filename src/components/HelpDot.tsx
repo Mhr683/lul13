@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { HELP_GUIDES as BASE_GUIDES } from '../data/helpGuides';
-import { HELP_GUIDES_MORE } from '../data/helpGuidesMore';
+import type { HelpGuide } from '../data/helpGuides';
 
-// The detailed second-round guides replace the shorter ones with the same id
-const HELP_GUIDES = { ...BASE_GUIDES, ...HELP_GUIDES_MORE };
+// The guides (~100 KB of text) load the first time a "?" is shown, not with the store's code
+// (customers never see them). The detailed second-round guides replace the shorter ones with the same id.
+let guidesLoaded: Record<string, HelpGuide> | null = null;
+let guidesLoading: Promise<Record<string, HelpGuide>> | null = null;
+const loadGuides = () =>
+  (guidesLoading ||= Promise.all([import('../data/helpGuides'), import('../data/helpGuidesMore')]).then(
+    ([base, more]) => (guidesLoaded = { ...base.HELP_GUIDES, ...more.HELP_GUIDES_MORE })
+  ));
 
 // A small colourful "?" circle next to a function in Admin and Seller Center. Clicking it opens that
 // function's guide: what it does and how to do it, step by step (src/data/helpGuides.ts). It works
@@ -13,7 +18,20 @@ const HELP_GUIDES = { ...BASE_GUIDES, ...HELP_GUIDES_MORE };
 
 export const HelpDot: React.FC<{ id: string; className?: string }> = ({ id, className = '' }) => {
   const [open, setOpen] = useState(false);
-  const guide = HELP_GUIDES[id];
+  const [guides, setGuides] = useState(guidesLoaded);
+  useEffect(() => {
+    if (guides) return;
+    let on = true;
+    loadGuides()
+      .then((g) => on && setGuides(g))
+      .catch(() => {
+        guidesLoading = null; // tried again by the next "?" shown
+      });
+    return () => {
+      on = false;
+    };
+  }, [guides]);
+  const guide = guides?.[id];
 
   useEffect(() => {
     if (!open) return;

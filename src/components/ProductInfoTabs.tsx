@@ -157,7 +157,7 @@ export const ProductInfoTabs: React.FC<{
   const avg = all.length ? Math.round((all.reduce((s, r) => s + Number(r.rating || 0), 0) / all.length) * 10) / 10 : 0;
   const tabCls = (on: boolean) =>
     `pb-3 px-1 text-sm font-semibold border-b-2 cursor-pointer transition-colors ${
-      on ? 'border-[#E8590C] text-[#E8590C]' : 'border-transparent text-[#575653] hover:text-[#141413]'
+      on ? 'border-[#E8590C] text-[#C2410C]' : 'border-transparent text-[#575653] hover:text-[#141413]'
     }`;
 
   return (
@@ -189,7 +189,7 @@ export const ProductInfoTabs: React.FC<{
           {/* Sellers write the key features one per line: shown as bullet points */}
           {infoLines(description).length > 1 ? (
             <div>
-              <h3 className="text-sm font-semibold text-[#141413] mb-2">Key features</h3>
+              <h2 className="text-sm font-semibold text-[#141413] mb-2">Key features</h2>
               <ul className="list-disc pl-5 space-y-1">
                 {infoLines(description).map((line, i) => (
                   <li key={i}>{line}</li>
@@ -200,7 +200,7 @@ export const ProductInfoTabs: React.FC<{
             <p className="whitespace-pre-line">{description || shortDescription || 'No description yet.'}</p>
           )}
           <div>
-            <h3 className="text-sm font-semibold text-[#141413] mb-2">Specifications</h3>
+            <h2 className="text-sm font-semibold text-[#141413] mb-2">Specifications</h2>
             <table className="w-full max-w-2xl text-xs border border-black/[0.08]">
               <tbody>
                 {details.map((d, i) => (
