@@ -52,7 +52,7 @@ import {
   Activity,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { auth } from '../lib/firebase';
+import { auth, getAuthToken } from '../lib/firebase';
 import { AdminTeamPanel } from './AdminTeamPanel';
 import { AdminLoginSecurityPanel } from './AdminLoginSecurityPanel';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -382,7 +382,8 @@ export const AdminDashboardView: React.FC<{
   const fetchInboxTickets = async () => {
     setInboxLoading(true);
     try {
-      const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      // Runs as soon as the panel opens: wait for the saved sign-in (F-06), else the first call gets 401
+      const token = (await getAuthToken()) || '';
       const res = await fetch('/api/helpline/tickets', {
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
