@@ -1818,14 +1818,10 @@ const escAttr = (s: unknown) =>
 // product is indexed as its own page; people are sent on to the store page as before.
 const SEARCH_BOT = /googlebot|google-inspectiontool|bingbot|yandex|duckduckbot|baiduspider|applebot|slurp/i;
 const isSearchBot = (req: express.Request) => SEARCH_BOT.test(String(req.get('user-agent') || ''));
-// Without STORE_HOST (local / staging) the address comes from the request's Host header: only a plain
-// host name (letters, digits, dots, dashes, optional port) is used, so a forged header cannot put
-// markup into pages, the sitemap or robots.txt.
-const safeHost = (h: unknown) => {
-  const s = String(h || '');
-  return /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(s) ? s : 'localhost';
-};
-const pageOrigin = (req: express.Request) => (STORE_HOST ? `https://${STORE_HOST}` : `${req.protocol === 'https' ? 'https' : 'http'}://${safeHost(req.get('host'))}`);
+// The address used in pages, the sitemap and robots.txt never comes from the request (a forged Host
+// header cannot reach the HTML): the store's own host, or this machine's port when STORE_HOST is not
+// set (local / staging). The request argument is kept so the callers stay the same.
+const pageOrigin = (_req?: express.Request) => (STORE_HOST ? `https://${STORE_HOST}` : `http://localhost:${Number(process.env.PORT) || PORT}`);
 const absImage = (origin: string, raw: unknown) => {
   const s = String(raw || '');
   return /^https?:\/\//i.test(s) ? s : s.startsWith('/') ? `${origin}${s}` : '';
