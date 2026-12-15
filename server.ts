@@ -2006,13 +2006,24 @@ const storeIndexHtml = (): string => {
   return spaIndexHtml;
 };
 
+// A removed product, empty category or empty shop is "not found" for search engines (a redirect to the
+// home page counts as a "soft 404"); people are still sent to the store's home page.
+const notFoundForBots = (res: express.Response) => {
+  try {
+    const html = storeIndexHtml().replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="robots" content="noindex">');
+    return res.status(404).type('html').send(html);
+  } catch {
+    return res.status(404).type('text').send('Not found');
+  }
+};
+
 app.get('/p/:id', (req, res) => {
   const id = String(req.params.id || '').slice(0, 128);
   const p = catalogStore.ready ? catalogStore.product(id) : null;
   const origin = pageOrigin(req);
   const bot = isSearchBot(req);
   const target = `/#product/${encodeURIComponent(id)}`;
-  if (!p || p.status !== 'ACTIVE') return res.redirect(302, '/');
+  if (!p || p.status !== 'ACTIVE') return bot ? notFoundForBots(res) : res.redirect(302, '/');
   if (process.env.NODE_ENV === 'production' && !isPreviewOrCrawler(String(req.get('user-agent') || ''))) {
     try {
       const gallery = [...(Array.isArray(p.images) ? p.images : []), p.primaryImage].filter(Boolean);
@@ -2164,7 +2175,7 @@ ${related.length ? `<h2>More ${escAttr(p.category)}</h2>\n${productLinks(related
 app.get('/c/:slug', (req, res) => {
   const slug = catSlug(req.params.slug).slice(0, 80);
   const items = liveProducts().filter((p) => catSlug(p.category) === slug);
-  if (!items.length) return res.redirect(302, '/');
+  if (!items.length) return isSearchBot(req) ? notFoundForBots(res) : res.redirect(302, '/');
   const name = String(items[0].category);
   const target = `/#catalog?cat=${encodeURIComponent(name)}`;
   const origin = pageOrigin(req);
@@ -2527,7 +2538,7 @@ app.get('/s/:id', (req, res) => {
   const bot = isSearchBot(req);
   const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
   const items = catalogStore.ready ? catalogStore.publicProducts().filter((p: any) => p.sellerId === id && p.status === 'ACTIVE') : [];
-  if (bot && !items.length) return res.redirect(302, '/');
+  if (bot && !items.length) return notFoundForBots(res);
   const shopName = String((items[0] as any)?.sellerName || 'Shop');
   const title = `${shopName} | ${store}`;
   const description = items.length

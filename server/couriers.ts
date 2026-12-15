@@ -229,8 +229,9 @@ const postex: Adapter = {
   async book(acc, i) {
     const token = acc.secrets?.token || '';
     const cities = await cachedCities('postex', async () => {
-      const r = await call(`${POSTEX_API}/v2/get-operational-city?operationalCityType=Delivery`, { headers: { token } });
-      return Array.isArray(r.json?.dist) ? r.json.dist : [];
+      // PostEx now rejects ?operationalCityType=Delivery (HTTP 400); each city carries isDeliveryCity instead
+      const r = await call(`${POSTEX_API}/v2/get-operational-city`, { headers: { token } });
+      return Array.isArray(r.json?.dist) ? r.json.dist.filter((c: any) => c?.isDeliveryCity !== false) : [];
     }).catch(() => []);
     const city = matchCity(cities, i.city, (c: any) => c.operationalCityName || c.cityName || '');
     const body: Record<string, any> = {

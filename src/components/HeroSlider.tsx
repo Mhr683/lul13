@@ -234,6 +234,10 @@ export const HeroSlider: React.FC<{
         .hs-fly { animation: hs-fly 1.1s cubic-bezier(.2,.9,.25,1) both }
         .hs-float { animation: hs-float 6s ease-in-out 1.1s infinite }
         .hs-pop { animation: hs-pop .6s cubic-bezier(.2,.9,.25,1) both }
+        /* the "Watch & shop" button pops in by size only: a fade left its text half-transparent for a moment,
+           hard to read (and flagged as low contrast by Google's accessibility check) */
+        @keyframes hs-cta { 0% { transform: scale(0) } 70% { transform: scale(1.06) } 100% { transform: none } }
+        .hs-cta { animation: hs-cta .6s cubic-bezier(.2,.9,.25,1) both }
       `}</style>
 
       <div
@@ -318,7 +322,7 @@ export const HeroSlider: React.FC<{
                         </span>
                       )}
                     </div>
-                    <div className={isActive ? 'hs-pop' : ''} style={{ animationDelay: '850ms' }}>
+                    <div className={isActive ? 'hs-cta' : ''} style={{ animationDelay: '850ms' }}>
                       <span className="inline-flex items-center gap-1.5 px-4 sm:px-6 py-1.5 sm:py-3 bg-white text-[#141413] text-xs sm:text-sm font-bold rounded-full shadow-lg">
                         {s.cta} <ArrowRight className="w-4 h-4" />
                       </span>

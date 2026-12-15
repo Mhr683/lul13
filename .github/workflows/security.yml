@@ -95,7 +95,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.12'
       - run: pip install semgrep==1.188.0
@@ -116,7 +116,7 @@ jobs:
           fi
           # Full report for review (does not fail the job; reviewed findings are in SEMGREP_SECURITY_REPORT.md)
           semgrep scan $ARGS --timeout 120 --sarif --output semgrep.sarif || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()
         with:
           name: semgrep-report

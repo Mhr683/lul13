@@ -39,7 +39,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
         <span className="text-xs tracking-wide font-medium text-[#141413] line-clamp-1">
           {alt}
         </span>
-        <span className="text-[11px] text-[#787774] mt-0.5">{category}</span>
+        <span className="text-[11px] text-[#575653] mt-0.5">{category}</span>
       </div>
     );
   }
