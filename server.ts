@@ -793,10 +793,11 @@ registerStepUpRoutes(app, {
 });
 
 // One-time policy update (2026-11-20, owner's request): the store's Refund & Return Policy says who
-// pays return shipping, matching the return policy set in Google Merchant Center. Runs once: skipped
+// pays return shipping, matching the return policy set in Google Merchant Center (2026-12-15: returns
+// only for defective / wrong / fake items, so return shipping is free). Runs once: skipped
 // when the line is already there, so an admin's later edits are never overwritten.
 const RETURN_SHIPPING_LINE =
-  '- **Return shipping:** free when the item is defective, damaged or wrong (merchant error); for any other return (change of mind, size, colour) the customer pays the return courier fee.';
+  '- **Return shipping:** free. Returns are accepted only when the item is defective, damaged, wrong (item, colour or size) or fake (merchant error); change-of-mind returns are not accepted.';
 setTimeout(async () => {
   try {
     const ref = adminDb.collection('settings').doc('store_config');
@@ -2168,14 +2169,15 @@ app.get('/p/:id', (req, res) => {
       itemCondition: 'https://schema.org/NewCondition',
       seller: { '@type': 'Organization', name: String(p.sellerName || store) },
       // Store policy (Customer Protection & Returns page): return or replacement within 7 days of
-      // delivery; the customer pays the return shipping (same as Merchant Center).
+      // delivery, only for a defective, damaged, wrong or fake item, so return shipping is free (owner's
+      // choice 2026-12-15; Merchant Center says the same: defective items only, free return by courier).
       hasMerchantReturnPolicy: {
         '@type': 'MerchantReturnPolicy',
         applicableCountry: 'PK',
         returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
         merchantReturnDays: 7,
         returnMethod: 'https://schema.org/ReturnByMail',
-        returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
+        returnFees: 'https://schema.org/FreeReturn',
       },
     },
   };
