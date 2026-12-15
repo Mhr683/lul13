@@ -51,13 +51,23 @@ const amountsIn = (s: string) => [...s.matchAll(/(?:PKR|Rs\.?)\s*([\d,]+)/gi)].m
 
 /** Feed title without words Google counts as promotion ("Top Quality", "Best Price", "Free Delivery").
  *  Only the feed copy changes; the product name stays as the seller wrote it. */
-const PROMO_PART = /^(?:(?:top|premium|high|best|super|superior|excellent|good|a\+?|1st|first|export)\s+quality|best\s+(?:price|seller|deal|offer)|(?:hot|mega|big)?\s*sale|free\s+(?:delivery|shipping)|limited\s+(?:offer|stock|time)|100\s*%\s*(?:original|genuine)|cash\s+on\s+delivery|cod)$/i;
+// A plain list (no pattern): a name part that is exactly one of these phrases is left out
+const PROMO_PARTS = new Set([
+  ...['top', 'premium', 'high', 'best', 'super', 'superior', 'excellent', 'good', 'a', 'a+', '1st', 'first', 'export'].map((w) => `${w} quality`),
+  ...['price', 'seller', 'deal', 'offer'].map((w) => `best ${w}`),
+  'sale', 'hot sale', 'mega sale', 'big sale',
+  'free delivery', 'free shipping',
+  'limited offer', 'limited stock', 'limited time',
+  '100% original', '100% genuine',
+  'cash on delivery', 'cod',
+]);
+const isPromoPart = (s: string) => PROMO_PARTS.has(s.toLowerCase().replace(/\s+/g, ' ').replace(/ ?% ?/g, '% ').trim());
 export const feedTitle = (name: unknown): string => {
   const whole = String(name || '').replace(/\s+/g, ' ').trim();
   const kept = whole
     .split('|')
     .map((s) => s.trim())
-    .filter((s, i) => s && (i === 0 || !PROMO_PART.test(s)));
+    .filter((s, i) => s && (i === 0 || !isPromoPart(s)));
   const out = kept
     .join(' | ')
     .replace(/\b(?:top|premium|best|super)\s+quality\s*/gi, '')
