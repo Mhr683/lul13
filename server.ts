@@ -2342,7 +2342,9 @@ ${others.length ? `<h2>Other categories</h2>\n<ul>\n${others.map((c) => `<li><a 
 // "#" stays in the browser), so Google and Meta (Facebook / Instagram commerce and app reviews ask for a
 // privacy-policy link) only saw the home page. These pages carry the same text from the store settings;
 // a person is sent on to the store's own page, a crawler reads the text here.
-const POLICY_CRAWLER = /googlebot|google-inspectiontool|bingbot|yandex|duckduckbot|baiduspider|applebot|slurp|facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|whatsapp/i;
+// "google" also covers Merchant Center's policy checkers (Storebot-Google, AdsBot-Google, Google-*), which
+// must read the text itself, not be sent on to the app
+const POLICY_CRAWLER = /google|bingbot|yandex|duckduckbot|baiduspider|applebot|slurp|facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|whatsapp/i;
 const policyHtml = (text: string) => {
   const inline = (s: string) => escAttr(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   const out: string[] = [];
