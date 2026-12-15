@@ -15,6 +15,8 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 
 type Deps = {
+  // saved Search Console / Merchant Center reads (server/googleData.ts)
+  googleStatus?: () => Promise<{ gsc: any; merchant: any }>;
   adminDb: FirebaseFirestore.Firestore;
   requireAdmin: express.RequestHandler;
   liveProducts: () => any[];
@@ -212,14 +214,25 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
   };
   const getSettings = async () => {
     const s = (await settingsRef.get().catch(() => null))?.data() || {};
-    return {
+    const out = {
       dailyAudit: s.dailyAudit !== false,
       autoFillNew: s.autoFillNew === true,
       customKeywords: Array.isArray(s.customKeywords) ? s.customKeywords : [],
       lastAutoRun: s.lastAutoRun || '',
       lastAutoError: s.lastAutoError || '',
       lastAutoFill: s.lastAutoFill || '',
+      // when "fill new products" was switched on: products created since then are all filled, however long
+      // the server was down (no fixed 3-day window)
+      autoFillSince: String(s.autoFillSince || ''),
+      // product id → failed tries; after 3 the product is skipped and shown as an error
+      autoFillFailures: s.autoFillFailures && typeof s.autoFillFailures === 'object' ? (s.autoFillFailures as Record<string, number>) : {},
+      waitingForFill: 0,
+      gaveUp: 0,
     };
+    // products still waiting for the fill, and those given up after 3 failed tries (shown in Admin)
+    out.waitingForFill = out.autoFillNew ? fillQueue(out).length : 0;
+    out.gaveUp = Object.values(out.autoFillFailures).filter((n) => n >= FILL_MAX_TRIES).length;
+    return out;
   };
 
   const checks = () => d.liveProducts().map((p) => ({ p, c: productSeoCheck(p, d, store()) }));
@@ -306,37 +319,76 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
 
   // New products: empty SEO fields can be filled with the rule-based text (only when the owner turned
   // it on; never overwrites text that is there)
-  const autoFill = async () => {
-    const s = await getSettings();
-    if (!s.autoFillNew) return 0;
-    const since = Date.now() - 3 * 86400_000;
-    const todo = d
+  // Waiting products: created since the fill was switched on (at least the last 3 days), SEO text still
+  // empty, not saved by an admin, not given up after 3 failed tries. Oldest first, so nothing is starved.
+  const FILL_BATCH = 50;
+  const FILL_MAX_TRIES = 3;
+  const fillQueue = (s: { autoFillSince: string; autoFillFailures: Record<string, number> }) => {
+    const since = Math.min(Date.parse(s.autoFillSince) || Infinity, Date.now() - 3 * 86400_000);
+    return d
       .liveProducts()
       // a product whose SEO an admin saved (seoManual) is never touched
       .filter((p) => !p.seoManual && Date.parse(p.createdAt || '') > since && (!String(p.seoTitle || '').trim() || !String(p.seoDescription || '').trim()))
-      .slice(0, 50);
+      .filter((p) => (s.autoFillFailures[String(p.id)] || 0) < FILL_MAX_TRIES)
+      .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  };
+  const autoFill = async () => {
+    const s = await getSettings();
+    if (!s.autoFillNew) return 0;
+    // first run after switching on: remember the moment, so later downtime cannot hide products
+    if (!s.autoFillSince) await settingsRef.set({ autoFillSince: new Date(Date.now() - 3 * 86400_000).toISOString() }, { merge: true });
+    const todo = fillQueue(s).slice(0, FILL_BATCH);
+    const failures = { ...s.autoFillFailures };
+    const done: string[] = [];
+    const failed: string[] = [];
     for (const p of todo) {
-      const sug = suggestProductSeo(p, d);
-      const patch: any = { seoUpdatedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), seoUpdatedBy: 'automation' };
-      if (!String(p.seoTitle || '').trim()) patch.seoTitle = sug.seoTitle;
-      if (!String(p.seoDescription || '').trim()) patch.seoDescription = sug.seoDescription;
-      if (!String(p.seoKeywords || '').trim()) patch.seoKeywords = sug.seoKeywords;
-      await adminDb.collection('products').doc(String(p.id)).set(patch, { merge: true });
+      const id = String(p.id);
+      try {
+        const sug = suggestProductSeo(p, d);
+        const patch: any = { seoUpdatedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), seoUpdatedBy: 'automation' };
+        if (!String(p.seoTitle || '').trim()) patch.seoTitle = sug.seoTitle;
+        if (!String(p.seoDescription || '').trim()) patch.seoDescription = sug.seoDescription;
+        if (!String(p.seoKeywords || '').trim()) patch.seoKeywords = sug.seoKeywords;
+        await adminDb.collection('products').doc(id).set(patch, { merge: true });
+        delete failures[id];
+        done.push(id);
+      } catch (err: any) {
+        // one bad product does not stop the others; it is tried again next run (at most 3 times)
+        failures[id] = (failures[id] || 0) + 1;
+        failed.push(`${id}: ${String(err?.message || err).slice(0, 80)}`);
+      }
     }
-    if (todo.length) {
-      await settingsRef.set({ lastAutoFill: `${new Date().toISOString()} · ${todo.length} product(s)` }, { merge: true });
-      audit({}, 'SEO_AUTOFILL', `${todo.length} new product(s): ${todo.slice(0, 10).map((p) => p.id).join(', ')}${todo.length > 10 ? '…' : ''}`);
+    // keep the failure list small: only products that are still waiting
+    const live = new Set(d.liveProducts().map((p) => String(p.id)));
+    for (const id of Object.keys(failures)) if (!live.has(id)) delete failures[id];
+    const patch: any = { autoFillFailures: failures };
+    if (done.length) patch.lastAutoFill = `${new Date().toISOString()} · ${done.length} product(s)`;
+    if (failed.length) patch.lastAutoError = `${new Date().toISOString()} · fill failed for ${failed.length}: ${failed.slice(0, 3).join('; ')}`.slice(0, 300);
+    // mergeFields: the failure map is replaced whole (plain merge would keep ids that were removed)
+    await settingsRef.set(patch, { mergeFields: Object.keys(patch) });
+    if (done.length) audit({}, 'SEO_AUTOFILL', `${done.length} new product(s): ${done.slice(0, 10).join(', ')}${done.length > 10 ? '…' : ''}`);
+    if (failed.length) audit({}, 'SEO_AUTOFILL_FAILED', failed.slice(0, 5).join('; '));
+    // more waiting than one batch: catch up in an hour instead of waiting a whole day
+    if (fillQueue({ ...s, autoFillFailures: failures }).length > 0 && todo.length === FILL_BATCH) {
+      setTimeout(() => autoFill().catch(() => {}), 60 * 60_000).unref?.();
     }
-    return todo.length;
+    return done.length;
   };
 
   // Daily at about 03:00 Pakistan time; one retry after 30 minutes when it fails
   const daily = async (attempt = 1) => {
     try {
       const s = await getSettings();
-      if (!s.dailyAudit) return;
+      // the fill runs on its own: a failed or paused audit does not stop new products being filled
+      const filled = await autoFill().catch(async (err: any) => {
+        await settingsRef.set({ lastAutoError: `${new Date().toISOString()} · fill: ${String(err?.message || err).slice(0, 200)}` }, { merge: true }).catch(() => {});
+        return 0;
+      });
+      if (!s.dailyAudit) {
+        await settingsRef.set({ lastAutoRun: new Date().toISOString(), lastAutoFilled: filled }, { merge: true });
+        return;
+      }
       const r = await runAudit('daily automation');
-      const filled = await autoFill();
       await settingsRef.set({ lastAutoRun: r.at, lastAutoError: '', lastAutoFilled: filled }, { merge: true });
       console.log(`[seo] daily check: ${r.sampled} pages, average product score ${r.avgScore}, ${filled} new product(s) filled`);
     } catch (err: any) {
@@ -347,6 +399,22 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
   };
   {
     let lastDay = '';
+    // Catch-up after a restart: when today's 03:00 run was missed (server down or restarted), it runs
+    // a few minutes after start instead of waiting for tomorrow
+    setTimeout(async () => {
+      try {
+        const s = await getSettings();
+        const day = pkDay();
+        const h = new Date(Date.now() + PK_MS).getUTCHours();
+        const lastRunDay = s.lastAutoRun ? new Date(Date.parse(s.lastAutoRun) + PK_MS).toISOString().slice(0, 10) : '';
+        if (h >= 3 && lastRunDay !== day && (s.dailyAudit || s.autoFillNew)) {
+          lastDay = day;
+          daily();
+        }
+      } catch {
+        /* the hourly check below still runs */
+      }
+    }, 5 * 60_000).unref?.();
     setInterval(() => {
       const h = new Date(Date.now() + PK_MS).getUTCHours();
       const day = pkDay();
@@ -363,6 +431,10 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
     const all = checks();
     const s = await getSettings();
     const last = (await auditsCol.orderBy('day', 'desc').limit(1).get().catch(() => null))?.docs[0]?.data() || null;
+    const g = d.googleStatus ? await d.googleStatus().catch(() => ({ gsc: null, merchant: null })) : { gsc: null, merchant: null };
+    // a Google source counts as connected only when its last read worked (no estimate otherwise)
+    const link = (x: any, okText: string, offText: string) =>
+      x?.connected && !x.error ? { status: 'CONNECTED', detail: `${okText} Last read ${String(x.fetchedAt || '').slice(0, 16).replace('T', ' ')} UTC.` } : { status: 'NOT CONNECTED', detail: x?.error ? `${x.error}${x.fix ? ` → ${x.fix}` : ''}` : offText };
     const buckets = { good: 0, fair: 0, poor: 0 };
     for (const x of all) x.c.score >= 80 ? buckets.good++ : x.c.score >= 60 ? buckets.fair++ : buckets.poor++;
     const ga = d.ga4Id();
@@ -387,8 +459,8 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
         { name: 'Google / Meta product feed', status: 'ACTIVE', detail: '/feeds/products.xml (Merchant Center fetches it daily)' },
         { name: 'Google Analytics 4', status: ga ? 'TAG ON' : 'NOT CONNECTED', detail: ga ? `${ga} on the customer store with cookie consent. Reports: open Google Analytics (not shown here).` : 'Add GA4_MEASUREMENT_ID to the server settings' },
         { name: 'Meta Pixel', status: d.metaPixelId() ? 'TAG ON' : 'NOT CONNECTED', detail: d.metaPixelId() ? 'Customer store only' : 'Add META_PIXEL_ID' },
-        { name: 'Google Search Console', status: 'NOT CONNECTED', detail: 'Clicks, impressions and indexing are not read by the store. Open Search Console to see them.' },
-        { name: 'Google Merchant Center API', status: 'NOT CONNECTED', detail: 'Product approvals are not read by the store. Open Merchant Center to see them.' },
+        { name: 'Google Search Console', ...link(g.gsc, 'Clicks, impressions, queries, pages and sitemaps: Technical tab.', 'Not read yet: open the Technical tab.') },
+        { name: 'Google Merchant Center API', ...link(g.merchant, 'Approved / not approved products and reasons: Product feed tab.', 'Not read yet: open the Product feed tab.') },
         { name: 'Bing Webmaster Tools', status: 'NOT CONNECTED', detail: 'Site added (imported from Search Console). Open Bing Webmaster to see data.' },
       ],
     });
@@ -551,7 +623,7 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
     res.json({
       success: true,
       searchVolume: 'NOT AVAILABLE (needs Google Ads Keyword Planner)',
-      searchConsole: 'NOT CONNECTED',
+      searchConsole: 'Real Google searches: Technical tab → Google Search Console → Top searches',
       rows: [...used.values()],
       conflicts: [...used.values()].filter((r) => r.conflicts.length),
     });
@@ -586,6 +658,8 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
     const patch: any = {};
     if (typeof req.body?.dailyAudit === 'boolean') patch.dailyAudit = req.body.dailyAudit;
     if (typeof req.body?.autoFillNew === 'boolean') patch.autoFillNew = req.body.autoFillNew;
+    // switching the fill on: products from the last 3 days on are filled (kept across later downtime)
+    if (patch.autoFillNew === true && !(await getSettings()).autoFillSince) patch.autoFillSince = new Date(Date.now() - 3 * 86400_000).toISOString();
     await settingsRef.set(patch, { merge: true });
     audit(req, 'SEO_AUTOMATION_CHANGED', JSON.stringify(patch));
     res.json({ success: true, automation: await getSettings() });
@@ -631,7 +705,7 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
       googleExcluded: reasons(google),
       metaExcluded: reasons(meta),
       excludedList: google.filter((x) => x.why).slice(0, 100).map((x) => ({ id: x.p.id, name: x.p.name, reason: x.why })),
-      merchantCenterApi: 'NOT CONNECTED — approvals and disapprovals are shown in Merchant Center only',
+      merchantCenterApi: 'Approvals are read from Merchant Center below (Google status)',
     });
   });
 

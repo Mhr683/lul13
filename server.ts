@@ -61,6 +61,7 @@ import { checkShippingAddress, checkPhone, addressOneLine } from './src/services
 import { ALL_WORLD_COUNTRIES } from './src/services/addressAndPaymentVerification';
 import { registerPolicyRoutes } from './server/policy';
 import { registerSeoRoutes, guideProducts, brandIsShop, feedTitle } from './server/seo';
+import { registerGoogleDataRoutes } from './server/googleData';
 import { registerSellerAiRoutes } from './server/sellerAi';
 import { registerDailyVideo } from './server/dailyVideo';
 import { registerMarketingInternal } from './server/marketingInternal';
@@ -2572,7 +2573,8 @@ const indexNowState = { lastAt: '', lastCount: 0, lastStatus: '', key: `${INDEXN
 // medical claims such as pain relief, body-shaping creams, supplements, weapons, tobacco). Many
 // rejections can get the Meta shop restricted, so they are left out of the feed Meta reads; they stay
 // in the store. Adult items are left out of Google's copy too.
-const ADULT_ITEM = /\b(breast|bust (?:cream|enlarg)|enlarg\w*|penis|sexual|libido|duration cream|timing (?:cream|spray|oil)|delay spray|condoms?|lubricant|vibrators?|sex toys?)\b/i;
+// ("Sex Timing Delay Cream" was missed before and reached Google: "sex", "timing delay", "delay cream" added)
+const ADULT_ITEM = /\b(breast|bust (?:cream|enlarg)|enlarg\w*|penis|sex|sexual|libido|duration cream|timing (?:cream|spray|oil)|timing delay|delay (?:cream|spray|oil)|condoms?|lubricant|vibrators?|sex toys?)\b/i;
 const META_REJECTS = /\b(pain relief|knee (?:support|brace|cap)|massage guns?|massagers?|posture correct\w*|medical|surgical|thermometers?|blood pressure|glucose|nebuli[sz]ers?|oximeters?|brace|orthop\w*|supplements?|slimming|weight loss|fat burn\w*|whitening cream|fairness cream|hair (?:growth|loss)|height growth|tasers?|stun guns?|pepper spray|airsoft|vapes?|e-?cig\w*|tobacco|hookah|shisha)\b/i;
 // Fabrics / materials Google Shopping wants as "material" (clothing, bags, shoes, home textiles)
 const FABRIC_WORDS = /\b(cotton|lawn|linen|khaddar|khadar|cambric|silk|chiffon|georgette|organza|velvet|karandi|marina|viscose|rayon|polyester|wool|woolen|woollen|fleece|denim|leather|faux leather|pu leather|jersey|lycra|spandex|satin|nylon|canvas|jute)\b/;
@@ -2588,7 +2590,19 @@ const feedExcluded = (p: any, forMeta: boolean) => {
 const isMetaReader = (req: any) => String(req.query?.for || '').toLowerCase() === 'meta' || /facebook|meta-externalagent/i.test(String(req.headers['user-agent'] || ''));
 
 // Admin → SEO (product / category SEO, keywords, technical checks, feed status, daily audit, blog)
+// Admin → SEO: Search Console + Merchant Center numbers, read-only, with the server's service account
+const googleData = registerGoogleDataRoutes(app, {
+  adminDb,
+  requireAdmin: requireAdmin as any,
+  credentials: serviceAccount,
+  storeHost: STORE_HOST,
+  merchantId: /^\d{5,15}$/.test(String(process.env.MERCHANT_CENTER_ID || '').trim()) ? String(process.env.MERCHANT_CENTER_ID).trim() : '',
+  liveProducts,
+  priceOf,
+  feedExcluded,
+});
 const seo = registerSeoRoutes(app, {
+  googleStatus: googleData.status,
   adminDb,
   requireAdmin: requireAdmin as any,
   liveProducts,

@@ -4,8 +4,9 @@ import { auth } from '../lib/firebase';
 import { HelpDot } from './HelpDot';
 
 // Admin → SEO: Google titles / descriptions of products and categories, keyword map, technical checks,
-// product feed status, reports and the daily SEO check. Real store data only: sources the store is not
-// connected to (Search Console, GA4 reports, Merchant Center API) say NOT CONNECTED.
+// product feed status, reports and the daily SEO check. Real store data only: Search Console and
+// Merchant Center are read from Google (read-only) and say NOT CONNECTED with Google's reason when that
+// fails; GA4 reports are not read here.
 // SEO text is saved in its own fields; product names, descriptions, prices and pictures are not changed.
 // Data: /api/admin/seo/* (server/seo.ts).
 
@@ -39,6 +40,7 @@ const card = 'p-4 bg-white border border-black/10 rounded-lg';
 const btn = 'px-3 py-1.5 min-h-[36px] border border-black/20 bg-white font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50';
 const btnDark = 'px-3 py-1.5 min-h-[36px] border border-[#141413] bg-[#141413] text-white font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50';
 const input = 'w-full px-2 py-1.5 border border-black/20 bg-white';
+const h4 = 'font-sans text-[12px] font-bold mb-1';
 const num = (n: number) => Math.round(n || 0).toLocaleString('en-PK');
 const scoreColor = (s: number) => (s >= 80 ? 'bg-emerald-100 text-emerald-900' : s >= 60 ? 'bg-amber-100 text-amber-900' : 'bg-rose-100 text-rose-900');
 const Count: React.FC<{ value: string; max: number }> = ({ value, max }) => (
@@ -46,7 +48,7 @@ const Count: React.FC<{ value: string; max: number }> = ({ value, max }) => (
     {value.length}/{max}
   </span>
 );
-const statusColor = (s: string) => (/ACTIVE|TAG ON/.test(s) ? 'bg-emerald-100 text-emerald-900' : 'bg-stone-200 text-stone-800');
+const statusColor = (s: string) => (/^(ACTIVE|TAG ON|CONNECTED)$/.test(s) ? 'bg-emerald-100 text-emerald-900' : 'bg-stone-200 text-stone-800');
 
 type Tab = 'OVERVIEW' | 'PRODUCTS' | 'CATEGORIES' | 'KEYWORDS' | 'BLOG' | 'TECHNICAL' | 'MERCHANT' | 'REPORTS';
 const TABS: { id: Tab; label: string }[] = [
@@ -476,7 +478,7 @@ const Keywords: React.FC = () => {
         <p>
           <b>Search volume:</b> {d.searchVolume}
           <br />
-          <b>Search Console:</b> {d.searchConsole} (clicks, impressions and positions are not shown here)
+          <b>Search Console:</b> {d.searchConsole}
         </p>
         <p className="mt-1 text-[#575653]">Each keyword points to one page, so two pages do not compete for the same search.</p>
       </div>
@@ -728,6 +730,161 @@ const List: React.FC<{ title: string; items?: string[] }> = ({ title, items }) =
   </div>
 );
 
+// Search Console numbers (read-only, saved for 6 hours); a small bar chart of daily clicks
+const pct = (n: number) => `${((n || 0) * 100).toFixed(1)}%`;
+const change = (now: number, before: number | undefined) =>
+  before === undefined ? '' : before ? `${now >= before ? '+' : ''}${Math.round(((now - before) / before) * 100)}% vs previous 28 days` : `previous 28 days: 0`;
+const SearchConsole: React.FC = () => {
+  const [d, setD] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [url, setUrl] = useState('');
+  const [ins, setIns] = useState<any>(null);
+  const [insBusy, setInsBusy] = useState(false);
+  useEffect(() => {
+    api('/api/admin/seo/gsc').then(setD, (e) => setError(e.message));
+  }, []);
+  const refresh = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      setD(await api('/api/admin/seo/gsc/refresh', {}));
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const inspect = async () => {
+    setInsBusy(true);
+    setIns(null);
+    try {
+      setIns(await api('/api/admin/seo/gsc/inspect', { url }));
+    } catch (e: any) {
+      setIns({ error: e.message });
+    } finally {
+      setInsBusy(false);
+    }
+  };
+  const hist: any[] = d?.history || [];
+  const max = Math.max(1, ...hist.map((h) => h.clicks));
+  const maxImp = Math.max(1, ...hist.map((h) => h.impressions));
+  return (
+    <div className={card}>
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <h3 className="font-sans text-[13px] font-bold flex-1">Google Search Console (read-only)</h3>
+        <button type="button" className={btn} disabled={busy} onClick={refresh}>
+          <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} /> {busy ? 'Reading…' : 'Refresh now'}
+        </button>
+      </div>
+      {error && <p className="p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      {!d && !error && <p className="text-[#575653]">Loading…</p>}
+      {d && (d.error || !d.connected) && <NotConnected d={d} what="Search Console" />}
+      {d?.note && <p className="text-[#575653]">{d.note}</p>}
+      {d?.connected && d.totals && (
+        <div className="space-y-3 mt-2">
+          <p className="text-[#575653]">
+            {d.site} · {d.range?.from} to {d.range?.to} (Google data is 2–3 days behind) · read {when(d.fetchedAt)} UTC
+          </p>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            {[
+              ['Clicks', num(d.totals.clicks), change(d.totals.clicks, d.previous?.clicks)],
+              ['Impressions', num(d.totals.impressions), change(d.totals.impressions, d.previous?.impressions)],
+              ['CTR', pct(d.totals.ctr), `previous ${pct(d.previous?.ctr)}`],
+              ['Average position', d.totals.position ? d.totals.position.toFixed(1) : '—', d.previous?.position ? `previous ${d.previous.position.toFixed(1)}` : ''],
+            ].map(([l, v, sub]) => (
+              <div key={l} className="p-3 border border-black/10 rounded-lg">
+                <div className="text-[11px] text-[#575653]">{l}</div>
+                <div className="text-xl font-bold font-mono mt-1">{v}</div>
+                <div className="text-[10px] text-[#575653]">{sub}</div>
+              </div>
+            ))}
+          </div>
+          {hist.length > 0 && (
+            <div>
+              <h4 className={h4}>Last 90 days (bars = impressions, dark = clicks)</h4>
+              <div className="flex items-end gap-px h-24 border-b border-black/10" role="img" aria-label="Daily impressions and clicks">
+                {hist.map((h) => (
+                  <div key={h.date} className="flex-1 relative h-full" title={`${h.date}: ${h.clicks} clicks, ${h.impressions} impressions`}>
+                    <div className="absolute bottom-0 inset-x-0 bg-sky-200" style={{ height: `${(h.impressions / maxImp) * 100}%` }} />
+                    <div className="absolute bottom-0 inset-x-0 bg-sky-800" style={{ height: `${(h.clicks / max) * 30}%` }} />
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-between text-[10px] text-[#575653]"><span>{hist[0]?.date}</span><span>{hist[hist.length - 1]?.date}</span></div>
+            </div>
+          )}
+          <div className="grid lg:grid-cols-2 gap-3">
+            {[
+              ['Top searches', d.topQueries],
+              ['Top pages', d.topPages],
+            ].map(([t, rows]: any) => (
+              <div key={t} className="overflow-x-auto">
+                <h4 className={h4}>{t}</h4>
+                {rows?.length ? (
+                  <table className="w-full min-w-[360px]">
+                    <thead className="text-left text-[#575653]"><tr><th className="py-1 pr-2">{t === 'Top pages' ? 'Page' : 'Search'}</th><th className="text-right pr-2">Clicks</th><th className="text-right pr-2">Impr.</th><th className="text-right">Pos.</th></tr></thead>
+                    <tbody>
+                      {rows.map((r: any) => (
+                        <tr key={r.key} className="border-t border-black/5 align-top">
+                          <td className="py-1 pr-2 break-all">{t === 'Top pages' ? r.key.replace(/^https?:\/\/[^/]+/, '') || '/' : r.key}</td>
+                          <td className="text-right pr-2 font-mono">{num(r.clicks)}</td>
+                          <td className="text-right pr-2 font-mono">{num(r.impressions)}</td>
+                          <td className="text-right font-mono">{r.position.toFixed(1)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="text-[#575653]">No data from Google yet.</p>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="overflow-x-auto">
+            <h4 className={h4}>Sitemaps</h4>
+            {d.sitemaps?.length ? (
+              <table className="w-full min-w-[420px]">
+                <tbody>
+                  {d.sitemaps.map((s: any) => (
+                    <tr key={s.path} className="border-t border-black/5">
+                      <td className="py-1 pr-2 break-all">{s.path}</td>
+                      <td className="pr-2">read {when(s.lastDownloaded)}</td>
+                      <td className="pr-2">{s.pending ? 'pending' : 'processed'}</td>
+                      <td className={s.errors ? 'text-rose-800 font-bold' : ''}>{s.errors} errors · {s.warnings} warnings</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-[#575653]">No sitemap submitted in Search Console.</p>
+            )}
+          </div>
+        </div>
+      )}
+      <div className="mt-3 pt-2 border-t border-black/10">
+        <h4 className={h4}>Check one page in Google (URL inspection, 30 a day)</h4>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input className={input} placeholder="https://anokhashopinghub.shop/p/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <button type="button" className={btnDark} disabled={insBusy || !url.trim()} onClick={inspect}>
+            <Search className="w-3.5 h-3.5" /> {insBusy ? 'Checking…' : 'Check'}
+          </button>
+        </div>
+        {ins?.error && <p className="mt-1 p-2 bg-rose-50 border border-rose-300 text-rose-900">{ins.error}</p>}
+        {ins && !ins.error && (
+          <ul className="mt-2 space-y-0.5 break-words">
+            <li><b>{ins.verdict === 'PASS' ? 'On Google' : ins.verdict}</b> · {ins.coverage}</li>
+            <li>Last crawl: {when(ins.lastCrawl)} {ins.crawledAs && `(${ins.crawledAs.toLowerCase()})`} · fetch: {ins.fetch || '—'} · robots: {ins.robots || '—'}</li>
+            <li>Google's canonical: {ins.googleCanonical || '—'}</li>
+            {ins.richResults?.length > 0 && <li>Rich results: {ins.richResults.join(', ')}</li>}
+            <li className="text-[#575653]">{ins.checksLeftToday} checks left today</li>
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const Technical: React.FC = () => {
   const [list, setList] = useState<any[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -751,6 +908,7 @@ const Technical: React.FC = () => {
   const a = list?.[0];
   return (
     <div className="space-y-3">
+      <SearchConsole />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={btnDark} disabled={busy} onClick={run}>
           <Play className="w-3.5 h-3.5" /> {busy ? 'Checking… (about a minute)' : 'Run check now'}
@@ -826,6 +984,137 @@ const Technical: React.FC = () => {
 
 // ---------------------------------------------------------------- product feed
 
+// Google's own answer, read from the Merchant API (read-only); NOT CONNECTED with the reason when it can't
+const NotConnected: React.FC<{ d: any; what: string }> = ({ d, what }) => (
+  <div className="p-2 bg-amber-50 border border-amber-300 text-amber-950">
+    <b>NOT CONNECTED</b> · {what} could not be read{d?.failedAt ? ` (${String(d.failedAt).slice(0, 16).replace('T', ' ')} UTC)` : ''}.
+    {d?.error && <div className="mt-1 break-words">Google said: {d.error}</div>}
+    {d?.fix && <div className="mt-1 font-semibold">{d.fix}</div>}
+    {d?.fetchedAt && <div className="mt-1">The numbers below are from the last good read, {String(d.fetchedAt).slice(0, 16).replace('T', ' ')} UTC.</div>}
+  </div>
+);
+const when = (s: string) => (s ? String(s).slice(0, 16).replace('T', ' ') : '—');
+
+const MerchantGoogle: React.FC = () => {
+  const [d, setD] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api('/api/admin/seo/merchant-api').then(setD, (e) => setError(e.message));
+  }, []);
+  const refresh = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      setD(await api('/api/admin/seo/merchant-api/refresh', {}));
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={card}>
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <h3 className="font-sans text-[13px] font-bold flex-1">Google status (Merchant Center, read-only)</h3>
+        <button type="button" className={btn} disabled={busy} onClick={refresh}>
+          <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} /> {busy ? 'Reading…' : 'Refresh now'}
+        </button>
+      </div>
+      {error && <p className="p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      {!d && !error && <p className="text-[#575653]">Loading…</p>}
+      {d && (d.error || !d.connected) && <NotConnected d={d} what="Merchant Center" />}
+      {d?.note && <p className="text-[#575653]">{d.note}</p>}
+      {d?.connected && d.counts && (
+        <div className="space-y-3 mt-2">
+          <p className="text-[#575653]">
+            Last successful read: <b>{when(d.fetchedAt)} UTC</b> ({d.by}) · reads itself every 6 hours{d.merchantId ? ` · account ${d.merchantId}` : ''}
+          </p>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            {[
+              ['Approved', d.counts.approved, 'bg-emerald-50'],
+              ['Not approved', d.counts.disapproved, 'bg-rose-50'],
+              ['Under review', d.counts.pending, 'bg-amber-50'],
+              ['At Google / in store feed', `${num(d.counts.total)} / ${num(d.storeProductsInFeed)}`, 'bg-white'],
+            ].map(([l, v, bg]: any) => (
+              <div key={l} className={`p-3 border border-black/10 rounded-lg ${bg}`}>
+                <div className="text-[11px] text-[#575653]">{l}</div>
+                <div className="text-xl font-bold font-mono mt-1">{typeof v === 'number' ? num(v) : v}</div>
+              </div>
+            ))}
+          </div>
+          {d.dataSources?.length > 0 && (
+            <div className="overflow-x-auto">
+              <h4 className={h4}>Feed (data source)</h4>
+              <table className="w-full min-w-[520px]">
+                <thead className="text-left text-[#575653]">
+                  <tr><th className="py-1 pr-2">Name</th><th className="pr-2">Last fetch</th><th className="pr-2">State</th><th className="pr-2 text-right">Items</th><th className="text-right">Feed issues</th></tr>
+                </thead>
+                <tbody>
+                  {d.dataSources.map((s: any) => (
+                    <tr key={s.name} className="border-t border-black/5 align-top">
+                      <td className="py-1 pr-2">{s.name}</td>
+                      <td className="pr-2">{when(s.lastUpload)}</td>
+                      <td className="pr-2">{s.state}</td>
+                      <td className="pr-2 text-right font-mono">{num(s.items)}</td>
+                      <td className="text-right">{s.issues?.length ? s.issues.map((i: any) => `${i.title} (${i.count})`).join(', ') : 'none'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {d.accountIssues?.length > 0 && (
+            <div>
+              <h4 className={h4}>Account warnings</h4>
+              {d.accountIssues.map((x: any, i: number) => (
+                <div key={i} className="py-1 border-t border-black/5"><b>{x.severity}</b> · {x.title}{x.detail ? ` — ${x.detail}` : ''}</div>
+              ))}
+            </div>
+          )}
+          <div className="overflow-x-auto">
+            <h4 className={h4}>Issues Google reports</h4>
+            {d.issues?.length ? (
+              <table className="w-full min-w-[520px]">
+                <tbody>
+                  {d.issues.map((i: any) => (
+                    <tr key={`${i.code}${i.attribute}`} className="border-t border-black/5 align-top">
+                      <td className="py-1 pr-2">{i.description}{i.attribute ? ` (${i.attribute})` : ''}</td>
+                      <td className="pr-2 text-[#575653]">{/DISAPPROVED/i.test(i.severity) ? 'blocks the product' : i.severity.toLowerCase().replace(/_/g, ' ')}</td>
+                      <td className="text-right font-mono">{num(i.count)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-[#575653]">None reported.</p>
+            )}
+          </div>
+          {d.notApproved?.length > 0 && (
+            <details>
+              <summary className="cursor-pointer font-bold">Not approved products ({d.notApproved.length})</summary>
+              {d.notApproved.map((x: any) => (
+                <div key={x.id} className="py-1 border-t border-black/5 break-words">
+                  <span className="font-mono text-[11px]">{x.id}</span> · {x.name} — <span className="text-rose-800">{x.reasons.join('; ') || 'see Merchant Center'}</span>
+                </div>
+              ))}
+            </details>
+          )}
+          <details>
+            <summary className="cursor-pointer font-bold">Price / stock different at Google ({d.mismatchCount || 0})</summary>
+            <p className="text-[#575653] my-1">Google fetches the feed once a day, so a change made today can show here until the next fetch.</p>
+            {(d.mismatches || []).map((x: any) => (
+              <div key={`${x.id}${x.field}`} className="py-1 border-t border-black/5 break-words">
+                {x.name} · {x.field}: Google {x.google}, store {x.store}
+              </div>
+            ))}
+          </details>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const Merchant: React.FC = () => {
   const [d, setD] = useState<any>(null);
   const [error, setError] = useState('');
@@ -855,6 +1144,7 @@ const Merchant: React.FC = () => {
         </p>
         <p className="mt-1 text-[#575653]">{d.merchantCenterApi}</p>
       </div>
+      <MerchantGoogle />
       <div className="grid lg:grid-cols-2 gap-3">
         {[
           ['Left out of Google', d.googleExcluded],
@@ -934,7 +1224,7 @@ const Reports: React.FC = () => {
           <label className="flex items-start gap-2 py-1.5 border-t border-black/5">
             <input type="checkbox" className="mt-0.5 w-4 h-4" checked={d.autoFillNew} onChange={(e) => set({ autoFillNew: e.target.checked })} />
             <span>
-              <b>Fill empty SEO text of new products</b> (products added in the last 3 days, only empty fields, with the same suggestion shown in Product SEO; existing text is never replaced). Untick to pause, tick to resume.
+              <b>Fill empty SEO text of new products</b> (products added since this was switched on, oldest first; days missed while the server was off are caught up; only empty fields, with the same suggestion shown in Product SEO; existing text is never replaced). Untick to pause, tick to resume.
             </span>
           </label>
           {d.autoFillNew && (
@@ -942,7 +1232,11 @@ const Reports: React.FC = () => {
               <button type="button" className={btn} disabled={running} onClick={runFill}>
                 <Play className="w-3.5 h-3.5" /> {running ? 'Filling…' : 'Fill new products now'}
               </button>
-              <span className="text-[#575653]">At most 50 per run, free rules only (no paid AI). Review them in Product SEO → "Filled by automation".</span>
+              <span className="text-[#575653]">At most 50 per run (more waiting → another run an hour later), free rules only (no paid AI). Review them in Product SEO → "Filled by automation".</span>
+              <span className="w-full">
+                Waiting to be filled: <b>{Number(d.waitingForFill) || 0}</b>
+                {Number(d.gaveUp) > 0 && <span className="text-rose-800"> · {d.gaveUp} skipped after 3 failed tries (see Last error)</span>}
+              </span>
               {fillMsg && <span className="text-emerald-800">{fillMsg}</span>}
             </div>
           )}
