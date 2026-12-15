@@ -200,6 +200,10 @@ export interface Category {
   description?: string;
   seoTitle?: string;
   seoDescription?: string;
+  /** Intro text shown on the category's search page (/c/<slug>); paragraphs split by a blank line */
+  seoIntro?: string;
+  /** Questions and answers shown on the category's search page (FAQPage markup) */
+  seoFaq?: { q: string; a: string }[];
   productCount?: number;
 }
 

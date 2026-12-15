@@ -676,6 +676,27 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       '"Excel" ya "PDF" se report download karein.',
     ],
   },
+  'admin.tab.SEO': {
+    title: 'SEO & Google',
+    what: 'Google par products aur categories kaise dikhte hain; sirf store ka asli data. Naam, qeemat, tasveer yahan se nahi badalti.',
+    steps: [
+      '"Overview": average SEO score, sab se aam masle, aur kaun si service judi hai. "NOT CONNECTED" = woh data yahan nahi aata (Search Console / Merchant Center khud kholein).',
+      '"Product SEO": kamzor products pehle. Grey dabbe mein wahi title aur description hai jo Google dikhata hai.',
+      '"Edit SEO text" dabayein, title 60 aur description 160 harf tak rakhein, "Save". "Use automatic text" se wapas automatic.',
+      'Kai products ek saath: checkbox lagayein, phir "Use suggestion" (ek waqt mein 50 tak).',
+      '"Categories": "Add SEO text" dabayein; aaj ki qeematon se draft khud bhar jata hai. Parh kar theek karein, phir "Save". Yeh category page par intro aur sawal-jawab ban kar lagta hai.',
+      '"Keywords": har keyword ka ek hi page. Apna keyword aur page (jaise /c/home-textiles) likh kar "Add".',
+      '"Blog (guides)": "+ New guide" ya "Import drafts (JSON)". Draft public nahi hota. Parh kar theek karein, phir "Publish"; tab guide /blog par, footer ke "Buying guides" link aur sitemap mein aa jati hai. "Hide from store" se hata sakte hain.',
+      '"Technical": "Run check now" se sitemap, robots.txt aur pages Google ki tarah check hote hain. Laal number = masla.',
+      '"Product feed": kitne products Google aur Meta feed mein hain aur baqi kyun nahi.',
+      '"Reports & automation": CSV download, roz subah 3 baje ka check, aur naye products ka khali SEO text khud bharna (on/off).',
+    ],
+    tips: [
+      'Title mein "Price in Pakistan" rakhein; log Google par aise hi dhoondte hain.',
+      'Description mein purani qeemat na likhein; qeemat badle to automatic text behtar hai.',
+      'Fake reviews ya jhoote daawe (jaise "No.1", "guaranteed") na likhein.',
+    ],
+  },
   'admin.tab.COUPONS': {
     title: 'Promotions & Coupons',
     steps: [

@@ -18,11 +18,12 @@ export type AdminTab =
   | 'RETURNS'
   | 'GROWTH'
   | 'TRAFFIC'
+  | 'SEO'
   | 'QUESTIONS';
 
 // Social media marketing is a separate app now (ai-marketing/, marketing.<domain>)
 export const ADMIN_TABS: AdminTab[] = [
-  'DASHBOARD', 'CATALOG', 'ORDERS', 'RETURNS', 'GROWTH', 'TRAFFIC', 'COUPONS', 'REVIEWS', 'QUESTIONS',
+  'DASHBOARD', 'CATALOG', 'ORDERS', 'RETURNS', 'GROWTH', 'TRAFFIC', 'SEO', 'COUPONS', 'REVIEWS', 'QUESTIONS',
   'AI_COMMAND_CENTER', 'AI_TASKS', 'AUDIT_LOGS', 'NOTIFICATIONS', 'SETTINGS', 'SELLERS', 'SELLER_INBOX',
 ];
 
@@ -38,8 +39,8 @@ export const ROLE_LABELS: Record<string, string> = {
 const ROLE_TABS: Record<string, AdminTab[] | 'ALL'> = {
   SUPER_ADMIN: 'ALL',
   ADMIN: 'ALL',
-  MANAGER: ['DASHBOARD', 'CATALOG', 'ORDERS', 'RETURNS', 'QUESTIONS', 'REVIEWS', 'NOTIFICATIONS', 'COUPONS', 'GROWTH', 'AI_COMMAND_CENTER'],
-  PRODUCT_MANAGER: ['DASHBOARD', 'CATALOG', 'QUESTIONS', 'REVIEWS', 'AI_COMMAND_CENTER'],
+  MANAGER: ['DASHBOARD', 'CATALOG', 'ORDERS', 'RETURNS', 'QUESTIONS', 'REVIEWS', 'NOTIFICATIONS', 'COUPONS', 'GROWTH', 'SEO', 'AI_COMMAND_CENTER'],
+  PRODUCT_MANAGER: ['DASHBOARD', 'CATALOG', 'SEO', 'QUESTIONS', 'REVIEWS', 'AI_COMMAND_CENTER'],
   ORDER_MANAGER: ['DASHBOARD', 'ORDERS', 'RETURNS', 'NOTIFICATIONS', 'AI_COMMAND_CENTER'],
 };
 
@@ -61,6 +62,7 @@ const API_AREAS: Array<[RegExp, AdminTab]> = [
   [/^\/api\/orders\/(shipments|tracking-event)(\/|$)/, 'ORDERS'],
   [/^\/api\/admin\/(seller-threads|seller-notices)(\/|$)/, 'SELLER_INBOX'],
   [/^\/api\/admin\/(ads|analytics)(\/|$)/, 'TRAFFIC'],
+  [/^\/api\/admin\/seo(\/|$)/, 'SEO'],
   [/^\/api\/admin\/(carts|flash-deal)(\/|$)/, 'GROWTH'],
   [/^\/api\/admin\/daily-video(\/|$)/, 'GROWTH'],
   [/^\/api\/admin\/returns(\/|$)/, 'RETURNS'],

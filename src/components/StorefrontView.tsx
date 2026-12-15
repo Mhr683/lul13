@@ -87,6 +87,8 @@ import { CUSTOMER_PROTECTION } from '../data/policies';
 import { withFlashPrices, referralOf, type Campaign, campaignProducts } from '../services/promotions';
 import { findVariant, hasVariants, variantPrice } from '../services/productVariants';
 import { track } from '../services/analytics';
+import { gaConsent } from '../services/ga4';
+import ConsentNotice from './ConsentNotice';
 import {
   WelcomeOfferPopup,
   DailyDeals,
@@ -422,13 +424,29 @@ export const StorefrontView: React.FC = () => {
   const cleanWa = rawWa.replace(/[^0-9]/g, '');
 
   // Traffic analytics: each screen is a page view; the product page and checkout are funnel steps
+  const cartForGa = () => cart.map((i) => ({ id: i.productId, name: i.name, category: i.category, price: i.price, quantity: i.quantity, variant: i.variantLabel }));
   useEffect(() => {
     track.pageView();
-    if (subView === 'CHECKOUT') track.checkoutStarted();
+    if (subView === 'CHECKOUT') track.checkoutStarted(cartForGa());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subView]);
   useEffect(() => {
-    if (subView === 'PRODUCT_DETAIL' && selectedProduct?.id) track.productView(selectedProduct.id);
+    if (subView === 'PRODUCT_DETAIL' && selectedProduct?.id)
+      track.productView({ id: selectedProduct.id, name: selectedProduct.name, category: selectedProduct.category, price: selectedProduct.price });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subView, selectedProduct?.id]);
+  // Footer "Buying guides" link once a guide is published (flag from the catalog bootstrap)
+  const [hasBlog, setHasBlog] = useState(() => !!(window as any).__hasBlog);
+  useEffect(() => {
+    const on = () => setHasBlog(true);
+    window.addEventListener('has-blog', on);
+    return () => window.removeEventListener('has-blog', on);
+  }, []);
+  // GA4 view_cart when the bag opens
+  useEffect(() => {
+    if (cartDrawerOpen) track.viewCart(cartForGa());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartDrawerOpen]);
   useEffect(() => {
     if (subView === 'SHOP' && shopSellerId) track.shopView(shopSellerId);
   }, [subView, shopSellerId]);
@@ -559,10 +577,12 @@ export const StorefrontView: React.FC = () => {
       document.title = selectedProduct.seoTitle || `${selectedProduct.name} | ${settings.storeName}`;
       const metaDesc = document.querySelector('meta[name="description"]');
       if (metaDesc) {
-        metaDesc.setAttribute(
-          'content',
-          selectedProduct.seoDescription || selectedProduct.shortDescription || selectedProduct.name
-        );
+        // A saved SEO text that names an old price (the price changed later) is not used
+        const seo = selectedProduct.seoDescription || '';
+        const amounts = [...seo.matchAll(/(?:PKR|Rs\.?)\s*([\d,]+)/gi)].map((m) => Number(m[1].replace(/,/g, '')));
+        const now = Math.round(Number(selectedProduct.price) || 0);
+        const staleSeo = amounts.some((a) => a && a !== now && a !== Math.round(Number(selectedProduct.compareAtPrice) || 0));
+        metaDesc.setAttribute('content', (!staleSeo && seo) || selectedProduct.shortDescription || selectedProduct.name);
       }
       let ldScript = document.getElementById('dynamic-product-jsonld') as HTMLScriptElement | null;
       if (!ldScript) {
@@ -595,6 +615,12 @@ export const StorefrontView: React.FC = () => {
 
   // Search & Filter states
   const [searchQuery, setSearchQuery] = useState('');
+  // GA4 search: sent once the shopper stops typing (1.5 s); phone numbers / e-mails are never sent
+  useEffect(() => {
+    if (searchQuery.trim().length < 2) return;
+    const t = setTimeout(() => track.search(searchQuery), 1500);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
   // A category page from Google (/c/<category>) opens the catalog at #catalog?cat=<name>
   const [activeCategory, setActiveCategory] = useState<string>(() => {
     try {
@@ -6037,9 +6063,33 @@ export const StorefrontView: React.FC = () => {
             >
               Contact Us
             </button>
+            {hasBlog && (
+              <>
+                <span>·</span>
+                <a href="/blog" className="hover:text-white cursor-pointer">
+                  Buying guides
+                </a>
+              </>
+            )}
+            {gaConsent.active() && (
+              <>
+                <span>·</span>
+                <button onClick={() => window.dispatchEvent(new Event('open-consent'))} className="hover:text-white cursor-pointer">
+                  Cookie settings
+                </button>
+              </>
+            )}
           </div>
         </div>
       </footer>
+
+      <ConsentNotice
+        onPrivacy={() => {
+          setSubView('PRIVACY_POLICY');
+          window.history.pushState({ inSite: true, y: 0 }, '', '#privacy-policy');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
 
 
       {/* ========================================================================= */}

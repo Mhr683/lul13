@@ -60,6 +60,7 @@ import { createExchangeRates } from './server/exchangeRates';
 import { checkShippingAddress, checkPhone, addressOneLine } from './src/services/intlAddress';
 import { ALL_WORLD_COUNTRIES } from './src/services/addressAndPaymentVerification';
 import { registerPolicyRoutes } from './server/policy';
+import { registerSeoRoutes } from './server/seo';
 import { registerSellerAiRoutes } from './server/sellerAi';
 import { registerDailyVideo } from './server/dailyVideo';
 import { registerMarketingInternal } from './server/marketingInternal';
@@ -1817,7 +1818,14 @@ const escAttr = (s: unknown) =>
 // product is indexed as its own page; people are sent on to the store page as before.
 const SEARCH_BOT = /googlebot|google-inspectiontool|bingbot|yandex|duckduckbot|baiduspider|applebot|slurp/i;
 const isSearchBot = (req: express.Request) => SEARCH_BOT.test(String(req.get('user-agent') || ''));
-const pageOrigin = (req: express.Request) => (STORE_HOST ? `https://${STORE_HOST}` : `${req.protocol}://${req.get('host')}`);
+// Without STORE_HOST (local / staging) the address comes from the request's Host header: only a plain
+// host name (letters, digits, dots, dashes, optional port) is used, so a forged header cannot put
+// markup into pages, the sitemap or robots.txt.
+const safeHost = (h: unknown) => {
+  const s = String(h || '');
+  return /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(s) ? s : 'localhost';
+};
+const pageOrigin = (req: express.Request) => (STORE_HOST ? `https://${STORE_HOST}` : `${req.protocol === 'https' ? 'https' : 'http'}://${safeHost(req.get('host'))}`);
 const absImage = (origin: string, raw: unknown) => {
   const s = String(raw || '');
   return /^https?:\/\//i.test(s) ? s : s.startsWith('/') ? `${origin}${s}` : '';
@@ -1856,6 +1864,28 @@ let shortNameUse: { at: number; groups: Map<string, string[]> } = { at: 0, group
 const titleParts = (name: string) => name.split(/\s[-–|]\s|,\s/).map((s) => s.trim()).filter(Boolean);
 const cut30 = (s: string) => (s.length <= 30 ? s : s.slice(0, 31).replace(/\s+\S*$/, '')).replace(/[\s,.\-–|&(]+$/, '').trim();
 const titleWords = (name: string) => name.toLowerCase().split(/[^a-z0-9.]+/i).filter(Boolean);
+// Product page title: "<short name> Price in Pakistan", with " | <store>" only when it still fits in
+// what Google shows (about 60–65 characters); Google adds the site name itself in its results
+// A title / description saved from Admin → SEO (seoManual) is used as it is; older seller / AI texts are not.
+const productSeoTitle = (p: any, store: string) => {
+  const own = p?.seoManual ? String(p.seoTitle || '').replace(/\s+/g, ' ').trim() : '';
+  const t = own || `${seoTitleName(p)} Price in Pakistan`;
+  return `${t} | ${store}`.length <= 65 ? `${t} | ${store}` : t;
+};
+// Text cut at a word to at most max characters
+const fitText = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[\s,.;:–|-]+$/, '')}…`);
+// Google shows about 155 characters of a description: the short name, today's price and delivery terms
+// come first, then the product's own summary, cut at a word. An admin-saved text that names a price
+// other than today's is not used (it would show an old price on Google).
+const productSeoDescription = (p: any) => {
+  const price = Number(effectivePrice(p as any)) || Number(p.price) || 0;
+  const own = p?.seoManual ? String(p.seoDescription || '').replace(/\s+/g, ' ').trim() : '';
+  const named = [...own.matchAll(/(?:PKR|Rs\.?)\s*([\d,]+)/gi)].map((m) => Number(m[1].replace(/,/g, '')));
+  if (own && named.every((n) => n === Math.round(price) || n === Math.round(Number(p.compareAtPrice) || 0))) return fitText(own, 160);
+  const summary = String(p.shortDescription || p.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  const t = typeInfo((p as any).productType);
+  return fitText(`${seoTitleName(p)} price in Pakistan: ${pkr(price)}. ${t.cod ? 'Cash on Delivery, 7-day returns.' : `${t.customerLine}.`}${summary ? ` ${summary}` : ''}`, 158);
+};
 const seoTitleName = (p: any) => {
   if (Date.now() - shortNameUse.at > 10 * 60_000) {
     const groups = new Map<string, string[]>();
@@ -2027,7 +2057,7 @@ app.get('/p/:id', (req, res) => {
   if (process.env.NODE_ENV === 'production' && !isPreviewOrCrawler(String(req.get('user-agent') || ''))) {
     try {
       const gallery = [...(Array.isArray(p.images) ? p.images : []), p.primaryImage].filter(Boolean);
-      const name = `${seoTitleName(p)} Price in Pakistan | ${String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub')}`;
+      const name = productSeoTitle(p, String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub'));
       // the app opens products from "#product/<id>": the address is changed before it starts (no reload);
       // the one-line script is allowed by its own hash in the report-only CSP
       const js = `history.replaceState(null,'',${JSON.stringify(target).replace(/</g, '\\u003c')});`;
@@ -2056,9 +2086,8 @@ app.get('/p/:id', (req, res) => {
   const price = Number(effectivePrice(p as any)) || Number(p.price) || 0;
   // "... Price in Pakistan" is how people in Pakistan search for products on Google. Google shows about
   // 60 characters of a title, so the name is shortened here (the page heading keeps the full name).
-  const title = `${seoTitleName(p)} Price in Pakistan | ${store}`;
-  const summary = String(p.shortDescription || p.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-  const description = `${p.name} price in Pakistan: ${pkr(price)}. ${summary ? `${summary.slice(0, 110)} ` : ''}${typeInfo((p as any).productType).cod ? 'Cash on Delivery, 7-day returns.' : `${typeInfo((p as any).productType).customerLine}.`}`.slice(0, 220);
+  const title = productSeoTitle(p, store);
+  const description = productSeoDescription(p);
   const image = absImage(origin, p.primaryImage || (Array.isArray(p.images) ? p.images[0] : ''));
   const images = [...new Set([image, ...(Array.isArray(p.images) ? p.images : []).map((s) => absImage(origin, s))].filter(Boolean))].slice(0, 9);
   const pageUrl = `${origin}/p/${encodeURIComponent(id)}`;
@@ -2183,9 +2212,32 @@ app.get('/c/:slug', (req, res) => {
   const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
   const prices = items.map(priceOf).filter((n) => n > 0);
   const low = prices.length ? Math.min(...prices) : 0;
-  const title = `${name} Price in Pakistan – ${items.length} product${items.length === 1 ? '' : 's'} from ${pkr(low)} | ${store}`;
-  const description = `Buy ${name} online in Pakistan: ${items.length} product${items.length === 1 ? '' : 's'} starting at ${pkr(low)}. ${payLineOf(items, 'Cash on Delivery, 7-day returns.')}`;
+  // SEO text the admin saved for this category (Admin → SEO → Categories); otherwise written from the
+  // live products. The store name is added to the title only when it still fits (~65 characters).
+  const rec: any = (catalogStore.categories() || []).find((c: any) => catSlug(String(c?.name || '')) === slug) || {};
+  const autoTitle = `${name} Price in Pakistan – ${items.length} product${items.length === 1 ? '' : 's'} from ${pkr(low)}`;
+  const baseTitle = String(rec.seoTitle || '').trim().slice(0, 90) || autoTitle;
+  const title = `${baseTitle} | ${store}`.length <= 65 ? `${baseTitle} | ${store}` : baseTitle;
+  const description =
+    String(rec.seoDescription || '').trim().slice(0, 170) ||
+    `Buy ${name} online in Pakistan: ${items.length} product${items.length === 1 ? '' : 's'} starting at ${pkr(low)}. ${payLineOf(items, 'Cash on Delivery, 7-day returns.')}`;
+  const intro = String(rec.seoIntro || '').trim().slice(0, 1200);
+  const faq: { q: string; a: string }[] = (Array.isArray(rec.seoFaq) ? rec.seoFaq : [])
+    .map((f: any) => ({ q: String(f?.q || '').trim().slice(0, 200), a: String(f?.a || '').trim().slice(0, 600) }))
+    .filter((f: { q: string; a: string }) => f.q && f.a)
+    .slice(0, 8);
   const pageUrl = `${origin}/c/${slug}`;
+  const crumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: store, item: `${origin}/` },
+      { '@type': 'ListItem', position: 2, name, item: pageUrl },
+    ],
+  };
+  const faqLd = faq.length
+    ? { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }
+    : null;
   const shown = items.slice(0, 300);
   const listLd = {
     '@context': 'https://schema.org',
@@ -2203,6 +2255,8 @@ app.get('/c/:slug', (req, res) => {
 <title>${escAttr(title)}</title>
 <meta name="description" content="${escAttr(description)}">
 ${jsonLd(listLd)}
+${jsonLd(crumbLd)}
+${faqLd ? jsonLd(faqLd) : ''}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${escAttr(store)}">
 <meta property="og:title" content="${escAttr(title)}">
@@ -2215,7 +2269,9 @@ ${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n${
 <p><a href="/">${escAttr(store)}</a> › ${escAttr(name)}</p>
 <h1>${escAttr(name)} Price in Pakistan</h1>
 <p>${escAttr(description)}</p>
+${intro ? intro.split(/\n{2,}/).map((para) => `<p>${escAttr(para)}</p>`).join('\n') : ''}
 ${productLinks(shown)}
+${faq.length ? `<h2>Questions about ${escAttr(name)}</h2>\n${faq.map((f) => `<h3>${escAttr(f.q)}</h3>\n<p>${escAttr(f.a)}</p>`).join('\n')}` : ''}
 <p><a href="${escAttr(target)}">See all ${escAttr(name)}</a></p>
 ${others.length ? `<h2>Other categories</h2>\n<ul>\n${others.map((c) => `<li><a href="/c/${catSlug(c)}">${escAttr(c)}</a></li>`).join('\n')}\n</ul>` : ''}
 </body></html>`);
@@ -2415,6 +2471,8 @@ ${faq.map(([q, a]) => `<details><summary>${escAttr(q)}</summary><p>${escAttr(a)}
 // instead of waiting for the next crawl. The key is fixed per domain and served at /<key>.txt.
 const INDEXNOW_KEY = crypto.createHash('sha256').update(`${STORE_HOST || 'store'}|indexnow`).digest('hex').slice(0, 32);
 app.get(`/${INDEXNOW_KEY}.txt`, (_req, res) => res.type('text/plain').send(INDEXNOW_KEY));
+// last report, shown in Admin → SEO
+const indexNowState = { lastAt: '', lastCount: 0, lastStatus: '', key: `${INDEXNOW_KEY.slice(0, 4)}…` };
 {
   let known: Map<string, string> | null = null;
   const check = async () => {
@@ -2435,8 +2493,10 @@ app.get(`/${INDEXNOW_KEY}.txt`, (_req, res) => res.type('text/plain').send(INDEX
         body: JSON.stringify({ host: STORE_HOST, key: INDEXNOW_KEY, keyLocation: `${origin}/${INDEXNOW_KEY}.txt`, urlList: urls }),
       });
       console.log(`[indexnow] ${urls.length} product page(s) reported: HTTP ${r.status}`);
+      Object.assign(indexNowState, { lastAt: new Date().toISOString(), lastCount: urls.length, lastStatus: `HTTP ${r.status}` });
     } catch (err: any) {
       console.warn('[indexnow] failed:', err?.message || err);
+      Object.assign(indexNowState, { lastAt: new Date().toISOString(), lastCount: urls.length, lastStatus: 'failed' });
     }
   };
   setInterval(check, 30 * 60_000).unref?.();
@@ -2453,7 +2513,153 @@ const ADULT_ITEM = /\b(breast|bust (?:cream|enlarg)|enlarg\w*|penis|sexual|libid
 const META_REJECTS = /\b(pain relief|knee (?:support|brace|cap)|massage guns?|massagers?|posture correct\w*|medical|surgical|thermometers?|blood pressure|glucose|nebuli[sz]ers?|oximeters?|brace|orthop\w*|supplements?|slimming|weight loss|fat burn\w*|whitening cream|fairness cream|hair (?:growth|loss)|height growth|tasers?|stun guns?|pepper spray|airsoft|vapes?|e-?cig\w*|tobacco|hookah|shisha)\b/i;
 // Fabrics / materials Google Shopping wants as "material" (clothing, bags, shoes, home textiles)
 const FABRIC_WORDS = /\b(cotton|lawn|linen|khaddar|khadar|cambric|silk|chiffon|georgette|organza|velvet|karandi|marina|viscose|rayon|polyester|wool|woolen|woollen|fleece|denim|leather|faux leather|pu leather|jersey|lycra|spandex|satin|nylon|canvas|jute)\b/;
+// Why a live product is left out of the Google (or Meta) feed; '' = it is in the feed
+const feedExcluded = (p: any, forMeta: boolean) => {
+  const said = `${p.name || ''} ${p.category || ''} ${p.subcategory || ''}`;
+  if (ADULT_ITEM.test(said)) return 'Adult item (not allowed in free listings)';
+  if (forMeta && META_REJECTS.test(said)) return 'Health / restricted item (Meta commerce policy)';
+  if (!priceOf(p)) return 'No price';
+  if (!(p.primaryImage || (Array.isArray(p.images) && p.images[0]))) return 'No picture';
+  return '';
+};
 const isMetaReader = (req: any) => String(req.query?.for || '').toLowerCase() === 'meta' || /facebook|meta-externalagent/i.test(String(req.headers['user-agent'] || ''));
+
+// Admin → SEO (product / category SEO, keywords, technical checks, feed status, daily audit, blog)
+const seo = registerSeoRoutes(app, {
+  adminDb,
+  requireAdmin: requireAdmin as any,
+  liveProducts,
+  categories: () => catalogStore.categories() || [],
+  settings: () => catalogStore.settings(),
+  storeHost: STORE_HOST,
+  port: Number(process.env.PORT) || PORT,
+  catSlug,
+  priceOf,
+  seoTitleName,
+  productSeoTitle,
+  productSeoDescription,
+  fitText,
+  feedExcluded,
+  ga4Id: () => (/^G-[A-Z0-9]{4,15}$/i.test(String(process.env.GA4_MEASUREMENT_ID || '').trim()) ? String(process.env.GA4_MEASUREMENT_ID).trim().toUpperCase() : ''),
+  metaPixelId: () => (/^\d{6,20}$/.test(String(process.env.META_PIXEL_ID || '')) ? String(process.env.META_PIXEL_ID) : ''),
+  indexNow: () => ({ ...indexNowState }),
+});
+
+// Buying guides (/blog): plain pages written by the store team in Admin → SEO → Blog. The same page is
+// served to people and crawlers (no app start-up needed), with links to the matching live products.
+const blogShell = (o: { title: string; description: string; url: string; store: string; image?: string; ld: any[]; body: string; type?: string }) => `<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escAttr(o.title)}</title>
+<meta name="description" content="${escAttr(o.description)}">
+${o.ld.map((x) => jsonLd(x)).join('\n')}
+<meta property="og:type" content="${o.type || 'website'}">
+<meta property="og:site_name" content="${escAttr(o.store)}">
+<meta property="og:title" content="${escAttr(o.title)}">
+<meta property="og:description" content="${escAttr(o.description)}">
+<meta property="og:url" content="${escAttr(o.url)}">
+<meta property="og:image" content="${escAttr(o.image || `${o.url.replace(/\/blog.*$/, '')}/og-image.jpg`)}">
+<link rel="canonical" href="${escAttr(o.url)}">
+<style>
+body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#141413;background:#FAF9F5;margin:0;line-height:1.65}
+main{max-width:760px;margin:0 auto;padding:20px 18px 48px}
+a{color:#0E7A43}nav{font-size:14px;margin-bottom:12px}h1{font-size:clamp(26px,5vw,36px);line-height:1.2;margin:8px 0 6px}
+h2{font-size:22px;margin:28px 0 8px}h3{font-size:17px;margin:18px 0 4px}.meta{color:#575653;font-size:14px}
+ul.p{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+ul.p li{background:#fff;border:1px solid #0001;border-radius:8px;padding:10px;font-size:14px}ul.p img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
+.card{background:#fff;border:1px solid #0001;border-radius:10px;padding:14px 16px;margin:10px 0}.btn{display:inline-block;background:#141413;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;font-weight:600}
+</style>
+</head><body><main>
+${o.body}
+</main></body></html>`;
+
+app.get('/blog', (req, res) => {
+  const origin = pageOrigin(req);
+  const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
+  const posts = seo.publishedPosts();
+  if (!posts.length) return isSearchBot(req) ? notFoundForBots(res) : res.redirect(302, '/');
+  const url = `${origin}/blog`;
+  const title = `Buying Guides | ${store}`;
+  const description = `Simple buying guides from ${store}: how to choose, compare prices and shop safely online in Pakistan.`;
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.type('html').send(
+    blogShell({
+      title,
+      description,
+      url,
+      store,
+      ld: [
+        { '@context': 'https://schema.org', '@type': 'Blog', name: title, url, publisher: { '@type': 'Organization', name: store, url: `${origin}/` } },
+        { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: store, item: `${origin}/` }, { '@type': 'ListItem', position: 2, name: 'Guides', item: url }] },
+      ],
+      body: `<nav><a href="/">${escAttr(store)}</a> › Guides</nav>
+<h1>Buying guides</h1>
+<p class="meta">${escAttr(description)}</p>
+${posts.map((p) => `<div class="card"><h2 style="margin:0 0 4px;font-size:19px"><a href="/blog/${escAttr(p.slug)}">${escAttr(p.title)}</a></h2><div class="meta">${escAttr(String(p.publishedAt).slice(0, 10))}</div><p style="margin:6px 0 0">${escAttr(p.metaDescription)}</p></div>`).join('\n')}
+<p><a class="btn" href="/">Shop now</a></p>`,
+    })
+  );
+});
+
+app.get('/blog/:slug', (req, res) => {
+  const slug = String(req.params.slug || '').toLowerCase().slice(0, 80);
+  const post = seo.publishedPosts().find((p) => p.slug === slug);
+  if (!post) return isSearchBot(req) ? notFoundForBots(res) : res.redirect(302, '/');
+  const origin = pageOrigin(req);
+  const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
+  const url = `${origin}/blog/${slug}`;
+  const catItems = post.category ? liveProducts().filter((p) => catSlug(p.category) === catSlug(post.category)) : [];
+  const picks = [...catItems].sort((a, b) => (Number(b.reviewCount) || 0) - (Number(a.reviewCount) || 0) || (Number(b.stock) > 0 ? 1 : 0) - (Number(a.stock) > 0 ? 1 : 0)).slice(0, 6);
+  const others = seo.publishedPosts().filter((p) => p.slug !== slug).slice(0, 5);
+  const image = picks[0]?.primaryImage ? absImage(origin, picks[0].primaryImage) : '';
+  const ld: any[] = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: post.title,
+      description: post.metaDescription,
+      datePublished: post.publishedAt,
+      dateModified: post.updatedAt,
+      mainEntityOfPage: url,
+      inLanguage: 'en-PK',
+      author: { '@type': 'Organization', name: store, url: `${origin}/` },
+      publisher: { '@type': 'Organization', name: store, url: `${origin}/` },
+      ...(image ? { image } : {}),
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: store, item: `${origin}/` },
+        { '@type': 'ListItem', position: 2, name: 'Guides', item: `${origin}/blog` },
+        { '@type': 'ListItem', position: 3, name: post.title, item: url },
+      ],
+    },
+  ];
+  if (post.faq?.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: post.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.type('html').send(
+    blogShell({
+      title: `${post.title} | ${store}`.length <= 70 ? `${post.title} | ${store}` : post.title,
+      description: post.metaDescription,
+      url,
+      store,
+      image,
+      type: 'article',
+      ld,
+      body: `<nav><a href="/">${escAttr(store)}</a> › <a href="/blog">Guides</a></nav>
+<article>
+<h1>${escAttr(post.title)}</h1>
+<p class="meta">${escAttr(store)} · ${escAttr(String(post.publishedAt).slice(0, 10))}${post.updatedAt && post.updatedAt.slice(0, 10) !== String(post.publishedAt).slice(0, 10) ? ` · updated ${escAttr(post.updatedAt.slice(0, 10))}` : ''}</p>
+${policyHtml(post.body)}
+${post.faq?.length ? `<h2>Frequently asked questions</h2>\n${post.faq.map((f) => `<h3>${escAttr(f.q)}</h3>\n<p>${escAttr(f.a)}</p>`).join('\n')}` : ''}
+</article>
+${picks.length ? `<h2>${escAttr(post.category)} in the store</h2>\n<ul class="p">${picks.map((p) => `<li><a href="/p/${encodeURIComponent(p.id)}">${p.primaryImage ? `<img src="${escAttr(absImage(origin, p.primaryImage))}" alt="${escAttr(p.name)}" loading="lazy" width="160" height="160">` : ''}${escAttr(seoTitleName(p))}</a><br><b>${escAttr(pkr(priceOf(p)))}</b></li>`).join('')}</ul>\n<p><a class="btn" href="/c/${catSlug(post.category)}">See all ${escAttr(post.category)}</a></p>` : `<p><a class="btn" href="/">Shop now</a></p>`}
+${others.length ? `<h2>More guides</h2>\n<ul>${others.map((p) => `<li><a href="/blog/${escAttr(p.slug)}">${escAttr(p.title)}</a></li>`).join('')}</ul>` : ''}`,
+    })
+  );
+});
 
 app.get('/feeds/products.xml', (req, res) => {
   const origin = pageOrigin(req);
@@ -2589,6 +2795,10 @@ app.get('/api/catalog/bootstrap', (_req, res) => {
     reviews: catalogStore.reviews(),
     // Meta Pixel for the customer store (src/services/metaPixel.ts); a Pixel ID is public, not a secret
     metaPixelId: /^\d{6,20}$/.test(String(process.env.META_PIXEL_ID || '')) ? String(process.env.META_PIXEL_ID) : '',
+    // Google Analytics 4 Measurement ID (src/services/ga4.ts); public, not a secret
+    ga4Id: /^G-[A-Z0-9]{4,15}$/i.test(String(process.env.GA4_MEASUREMENT_ID || '').trim()) ? String(process.env.GA4_MEASUREMENT_ID).trim().toUpperCase() : '',
+    // the footer links to /blog only once a guide is published
+    hasBlog: seo.publishedPosts().length > 0,
   });
 });
 
@@ -8432,11 +8642,11 @@ async function startServer() {
     app.get('/robots.txt', (req, res) => {
       res.type('text/plain').setHeader('Cache-Control', 'public, max-age=3600');
       if (/^(seller|admin)\./i.test(String(req.hostname || ''))) return res.send('User-agent: *\nDisallow: /\n');
-      const origin = STORE_HOST ? `https://${STORE_HOST}` : `${req.protocol}://${req.get('host')}`;
+      const origin = pageOrigin(req);
       res.send(`User-agent: *\nAllow: /\nDisallow: /seller\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`);
     });
     app.get('/sitemap.xml', (req, res) => {
-      const origin = STORE_HOST ? `https://${STORE_HOST}` : `${req.protocol}://${req.get('host')}`;
+      const origin = pageOrigin(req);
       res.type('application/xml').setHeader('Cache-Control', 'public, max-age=3600');
       // Every live product (/p/<id>) and shop (/s/<sellerId>) from the catalog copy: no database reads,
       // and new products appear here by themselves
@@ -8463,6 +8673,10 @@ async function startServer() {
       }
       for (const c of cats) rows.push(`  <url><loc>${xml(`${origin}/c/${c}`)}</loc><changefreq>daily</changefreq><priority>0.9</priority></url>`);
       for (const s of shops) rows.push(`  <url><loc>${xml(`${origin}/s/${encodeURIComponent(s)}`)}</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>`);
+      // Published buying guides
+      const posts = seo.publishedPosts();
+      if (posts.length) rows.push(`  <url><loc>${origin}/blog</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>`);
+      for (const b of posts) rows.push(`  <url><loc>${xml(`${origin}/blog/${b.slug}`)}</loc>${day(b.updatedAt || b.publishedAt)}<changefreq>monthly</changefreq><priority>0.5</priority></url>`);
       res.send(
         `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${rows.join('\n')}\n</urlset>\n`
       );

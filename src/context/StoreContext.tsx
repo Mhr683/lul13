@@ -165,6 +165,10 @@ import { stripPaymentSecrets } from '../services/paymentSecrets';
 import { getReferralCode } from '../services/referral';
 import { track, getAttribution } from '../services/analytics';
 import { metaPixel, startMetaPixel } from '../services/metaPixel';
+import { ga4, startGa4, ga4Disabled, type GaItem } from '../services/ga4';
+
+// A cart line as a GA4 item (product id, name, category, price, quantity; no customer data)
+const gaItem = (i: CartItem): GaItem => ({ id: i.productId, name: i.name, category: i.category, price: i.price, quantity: i.quantity, variant: i.variantLabel });
 
 interface StoreContextValue {
   // Auth
@@ -613,6 +617,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (Array.isArray(data.categories)) applyCategories(data.categories as Category[]);
         // Meta Pixel (customer store only; the module ignores Seller Center and the admin panel)
         if (data.metaPixelId) startMetaPixel(data.metaPixelId);
+        // Google Analytics 4 (customer store only; consent mode, src/services/ga4.ts)
+        if (data.ga4Id) startGa4(data.ga4Id);
+        else ga4Disabled();
+        // a published buying guide → the footer shows a "Buying guides" link (/blog)
+        if (data.hasBlog) {
+          (window as any).__hasBlog = true;
+          window.dispatchEvent(new Event('has-blog'));
+        }
         if (!isAdmin) {
           if (Array.isArray(data.coupons)) setCoupons(data.coupons as Coupon[]);
           if (Array.isArray(data.reviews)) setReviews(data.reviews as Review[]);
@@ -823,6 +835,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const signInWithGoogle = async (): Promise<AuthResult> => {
     try {
       await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
+      ga4.login('google');
       showToast('Signed in successfully.');
       return { ok: true };
     } catch (error: any) {
@@ -848,6 +861,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         await updateProfile(cred.user, { displayName: name.trim().slice(0, 110) });
       }
       await sendEmailVerification(cred.user).catch(() => {});
+      ga4.signUp('email');
       showToast('Account created. Please check your email to verify it.');
       return { ok: true, message: 'Account created. Please open the link we emailed you to verify your email.' };
     } catch (error: any) {
@@ -858,6 +872,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const signInWithEmail = async (email: string, password: string): Promise<AuthResult> => {
     try {
       await signInWithEmailAndPassword(auth, email.trim(), password);
+      ga4.login('email');
       showToast('Signed in successfully.');
       return { ok: true };
     } catch (error: any) {
@@ -976,7 +991,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         },
       ];
     });
-    track.addToCart(product.id, quantity);
+    track.addToCart({ id: product.id, name: product.name, category: product.category, price: priced.price, quantity, variant: variantLabel });
     showToast(
       typeInfo(ptype).cod
         ? `Added ${product.name} to shopping bag.`
@@ -986,6 +1001,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const removeFromCart = (productId: string, variantLabel = 'Standard Edition', options?: LineOptions) => {
+    const line = cart.find((item) => sameLine(item, productId, variantLabel, options));
+    if (line) track.removeFromCart(gaItem(line));
     setCart((prev) => prev.filter((item) => !sameLine(item, productId, variantLabel, options)));
   };
 
@@ -1197,8 +1214,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Notify user of order submission
     const grandTotal = splitOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
     // Meta Pixel purchase (an unpaid card order is not a purchase yet)
+    const gaItems = cart.map(gaItem);
+    ga4.addShippingInfo(gaItems, String((payload as any).deliveryCourier || payload.shippingMethodId || 'standard'));
+    ga4.addPaymentInfo(gaItems, String(payload.paymentMethod || ''));
     if (String((createdOrder as any)?.paymentMethod || '').toUpperCase() !== 'CARD') {
       metaPixel.purchase(String(createdOrder?.orderNumber || ''), grandTotal, cart.map((i) => i.productId));
+      // GA4: one purchase per order number (several sellers' orders are one checkout)
+      ga4.purchase(String(createdOrder?.orderNumber || ''), grandTotal, Number(payload.shippingFee) || 0, gaItems);
     }
     await pushNotification(
       'NEW_ORDER',

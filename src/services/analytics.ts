@@ -7,6 +7,24 @@
 // Refer & Earn links), search engines, other sites, or direct. The server adds everything up (server/analytics.ts).
 
 import { metaPixel } from './metaPixel';
+import { ga4, type GaItem } from './ga4';
+
+// GA4 list name for product cards: the store screen they are on (home, catalog, shop, ...)
+const listName = () => (window.location.hash.replace(/^#/, '').split(/[/?]/)[0] || 'home').slice(0, 40);
+// Product cards seen on screen go to GA4 as one view_item_list per screen, a moment after they show
+let seenForGa: GaItem[] = [];
+let seenTimer: ReturnType<typeof setTimeout> | undefined;
+const queueGaImpression = (id: string) => {
+  seenForGa.push({ id });
+  // at most one list event every 2 s (a sliding banner keeps showing cards, so no debounce)
+  if (seenTimer) return;
+  seenTimer = setTimeout(() => {
+    seenTimer = undefined;
+    const list = seenForGa.splice(0, 50);
+    seenForGa = [];
+    ga4.viewItemList(listName(), list);
+  }, 2000);
+};
 
 type Ev = { t: string; p?: string; n?: number };
 
@@ -112,7 +130,10 @@ function start() {
     'click',
     (e) => {
       const el = (e.target as HTMLElement | null)?.closest?.('[data-pid]') as HTMLElement | null;
-      if (el?.dataset.pid) push({ t: 'clk', p: el.dataset.pid });
+      if (el?.dataset.pid) {
+        push({ t: 'clk', p: el.dataset.pid });
+        ga4.selectItem(listName(), { id: el.dataset.pid });
+      }
     },
     true
   );
@@ -126,6 +147,7 @@ function start() {
         if (pid && !shown.has(pid)) {
           shown.add(pid);
           push({ t: 'imp', p: pid });
+          queueGaImpression(pid);
         }
       }
     },
@@ -138,28 +160,39 @@ function start() {
   }).observe(document.body, { childList: true, subtree: true });
 }
 
-// The same steps also go to the Meta Pixel (when the store has one; src/services/metaPixel.ts)
+// The same steps also go to the Meta Pixel (src/services/metaPixel.ts) and Google Analytics 4
+// (src/services/ga4.ts) when the store has them
 let screens = 0;
 export const track = {
   /** A new screen of the store (home, catalog, product, checkout...); impressions count again per screen */
   pageView: () => {
     shown.clear();
     push({ t: 'pv' });
-    // the first screen's PageView is sent when the Pixel starts
-    if (screens++ > 0) metaPixel.pageView();
+    // the first screen's PageView is sent when the Pixel / GA4 start
+    if (screens++ > 0) {
+      metaPixel.pageView();
+      ga4.pageView();
+    }
   },
-  productView: (productId: string) => {
-    push({ t: 'view', p: productId });
-    metaPixel.viewContent(productId);
+  productView: (item: GaItem) => {
+    push({ t: 'view', p: item.id });
+    metaPixel.viewContent(item.id);
+    ga4.viewItem(item);
   },
   /** A seller's shop page opened (Seller Center → Traffic shows each seller their visits) */
   shopView: (sellerId: string) => push({ t: 'shop', p: sellerId }),
-  addToCart: (productId: string, qty = 1) => {
-    push({ t: 'cart', p: productId, n: qty });
-    metaPixel.addToCart(productId, qty);
+  addToCart: (item: GaItem) => {
+    const qty = item.quantity || 1;
+    push({ t: 'cart', p: item.id, n: qty });
+    metaPixel.addToCart(item.id, qty);
+    ga4.addToCart(item);
   },
-  checkoutStarted: () => {
+  removeFromCart: (item: GaItem) => ga4.removeFromCart(item),
+  viewCart: (list: GaItem[]) => ga4.viewCart(list),
+  checkoutStarted: (list: GaItem[]) => {
     push({ t: 'chk' });
     metaPixel.initiateCheckout();
+    ga4.beginCheckout(list);
   },
+  search: (term: string) => ga4.search(term),
 };
