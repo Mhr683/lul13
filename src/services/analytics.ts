@@ -8,6 +8,7 @@
 
 import { metaPixel } from './metaPixel';
 import { ga4, type GaItem } from './ga4';
+import { consent } from './consent';
 
 // GA4 list name for product cards: the store screen they are on (home, catalog, shop, ...)
 const listName = () => (window.location.hash.replace(/^#/, '').split(/[/?]/)[0] || 'home').slice(0, 40);
@@ -81,8 +82,12 @@ const detectAttribution = (): { source: string; campaign: string } => {
 
 /** Where this visit came from (sent with the order so ads get credit for their sales) */
 export const getAttribution = () => {
+  // mc: the shopper chose "Accept all" (marketing). Only then does the server send the order to
+  // Meta's Conversions API (server/ads.ts); the store's own order report uses source / campaign.
+  const mc = consent.marketing() === 'granted';
   try {
-    return detectAttribution();
+    const a: any = detectAttribution();
+    return mc ? { ...a, mc: true } : { source: a.source, campaign: a.campaign };
   } catch {
     return { source: 'direct', campaign: '' };
   }
@@ -100,7 +105,8 @@ const send = (useBeacon = false) => {
     queue = [];
     return;
   }
-  const body = JSON.stringify({ v, s: source, e: queue.splice(0, 200) });
+  // m: marketing OK ("Accept all"); without it the server never passes these steps on to Meta
+  const body = JSON.stringify({ v, s: source, e: queue.splice(0, 200), ...(consent.marketing() === 'granted' ? { m: 1 } : {}) });
   try {
     if (useBeacon && navigator.sendBeacon) {
       navigator.sendBeacon('/api/track/events', new Blob([body], { type: 'application/json' }));

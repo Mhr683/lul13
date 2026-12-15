@@ -49,6 +49,33 @@ const clean = (s: unknown, max: number) =>
 /** Amounts named in a text ("PKR 2,430", "Rs 999") */
 const amountsIn = (s: string) => [...s.matchAll(/(?:PKR|Rs\.?)\s*([\d,]+)/gi)].map((m) => Number(m[1].replace(/,/g, '')));
 
+/** Feed title without words Google counts as promotion ("Top Quality", "Best Price", "Free Delivery").
+ *  Only the feed copy changes; the product name stays as the seller wrote it. */
+const PROMO_PART = /^(?:(?:top|premium|high|best|super|superior|excellent|good|a\+?|1st|first|export)\s+quality|best\s+(?:price|seller|deal|offer)|(?:hot|mega|big)?\s*sale|free\s+(?:delivery|shipping)|limited\s+(?:offer|stock|time)|100\s*%\s*(?:original|genuine)|cash\s+on\s+delivery|cod)$/i;
+export const feedTitle = (name: unknown): string => {
+  const whole = String(name || '').replace(/\s+/g, ' ').trim();
+  const kept = whole
+    .split('|')
+    .map((s) => s.trim())
+    .filter((s, i) => s && (i === 0 || !PROMO_PART.test(s)));
+  const out = kept
+    .join(' | ')
+    .replace(/\b(?:top|premium|best|super)\s+quality\s*/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s|,-]+|[\s|,-]+$/g, '')
+    .trim();
+  return out || whole;
+};
+
+/** true when the product's "brand" field holds a seller's shop name or the store's name (not a brand) */
+export const brandIsShop = (p: any, storeName = ''): boolean => {
+  const norm = (s: unknown) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const b = norm(p?.brand);
+  if (!b) return false;
+  const shops = [p?.sellerName, p?.shopName, storeName, 'Anokha Shopping Hub'].map(norm).filter(Boolean);
+  return shops.some((s) => s === b || s.startsWith(`${b} `) || b.startsWith(`${s} `));
+};
+
 export function productSeoCheck(p: any, d: Pick<Deps, 'priceOf' | 'productSeoTitle' | 'productSeoDescription' | 'feedExcluded'>, store: string) {
   const issues: string[] = [];
   let score = 0;
@@ -72,10 +99,11 @@ export function productSeoCheck(p: any, d: Pick<Deps, 'priceOf' | 'productSeoTit
   if (images >= 3) score += 15;
   else if (images === 2) (score += 8), issues.push('Only 2 pictures (3+ recommended)');
   else issues.push(images ? 'Only 1 picture' : 'No picture');
+  // same rule as the product feed (server.ts realBrand): a shop or store name is not a brand
   const brand = String(p.brand || '').trim();
-  const shop = String(p.sellerName || p.shopName || '').trim();
-  if (brand && brand.toLowerCase() !== shop.toLowerCase()) score += 10;
-  else issues.push(brand ? 'Brand is the shop name (add the real brand or "Generic")' : 'No brand');
+  const isShop = brandIsShop(p, store);
+  if (brand && !isShop) score += 10;
+  else issues.push(brand ? 'Brand is the shop name (Google gets no brand; add the real brand only if the product has one)' : 'No brand (fine for unbranded items)');
   if (p.category) score += 5;
   else issues.push('No category');
   if (p.videoUrl) score += 5;
@@ -104,7 +132,7 @@ export const suggestProductSeo = (p: any, d: Pick<Deps, 'seoTitleName' | 'priceO
     `${short} price in Pakistan`,
     `buy ${short} online`,
     p.category ? `${String(p.category).toLowerCase()} online Pakistan` : '',
-    p.brand && String(p.brand).toLowerCase() !== String(p.sellerName || '').toLowerCase() ? `${p.brand} ${String(p.category || '').toLowerCase()}`.trim() : '',
+    p.brand && !brandIsShop(p) ? `${p.brand} ${String(p.category || '').toLowerCase()}`.trim() : '',
   ].filter(Boolean);
   // the name is shortened at a word so " Price in Pakistan" always fits in 65 characters
   // (the part after the last " - " tells look-alike products apart, so the start is cut, not that part)
@@ -231,6 +259,8 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
       const all = checks();
       const titles = new Map<string, number>();
       for (const { c } of all) titles.set(c.title, (titles.get(c.title) || 0) + 1);
+      const descs = new Map<string, number>();
+      for (const { c } of all) descs.set(c.description, (descs.get(c.description) || 0) + 1);
       const summary = {
         day: pkDay(),
         at: new Date().toISOString(),
@@ -248,6 +278,7 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
         invalidStructuredData: pages.filter((p) => !p.ldValid).map((p) => p.path).slice(0, 30),
         productsNotInSitemap: all.filter(({ p }) => !locs.some((u) => u.endsWith(`/p/${encodeURIComponent(p.id)}`))).map(({ p }) => p.id).slice(0, 50),
         duplicateTitles: [...titles.entries()].filter(([, n]) => n > 1).map(([t, n]) => `${t} (${n})`).slice(0, 30),
+        duplicateDescriptions: [...descs.entries()].filter(([, n]) => n > 1).map(([t, n]) => `${t.slice(0, 90)} (${n})`).slice(0, 30),
         avgScore: all.length ? Math.round(all.reduce((s, x) => s + x.c.score, 0) / all.length) : 0,
         productsUnder60: all.filter((x) => x.c.score < 60).length,
         staleSeoText: all.filter((x) => x.c.staleSeo).length,
@@ -271,7 +302,8 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
     const since = Date.now() - 3 * 86400_000;
     const todo = d
       .liveProducts()
-      .filter((p) => Date.parse(p.createdAt || '') > since && (!String(p.seoTitle || '').trim() || !String(p.seoDescription || '').trim()))
+      // a product whose SEO an admin saved (seoManual) is never touched
+      .filter((p) => !p.seoManual && Date.parse(p.createdAt || '') > since && (!String(p.seoTitle || '').trim() || !String(p.seoDescription || '').trim()))
       .slice(0, 50);
     for (const p of todo) {
       const sug = suggestProductSeo(p, d);
@@ -281,7 +313,10 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
       if (!String(p.seoKeywords || '').trim()) patch.seoKeywords = sug.seoKeywords;
       await adminDb.collection('products').doc(String(p.id)).set(patch, { merge: true });
     }
-    if (todo.length) await settingsRef.set({ lastAutoFill: `${new Date().toISOString()} · ${todo.length} product(s)` }, { merge: true });
+    if (todo.length) {
+      await settingsRef.set({ lastAutoFill: `${new Date().toISOString()} · ${todo.length} product(s)` }, { merge: true });
+      audit({}, 'SEO_AUTOFILL', `${todo.length} new product(s): ${todo.slice(0, 10).map((p) => p.id).join(', ')}${todo.length > 10 ? '…' : ''}`);
+    }
     return todo.length;
   };
 
@@ -360,6 +395,8 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
     if (filter === 'good') rows = rows.filter((x) => x.c.score >= 80);
     if (filter === 'stale') rows = rows.filter((x) => x.c.staleSeo);
     if (filter === 'manual') rows = rows.filter((x) => x.p.seoManual);
+    // filled by the automation and not yet reviewed (the Google page keeps the automatic text until then)
+    if (filter === 'auto') rows = rows.filter((x) => !x.p.seoManual && x.p.seoUpdatedBy === 'automation');
     rows.sort((a, b) => a.c.score - b.c.score);
     const size = 25;
     res.json({
@@ -383,6 +420,9 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
         seoKeywords: p.seoKeywords || '',
         seoManual: !!p.seoManual,
         seoUpdatedAt: p.seoUpdatedAt || '',
+        seoUpdatedBy: p.seoUpdatedBy === 'automation' ? 'automation' : p.seoManual ? 'admin' : '',
+        // the store uses the product name as the picture's ALT text everywhere (gallery, cards, guides)
+        imageAlt: String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 125),
         suggestion: suggestProductSeo(p, d),
       })),
     });
@@ -541,6 +581,30 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
     res.json({ success: true, automation: await getSettings() });
   });
 
+  // SEO change history: the last SEO entries of the audit log (who changed what, when)
+  app.get('/api/admin/seo/history', requireAdmin, async (_req, res) => {
+    const snap = await adminDb.collection('audit_logs').orderBy('createdAt', 'desc').limit(400).get().catch(() => null);
+    const rows = (snap?.docs || [])
+      .map((x) => x.data() as any)
+      .filter((a) => a.resource === 'SEO')
+      .slice(0, 50)
+      .map((a) => ({ at: String(a.createdAt || ''), by: String(a.actorName || ''), action: String(a.action || ''), details: String(a.details || '').slice(0, 300) }));
+    res.json({ success: true, rows });
+  });
+
+  // Run the new-product fill now (only when it is switched on; same rules as the daily run)
+  app.post('/api/admin/seo/autofill/run', requireAdmin, async (req, res) => {
+    try {
+      if (!(await getSettings()).autoFillNew) return res.status(400).json({ error: 'Switch on "Fill empty SEO text of new products" first.' });
+      const filled = await autoFill();
+      audit(req, 'SEO_AUTOFILL_RUN', `${filled} product(s) filled`);
+      res.json({ success: true, filled, automation: await getSettings() });
+    } catch (err: any) {
+      await settingsRef.set({ lastAutoError: `${new Date().toISOString()} · ${String(err?.message || err).slice(0, 200)}` }, { merge: true }).catch(() => {});
+      res.status(500).json({ error: String(err?.message || err).slice(0, 200) });
+    }
+  });
+
   app.get('/api/admin/seo/merchant', requireAdmin, (_req, res) => {
     const live = d.liveProducts();
     const google = live.map((p) => ({ p, why: d.feedExcluded(p, false) }));
@@ -617,6 +681,8 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
       faq,
       category: clean(b?.category, 80),
       keywords: clean(b?.keywords, 300),
+      productMatch: clean(b?.productMatch, 300),
+      productSkip: clean(b?.productSkip, 300),
       status,
       createdAt: prev?.createdAt || now,
       updatedAt: now,
@@ -632,7 +698,17 @@ export function registerSeoRoutes(app: express.Express, d: Deps) {
 
   app.get('/api/admin/seo/blog', requireAdmin, async (_req, res) => {
     const snap = await blogCol.limit(300).get();
-    res.json({ success: true, posts: snap.docs.map((x) => ({ ...x.data(), slug: x.id })).sort((a: any, b: any) => String(b.updatedAt).localeCompare(String(a.updatedAt))) });
+    const live = d.liveProducts();
+    res.json({
+      success: true,
+      posts: snap.docs
+        .map((x) => {
+          const p: any = { ...x.data(), slug: x.id };
+          // how many live products the guide's words find now (the page shows up to 6)
+          return { ...p, productCount: guideProducts(p, live, 1000).length };
+        })
+        .sort((a: any, b: any) => String(b.updatedAt).localeCompare(String(a.updatedAt))),
+    });
   });
 
   app.post('/api/admin/seo/blog/:slug', requireAdmin, async (req, res) => {
@@ -682,8 +758,45 @@ export type BlogPost = {
   faq: { q: string; a: string }[];
   category: string;
   keywords: string;
+  /** words a product's name must contain to be shown under the guide (comma separated) */
+  productMatch?: string;
+  /** products whose name contains one of these words are never shown (comma separated) */
+  productSkip?: string;
   status: string;
   createdAt: string;
   updatedAt: string;
   publishedAt: string;
 };
+
+// One comma-separated word list → a pattern that matches whole words (and their plural), case ignored.
+// "power bank" also matches "powerbank" / "power-bank"; "suit" does not match "tracksuit" or "suitable".
+const wordsPattern = (list: unknown): RegExp | null => {
+  const words = String(list || '')
+    .split(',')
+    .map((w) => w.trim().toLowerCase())
+    .filter((w) => w.length >= 2)
+    .slice(0, 30)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '[\\s-]*'));
+  return words.length ? new RegExp(`(?:^|[^a-z0-9])(?:${words.join('|')})(?:s|es)?(?![a-z0-9])`, 'i') : null;
+};
+
+/** Products shown under a buying guide: only live products whose main name (the part before the first
+ *  "|") contains one of the guide's words and none of its skip words. No words, or no match → none
+ *  (the page then shows no product list rather than products that do not fit the guide). */
+export function guideProducts(post: Pick<BlogPost, 'productMatch' | 'productSkip'>, products: any[], max = 6): any[] {
+  const want = wordsPattern(post.productMatch);
+  if (!want) return [];
+  const skip = wordsPattern(post.productSkip);
+  return products
+    .filter((p) => {
+      const name = String(p?.name || '');
+      return want.test(name.split('|')[0]) && !(skip && skip.test(name));
+    })
+    .sort(
+      (a, b) =>
+        (Number(b.stock) > 0 ? 1 : 0) - (Number(a.stock) > 0 ? 1 : 0) ||
+        (Number(b.reviewCount) || 0) - (Number(a.reviewCount) || 0) ||
+        String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+    )
+    .slice(0, max);
+}

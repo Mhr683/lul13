@@ -229,6 +229,7 @@ const Products: React.FC = () => {
           <option value="good">Good (80+)</option>
           <option value="stale">Saved text with an old price</option>
           <option value="manual">Saved from this page</option>
+          <option value="auto">Filled by automation (to review)</option>
         </select>
         <button type="button" className={btnDark} disabled={!picked.size || busy} onClick={applyPicked}>
           <Check className="w-3.5 h-3.5" /> Use suggestion ({picked.size})
@@ -265,11 +266,12 @@ const Products: React.FC = () => {
                       <span className="font-semibold break-words">{r.name}</span>
                     </div>
                     <div className="text-[#575653]">
-                      {r.category} · {r.seller} · PKR {num(r.price)} {r.seoManual ? '· own SEO text' : ''}
+                      {r.category} · {r.seller} · PKR {num(r.price)} {r.seoManual ? '· own SEO text' : r.seoUpdatedBy === 'automation' ? '· filled by automation (review)' : ''}
                     </div>
                     <div className="mt-1 p-2 bg-[#F7F6F2] border border-black/5">
                       <div className="text-[#1a0dab] break-words">{r.googleTitle}</div>
                       <div className="text-[#4d5156] break-words">{r.googleDescription}</div>
+                      {r.imageAlt && <div className="mt-1 text-[#575653] break-words">Picture ALT text: {r.imageAlt}</div>}
                     </div>
                     {r.issues.length > 0 && (
                       <ul className="mt-1 list-disc pl-4 text-[#8a3b12]">
@@ -545,7 +547,7 @@ const Keywords: React.FC = () => {
 
 // ---------------------------------------------------------------- blog (buying guides)
 
-const emptyPost = { slug: '', title: '', metaDescription: '', body: '', faq: [] as { q: string; a: string }[], category: '', keywords: '', status: 'DRAFT' };
+const emptyPost = { slug: '', title: '', metaDescription: '', body: '', faq: [] as { q: string; a: string }[], category: '', keywords: '', productMatch: '', productSkip: '', status: 'DRAFT' };
 const statusBadge: Record<string, string> = { DRAFT: 'bg-stone-200 text-stone-800', PUBLISHED: 'bg-emerald-100 text-emerald-900', ARCHIVED: 'bg-rose-100 text-rose-900' };
 
 const Blog: React.FC = () => {
@@ -629,7 +631,16 @@ const Blog: React.FC = () => {
             <textarea className={input} rows={2} maxLength={170} value={form.metaDescription} onChange={(e) => setForm({ ...form, metaDescription: e.target.value })} />
           </label>
           <label className="block">
-            <span className="font-semibold">Products shown under the guide (category)</span>
+            <span className="font-semibold">Products shown under the guide: words in the product name (comma separated)</span>
+            <input className={input} maxLength={300} placeholder="e.g. power bank" value={form.productMatch || ''} onChange={(e) => setForm({ ...form, productMatch: e.target.value })} />
+            <span className="text-[#575653]">Only products whose name contains one of these words are shown (up to 6). Empty or no match = no product list.</span>
+          </label>
+          <label className="block">
+            <span className="font-semibold">Never show products whose name contains (comma separated)</span>
+            <input className={input} maxLength={300} placeholder="e.g. fan, flashlight" value={form.productSkip || ''} onChange={(e) => setForm({ ...form, productSkip: e.target.value })} />
+          </label>
+          <label className="block">
+            <span className="font-semibold">"See all" button (category)</span>
             <select className={input} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
               <option value="">None</option>
               {cats.map((c) => (
@@ -688,7 +699,7 @@ const Blog: React.FC = () => {
             <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${statusBadge[p.status] || ''}`}>{p.status}</span>
             <span className="font-semibold flex-1 min-w-[180px]">{p.title}</span>
             <span className="text-[#575653]">
-              {p.body.length.toLocaleString('en-PK')} chars · {p.updatedAt?.slice(0, 10)}
+              {p.body.length.toLocaleString('en-PK')} chars · {Number(p.productCount) > 0 ? `${p.productCount} matching products` : 'no product list'} · {p.updatedAt?.slice(0, 10)}
             </span>
             {p.status === 'PUBLISHED' && (
               <a className={btn} href={`/blog/${p.slug}`} target="_blank" rel="noreferrer">
@@ -774,6 +785,7 @@ const Technical: React.FC = () => {
             <List title="Broken structured data" items={a.invalidStructuredData} />
             <List title="Live products not in sitemap" items={a.productsNotInSitemap} />
             <List title="Duplicate product titles" items={a.duplicateTitles} />
+            <List title="Duplicate product descriptions" items={a.duplicateDescriptions} />
           </div>
           <div className={card}>
             <h3 className="font-sans text-[13px] font-bold mb-1">Catalog</h3>
@@ -875,6 +887,26 @@ const Reports: React.FC = () => {
       setError(e.message);
     }
   };
+  const [running, setRunning] = useState(false);
+  const [fillMsg, setFillMsg] = useState('');
+  const [history, setHistory] = useState<any[] | null>(null);
+  useEffect(() => {
+    api('/api/admin/seo/history').then((r) => setHistory(r.rows), () => setHistory([]));
+  }, [fillMsg]);
+  const runFill = async () => {
+    setError('');
+    setFillMsg('');
+    setRunning(true);
+    try {
+      const r = await api<{ filled: number; automation: any }>('/api/admin/seo/autofill/run', {});
+      setD(r.automation);
+      setFillMsg(`${r.filled} product(s) filled.`);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setRunning(false);
+    }
+  };
   return (
     <div className="space-y-3">
       <div className={card}>
@@ -902,9 +934,18 @@ const Reports: React.FC = () => {
           <label className="flex items-start gap-2 py-1.5 border-t border-black/5">
             <input type="checkbox" className="mt-0.5 w-4 h-4" checked={d.autoFillNew} onChange={(e) => set({ autoFillNew: e.target.checked })} />
             <span>
-              <b>Fill empty SEO text of new products</b> (products added in the last 3 days, only empty fields, with the same suggestion shown in Product SEO; existing text is never replaced)
+              <b>Fill empty SEO text of new products</b> (products added in the last 3 days, only empty fields, with the same suggestion shown in Product SEO; existing text is never replaced). Untick to pause, tick to resume.
             </span>
           </label>
+          {d.autoFillNew && (
+            <div className="py-1.5 border-t border-black/5 flex flex-wrap items-center gap-2">
+              <button type="button" className={btn} disabled={running} onClick={runFill}>
+                <Play className="w-3.5 h-3.5" /> {running ? 'Filling…' : 'Fill new products now'}
+              </button>
+              <span className="text-[#575653]">At most 50 per run, free rules only (no paid AI). Review them in Product SEO → "Filled by automation".</span>
+              {fillMsg && <span className="text-emerald-800">{fillMsg}</span>}
+            </div>
+          )}
           <div className="py-1.5 border-t border-black/5 text-[#575653]">
             Always on: sitemap updates itself · changed products are reported to Bing / Yandex (IndexNow) every 30 minutes · product feed is rebuilt on every Merchant Center visit.
           </div>
@@ -915,6 +956,28 @@ const Reports: React.FC = () => {
           </div>
         </div>
       )}
+      <div className={card}>
+        <h3 className="font-sans text-[13px] font-bold mb-2">SEO change history (last 50)</h3>
+        {!history ? (
+          <p className="text-[#575653]">Loading…</p>
+        ) : history.length === 0 ? (
+          <p className="text-[#575653]">No SEO changes yet.</p>
+        ) : (
+          <div className="max-h-[420px] overflow-y-auto">
+            {history.map((h, i) => (
+              <div key={i} className="py-1.5 border-t border-black/5 first:border-t-0">
+                <div className="flex flex-wrap gap-x-2 text-[#575653]">
+                  <span className="font-mono">{h.at.slice(0, 16).replace('T', ' ')}</span>
+                  <span>{h.by}</span>
+                  <b className="text-[#141413]">{h.action.replace(/^SEO_/, '').replace(/_/g, ' ').toLowerCase()}</b>
+                </div>
+                <div className="break-words">{h.details}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="mt-2 text-[#575653]">Full log of every change: Security Audit Log.</p>
+      </div>
     </div>
   );
 };

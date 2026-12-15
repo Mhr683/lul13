@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
-import { gaConsent } from '../services/ga4';
+import { consent } from '../services/consent';
 
-// Cookie notice for Google Analytics (customer store). Shown only when the store has GA4 on and the
-// shopper has not chosen yet; "Cookie settings" in the footer opens it again (event 'open-consent').
-// Until "Accept", Analytics runs without cookies (Consent Mode, src/services/ga4.ts).
+// Cookie notice for the customer store. Shown only when the store has Google Analytics and / or the
+// Meta Pixel on and the shopper has not chosen yet; "Cookie settings" in the footer opens it again
+// (event 'open-consent'), where "No thanks" withdraws an earlier OK. Nothing is sent to Google or
+// Meta before the matching choice (src/services/ga4.ts, src/services/metaPixel.ts).
 export default function ConsentNotice({ onPrivacy }: { onPrivacy?: () => void }) {
   const [open, setOpen] = useState(false);
+  const [, setTick] = useState(0);
   useEffect(() => {
-    const check = () => setOpen(gaConsent.active() && !gaConsent.get());
-    const reopen = () => gaConsent.active() && setOpen(true);
+    const check = () => {
+      setOpen(consent.needsChoice());
+      setTick((t) => t + 1);
+    };
+    const reopen = () => (consent.isActive('analytics') || consent.isActive('marketing')) && setOpen(true);
     check();
     window.addEventListener('consent-changed', check);
     window.addEventListener('open-consent', reopen);
@@ -18,10 +23,13 @@ export default function ConsentNotice({ onPrivacy }: { onPrivacy?: () => void })
     };
   }, []);
   if (!open) return null;
-  const choose = (c: 'granted' | 'denied') => {
-    gaConsent.set(c);
+  const ga = consent.isActive('analytics');
+  const fb = consent.isActive('marketing');
+  const choose = (analytics: boolean, marketing: boolean) => {
+    consent.set({ analytics: analytics ? 'granted' : 'denied', marketing: marketing ? 'granted' : 'denied' });
     setOpen(false);
   };
+  const now = ga && consent.analytics() === 'granted' ? (fb && consent.marketing() === 'granted' ? 'all' : 'analytics') : consent.analytics() || consent.marketing() ? 'none' : '';
   return (
     <div
       role="dialog"
@@ -30,20 +38,27 @@ export default function ConsentNotice({ onPrivacy }: { onPrivacy?: () => void })
       className="fixed inset-x-2 bottom-2 z-[60] mx-auto max-w-xl rounded-xl border border-[#e5e3df] bg-white p-3 text-[13px] leading-snug text-[#37352f] shadow-lg sm:inset-x-4 sm:bottom-4 sm:p-4"
     >
       <p>
-        We use Google Analytics cookies to see which pages and products shoppers find useful. Your name, phone and email are never
-        shared.{' '}
+        {ga && 'We use Google Analytics cookies to see which pages and products shoppers find useful. '}
+        {fb && 'With "Accept all", Meta (Facebook / Instagram) ad cookies also help us show our products to people who visited. '}
+        Your name, phone and email are never shared.{' '}
         {onPrivacy && (
           <button type="button" onClick={onPrivacy} className="underline underline-offset-2">
             Privacy policy
           </button>
         )}
       </p>
-      <div className="mt-2 flex justify-end gap-2">
-        <button type="button" onClick={() => choose('denied')} className="min-h-[40px] rounded-lg border border-[#d3d1cb] px-4 font-medium">
+      {now && <p className="mt-1 text-[12px] text-[#575653]">Your current choice: {now === 'all' ? 'Accept all' : now === 'analytics' ? 'Analytics only' : 'No thanks'}. You can change it at any time.</p>}
+      <div className="mt-2 flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={() => choose(false, false)} className="min-h-[40px] rounded-lg border border-[#d3d1cb] px-4 font-medium">
           No thanks
         </button>
-        <button type="button" onClick={() => choose('granted')} className="min-h-[40px] rounded-lg bg-[#37352f] px-4 font-medium text-white">
-          Accept
+        {ga && fb && (
+          <button type="button" onClick={() => choose(true, false)} className="min-h-[40px] rounded-lg border border-[#d3d1cb] px-4 font-medium">
+            Analytics only
+          </button>
+        )}
+        <button type="button" onClick={() => choose(ga, fb)} className="min-h-[40px] rounded-lg bg-[#37352f] px-4 font-medium text-white">
+          {ga && fb ? 'Accept all' : 'Accept'}
         </button>
       </div>
     </div>

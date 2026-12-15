@@ -23,7 +23,7 @@ export interface AnalyticsDeps {
   /** The seller of a product (for each seller's own traffic report) */
   productSeller: (id: string) => string | null;
   /** Called with each accepted batch (e.g. Meta Conversions API for add-to-cart / checkout) */
-  onEvents?: (visitor: string, events: { t: string; p?: string; n?: number }[], req: express.Request) => void;
+  onEvents?: (visitor: string, events: { t: string; p?: string; n?: number }[], req: express.Request, marketingConsent: boolean) => void;
 }
 
 export const SOURCES = ['direct', 'meta', 'google', 'tiktok', 'social', 'whatsapp', 'search', 'other'] as const;
@@ -595,7 +595,8 @@ export function createAnalytics(d: AnalyticsDeps) {
       if (!/^[a-f0-9]{16,64}$/.test(visitor) || !Array.isArray(b?.e)) return res.status(400).end();
       const source = (SOURCES as readonly string[]).includes(b?.s) ? (b.s as Source) : 'other';
       recordEvents(visitor, source, b.e);
-      d.onEvents?.(visitor, b.e, req);
+      // b.m = 1: the shopper chose "Accept all" (marketing) on the cookie notice
+      d.onEvents?.(visitor, b.e, req, b?.m === 1);
       res.status(204).end();
     });
 

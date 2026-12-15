@@ -2,22 +2,25 @@
 // (GA4_MEASUREMENT_ID in .env, sent with /api/catalog/bootstrap); without it nothing is loaded.
 // Seller Center and the admin panel never load it.
 //
-// Privacy: Google Consent Mode v2. Until the shopper taps "Accept" on the cookie notice, analytics
-// storage is denied (no Analytics cookies; Google gets only cookieless pings). Advertising storage,
-// ad user data and ad personalisation stay denied always, and Google signals are off.
+// Privacy: nothing goes to Google before the shopper chooses "Analytics only" or "Accept all" on the
+// cookie notice (src/services/consent.ts): until then gtag.js is not even loaded and events are
+// dropped. Choosing "No thanks" later stops it again and removes the _ga cookies. Advertising
+// storage, ad user data and ad personalisation stay denied always, and Google signals are off.
 // Events carry product ids, names, categories, prices and order numbers only: never a name, phone,
 // e-mail, address or the order's access token. Page addresses keep only utm_* / gclid in the query.
 
 import { loadScriptWhenQuiet } from './loadWhenQuiet';
+import { consent, dropCookies } from './consent';
 
 export type GaItem = { id: string; name?: string; category?: string; price?: number; quantity?: number; variant?: string };
 
-const CONSENT_KEY = 'consent_v1';
 let measurementId = '';
 let gaOff = false;
+let scriptLoaded = false;
 const isStore = () => typeof window !== 'undefined' && !/^\/(seller|admin)(\/|$)/i.test(window.location.pathname) && !/^(seller|admin)\./i.test(window.location.hostname);
+const allowed = () => consent.analytics() === 'granted';
 // Events from before the store's settings arrived (first product cards, first screen) wait here;
-// they are sent when GA4 starts, or dropped when the store has no GA4 (ga4Disabled)
+// they are sent when GA4 starts with the shopper's OK, otherwise dropped
 const early: unknown[][] = [];
 
 const gtag = (...args: unknown[]) => {
@@ -25,6 +28,7 @@ const gtag = (...args: unknown[]) => {
     if (!gaOff && early.length < 30) early.push(args);
     return;
   }
+  if (!allowed()) return;
   try {
     (window as any).gtag?.(...args);
   } catch {
@@ -32,25 +36,24 @@ const gtag = (...args: unknown[]) => {
   }
 };
 
-export const gaConsent = {
-  /** 'granted' | 'denied' | '' (not chosen yet) */
-  get: (): string => {
-    try {
-      const v = localStorage.getItem(CONSENT_KEY) || '';
-      return v === 'granted' || v === 'denied' ? v : '';
-    } catch {
-      return '';
+// Runs when the shopper's choice changes: OK → load the tag and count this screen; no → stop and clean up
+const applyChoice = () => {
+  if (!measurementId) return;
+  const w = window as any;
+  if (allowed()) {
+    w.gtag('consent', 'update', { analytics_storage: 'granted' });
+    if (!scriptLoaded) {
+      scriptLoaded = true;
+      ga4.pageView();
+      for (const args of early.splice(0)) if (args[0] === 'event' && args[1] !== 'page_view') gtag(...args);
+      // gtag.js (~150 KB) loads at a quiet moment; events wait in dataLayer until then
+      loadScriptWhenQuiet(`https://www.googletagmanager.com/gtag/js?id=${measurementId}`);
     }
-  },
-  set: (choice: 'granted' | 'denied') => {
-    try {
-      localStorage.setItem(CONSENT_KEY, choice);
-    } catch {}
-    gtag('consent', 'update', { analytics_storage: choice });
-    window.dispatchEvent(new Event('consent-changed'));
-  },
-  /** true when the store has GA4 on (the cookie notice is shown only then) */
-  active: () => Boolean(measurementId),
+  } else {
+    early.length = 0;
+    w.gtag('consent', 'update', { analytics_storage: 'denied' });
+    if (consent.analytics() === 'denied') dropCookies(/^_ga($|_)|^_gid$|^_gat/);
+  }
 };
 
 // Page address without personal data: only utm_* and Google click ids stay in the query
@@ -85,7 +88,7 @@ export function startGa4(id: unknown) {
     w.dataLayer.push(arguments);
   };
   w.gtag('consent', 'default', {
-    analytics_storage: gaConsent.get() === 'granted' ? 'granted' : 'denied',
+    analytics_storage: allowed() ? 'granted' : 'denied',
     ad_storage: 'denied',
     ad_user_data: 'denied',
     ad_personalization: 'denied',
@@ -94,11 +97,9 @@ export function startGa4(id: unknown) {
   w.gtag('js', new Date());
   // page views are sent per store screen (single-page app), see ga4.pageView
   w.gtag('config', mid, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
-  ga4.pageView();
-  for (const args of early.splice(0)) if (args[0] === 'event' && args[1] !== 'page_view') gtag(...args);
-  window.dispatchEvent(new Event('consent-changed'));
-  // gtag.js (~150 KB) loads at a quiet moment; events wait in dataLayer until then
-  loadScriptWhenQuiet(`https://www.googletagmanager.com/gtag/js?id=${mid}`);
+  window.addEventListener('consent-changed', applyChoice);
+  applyChoice();
+  consent.setActive('analytics');
 }
 
 const items = (list: GaItem[]) =>
@@ -148,7 +149,7 @@ export const ga4 = {
   addPaymentInfo: (list: GaItem[], paymentType: string) => ev('add_payment_info', list, { payment_type: paymentType.slice(0, 50) }),
   /** A placed order (not an unpaid card order); sent once per order number on this device */
   purchase: (orderNumber: string, total: number, shipping: number, list: GaItem[]) => {
-    if (!orderNumber || alreadySent(orderNumber)) return;
+    if (!orderNumber || !measurementId || !allowed() || alreadySent(orderNumber)) return;
     gtag('event', 'purchase', { transaction_id: orderNumber, currency: 'PKR', value: Math.round(total), shipping: Math.round(shipping || 0), items: items(list) });
   },
   signUp: (method: string) => gtag('event', 'sign_up', { method }),

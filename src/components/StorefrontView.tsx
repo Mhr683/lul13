@@ -87,7 +87,7 @@ import { CUSTOMER_PROTECTION } from '../data/policies';
 import { withFlashPrices, referralOf, type Campaign, campaignProducts } from '../services/promotions';
 import { findVariant, hasVariants, variantPrice } from '../services/productVariants';
 import { track } from '../services/analytics';
-import { gaConsent } from '../services/ga4';
+import { consent } from '../services/consent';
 import ConsentNotice from './ConsentNotice';
 import {
   WelcomeOfferPopup,
@@ -6071,7 +6071,7 @@ export const StorefrontView: React.FC = () => {
                 </a>
               </>
             )}
-            {gaConsent.active() && (
+            {(consent.isActive('analytics') || consent.isActive('marketing')) && (
               <>
                 <span>·</span>
                 <button onClick={() => window.dispatchEvent(new Event('open-consent'))} className="hover:text-white cursor-pointer">

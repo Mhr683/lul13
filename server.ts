@@ -60,7 +60,7 @@ import { createExchangeRates } from './server/exchangeRates';
 import { checkShippingAddress, checkPhone, addressOneLine } from './src/services/intlAddress';
 import { ALL_WORLD_COUNTRIES } from './src/services/addressAndPaymentVerification';
 import { registerPolicyRoutes } from './server/policy';
-import { registerSeoRoutes } from './server/seo';
+import { registerSeoRoutes, guideProducts, brandIsShop, feedTitle } from './server/seo';
 import { registerSellerAiRoutes } from './server/sellerAi';
 import { registerDailyVideo } from './server/dailyVideo';
 import { registerMarketingInternal } from './server/marketingInternal';
@@ -1723,7 +1723,7 @@ const analytics = createAnalytics({
   productName: (id) => (catalogStore.ready ? catalogStore.product(id)?.name || null : null),
   sellerName: (id) => (catalogStore.ready ? catalogStore.productsOfSeller(id)[0]?.sellerName || null : null),
   productSeller: (id) => (catalogStore.ready ? String((catalogStore.product(id) as any)?.sellerId || '') || null : null),
-  onEvents: (visitor, events, req) => ads.onFunnelEvents(visitor, events, req),
+  onEvents: (visitor, events, req, marketingConsent) => ads.onFunnelEvents(visitor, events, req, marketingConsent),
 });
 
 // Meta / Google / TikTok ad stats (synced every 6 hours, keys in .env) and Meta Conversions API
@@ -1843,10 +1843,35 @@ const seoShortName = (raw: unknown, max = 45) => {
   const name = String(raw || '').replace(/\s+/g, ' ').trim();
   const head = name.split(/\s[-–|]\s|,\s/)[0].trim();
   let s = head.length >= 12 ? head : name;
-  if (s.length <= max) return s;
+  if (s.length <= max) return tidyEnd(s);
   s = s.slice(0, max + 1);
   const cut = s.lastIndexOf(' ');
-  return (cut > 20 ? s.slice(0, cut) : s.slice(0, max)).replace(/[\s,.\-–|&(]+$/, '');
+  // a cut that leaves half of an "x & y" pair ("Hair Remover & Eyebrow") drops that half
+  return tidyEnd((cut > 20 ? s.slice(0, cut) : s.slice(0, max)).replace(/(.{20,})\s(?:&|and)\s\S+$/i, '$1'));
+};
+/** A shortened piece of a name never ends on a joining word ("for", "with", "&") or an open bracket
+ *  ("Suit (Micro" → "Suit") */
+const tidyEnd = (s: string) => {
+  let t = s.replace(/\s+/g, ' ').trim();
+  if ((t.match(/\(/g) || []).length > (t.match(/\)/g) || []).length) t = t.slice(0, t.lastIndexOf('('));
+  for (let i = 0; i < 4; i++) t = t.replace(/[\s,.;:\-–|&(/]+$/, '').replace(/\s+(?:for|with|and|or|of|the|in|to|a|an|by|on|at)$/i, '');
+  return t.trim();
+};
+// Product page title "<name> Price in Pakistan": a name over TITLE_NAME_MAX (about 75 characters in
+// all) gets its extra part shortened. Character counts are a guide, so the product's own name
+// (at most 45 characters, it holds the key word: "Straightener", "Backpack") is never cut.
+const TITLE_NAME_MAX = 75 - ' Price in Pakistan'.length;
+// a cut that leaves half of an "x & y" pair ("Deep Repair & Skin") drops that half
+const dropHalfPair = (s: string) => s.replace(/(.{4,})\s(?:&|and)\s\S+$/i, '$1');
+const cutAtWord = (s: string, n: number) => tidyEnd(s.length <= n ? s : dropHalfPair(s.slice(0, n + 1).replace(/\s+\S*$/, '')));
+const fitTitleName = (t: string, max = TITLE_NAME_MAX) => {
+  if (t.length <= max) return t;
+  const dash = t.lastIndexOf(' - ');
+  if (dash < 0) return cutAtWord(t, max);
+  const base = t.slice(0, dash), tail = t.slice(dash + 3);
+  // the extra part keeps at least about two words (16 characters): "Rose Red", "SPF Protection"
+  const part = cutAtWord(tail, Math.max(max - base.length - 3, 16));
+  return part ? `${base} - ${part}` : base;
 };
 // How a list of products is paid / delivered, for page descriptions: Cash on Delivery only when at
 // least one of them can be paid that way (a shop or category of downloads says "Instant download ...")
@@ -1858,7 +1883,7 @@ const payLineOf = (items: any[], cod: string) => {
 // ("... Suit - Rose Red") so every page has its own title
 let shortNameUse: { at: number; groups: Map<string, string[]> } = { at: 0, groups: new Map() };
 const titleParts = (name: string) => name.split(/\s[-–|]\s|,\s/).map((s) => s.trim()).filter(Boolean);
-const cut30 = (s: string) => (s.length <= 30 ? s : s.slice(0, 31).replace(/\s+\S*$/, '')).replace(/[\s,.\-–|&(]+$/, '').trim();
+const cut30 = (s: string) => tidyEnd(s.length <= 30 ? s : dropHalfPair(s.slice(0, 31).replace(/\s+\S*$/, '')));
 const titleWords = (name: string) => name.toLowerCase().split(/[^a-z0-9.]+/i).filter(Boolean);
 // Product page title: "<short name> Price in Pakistan", with " | <store>" only when it still fits in
 // what Google shows (about 60–65 characters); Google adds the site name itself in its results
@@ -1882,7 +1907,36 @@ const productSeoDescription = (p: any) => {
   const t = typeInfo((p as any).productType);
   return fitText(`${seoTitleName(p)} price in Pakistan: ${pkr(price)}. ${t.cod ? 'Cash on Delivery, 7-day returns.' : `${t.customerLine}.`}${summary ? ` ${summary}` : ''}`, 158);
 };
+// The title name of every live product, worked out together so that shortening a long one never
+// gives two products the same title (then those keep their longer form)
+let titleNames: { at: number; map: Map<string, string> } = { at: 0, map: new Map() };
 const seoTitleName = (p: any) => {
+  const name = String(p?.name || '').replace(/\s+/g, ' ').trim();
+  if (Date.now() - titleNames.at > 10 * 60_000 || Date.now() - shortNameUse.at > 10 * 60_000) {
+    titleNames = { at: Date.now(), map: new Map() };
+    const raw = new Map<string, string>();
+    for (const x of liveProducts()) {
+      const n = String(x.name || '').replace(/\s+/g, ' ').trim();
+      if (!raw.has(n)) raw.set(n, rawTitleName(n));
+    }
+    // shortest first (about 70 characters in all), then a little longer (about 80) when two products
+    // would share a title; still the same → the full name
+    for (const max of [TITLE_NAME_MAX, TITLE_NAME_MAX + 10, 1000]) {
+      const fitted = new Map<string, Set<string>>();
+      for (const r of raw.values()) {
+        const k = fitTitleName(r, max).toLowerCase();
+        fitted.set(k, (fitted.get(k) || new Set<string>()).add(r.toLowerCase()));
+      }
+      for (const [n, r] of raw) {
+        if (titleNames.map.has(n)) continue;
+        const f = fitTitleName(r, max);
+        if (max === 1000 || fitted.get(f.toLowerCase())!.size === 1) titleNames.map.set(n, f);
+      }
+    }
+  }
+  return titleNames.map.get(name) || fitTitleName(rawTitleName(name));
+};
+const rawTitleName = (name: string) => {
   if (Date.now() - shortNameUse.at > 10 * 60_000) {
     const groups = new Map<string, string[]>();
     for (const x of liveProducts()) {
@@ -1892,7 +1946,6 @@ const seoTitleName = (p: any) => {
     }
     shortNameUse = { at: Date.now(), groups };
   }
-  const name = String(p?.name || '').replace(/\s+/g, ' ').trim();
   const base = seoShortName(name);
   const baseL = base.toLowerCase();
   const others = (shortNameUse.groups.get(baseL) || []).filter((n) => n !== name);
@@ -1900,16 +1953,23 @@ const seoTitleName = (p: any) => {
   // A part of this name (last part first, e.g. the colour) that none of the look-alikes has
   const parts = titleParts(name).slice(1);
   const otherParts = others.map((n) => new Set(titleParts(n).map((s) => cut30(s).toLowerCase())));
-  for (const part of [...parts].reverse()) {
-    const s = cut30(part), l = s.toLowerCase();
-    if (s && !baseL.includes(s.toLowerCase()) && otherParts.every((set) => !set.has(l))) return `${base} - ${s}`;
+  // a short model number ("Model FR-2028") tells look-alikes apart best, so it is tried first
+  const isModel = (s: string) => s.length <= 20 && /\d/.test(s) && /\b(model|no\.?|[a-z]{1,4}[- ]?\d{2,})/i.test(s);
+  const ordered = [...parts].reverse().sort((a, b) => Number(isModel(b)) - Number(isModel(a)));
+  for (const part of ordered) {
+    // "Model FR-2028" → "FR-2028" (the word adds length, not meaning)
+    const s = cut30(isModel(part) ? part.replace(/^model\s*(?:no\.?\s*)?/i, '') : part), l = s.toLowerCase();
+    // a part that only repeats the start of the name ("Tablet - 8.5-Inch Multi-Color") does not tell it apart
+    const baseSet = new Set(baseL.split(' '));
+    const repeats = l.split(' ').slice(0, 2).join(' ') === baseL.split(' ').slice(0, 2).join(' ') || l.split(' ').every((w) => baseSet.has(w));
+    if (s && !repeats && !baseL.includes(s.toLowerCase()) && otherParts.every((set) => !set.has(l))) return `${base} - ${s}`;
   }
   // Otherwise the first words of this name that the look-alikes do not use
   const otherWords = new Set(others.flatMap(titleWords));
   const baseWords = new Set(titleWords(base));
   const own = name.split(/\s+/).filter((w) => {
     const k = w.toLowerCase().replace(/[^a-z0-9.]+/gi, '');
-    return k && !baseWords.has(k) && !otherWords.has(k);
+    return k && !baseWords.has(k) && !otherWords.has(k) && !baseL.includes(w.toLowerCase());
   }).slice(0, 3).join(' ').replace(/^[\s,.\-–|&()]+|[\s,.\-–|&(]+$/g, '');
   if (own) return `${base} - ${cut30(own)}`;
   return base;
@@ -2098,7 +2158,7 @@ app.get('/p/:id', (req, res) => {
     description: fullText || description,
     sku: p.sku || p.id,
     category: p.category || undefined,
-    brand: p.brand ? { '@type': 'Brand', name: p.brand } : undefined,
+    brand: realBrand(p) ? { '@type': 'Brand', name: realBrand(p) } : undefined,
     offers: {
       '@type': 'Offer',
       url: pageUrl,
@@ -2211,7 +2271,9 @@ app.get('/c/:slug', (req, res) => {
   // SEO text the admin saved for this category (Admin → SEO → Categories); otherwise written from the
   // live products. The store name is added to the title only when it still fits (~65 characters).
   const rec: any = (catalogStore.categories() || []).find((c: any) => catSlug(String(c?.name || '')) === slug) || {};
-  const autoTitle = `${name} Price in Pakistan – ${items.length} product${items.length === 1 ? '' : 's'} from ${pkr(low)}`;
+  const fullAuto = `${name} Price in Pakistan – ${items.length} product${items.length === 1 ? '' : 's'} from ${pkr(low)}`;
+  // a long category name keeps the lowest price and drops the product count (about 70 characters)
+  const autoTitle = fullAuto.length <= 70 ? fullAuto : `${name} Price in Pakistan – from ${pkr(low)}`;
   const baseTitle = String(rec.seoTitle || '').trim().slice(0, 90) || autoTitle;
   const title = `${baseTitle} | ${store}`.length <= 65 ? `${baseTitle} | ${store}` : baseTitle;
   const description =
@@ -2387,8 +2449,9 @@ app.get(['/sell', '/sell-online', '/become-a-seller'], (req, res) => {
   const live = liveProducts();
   const shops = new Set(live.map((p) => p.sellerId).filter(Boolean)).size;
   const cats = new Set(live.map((p) => p.category).filter(Boolean)).size;
-  const title = `Sell Online in Pakistan – Open Your Free Online Shop | ${store}`;
-  const description = `Start your online business in Pakistan for free. ${freeDays > 0 ? `0% commission for your first ${freeDays} days, ` : ''}Cash on Delivery collected for you, courier booking, AI tools and payouts to your bank or wallet.`;
+  const title = `Sell Online in Pakistan – Open Your Free Online Shop`;
+  // about 155 characters, the length Google shows
+  const description = `Sell online in Pakistan for free. ${freeDays > 0 ? `0% commission for ${freeDays} days, ` : ''}Cash on Delivery collected for you, courier booking and payouts to your bank or wallet.`;
   const faq = [
     ['How much does it cost to sell?', `Joining is free: no sign-up, monthly or listing fee. You pay only a commission${hasCommission ? ` of ${commission}%` : ''} on each sale${freeDays > 0 ? `, and new shops pay 0% for their first ${freeDays} days` : ''}.`],
     ['When do I get my money?', 'After the order is delivered, your earning becomes ready for payout and is sent to the bank account or mobile wallet you give.'],
@@ -2605,8 +2668,8 @@ app.get('/blog/:slug', (req, res) => {
   const origin = pageOrigin(req);
   const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
   const url = `${origin}/blog/${slug}`;
-  const catItems = post.category ? liveProducts().filter((p) => catSlug(p.category) === catSlug(post.category)) : [];
-  const picks = [...catItems].sort((a, b) => (Number(b.reviewCount) || 0) - (Number(a.reviewCount) || 0) || (Number(b.stock) > 0 ? 1 : 0) - (Number(a.stock) > 0 ? 1 : 0)).slice(0, 6);
+  // Only products whose name matches the guide's words (Admin → SEO → Blog); none match → no product list
+  const picks = guideProducts(post, liveProducts(), 6);
   const others = seo.publishedPosts().filter((p) => p.slug !== slug).slice(0, 5);
   const image = picks[0]?.primaryImage ? absImage(origin, picks[0].primaryImage) : '';
   const ld: any[] = [
@@ -2651,12 +2714,18 @@ app.get('/blog/:slug', (req, res) => {
 ${policyHtml(post.body)}
 ${post.faq?.length ? `<h2>Frequently asked questions</h2>\n${post.faq.map((f) => `<h3>${escAttr(f.q)}</h3>\n<p>${escAttr(f.a)}</p>`).join('\n')}` : ''}
 </article>
-${picks.length ? `<h2>${escAttr(post.category)} in the store</h2>\n<ul class="p">${picks.map((p) => `<li><a href="/p/${encodeURIComponent(p.id)}">${p.primaryImage ? `<img src="${escAttr(absImage(origin, p.primaryImage))}" alt="${escAttr(p.name)}" loading="lazy" width="160" height="160">` : ''}${escAttr(seoTitleName(p))}</a><br><b>${escAttr(pkr(priceOf(p)))}</b></li>`).join('')}</ul>\n<p><a class="btn" href="/c/${catSlug(post.category)}">See all ${escAttr(post.category)}</a></p>` : `<p><a class="btn" href="/">Shop now</a></p>`}
+${picks.length ? `<h2>Matching products in the store</h2>\n<ul class="p">${picks.map((p) => `<li><a href="/p/${encodeURIComponent(p.id)}">${p.primaryImage ? `<img src="${escAttr(absImage(origin, p.primaryImage))}" alt="${escAttr(p.name)}" loading="lazy" width="160" height="160">` : ''}${escAttr(seoTitleName(p))}</a><br><b>${escAttr(pkr(priceOf(p)))}</b></li>`).join('')}</ul>` : ''}
+${post.category && liveProducts().some((p) => catSlug(p.category) === catSlug(post.category)) ? `<p><a class="btn" href="/c/${catSlug(post.category)}">See all ${escAttr(post.category)}</a></p>` : `<p><a class="btn" href="/">Shop now</a></p>`}
 ${others.length ? `<h2>More guides</h2>\n<ul>${others.map((p) => `<li><a href="/blog/${escAttr(p.slug)}">${escAttr(p.title)}</a></li>`).join('')}</ul>` : ''}`,
     })
   );
 });
 
+/** The product's brand for Google / Meta, or '' when the "brand" field only holds the seller's shop name or
+ *  the store's name (a shop is not a brand). Products without a brand go out unbranded
+ *  (identifier_exists = no). The product record itself is not changed. */
+const realBrand = (p: any): string =>
+  !String(p?.brand || '').trim() || brandIsShop(p, String(catalogStore.settings()?.storeName || '')) ? '' : String(p.brand).trim().slice(0, 70);
 app.get('/feeds/products.xml', (req, res) => {
   const origin = pageOrigin(req);
   const forMeta = isMetaReader(req);
@@ -2695,7 +2764,7 @@ app.get('/feeds/products.xml', (req, res) => {
       return [
         '<item>',
         `<g:id>${x(p.id)}</g:id>`,
-        `<g:title>${x(String(p.name).slice(0, 150))}</g:title>`,
+        `<g:title>${x(feedTitle(p.name).slice(0, 150))}</g:title>`,
         `<g:description>${x(text)}</g:description>`,
         `<g:link>${x(`${origin}/p/${encodeURIComponent(p.id)}`)}</g:link>`,
         `<g:image_link>${x(image)}</g:image_link>`,
@@ -2704,7 +2773,7 @@ app.get('/feeds/products.xml', (req, res) => {
         `<g:price>${(onSale ? was : price).toFixed(2)} PKR</g:price>`,
         onSale ? `<g:sale_price>${price.toFixed(2)} PKR</g:sale_price>` : '',
         `<g:condition>new</g:condition>`,
-        p.brand ? `<g:brand>${x(p.brand)}</g:brand>` : '',
+        realBrand(p) ? `<g:brand>${x(realBrand(p))}</g:brand>` : '',
         material ? `<g:material>${x(material)}</g:material>` : '',
         isApparel && gender ? `<g:gender>${gender}</g:gender>` : '',
         isApparel && ageGroup ? `<g:age_group>${ageGroup}</g:age_group>` : '',

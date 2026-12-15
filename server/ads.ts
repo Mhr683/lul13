@@ -308,7 +308,8 @@ export function createAds(d: AdsDeps) {
   const pageUrl = (req: express.Request) => String(req.headers.origin || req.headers.referer || '').slice(0, 300) || undefined;
 
   const onPurchase = (orders: any[], attribution: any, req: express.Request) => {
-    if (!configured.capi() || !orders.length) return;
+    // only for a shopper who chose "Accept all" on the store's cookie notice (attribution.mc)
+    if (!configured.capi() || !orders.length || attribution?.mc !== true) return;
     const o = orders[0];
     const phone = String(o.customerPhone || '').replace(/\D/g, '').replace(/^0/, '92');
     const email = String(o.customerEmail || '').trim().toLowerCase();
@@ -337,8 +338,9 @@ export function createAds(d: AdsDeps) {
     ]);
   };
   /** Funnel steps from the store's tracking batches (anonymous: device id hashed, IP, browser) */
-  const onFunnelEvents = (visitor: string, events: { t: string; p?: string; n?: number }[], req: express.Request) => {
-    if (!configured.capi()) return;
+  const onFunnelEvents = (visitor: string, events: { t: string; p?: string; n?: number }[], req: express.Request, marketingConsent = false) => {
+    // only when the shopper chose "Accept all" (the store's tracking batch carries m: 1)
+    if (!configured.capi() || !marketingConsent) return;
     // The store's browser Meta Pixel (src/services/metaPixel.ts) already sends AddToCart and
     // InitiateCheckout with the same Pixel ID; sending them here too would count each one twice.
     // Only Purchase goes from the server (matched to the browser's by its event id).
