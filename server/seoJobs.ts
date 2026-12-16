@@ -1,4 +1,5 @@
 import type express from 'express';
+import crypto from 'crypto';
 
 // Scheduled SEO reports that run inside the store server itself (no Claude app or PC task needed):
 //   weekly report    every Monday 04:00 Pakistan time
@@ -102,7 +103,7 @@ export function registerSeoJobs(app: express.Express, d: Deps) {
   const jobsCol = adminDb.collection('seo_jobs');
   const reportsCol = adminDb.collection('seo_reports');
   const audit = (action: string, details: string) => {
-    const id = `log-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`;
+    const id = `log-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
     adminDb
       .collection('audit_logs')
       .doc(id)
