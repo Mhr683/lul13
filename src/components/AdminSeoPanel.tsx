@@ -1162,6 +1162,119 @@ const Merchant: React.FC = () => {
 
 // ---------------------------------------------------------------- reports & automation
 
+// Every scheduled SEO job (all run inside the store server, Pakistan time) and the saved reports
+const pkWhen = (s: string) => (/^\d{4}-\d\d-\d\dT/.test(s) ? new Date(s).toLocaleString('en-PK', { timeZone: 'Asia/Karachi', dateStyle: 'medium', timeStyle: 'short' }) : s || 'not yet');
+const Schedules: React.FC = () => {
+  const [d, setD] = useState<any>(null);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => {
+    api('/api/admin/seo/jobs').then(setD, (e) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const view = async (id: string) => {
+    setError('');
+    try {
+      setOpen((await api(`/api/admin/seo/reports/${encodeURIComponent(id)}`)).report);
+    } catch (e: any) {
+      setError(e.message);
+    }
+  };
+  const makeNow = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      const r = await api('/api/admin/seo/jobs/run-report', {});
+      load();
+      await view(r.report.id);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const row = (t: string, schedule: string, last: string, err: string, extra?: React.ReactNode) => (
+    <div key={t} className="py-1.5 border-t border-black/5 first:border-t-0">
+      <div className="flex flex-wrap justify-between gap-x-2">
+        <b>{t}</b>
+        <span className="text-[#575653]">{schedule}</span>
+      </div>
+      <div className="text-[#575653] break-words">
+        Last run: {pkWhen(last)}
+        {extra}
+      </div>
+      {err && <div className="text-rose-800 break-words">Last error: {err}</div>}
+    </div>
+  );
+  const s = open?.search?.totals;
+  return (
+    <div className={card}>
+      <h3 className="font-sans text-[13px] font-bold mb-1">Schedules & saved reports</h3>
+      <p className="text-[#575653] mb-2">All of these run inside the store server (not on this browser or the Claude app), in Pakistan time. A run missed while the server was off runs after the next start.</p>
+      {error && <p className="p-2 mb-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      {!d ? (
+        <p className="text-[#575653]">Loading…</p>
+      ) : (
+        <>
+          {d.builtIn.map((j: any) => row(j.title, j.schedule, j.lastRunAt, j.lastError))}
+          {d.jobs.map((j: any) =>
+            row(j.title, j.schedule, j.lastRunAt, j.lastError, <> · next: {pkWhen(j.next)}{j.tries > 1 && ` · try ${j.tries} of 3`}</>)
+          )}
+          <div className="mt-2 pt-2 border-t border-black/10 flex flex-wrap items-center gap-2">
+            <h4 className={h4 + ' w-full'}>Saved reports</h4>
+            {d.reports.length === 0 && <span className="text-[#575653]">None yet. The first weekly report is made on Monday 04:00, or make one now.</span>}
+            {d.reports.map((r: any) => (
+              <button key={r.id} type="button" className={btn} onClick={() => view(r.id)}>
+                {r.title} · {r.period}
+              </button>
+            ))}
+            <button type="button" className={btnDark} disabled={busy} onClick={makeNow}>
+              <Play className="w-3.5 h-3.5" /> {busy ? 'Making…' : 'Make a report now'}
+            </button>
+          </div>
+          {open && (
+            <div className="mt-2 p-3 bg-[#f5f4ef] border border-black/10 rounded break-words">
+              <div className="flex flex-wrap justify-between gap-2 mb-1">
+                <b>
+                  {open.title} · {open.period}
+                </b>
+                <button type="button" className="underline" onClick={() => setOpen(null)}>
+                  Close
+                </button>
+              </div>
+              <div className="text-[#575653] mb-1">
+                Made {pkWhen(open.createdAt)} ({open.by}) · live products: {num(open.liveProducts)}
+              </div>
+              <div>
+                <b>Google Search</b>{' '}
+                {s ? `${open.search.range?.from} → ${open.search.range?.to}: ${num(s.clicks)} clicks, ${num(s.impressions)} impressions, CTR ${(s.ctr * 100).toFixed(1)}%, average position ${s.position.toFixed(1)}` : open.search?.notConnected}
+              </div>
+              {open.search?.topQueries?.length > 0 && <div className="text-[#575653]">Top searches: {open.search.topQueries.slice(0, 5).map((q: any) => `${q.key} (${q.clicks})`).join(', ')}</div>}
+              <div>
+                <b>Merchant Center</b>{' '}
+                {open.merchant?.counts ? Object.entries(open.merchant.counts).map(([k, v]) => `${k.toLowerCase()} ${v}`).join(' · ') : open.merchant?.notConnected}
+              </div>
+              <div>
+                <b>Site check</b>{' '}
+                {open.site?.checkedOn
+                  ? `${open.site.checkedOn}: ${num(open.site.sitemapUrls)} sitemap URLs, ${open.site.pagesNot200} page errors, ${open.site.productsNotInSitemap} products missing from the sitemap, average product score ${open.site.averageProductScore}`
+                  : open.site?.notChecked}
+              </div>
+              {open.comparedWith && (
+                <div className="text-[#575653]">
+                  Compared with the first report ({open.comparedWith.createdAt?.slice(0, 10)}):{' '}
+                  {open.comparedWith.search ? `${num(open.comparedWith.search.clicks)} clicks, ${num(open.comparedWith.search.impressions)} impressions then` : 'no Search data then'}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
+
 const Reports: React.FC = () => {
   const [d, setD] = useState<any>(null);
   const [error, setError] = useState('');
@@ -1241,7 +1354,7 @@ const Reports: React.FC = () => {
             </div>
           )}
           <div className="py-1.5 border-t border-black/5 text-[#575653]">
-            Always on: sitemap updates itself · changed products are reported to Bing / Yandex (IndexNow) every 30 minutes · product feed is rebuilt on every Merchant Center visit.
+            Always on: sitemap updates itself · changed products are reported to Bing / Yandex (IndexNow) every 30 minutes, also those changed while the server was off · product feed is rebuilt on every Merchant Center visit. All schedules: below.
           </div>
           <div className="py-1.5 border-t border-black/5">
             Last automatic run: <b>{d.lastAutoRun || 'not yet'}</b>
@@ -1250,6 +1363,7 @@ const Reports: React.FC = () => {
           </div>
         </div>
       )}
+      <Schedules />
       <div className={card}>
         <h3 className="font-sans text-[13px] font-bold mb-2">SEO change history (last 50)</h3>
         {!history ? (

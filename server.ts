@@ -62,6 +62,7 @@ import { ALL_WORLD_COUNTRIES } from './src/services/addressAndPaymentVerificatio
 import { registerPolicyRoutes } from './server/policy';
 import { registerSeoRoutes, guideProducts, brandIsShop, feedTitle } from './server/seo';
 import { registerGoogleDataRoutes } from './server/googleData';
+import { registerSeoJobs } from './server/seoJobs';
 import { registerSellerAiRoutes } from './server/sellerAi';
 import { registerDailyVideo } from './server/dailyVideo';
 import { registerMarketingInternal } from './server/marketingInternal';
@@ -2539,15 +2540,31 @@ app.get(`/${INDEXNOW_KEY}.txt`, (_req, res) => res.type('text/plain').send(INDEX
 const indexNowState = { lastAt: '', lastCount: 0, lastStatus: '', key: `${INDEXNOW_KEY.slice(0, 4)}…` };
 {
   let known: Map<string, string> | null = null;
+  let indexNowFails = 0;
+  // the last check is saved, so products changed while the server was off are reported after a start
+  const saved = () => adminDb.collection('seo_google').doc('indexnow');
   const check = async () => {
     if (!STORE_HOST || !catalogStore.ready) return;
+    const checkedAt = new Date().toISOString();
+    const live = liveProducts();
     const now = new Map<string, string>();
-    for (const p of liveProducts()) now.set(String(p.id), `${priceOf(p)}|${p.name}|${p.updatedAt || ''}`);
-    // First look after a start: only remember what is live (no flood of old products)
-    if (!known) return void (known = now);
-    const changed = [...now.entries()].filter(([id, sig]) => known!.get(id) !== sig).map(([id]) => id);
+    for (const p of live) now.set(String(p.id), `${priceOf(p)}|${p.name}|${p.updatedAt || ''}`);
+    let changed: string[];
+    if (!known) {
+      // First look after a start: only what changed since the last saved check (no flood of old products)
+      let since = 0;
+      try {
+        const s: any = (await saved().get()).data() || {};
+        since = Date.parse(s.checkedAt || '') || 0;
+        if (s.lastAt && !indexNowState.lastAt) Object.assign(indexNowState, { lastAt: s.lastAt, lastCount: Number(s.lastCount) || 0, lastStatus: String(s.lastStatus || '') });
+      } catch {
+        /* nothing saved yet */
+      }
+      changed = since ? live.filter((p) => (Date.parse(p.updatedAt || p.createdAt || '') || 0) > since).map((p) => String(p.id)) : [];
+    } else changed = [...now.entries()].filter(([id, sig]) => known!.get(id) !== sig).map(([id]) => id);
     known = now;
-    if (!changed.length) return;
+    const remember = () => saved().set({ checkedAt, lastAt: indexNowState.lastAt, lastCount: indexNowState.lastCount, lastStatus: indexNowState.lastStatus }).catch(() => {});
+    if (!changed.length) return void remember();
     const origin = `https://${STORE_HOST}`;
     const urls = changed.slice(0, 9000).map((id) => `${origin}/p/${encodeURIComponent(id)}`);
     try {
@@ -2558,9 +2575,13 @@ const indexNowState = { lastAt: '', lastCount: 0, lastStatus: '', key: `${INDEXN
       });
       console.log(`[indexnow] ${urls.length} product page(s) reported: HTTP ${r.status}`);
       Object.assign(indexNowState, { lastAt: new Date().toISOString(), lastCount: urls.length, lastStatus: `HTTP ${r.status}` });
+      if (r.ok || ++indexNowFails >= 3) return void ((indexNowFails = 0), remember());
+      known = null; // not accepted: the same pages are sent again at the next check (at most 3 tries)
     } catch (err: any) {
       console.warn('[indexnow] failed:', err?.message || err);
       Object.assign(indexNowState, { lastAt: new Date().toISOString(), lastCount: urls.length, lastStatus: 'failed' });
+      if (++indexNowFails >= 3) return void ((indexNowFails = 0), remember());
+      known = null; // retried at the next check (every 30 minutes), from the last saved check; at most 3 tries
     }
   };
   setInterval(check, 30 * 60_000).unref?.();
@@ -2621,6 +2642,8 @@ const seo = registerSeoRoutes(app, {
   metaPixelId: () => (/^\d{6,20}$/.test(String(process.env.META_PIXEL_ID || '')) ? String(process.env.META_PIXEL_ID) : ''),
   indexNow: () => ({ ...indexNowState }),
 });
+// Weekly / monthly SEO reports and the 30- and 90-day reviews, scheduled inside this server
+registerSeoJobs(app, { adminDb, requireAdmin: requireAdmin as any, indexNow: () => ({ ...indexNowState }), liveCount: () => liveProducts().length });
 
 // Buying guides (/blog): plain pages written by the store team in Admin → SEO → Blog. The same page is
 // served to people and crawlers (no app start-up needed), with links to the matching live products.
