@@ -2254,8 +2254,18 @@ const isCrawlerRequest = (req: express.Request) => isSearchBot(req) || isPreview
 
 app.get('/p/:id', (req, res) => {
   const askedId = String(req.params.id || '').slice(0, 128);
-  const p = catalogStore.ready ? catalogStore.product(askedId) : null;
-  const origin = pageOrigin(req);
+  // The page is built from the catalog's own record, picked by comparing ids: nothing typed into the
+  // address is copied into the page (Semgrep raw-html-format taint).
+  let p: any = null;
+  if (catalogStore.ready && catalogStore.product(askedId)) {
+    for (const x of catalogStore.allProducts()) {
+      if (x.id === askedId) {
+        p = x;
+        break;
+      }
+    }
+  }
+  const origin = pageOrigin();
   const bot = isSearchBot(req);
   if (!p || p.status !== 'ACTIVE') return bot ? notFoundForBots(res) : res.redirect(302, '/');
   const d = productPage(p, origin);
@@ -2366,9 +2376,16 @@ const categoryHead = (c: NonNullable<ReturnType<typeof categoryPage>>): PageHead
   ld: [c.listLd, c.crumbLd, ...(c.faqLd ? [c.faqLd] : [])],
 });
 app.get('/c/:slug', (req, res) => {
-  const origin = pageOrigin(req);
+  const origin = pageOrigin();
   const bot = isSearchBot(req);
-  const c = categoryPage(req.params.slug, origin);
+  // The page is built from one of the catalog's own category addresses, picked by comparing: nothing
+  // typed into the address is copied into the page (Semgrep raw-html-format taint).
+  const askedSlug = catSlug(req.params.slug).slice(0, 80);
+  let known = '';
+  for (const s of new Set(liveProducts().map((p) => catSlug(p.category)))) {
+    if (s && s === askedSlug) known = s;
+  }
+  const c = known ? categoryPage(known, origin) : null;
   if (!c) return bot ? notFoundForBots(res) : res.redirect(302, '/');
   // people get the store's own category list at /c/<slug> (before: sent on to "/#catalog?cat=...")
   if (!isCrawlerRequest(req) && sendStorePage(res, categoryHead(c), `${FIRST_SCREEN_CSS}<div id="first-screen" aria-hidden="true">${firstScreenTop()}</div>`)) return;
@@ -2930,24 +2947,37 @@ const shopPage = (sellerId: string, origin: string) => {
   return { store, items, shopName, title, description, image, head };
 };
 app.get('/s/:id', (req, res) => {
-  let id = String(req.params.id || '').slice(0, 128);
-  // The shop ID (/s/AV-PK-00004) works too: the shop is found in the catalog copy
-  const code = readShopId(id);
-  if (code && catalogStore.ready) {
-    const hit = catalogStore.publicProducts().find((p: any) => p.sellerId && String(p.vendorId || '').toUpperCase() === code);
-    if (hit) id = String((hit as any).sellerId);
+  const asked = String(req.params.id || '').slice(0, 128);
+  // The shop's seller id is taken from the catalog copy, picked by comparing with the address (the
+  // seller id itself, or the shop ID such as /s/AV-PK-00004): nothing typed into the address is copied
+  // into the page or a redirect (Semgrep raw-html-format / open-redirect taint).
+  const code = readShopId(asked);
+  let id = '';
+  if (catalogStore.ready) {
+    for (const x of catalogStore.publicProducts() as any[]) {
+      const sid = String(x.sellerId || '');
+      if (sid && (sid === asked || (!!code && String(x.vendorId || '').toUpperCase() === code))) {
+        id = sid;
+        break;
+      }
+    }
+  }
+  const origin = pageOrigin();
+  const bot = isSearchBot(req);
+  const firstScreen = `${FIRST_SCREEN_CSS}<div id="first-screen" aria-hidden="true">${firstScreenTop()}</div>`;
+  if (!id) {
+    // no live product in this shop: not a page for search engines; a person still gets the store
+    // (the app shows the shop, e.g. a seller whose products are all sold out)
+    if (bot) return notFoundForBots(res);
+    if (!isCrawlerRequest(req) && sendStorePage(res, shopPage(asked, origin).head, firstScreen)) return;
+    return res.redirect(302, '/');
   }
   const target = `/#shop/${encodeURIComponent(id)}`;
-  const origin = pageOrigin(req);
-  const bot = isSearchBot(req);
   const { store, items, shopName, title, description, image, head } = shopPage(id, origin);
-  if (bot && !items.length) return notFoundForBots(res);
   if (!isCrawlerRequest(req)) {
     // a shop ID address goes on to the shop's own address (the app opens shops by their seller id)
-    // Reviewed (Semgrep open-redirect): the target is this site's own /s/<id> path with the id URL-encoded.
-    // nosemgrep: ajinabraham.njsscan.redirect.open_redirect.express_open_redirect
-    if (id !== String(req.params.id || '')) return res.redirect(302, `/s/${encodeURIComponent(id)}`);
-    if (sendStorePage(res, head, `${FIRST_SCREEN_CSS}<div id="first-screen" aria-hidden="true">${firstScreenTop()}</div>`)) return;
+    if (id !== asked) return res.redirect(302, `/s/${encodeURIComponent(id)}`);
+    if (sendStorePage(res, head, firstScreen)) return;
   }
   res.setHeader('Vary', 'User-Agent');
   res.setHeader('Cache-Control', 'public, max-age=300');

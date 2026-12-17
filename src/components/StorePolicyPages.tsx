@@ -603,9 +603,9 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                 <MessageCircle className="w-4 h-4" />
                 <span>WhatsApp Helpline</span>
               </div>
-              <h4 className="text-base font-bold text-white leading-snug">
+              <h2 className="text-base font-bold text-white leading-snug">
                 Need Instant Assistance With Your Order?
-              </h4>
+              </h2>
               <p className="text-xs text-emerald-100 leading-relaxed">
                 Connect directly with our customer concierge desk on WhatsApp for sizing advice, payment verification, and dispatch updates.
               </p>
