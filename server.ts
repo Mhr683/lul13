@@ -2106,49 +2106,25 @@ const notFoundForBots = (res: express.Response) => {
   }
 };
 
-app.get('/p/:id', (req, res) => {
-  const id = String(req.params.id || '').slice(0, 128);
-  const p = catalogStore.ready ? catalogStore.product(id) : null;
-  const origin = pageOrigin(req);
-  const bot = isSearchBot(req);
-  const target = `/#product/${encodeURIComponent(id)}`;
-  if (!p || p.status !== 'ACTIVE') return bot ? notFoundForBots(res) : res.redirect(302, '/');
-  if (process.env.NODE_ENV === 'production' && !isPreviewOrCrawler(String(req.get('user-agent') || ''))) {
-    try {
-      const gallery = [...(Array.isArray(p.images) ? p.images : []), p.primaryImage].filter(Boolean);
-      const name = productSeoTitle(p, String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub'));
-      // the app opens products from "#product/<id>": the address is changed before it starts (no reload);
-      // the one-line script is allowed by its own hash in the report-only CSP
-      const js = `history.replaceState(null,'',${JSON.stringify(target).replace(/</g, '\\u003c')});`;
-      const head = [
-        `<script>${js}</script>`,
-        imagePreload(gallery[0], [480, 800, 1200], '(min-width: 1024px) 50vw, 100vw', 800),
-        CATALOG_PRELOAD,
-      ].join('\n    ');
-      const html = storeIndexHtml()
-        .replace(/<title>[^<]*<\/title>/, `<title>${escAttr(name)}</title>`)
-        .replace(/<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${escAttr(`${origin}/p/${encodeURIComponent(id)}`)}" />`)
-        .replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    ${head}`)
-        .replace('<div id="root"></div>', `<div id="root">${productFirstScreen(gallery[0])}</div>`);
-      const started = startAfterFirstPaint(html);
-      res.setHeader('Content-Security-Policy-Report-Only', cspReportOnly(`'sha256-${crypto.createHash('sha256').update(js, 'utf8').digest('base64')}' ${started.hash}`.trim()));
-      // a fresh copy each time: after a deploy an old copy would point at scripts that are gone
-      res.setHeader('Cache-Control', 'no-cache');
-      res.setHeader('Vary', 'User-Agent');
-      return res.type('html').send(started.html);
-    } catch {
-      /* no build yet: the plain page below */
-    }
-  }
-  res.setHeader('Vary', 'User-Agent');
-  const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
+// ---- One head per public page (Dec 2026 on-page SEO fix) ----
+// Each public page has one title, description, canonical address, share preview and structured data.
+// The same values go into the plain page crawlers read, into the store page a person opens at that
+// address (before the app starts) and to the app when it moves to that page (/api/page-head). Before,
+// people were sent on to "/#product/..", "/#catalog?cat=.." and "/#privacy-policy", where the page
+// kept the home page's title, description and canonical.
+type PageHead = { path: string; title: string; description: string; image?: string; type?: string; robots?: string; ld?: any[] };
+const storeNameNow = () => String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
+/** What a product page says about the product: title, description, pictures and structured data */
+const productPage = (p: any, origin: string) => {
+  const id = String(p.id);
+  const store = storeNameNow();
   const price = Number(effectivePrice(p as any)) || Number(p.price) || 0;
   // "... Price in Pakistan" is how people in Pakistan search for products on Google. Google shows about
   // 60 characters of a title, so the name is shortened here (the page heading keeps the full name).
   const title = productSeoTitle(p, store);
   const description = productSeoDescription(p);
   const image = absImage(origin, p.primaryImage || (Array.isArray(p.images) ? p.images[0] : ''));
-  const images = [...new Set([image, ...(Array.isArray(p.images) ? p.images : []).map((s) => absImage(origin, s))].filter(Boolean))].slice(0, 9);
+  const images = [...new Set([image, ...(Array.isArray(p.images) ? p.images : []).map((s: unknown) => absImage(origin, s))].filter(Boolean))].slice(0, 9);
   const pageUrl = `${origin}/p/${encodeURIComponent(id)}`;
   const inStock = Number((p as any).stock) > 0 || (Array.isArray((p as any).variants) && (p as any).variants.some((v: any) => Number(v?.stock) > 0));
   const reviews = Number(p.reviewCount) || 0;
@@ -2211,7 +2187,6 @@ app.get('/p/:id', (req, res) => {
   }
   if (reviews > 0 && Number(p.rating) > 0)
     productLd.aggregateRating = { '@type': 'AggregateRating', ratingValue: Number(p.rating).toFixed(1), reviewCount: reviews };
-  const shopLink = p.sellerId ? `<p>Sold by <a href="/s/${escAttr(encodeURIComponent(p.sellerId))}">${escAttr(p.sellerName || 'this shop')}</a></p>` : '';
   const slug = catSlug(p.category);
   const breadcrumbLd = {
     '@context': 'https://schema.org',
@@ -2222,6 +2197,79 @@ app.get('/p/:id', (req, res) => {
       { '@type': 'ListItem', position: slug ? 3 : 2, name: p.name, item: pageUrl },
     ],
   };
+  return { id, store, price, title, description, image, images, pageUrl, inStock, fullText, slug, productLd, breadcrumbLd };
+};
+const productHead = (p: any, origin: string): PageHead => {
+  const d = productPage(p, origin);
+  return { path: `/p/${encodeURIComponent(d.id)}`, title: d.title, description: d.description, image: d.image, type: 'product', ld: [d.productLd, d.breadcrumbLd] };
+};
+/** The store page (dist/index.html) with this page's own head instead of the home page's */
+const withPageHead = (html: string, head: PageHead, origin: string) => {
+  const url = `${origin}${head.path}`;
+  const image = head.image || `${origin}/og-image.jpg`;
+  const set = (re: RegExp, value: string) => {
+    html = html.replace(re, (_m, a: string, b: string) => `${a}${escAttr(value)}${b}`);
+  };
+  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escAttr(head.title)}</title>`);
+  set(/(<meta\s+name="description"\s+content=")[^"]*(")/, head.description);
+  set(/(<link rel="canonical" href=")[^"]*(")/, url);
+  set(/(<meta property="og:type" content=")[^"]*(")/, head.type || 'website');
+  set(/(<meta property="og:title" content=")[^"]*(")/, head.title);
+  set(/(<meta\s+property="og:description"\s+content=")[^"]*(")/, head.description);
+  set(/(<meta property="og:url" content=")[^"]*(")/, url);
+  set(/(<meta property="og:image" content=")[^"]*(")/, image);
+  set(/(<meta name="twitter:title" content=")[^"]*(")/, head.title);
+  set(/(<meta name="twitter:description" content=")[^"]*(")/, head.description);
+  set(/(<meta name="twitter:image" content=")[^"]*(")/, image);
+  // the size / alt text of the store's own share picture do not fit another picture
+  if (head.image) html = html.replace(/\s*<meta property="og:image:(?:width|height|alt)" content="[^"]*" \/>/g, '');
+  const extra = [
+    `<meta name="anokha-head" content="${escAttr(head.path)}">`,
+    head.robots ? `<meta name="robots" content="${escAttr(head.robots)}">` : '',
+    ...(head.ld || []).map((x) => jsonLd(x).replace('<script ', '<script data-page-ld ')),
+  ].filter(Boolean);
+  return html.replace('</head>', () => `    ${extra.join('\n    ')}\n  </head>`);
+};
+/** A person opening a public page gets the store page itself at that same address (no jump to a
+ *  "#..." address), with the page's own head and, while the app loads, the first screen. Returns false
+ *  when there is no build (the plain page is sent instead). */
+const sendStorePage = (res: express.Response, head: PageHead, firstScreen: string, extraHead = '') => {
+  if (process.env.NODE_ENV !== 'production') return false;
+  try {
+    const html = withPageHead(storeIndexHtml(), head, pageOrigin())
+      .replace('<meta charset="UTF-8" />', () => `<meta charset="UTF-8" />\n    ${[extraHead, CATALOG_PRELOAD].filter(Boolean).join('\n    ')}`)
+      .replace('<div id="root"></div>', () => `<div id="root">${firstScreen}</div>`);
+    const started = startAfterFirstPaint(html);
+    if (started.hash) res.setHeader('Content-Security-Policy-Report-Only', cspReportOnly(started.hash));
+    // a fresh copy each time: after a deploy an old copy would point at scripts that are gone
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Vary', 'User-Agent');
+    res.type('html').send(started.html);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const isCrawlerRequest = (req: express.Request) => isSearchBot(req) || isPreviewOrCrawler(String(req.get('user-agent') || ''));
+
+app.get('/p/:id', (req, res) => {
+  const askedId = String(req.params.id || '').slice(0, 128);
+  const p = catalogStore.ready ? catalogStore.product(askedId) : null;
+  const origin = pageOrigin(req);
+  const bot = isSearchBot(req);
+  if (!p || p.status !== 'ACTIVE') return bot ? notFoundForBots(res) : res.redirect(302, '/');
+  const d = productPage(p, origin);
+  // people (and Lighthouse / PageSpeed, which must see what people see) get the store page at /p/<id>
+  if (!isPreviewOrCrawler(String(req.get('user-agent') || ''))) {
+    const gallery = [...(Array.isArray(p.images) ? p.images : []), p.primaryImage].filter(Boolean);
+    const preload = imagePreload(gallery[0], [480, 800, 1200], '(min-width: 1024px) 50vw, 100vw', 800);
+    if (sendStorePage(res, productHead(p, origin), productFirstScreen(gallery[0]), preload)) return;
+  }
+  res.setHeader('Vary', 'User-Agent');
+  const { id, store, price, title, description, image, images, pageUrl, inStock, fullText, slug, productLd, breadcrumbLd } = d;
+  // without a build the app still opens products from "#product/<id>"
+  const target = `/#product/${encodeURIComponent(id)}`;
+  const shopLink = p.sellerId ? `<p>Sold by <a href="/s/${escAttr(encodeURIComponent(p.sellerId))}">${escAttr(p.sellerName || 'this shop')}</a></p>` : '';
   // More from the same category: links that help Google find (and people move between) products
   const related = bot && slug ? liveProducts().filter((x) => x.id !== p.id && catSlug(x.category) === slug).slice(0, 12) : [];
   res.setHeader('Cache-Control', 'public, max-age=300');
@@ -2261,15 +2309,14 @@ ${related.length ? `<h2>More ${escAttr(p.category)}</h2>\n${productLinks(related
 
 // Category pages (/c/<slug>): "earbuds price in Pakistan" style searches land on a list of the
 // category's products. Crawlers get the list; people open the store catalog filtered to it.
-app.get('/c/:slug', (req, res) => {
-  const slug = catSlug(req.params.slug).slice(0, 80);
+/** What a category page says: title, description, introduction, questions and structured data (null:
+ *  no live product in it) */
+const categoryPage = (rawSlug: unknown, origin: string) => {
+  const slug = catSlug(rawSlug).slice(0, 80);
   const items = liveProducts().filter((p) => catSlug(p.category) === slug);
-  if (!items.length) return isSearchBot(req) ? notFoundForBots(res) : res.redirect(302, '/');
+  if (!items.length) return null;
   const name = String(items[0].category);
-  const target = `/#catalog?cat=${encodeURIComponent(name)}`;
-  const origin = pageOrigin(req);
-  const bot = isSearchBot(req);
-  const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
+  const store = storeNameNow();
   const prices = items.map(priceOf).filter((n) => n > 0);
   const low = prices.length ? Math.min(...prices) : 0;
   // SEO text the admin saved for this category (Admin → SEO → Categories); otherwise written from the
@@ -2308,6 +2355,26 @@ app.get('/c/:slug', (req, res) => {
     numberOfItems: items.length,
     itemListElement: shown.slice(0, 50).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${origin}/p/${encodeURIComponent(p.id)}`, name: p.name })),
   };
+  const image = items[0]?.primaryImage ? absImage(origin, items[0].primaryImage) : '';
+  return { slug, items, name, store, title, description, intro, faq, pageUrl, crumbLd, faqLd, shown, listLd, image };
+};
+const categoryHead = (c: NonNullable<ReturnType<typeof categoryPage>>): PageHead => ({
+  path: `/c/${c.slug}`,
+  title: c.title,
+  description: c.description,
+  image: c.image || undefined,
+  ld: [c.listLd, c.crumbLd, ...(c.faqLd ? [c.faqLd] : [])],
+});
+app.get('/c/:slug', (req, res) => {
+  const origin = pageOrigin(req);
+  const bot = isSearchBot(req);
+  const c = categoryPage(req.params.slug, origin);
+  if (!c) return bot ? notFoundForBots(res) : res.redirect(302, '/');
+  // people get the store's own category list at /c/<slug> (before: sent on to "/#catalog?cat=...")
+  if (!isCrawlerRequest(req) && sendStorePage(res, categoryHead(c), `${FIRST_SCREEN_CSS}<div id="first-screen" aria-hidden="true">${firstScreenTop()}</div>`)) return;
+  res.setHeader('Vary', 'User-Agent');
+  const { slug, items, name, store, title, description, intro, faq, pageUrl, crumbLd, faqLd, shown, listLd } = c;
+  const target = `/#catalog?cat=${encodeURIComponent(name)}`;
   const others = [...new Set(liveProducts().map((p) => String(p.category || '')).filter(Boolean))].filter((c) => catSlug(c) !== slug).slice(0, 40);
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type('html').send(`<!doctype html>
@@ -2377,6 +2444,15 @@ const POLICY_ALIASES: Record<string, string> = {
   'return-policy': 'refund-policy', 'returns-policy': 'refund-policy', refund: 'refund-policy', shipping: 'shipping-policy',
   'delivery-policy': 'shipping-policy', 'contact-us': 'contact',
 };
+const policyHead = (key: string): PageHead => {
+  const page = POLICY_PAGES[key];
+  const store = storeNameNow();
+  return {
+    path: `/${key}`,
+    title: `${page.title} | ${store}`,
+    description: key === 'contact' ? `Contact ${store}: customer support by WhatsApp, phone and e-mail.` : `${page.title} of ${store}, the online shopping store in Pakistan.`,
+  };
+};
 app.get([...Object.keys(POLICY_PAGES), ...Object.keys(POLICY_ALIASES)].map((k) => `/${k}`), (req, res) => {
   // Reviewed (Semgrep open-redirect): the redirect target is one of the fixed addresses in POLICY_ALIASES,
   // never text from the request.
@@ -2393,6 +2469,9 @@ app.get([...Object.keys(POLICY_PAGES), ...Object.keys(POLICY_ALIASES)].map((k) =
   // Reviewed: POLICY_CRAWLER is a plain list of words (no nested repeats), so a long User-Agent cannot slow it down.
   // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos
   const crawler = POLICY_CRAWLER.test(String(req.get('user-agent') || ''));
+  // people get the store's own page at /<policy> (before: sent on to "/#privacy-policy" etc.)
+  if (!crawler && !isCrawlerRequest(req) && sendStorePage(res, policyHead(key), `${FIRST_SCREEN_CSS}<div id="first-screen" aria-hidden="true">${firstScreenTop()}</div>`)) return;
+  res.setHeader('Vary', 'User-Agent');
   const email = String(s.helplineEmail || s.supportEmail || s.contactEmail || '').trim();
   const phone = String(s.helplinePhone || '').trim();
   const wa = String(s.helplineWhatsApp || s.whatsappNumber || '').replace(/[^\d]/g, '');
@@ -2415,8 +2494,7 @@ app.get([...Object.keys(POLICY_PAGES), ...Object.keys(POLICY_ALIASES)].map((k) =
   } else if (page.field) {
     body = String(s[page.field] || '').trim() ? policyHtml(s[page.field]) : `<p>The full ${escAttr(page.title.toLowerCase())} is shown in the store.</p>`;
   }
-  const title = `${page.title} | ${store}`;
-  const description = key === 'contact' ? `Contact ${store}: customer support by WhatsApp, phone and e-mail.` : `${page.title} of ${store}, the online shopping store in Pakistan.`;
+  const { title, description } = policyHead(key);
   res.setHeader('Cache-Control', 'public, max-age=600');
   res.type('html').send(`<!doctype html>
 <html lang="en"><head>
@@ -2528,7 +2606,7 @@ ${benefits.map(([t, d]) => `<div class="card"><h3>${escAttr(t)}</h3><p>${escAttr
 ${faq.map(([q, a]) => `<details><summary>${escAttr(q)}</summary><p>${escAttr(a)}</p></details>`).join('\n')}
 </div></section>
 <section><div class="wrap"><div class="cta"><h2>Ready to start your online business?</h2><p>Free to join. Takes about 5 minutes.</p>${btn}</div></div></section>
-<footer><div class="wrap"><a href="/">Shop at ${escAttr(store)}</a> · <a href="/#catalog">Browse all products</a></div></footer>
+<footer><div class="wrap"><a href="/">Shop at ${escAttr(store)}</a> · <a href="/catalog">Browse all products</a></div></footer>
 </body></html>`);
 });
 
@@ -2837,6 +2915,20 @@ app.get('/feeds/products.xml', (req, res) => {
 // Share link of one shop (/s/<sellerId>). "#shop/<id>" links lost the part after # in Facebook and
 // some chat apps, so the customer landed on the home page. The preview uses the shop's name and a
 // product picture from the catalog copy (no database reads); a person goes on to the shop page.
+/** What a shop's page says (its live products, title, description, picture) */
+const shopPage = (sellerId: string, origin: string) => {
+  const store = storeNameNow();
+  const items = catalogStore.ready ? catalogStore.publicProducts().filter((p: any) => p.sellerId === sellerId && p.status === 'ACTIVE') : [];
+  const shopName = String((items[0] as any)?.sellerName || 'Shop');
+  const title = `${shopName} | ${store}`;
+  const description = items.length
+    ? `${items.length} product${items.length === 1 ? '' : 's'} from ${shopName}. ${payLineOf(items, 'Cash on Delivery across Pakistan.')}`
+    : `Shop on ${store}. Cash on Delivery across Pakistan.`;
+  const rawImage = String((items[0] as any)?.primaryImage || '');
+  const image = /^https?:\/\//i.test(rawImage) ? rawImage : rawImage.startsWith('/') ? `${origin}${rawImage}` : '';
+  const head: PageHead = { path: `/s/${encodeURIComponent(sellerId)}`, title, description, image: image || undefined, ...(items.length ? {} : { robots: 'noindex' }) };
+  return { store, items, shopName, title, description, image, head };
+};
 app.get('/s/:id', (req, res) => {
   let id = String(req.params.id || '').slice(0, 128);
   // The shop ID (/s/AV-PK-00004) works too: the shop is found in the catalog copy
@@ -2848,16 +2940,16 @@ app.get('/s/:id', (req, res) => {
   const target = `/#shop/${encodeURIComponent(id)}`;
   const origin = pageOrigin(req);
   const bot = isSearchBot(req);
-  const store = String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
-  const items = catalogStore.ready ? catalogStore.publicProducts().filter((p: any) => p.sellerId === id && p.status === 'ACTIVE') : [];
+  const { store, items, shopName, title, description, image, head } = shopPage(id, origin);
   if (bot && !items.length) return notFoundForBots(res);
-  const shopName = String((items[0] as any)?.sellerName || 'Shop');
-  const title = `${shopName} | ${store}`;
-  const description = items.length
-    ? `${items.length} product${items.length === 1 ? '' : 's'} from ${shopName}. ${payLineOf(items, 'Cash on Delivery across Pakistan.')}`
-    : `Shop on ${store}. Cash on Delivery across Pakistan.`;
-  const rawImage = String((items[0] as any)?.primaryImage || '');
-  const image = /^https?:\/\//i.test(rawImage) ? rawImage : rawImage.startsWith('/') ? `${origin}${rawImage}` : '';
+  if (!isCrawlerRequest(req)) {
+    // a shop ID address goes on to the shop's own address (the app opens shops by their seller id)
+    // Reviewed (Semgrep open-redirect): the target is this site's own /s/<id> path with the id URL-encoded.
+    // nosemgrep: ajinabraham.njsscan.redirect.open_redirect.express_open_redirect
+    if (id !== String(req.params.id || '')) return res.redirect(302, `/s/${encodeURIComponent(id)}`);
+    if (sendStorePage(res, head, `${FIRST_SCREEN_CSS}<div id="first-screen" aria-hidden="true">${firstScreenTop()}</div>`)) return;
+  }
+  res.setHeader('Vary', 'User-Agent');
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type('html').send(`<!doctype html>
 <html lang="en"><head>
@@ -2888,6 +2980,63 @@ ${items
 </ul>
 <p><a href="${escAttr(target)}">Visit ${escAttr(shopName)}</a></p>
 </body></html>`);
+});
+
+const htmlText = (s: string) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+/** The home page's own head: the title and description written in index.html */
+const homeHead = (): PageHead => {
+  let title = `${storeNameNow()} | Online Shopping Store in Pakistan`;
+  let description = '';
+  try {
+    const html = storeIndexHtml();
+    title = htmlText(/<title>([^<]*)<\/title>/.exec(html)?.[1]?.trim() || '') || title;
+    description = htmlText(/<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1]?.trim() || '');
+  } catch {
+    /* no build: the store name */
+  }
+  return { path: '/', title, description };
+};
+/** "All products" (/catalog): a filtered list with no text of its own, so it is left out of search
+ *  results (its links are still followed); the category pages are the ones to index */
+const catalogHead = (): PageHead => {
+  const store = storeNameNow();
+  const n = liveProducts().length;
+  return {
+    path: '/catalog',
+    title: `All Products – Online Shopping in Pakistan | ${store}`,
+    description: `Browse ${n.toLocaleString('en-PK')} products from trusted sellers on ${store}: Cash on Delivery across Pakistan, 7-day returns and live order tracking.`,
+    robots: 'noindex, follow',
+  };
+};
+const decodePart = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+// The head of a public page for the store app, when it moves to that page without loading it again
+// (/p/<id>, /c/<slug>, /s/<id>, the policy pages, / and /catalog). Same values as the page itself.
+app.get('/api/page-head', (req, res) => {
+  const asked = String(req.query.path || '').slice(0, 300);
+  const origin = pageOrigin(req);
+  let head: PageHead | null = null;
+  let m: RegExpExecArray | null;
+  if (asked === '/') head = homeHead();
+  else if (asked === '/catalog') head = catalogHead();
+  else if ((m = /^\/p\/([^/?#]+)$/.exec(asked))) {
+    const p = catalogStore.ready ? catalogStore.product(decodePart(m[1]).slice(0, 128)) : null;
+    if (p && p.status === 'ACTIVE') head = productHead(p, origin);
+  } else if ((m = /^\/c\/([^/?#]+)$/.exec(asked))) {
+    const c = categoryPage(m[1], origin);
+    if (c) head = categoryHead(c);
+  } else if ((m = /^\/s\/([^/?#]+)$/.exec(asked))) {
+    const s = shopPage(decodePart(m[1]).slice(0, 128), origin);
+    if (s.items.length) head = s.head;
+  } else if (Object.prototype.hasOwnProperty.call(POLICY_PAGES, asked.slice(1))) head = policyHead(asked.slice(1));
+  res.setHeader('Cache-Control', 'public, max-age=120');
+  if (!head) return res.status(404).json({ error: 'Not found' });
+  res.json({ ...head, canonical: `${origin}${head.path}`, image: head.image || `${origin}/og-image.jpg` });
 });
 
 // Store settings, active coupons and approved reviews for customers, from the same copy
@@ -8753,6 +8902,13 @@ async function startServer() {
     });
     app.get('/sitemap.xml', (req, res) => {
       const origin = pageOrigin(req);
+      // Just after a restart the catalog copy is still loading: a sitemap with only the fixed pages would
+      // be kept by caches for an hour. "Try again shortly" instead (Google retries a 503).
+      if (!catalogStore.ready) {
+        res.setHeader('Retry-After', '120');
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(503).type('text/plain').send('Sitemap is being prepared, please retry shortly.');
+      }
       res.type('application/xml').setHeader('Cache-Control', 'public, max-age=3600');
       // Every live product (/p/<id>) and shop (/s/<sellerId>) from the catalog copy: no database reads,
       // and new products appear here by themselves
@@ -8833,7 +8989,7 @@ ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
           const started = startAfterFirstPaint(
             fs
               .readFileSync(indexFile, 'utf8')
-              .replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    ${CATALOG_PRELOAD}`)
+              .replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    ${CATALOG_PRELOAD}\n    <meta name="anokha-head" content="/">`)
               .replace('<div id="root"></div>', `<div id="root">${homeFirstScreen()}${homeIntro()}</div>`)
           );
           homeHtml = started.html;
@@ -8907,6 +9063,17 @@ ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
         let asked = req.path.toLowerCase();
         while (asked.length > 1 && asked.endsWith('/')) asked = asked.slice(0, -1);
         const known = KNOWN_APP_PATHS.has(asked) || asked.startsWith('/vendor/');
+        // "All products" has its own title and canonical; checkout, account, wishlist and tracking are
+        // the customer's own screens and are kept out of search results
+        if (asked === '/catalog' && sendStorePage(res, catalogHead(), '')) return;
+        if (known && asked !== '/' && asked !== '/index.html' && !asked.startsWith('/vendor')) {
+          try {
+            const html = storeIndexHtml().replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="robots" content="noindex">');
+            return res.type('html').send(html);
+          } catch {
+            /* the file itself below */
+          }
+        }
         if (known) return res.sendFile(path.join(distPath, 'index.html'));
         // Anything else is "not found" for search engines (before: 200 with the home page, a "soft 404");
         // people still get the store, which opens its home page

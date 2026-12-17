@@ -12,6 +12,7 @@ import { formatPKR } from '../services/abstractions';
 import type { Product } from '../types/store';
 import { fetchShop, ProductRatingBadge, SellerRatingBadge, SellerScoreCards, Stars, type ShopInfo } from './SellerRating';
 import { formatMoney } from '../services/currency';
+import { productPath, spaClick } from '../services/storeLinks';
 
 // A seller's shop inside the store (#shop/<sellerId>): the shop's name, picture and city, and every
 // live product it sells, with search, category filter and sorting. Products come from the catalog
@@ -273,12 +274,12 @@ export const SellerShopPage: React.FC<{
                       </div>
                       <div className="p-3">
                         <div className="text-[11px] font-semibold text-[#575653] truncate">{p.category}</div>
-                        <h3
-                          onClick={() => onSelectProduct(p)}
-                          className="text-sm font-bold text-black line-clamp-2 cursor-pointer group-hover:text-stone-700"
-                        >
-                          {p.name}
-                        </h3>
+                        {/* h2 (the shop name is the page's h1); the name is a real link to the product page */}
+                        <h2 className="text-sm font-bold text-black line-clamp-2 cursor-pointer group-hover:text-stone-700">
+                          <a href={productPath(p.id)} onClick={spaClick(() => onSelectProduct(p))}>
+                            {p.name}
+                          </a>
+                        </h2>
                         <ProductRatingBadge rating={p.rating} reviewCount={p.reviewCount} className="mt-1" />
                       </div>
                     </div>

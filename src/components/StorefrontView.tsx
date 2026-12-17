@@ -87,6 +87,8 @@ import { CUSTOMER_PROTECTION } from '../data/policies';
 import { withFlashPrices, referralOf, type Campaign, campaignProducts } from '../services/promotions';
 import { findVariant, hasVariants, variantPrice } from '../services/productVariants';
 import { track } from '../services/analytics';
+import { catSlug, categoryPath, productPath, shopPath, spaClick } from '../services/storeLinks';
+import { showPageHead } from '../services/pageHead';
 import { consent } from '../services/consent';
 import ConsentNotice from './ConsentNotice';
 import {
@@ -174,13 +176,22 @@ function parseStoreRoute(): { view: StoreSubView; arg: string } {
   const rawHash = window.location.hash;
   const path = window.location.pathname.toLowerCase();
   const hash = rawHash.toLowerCase().split('?')[0];
-  // Share links /p/<productId> and /s/<sellerId>: the server sends them on to #product / #shop, but a
-  // phone with an older installed copy of the store opens the store page itself at that address
-  const shared = /^\/(p|s)\/([^/]+)\/?$/i.exec(window.location.pathname);
+  // The store's real page addresses: /p/<productId>, /s/<sellerId> and /c/<category-slug> (the server
+  // opens the store itself at these addresses). Old "#product/..", "#shop/.." and "#catalog?cat=.."
+  // links keep working (read below) and are rewritten to these addresses.
+  const shared = /^\/(p|s|c)\/([^/]+)\/?$/i.exec(window.location.pathname);
   if (shared && !rawHash) {
-    const arg = decodeURIComponent(shared[2]);
-    return shared[1].toLowerCase() === 'p' ? { view: 'PRODUCT_DETAIL', arg } : { view: 'SHOP', arg };
+    let arg = shared[2];
+    try {
+      arg = decodeURIComponent(arg);
+    } catch {
+      /* kept as it is */
+    }
+    const kind = shared[1].toLowerCase();
+    return kind === 'p' ? { view: 'PRODUCT_DETAIL', arg } : kind === 's' ? { view: 'SHOP', arg } : { view: 'CATALOG', arg: catSlug(arg) };
   }
+  const oldCatalog = /^#catalog\?(.*)$/i.exec(rawHash);
+  if (oldCatalog) return { view: 'CATALOG', arg: catSlug(new URLSearchParams(oldCatalog[1]).get('cat') || '') };
   // Product, seller and campaign ids are case-sensitive, so they are read from the original hash
   const withArg = /^#(product|shop|campaign)\/(.+)$/i.exec(rawHash);
   if (withArg) {
@@ -242,24 +253,26 @@ function firstStoreRoute(): { view: StoreSubView; arg: string } {
 
 // The address of a screen (the opposite of parseStoreRoute)
 function storeRouteUrl(view: StoreSubView, arg: string): string {
+  // Public pages have real addresses (the same ones the server, the sitemap and Google use); the
+  // customer's own screens (checkout, account, wishlist, tracking) stay after "#" on the home address
   const fixed: Partial<Record<StoreSubView, string>> = {
-    CATALOG: '#catalog',
-    CHECKOUT: '#checkout',
-    ACCOUNT: '#account',
-    WISHLIST: '#wishlist',
-    REFUND_POLICY: '#refund-policy',
-    TERMS: '#terms',
-    PRIVACY_POLICY: '#privacy-policy',
-    SHIPPING_POLICY: '#shipping-policy',
-    CONTACT_US: '#contact',
-    ORDER_TRACKING: '#track',
+    CHECKOUT: '/#checkout',
+    ACCOUNT: '/#account',
+    WISHLIST: '/#wishlist',
+    REFUND_POLICY: '/refund-policy',
+    TERMS: '/terms',
+    PRIVACY_POLICY: '/privacy-policy',
+    SHIPPING_POLICY: '/shipping-policy',
+    CONTACT_US: '/contact',
+    ORDER_TRACKING: '/#track',
   };
   if (view === 'CHECKOUT' && (arg === 'address' || arg === 'payment')) return `/#checkout/${arg}`;
   if (view === 'CHECKOUT' && arg === 'done') return '/#order-placed';
-  if (view === 'PRODUCT_DETAIL') return `/#product/${encodeURIComponent(arg)}`;
-  if (view === 'SHOP') return `/#shop/${encodeURIComponent(arg)}`;
+  if (view === 'PRODUCT_DETAIL') return productPath(arg);
+  if (view === 'SHOP') return shopPath(arg);
+  if (view === 'CATALOG') return arg ? `/c/${arg}` : '/catalog';
   if (view === 'CAMPAIGN') return `/#campaign/${encodeURIComponent(arg)}`;
-  return fixed[view] ? `/${fixed[view]}` : '/';
+  return fixed[view] || '/';
 }
 
 
@@ -406,7 +419,7 @@ export const StorefrontView: React.FC = () => {
   const openShop = (sellerId: string) => {
     setShopSellerId(sellerId);
     setSubView('SHOP');
-    window.history.pushState({ inSite: true, y: 0 }, '', `#shop/${encodeURIComponent(sellerId)}`);
+    window.history.pushState({ inSite: true, y: 0 }, '', shopPath(sellerId));
     window.scrollTo({ top: 0 });
   };
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -462,12 +475,15 @@ export const StorefrontView: React.FC = () => {
     setOpenCampaign(c);
     campaignSlugRef.current = c.slug.toLowerCase();
     setSubView('CAMPAIGN');
-    window.history.pushState({ inSite: true, y: 0 }, '', `#campaign/${encodeURIComponent(c.slug)}`);
+    window.history.pushState({ inSite: true, y: 0 }, '', `/#campaign/${encodeURIComponent(c.slug)}`);
     window.scrollTo({ top: 0 });
   };
 
   const pendingProductIdRef = useRef('');
   const [pendingProductTick, setPendingProductTick] = useState(0);
+  // The category of a /c/<slug> address (null: nothing to choose; '': all products)
+  const pendingCatSlugRef = useRef<string | null>(firstRoute.view === 'CATALOG' ? firstRoute.arg : null);
+  const [catSlugTick, setCatSlugTick] = useState(0);
   // An order was just placed: the back button never returns to the (now empty) checkout steps
   const orderDoneRef = useRef(false);
 
@@ -519,6 +535,11 @@ export const StorefrontView: React.FC = () => {
         pendingProductIdRef.current = route.arg;
         setPendingProductTick((n) => n + 1);
       } else {
+        // /c/<slug> (or /catalog): the category is chosen once the catalog has loaded
+        if (route.view === 'CATALOG') {
+          pendingCatSlugRef.current = route.arg;
+          setCatSlugTick((n) => n + 1);
+        }
         if (route.view === 'SHOP') setShopSellerId(route.arg);
         if (route.view === 'CAMPAIGN') {
           campaignSlugRef.current = route.arg.toLowerCase();
@@ -571,48 +592,6 @@ export const StorefrontView: React.FC = () => {
     };
   }, []);
 
-  // Dynamic SEO Metadata & Product Schema JSON-LD Synchronization
-  React.useEffect(() => {
-    if (subView === 'PRODUCT_DETAIL' && selectedProduct) {
-      document.title = selectedProduct.seoTitle || `${selectedProduct.name} | ${settings.storeName}`;
-      const metaDesc = document.querySelector('meta[name="description"]');
-      if (metaDesc) {
-        // A saved SEO text that names an old price (the price changed later) is not used
-        const seo = selectedProduct.seoDescription || '';
-        const amounts = [...seo.matchAll(/(?:PKR|Rs\.?)\s*([\d,]+)/gi)].map((m) => Number(m[1].replace(/,/g, '')));
-        const now = Math.round(Number(selectedProduct.price) || 0);
-        const staleSeo = amounts.some((a) => a && a !== now && a !== Math.round(Number(selectedProduct.compareAtPrice) || 0));
-        metaDesc.setAttribute('content', (!staleSeo && seo) || selectedProduct.shortDescription || selectedProduct.name);
-      }
-      let ldScript = document.getElementById('dynamic-product-jsonld') as HTMLScriptElement | null;
-      if (!ldScript) {
-        ldScript = document.createElement('script');
-        ldScript.id = 'dynamic-product-jsonld';
-        ldScript.type = 'application/ld+json';
-        document.head.appendChild(ldScript);
-      }
-      ldScript.textContent = JSON.stringify({
-        '@context': 'https://schema.org',
-        '@type': 'Product',
-        name: selectedProduct.name,
-        sku: selectedProduct.sku,
-        description: selectedProduct.description || selectedProduct.shortDescription,
-        brand: { '@type': 'Brand', name: selectedProduct.brand },
-        offers: {
-          '@type': 'Offer',
-          price: selectedProduct.price,
-          priceCurrency: 'PKR',
-          availability:
-            selectedProduct.stock > 0
-              ? 'https://schema.org/InStock'
-              : 'https://schema.org/OutOfStock',
-        },
-      });
-    } else {
-      document.title = `${settings.storeName} — Online Shopping in Pakistan`;
-    }
-  }, [subView, selectedProduct, settings.storeName]);
-
   // Search & Filter states
   const [searchQuery, setSearchQuery] = useState('');
   // GA4 search: sent once the shopper stops typing (1.5 s); phone numbers / e-mails are never sent
@@ -621,16 +600,34 @@ export const StorefrontView: React.FC = () => {
     const t = setTimeout(() => track.search(searchQuery), 1500);
     return () => clearTimeout(t);
   }, [searchQuery]);
-  // A category page from Google (/c/<category>) opens the catalog at #catalog?cat=<name>
+  // A category page (/c/<slug>, or an old #catalog?cat=<name> link) opens the catalog filtered to it
   const [activeCategory, setActiveCategory] = useState<string>(() => {
-    try {
-      const m = /^#catalog\?(.*)$/i.exec(window.location.hash);
-      return (m && new URLSearchParams(m[1]).get('cat')) || 'ALL';
-    } catch {
-      return 'ALL';
-    }
+    const slug = pendingCatSlugRef.current;
+    if (!slug) return 'ALL';
+    const name = categories.find((c) => catSlug(c.name) === slug)?.name || products.find((p) => catSlug(p.category) === slug)?.category;
+    if (name) pendingCatSlugRef.current = null;
+    return name || 'ALL';
   });
   const [activeSubcategory, setActiveSubcategory] = useState<string>('ALL');
+  // The category named by the address, as soon as the catalog has it (an unknown one: all products)
+  useEffect(() => {
+    const slug = pendingCatSlugRef.current;
+    if (slug === null) return;
+    if (!slug) {
+      pendingCatSlugRef.current = null;
+      setActiveCategory('ALL');
+      return;
+    }
+    const name = categories.find((c) => catSlug(c.name) === slug)?.name || products.find((p) => catSlug(p.category) === slug)?.category;
+    if (name) {
+      pendingCatSlugRef.current = null;
+      setActiveCategory(name);
+      setActiveSubcategory('ALL');
+    } else if (products.length) {
+      pendingCatSlugRef.current = null;
+      setActiveCategory('ALL');
+    }
+  }, [catSlugTick, categories, products]);
   const [activeCollection, setActiveCollection] = useState<'ALL' | 'NEW_ARRIVALS' | 'BEST_SELLERS' | 'OFFERS'>('ALL');
   // "Shop by type": physical, digital products, services, wholesale, rent, ... (src/services/productTypes.ts)
   const [activeType, setActiveType] = useState<ProductType | 'ALL'>('ALL');
@@ -866,7 +863,7 @@ export const StorefrontView: React.FC = () => {
     setTrackingOrderInput(orderNumber);
     setTrackingTokenInput(tokenForOrder(orderNumber) || '');
     setSubView('ORDER_TRACKING');
-    window.history.pushState({ inSite: true, y: 0 }, '', '#track');
+    window.history.pushState({ inSite: true, y: 0 }, '', '/#track');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   // The store's one "Track order" button: in the ☰ menu (phones, tablets, small laptops) and, on
@@ -874,7 +871,7 @@ export const StorefrontView: React.FC = () => {
   const openTrackPage = () => {
     setMobileMenuOpen(false);
     setSubView('ORDER_TRACKING');
-    window.history.pushState({ inSite: true, y: 0 }, '', '#track');
+    window.history.pushState({ inSite: true, y: 0 }, '', '/#track');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const [trackingTokenInput, setTrackingTokenInput] = useState('');
@@ -1366,7 +1363,7 @@ export const StorefrontView: React.FC = () => {
     setActiveCollection('ALL');
     setSearchQuery('');
     setSubView('CATALOG');
-    window.history.pushState({ inSite: true, y: 0 }, '', '#catalog');
+    window.history.pushState({ inSite: true, y: 0 }, '', '/catalog');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -1607,7 +1604,9 @@ export const StorefrontView: React.FC = () => {
           ? openCampaign?.slug || campaignSlugRef.current
           : subView === 'CHECKOUT'
             ? checkoutStep === 1 ? 'address' : checkoutStep === 2 ? 'payment' : checkoutStep === 3 ? 'done' : ''
-            : '';
+            : subView === 'CATALOG'
+              ? activeCategory !== 'ALL' ? catSlug(activeCategory) : pendingCatSlugRef.current || ''
+              : '';
   // Each checkout step (summary, address, payment) opens at the top of the page
   // Not when the page was loaded on checkout (a refresh keeps the browser's own scroll position)
   const skipCheckoutScroll = useRef(firstRoute.view === 'CHECKOUT');
@@ -1624,10 +1623,54 @@ export const StorefrontView: React.FC = () => {
     // A product from the address bar is still being opened
     if (pendingProductIdRef.current) return;
     const now = parseStoreRoute();
-    if (now.view === subView && (now.arg === routeArg || now.arg.toLowerCase() === routeArg.toLowerCase())) return;
+    const want = storeRouteUrl(subView, routeArg);
+    if (now.view === subView && (now.arg === routeArg || now.arg.toLowerCase() === routeArg.toLowerCase())) {
+      // the same screen at an old address (#product/.., #shop/.., #catalog?cat=.., #privacy-policy):
+      // the address bar is changed to the page's real address, without a new history entry
+      const here = window.location.pathname + window.location.hash;
+      const old = /^#(product|shop|catalog|refund-policy|terms|terms-and-conditions|privacy-policy|shipping-policy|contact|contact-us)\b/i.test(window.location.hash);
+      if (old && here !== want && !want.includes('#')) window.history.replaceState(window.history.state, '', want + window.location.search);
+      return;
+    }
     if (subView === 'PRODUCT_DETAIL' && !routeArg) return;
-    window.history.pushState({ y: 0, inSite: true }, '', storeRouteUrl(subView, routeArg));
+    // Choosing another category on the list replaces the address instead of adding a history entry
+    if (now.view === subView && subView === 'CATALOG') window.history.replaceState({ ...(window.history.state || {}), inSite: true }, '', want);
+    else window.history.pushState({ y: 0, inSite: true }, '', want);
   }, [subView, routeArg]);
+
+  // Page head (title, description, canonical, share preview, robots, structured data) of the screen
+  // shown: a public page gets its own (src/services/pageHead.ts), never the home page's
+  useEffect(() => {
+    const store = settings.storeName || 'Anokha Shopping Hub';
+    const own: Partial<Record<StoreSubView, string>> = {
+      REFUND_POLICY: 'Refund & Return Policy',
+      TERMS: 'Terms & Conditions',
+      PRIVACY_POLICY: 'Privacy Policy',
+      SHIPPING_POLICY: 'Shipping & Delivery Policy',
+      CONTACT_US: 'Contact Us',
+    };
+    const local: Partial<Record<StoreSubView, string>> = { CHECKOUT: 'Checkout', ACCOUNT: 'My Account', WISHLIST: 'Wishlist', ORDER_TRACKING: 'Track Your Order' };
+    if (subView === 'HOME') {
+      // a product link still opening: its head comes with the product
+      if (!openingProductLink) showPageHead('/', { title: `${store} | Online Shopping Store in Pakistan` });
+    } else if (subView === 'PRODUCT_DETAIL') {
+      if (selectedProduct) showPageHead(productPath(selectedProduct.id), { title: `${selectedProduct.name} Price in Pakistan | ${store}` });
+    } else if (subView === 'CATALOG') {
+      showPageHead(
+        storeRouteUrl('CATALOG', routeArg),
+        routeArg ? { title: `${activeCategory !== 'ALL' ? activeCategory : routeArg} Price in Pakistan | ${store}` } : { title: `All Products – Online Shopping in Pakistan | ${store}`, robots: 'noindex, follow' }
+      );
+    } else if (subView === 'SHOP') {
+      if (shopSellerId) showPageHead(shopPath(shopSellerId), { title: store });
+    } else if (own[subView]) {
+      showPageHead(storeRouteUrl(subView, ''), { title: `${own[subView]} | ${store}` });
+    } else if (subView === 'CAMPAIGN') {
+      showPageHead('/', { title: `${openCampaign?.title || 'Offers'} | ${store}`, local: true });
+    } else {
+      // the customer's own screens are not search pages
+      showPageHead('/', { title: `${local[subView] || 'Store'} | ${store}`, robots: 'noindex', local: true });
+    }
+  }, [subView, selectedProduct?.id, routeArg, shopSellerId, openCampaign?.title, openingProductLink, settings.storeName]);
 
   // Brings a missing checkout field into view and focuses it, so the customer sees what is missing
   const focusCheckoutField = (id: string) => {
@@ -2059,7 +2102,7 @@ export const StorefrontView: React.FC = () => {
               }}
               onOpenContact={() => {
                 setSubView('CONTACT_US');
-                window.history.pushState({ inSite: true, y: 0 }, '', '#contact');
+                window.history.pushState({ inSite: true, y: 0 }, '', '/contact');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               onOpenAbout={() => setAboutModalOpen(true)}
@@ -2290,7 +2333,7 @@ export const StorefrontView: React.FC = () => {
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setSubView('REFUND_POLICY');
-                    window.history.pushState({ inSite: true, y: 0 }, '', '#refund-policy');
+                    window.history.pushState({ inSite: true, y: 0 }, '', '/refund-policy');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className="w-full text-left py-1.5 px-3 text-xs text-neutral-600 hover:text-black rounded"
@@ -2302,7 +2345,7 @@ export const StorefrontView: React.FC = () => {
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setSubView('SHIPPING_POLICY');
-                    window.history.pushState({ inSite: true, y: 0 }, '', '#shipping-policy');
+                    window.history.pushState({ inSite: true, y: 0 }, '', '/shipping-policy');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className="w-full text-left py-1.5 px-3 text-xs text-neutral-600 hover:text-black rounded"
@@ -2314,7 +2357,7 @@ export const StorefrontView: React.FC = () => {
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setSubView('TERMS');
-                    window.history.pushState({ inSite: true, y: 0 }, '', '#terms');
+                    window.history.pushState({ inSite: true, y: 0 }, '', '/terms');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className="w-full text-left py-1.5 px-3 text-xs text-neutral-600 hover:text-black rounded"
@@ -2326,7 +2369,7 @@ export const StorefrontView: React.FC = () => {
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setSubView('PRIVACY_POLICY');
-                    window.history.pushState({ inSite: true, y: 0 }, '', '#privacy-policy');
+                    window.history.pushState({ inSite: true, y: 0 }, '', '/privacy-policy');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className="w-full text-left py-1.5 px-3 text-xs text-neutral-600 hover:text-black rounded"
@@ -2449,6 +2492,9 @@ export const StorefrontView: React.FC = () => {
             {/* Store promises, one short line */}
             <div className="bg-[#0E7A43] text-white text-[11px] sm:text-xs font-semibold">
               <div className="max-w-[1360px] mx-auto px-3 sm:px-6 py-2 flex items-center justify-center gap-x-4 sm:gap-x-8 gap-y-1 flex-wrap">
+                {/* The home page's main heading (the same words the server page gives search engines),
+                    in the same small type as the store promises next to it */}
+                <h1 className="m-0 font-semibold" style={{ fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', letterSpacing: 'inherit' }}>{settings.storeName || 'Anokha Shopping Hub'}: Online Shopping in Pakistan</h1>
                 {(settings.heroHighlights || 'Cash on Delivery|Nationwide Delivery|Instant Digital Downloads|Easy Returns')
                   .split('|')
                   .map((h) => h.trim())
@@ -2529,12 +2575,14 @@ export const StorefrontView: React.FC = () => {
 
                 {/* Interactive Segmented Category Filter (phones: one row that scrolls sideways) */}
                 <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 p-1 bg-[#EBEAE5] border border-black/20 overflow-x-auto no-scrollbar max-w-full">
-                  <button
-                    onClick={() => {
+                  {/* Real links to the category pages (a click filters the list here, as before) */}
+                  <a
+                    href="/catalog"
+                    onClick={spaClick(() => {
                       setActiveCategory('ALL');
                       setActiveSubcategory('ALL');
                       setActiveCollection('ALL');
-                    }}
+                    })}
                     className={`px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                       activeCategory === 'ALL' && activeSubcategory === 'ALL' && activeCollection === 'ALL'
                         ? 'bg-black text-white shadow-sm'
@@ -2542,15 +2590,16 @@ export const StorefrontView: React.FC = () => {
                     }`}
                   >
                     All Products
-                  </button>
+                  </a>
                   {categories.map((cat) => (
-                    <button
+                    <a
                       key={cat.id}
-                      onClick={() => {
+                      href={categoryPath(cat.name)}
+                      onClick={spaClick(() => {
                         setActiveCategory(cat.name);
                         setActiveSubcategory('ALL');
                         setActiveCollection('ALL');
-                      }}
+                      })}
                       className={`px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                         activeCategory.toLowerCase() === cat.name.toLowerCase()
                           ? 'bg-black text-white shadow-sm'
@@ -2558,7 +2607,7 @@ export const StorefrontView: React.FC = () => {
                       }`}
                     >
                       {cat.name}
-                    </button>
+                    </a>
                   ))}
                 </div>
               </div>
@@ -2623,11 +2672,10 @@ export const StorefrontView: React.FC = () => {
                           )}
                         </div>
 
-                        <h3
-                          onClick={() => handleSelectProduct(product)}
-                          className="text-[11px] lg:text-base font-semibold lg:font-extrabold text-black group-hover:text-stone-700 transition-colors cursor-pointer line-clamp-2 lg:line-clamp-1 leading-tight lg:leading-snug"
-                        >
-                          {product.name}
+                        <h3 className="text-[11px] lg:text-base font-semibold lg:font-extrabold text-black group-hover:text-stone-700 transition-colors cursor-pointer line-clamp-2 lg:line-clamp-1 leading-tight lg:leading-snug">
+                          <a href={productPath(product.id)} onClick={spaClick(() => handleSelectProduct(product))}>
+                            {product.name}
+                          </a>
                         </h3>
                         <ProductTypeBadge type={product.productType} className="mt-1" />
                         {product.stock <= (product.lowStockThreshold || 5) && (
@@ -2772,29 +2820,29 @@ export const StorefrontView: React.FC = () => {
             <div className="flex flex-col md:flex-row md:items-end justify-between pb-8 border-b border-black/[0.07] gap-6">
               <div>
                 <div className="flex items-center gap-1.5 text-xs text-[#787774] mb-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => {
+                  <a
+                    href="/"
+                    onClick={spaClick(() => {
                       setActiveCategory('ALL');
                       setActiveSubcategory('ALL');
                       setActiveCollection('ALL');
                       setSubView('HOME');
-                    }}
+                    })}
                     className="hover:text-black cursor-pointer"
                   >
                     Home
-                  </button>
+                  </a>
                   <span>/</span>
-                  <button
-                    type="button"
-                    onClick={() => {
+                  <a
+                    href={activeCategory === 'ALL' ? '/catalog' : categoryPath(activeCategory)}
+                    onClick={spaClick(() => {
                       setActiveSubcategory('ALL');
                       setActiveCollection('ALL');
-                    }}
+                    })}
                     className="hover:text-black cursor-pointer font-medium"
                   >
                     {activeCategory === 'ALL' ? 'Catalog' : activeCategory}
-                  </button>
+                  </a>
                   {activeSubcategory !== 'ALL' && (
                     <>
                       <span>/</span>
@@ -2821,7 +2869,7 @@ export const StorefrontView: React.FC = () => {
                     ? typeInfo(activeType).label + (activeType === 'SERVICE' ? 's' : '')
                     : activeCategory === 'ALL'
                     ? 'Complete Archive & Collection'
-                    : `${activeCategory} Collection`}
+                    : `${activeCategory} Price in Pakistan`}
                 </h1>
                 {/* Kind of product: physical, digital, services, ... */}
                 <div className="flex gap-1.5 overflow-x-auto pb-1 mt-3 -mx-1 px-1">
@@ -2939,7 +2987,7 @@ export const StorefrontView: React.FC = () => {
               {/* Left Filter Rail */}
               <aside className={`${showFilters ? '' : 'hidden'} lg:block lg:col-span-3 space-y-8`}>
                 <div>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#141413] mb-3 flex items-center justify-between">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#141413] mb-3 flex items-center justify-between">
                     <span className="flex items-center gap-2">
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       <span>Category</span>
@@ -2956,14 +3004,15 @@ export const StorefrontView: React.FC = () => {
                         Reset
                       </button>
                     )}
-                  </h3>
+                  </h2>
                   <div className="space-y-1">
-                    <button
-                      onClick={() => {
+                    <a
+                      href="/catalog"
+                      onClick={spaClick(() => {
                         setActiveCategory('ALL');
                         setActiveSubcategory('ALL');
                         setActiveCollection('ALL');
-                      }}
+                      })}
                       className={`w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center justify-between rounded cursor-pointer ${
                         activeCategory === 'ALL' && activeSubcategory === 'ALL' && activeCollection === 'ALL'
                           ? 'bg-[#141413] text-[#FBFBF9] font-medium'
@@ -2971,18 +3020,19 @@ export const StorefrontView: React.FC = () => {
                       }`}
                     >
                       <span>All Products</span>
-                    </button>
+                    </a>
                     {categories.map((cat) => {
                       const isSelected = activeCategory.toLowerCase() === cat.name.toLowerCase();
 
                       return (
-                        <button
+                        <a
                           key={cat.id}
-                          onClick={() => {
+                          href={categoryPath(cat.name)}
+                          onClick={spaClick(() => {
                             setActiveCategory(cat.name);
                             setActiveSubcategory('ALL');
                             setActiveCollection('ALL');
-                          }}
+                          })}
                           className={`w-full text-left px-3 py-1.5 text-xs transition-colors flex items-center justify-between rounded cursor-pointer ${
                             isSelected
                               ? 'bg-[#141413] text-[#FBFBF9] font-medium'
@@ -2990,16 +3040,16 @@ export const StorefrontView: React.FC = () => {
                           }`}
                         >
                           <span>{cat.name}</span>
-                        </button>
+                        </a>
                       );
                     })}
                   </div>
                 </div>
 
                 <div className="pt-6 border-t border-black/[0.07]">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#141413] mb-3">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#141413] mb-3">
                     Brands
-                  </h3>
+                  </h2>
                   <div className="space-y-1.5">
                     {['ALL', ...brands].map((b) => (
                       <button
@@ -3099,12 +3149,12 @@ export const StorefrontView: React.FC = () => {
                               <span aria-hidden="true">·</span>
                               <span>{product.category}</span>
                             </div>
-                            <h3
-                              onClick={() => handleSelectProduct(product)}
-                              className="text-[11px] lg:text-base font-semibold lg:font-extrabold text-black group-hover:text-stone-700 cursor-pointer line-clamp-2 lg:line-clamp-1 leading-tight lg:leading-normal"
-                            >
-                              {product.name}
-                            </h3>
+                            {/* h2: the products are the sections of the category page (its title is the h1) */}
+                            <h2 className="text-[11px] lg:text-base font-semibold lg:font-extrabold text-black group-hover:text-stone-700 cursor-pointer line-clamp-2 lg:line-clamp-1 leading-tight lg:leading-normal">
+                              <a href={productPath(product.id)} onClick={spaClick(() => handleSelectProduct(product))}>
+                                {product.name}
+                              </a>
+                            </h2>
                             <ProductTypeBadge type={product.productType} className="mt-1" />
                             <ProductRatingBadge rating={product.rating} reviewCount={product.reviewCount} size={9} className="mt-1 !text-[9px] lg:!text-[11px]" />
                             <span className="hidden lg:inline">
@@ -3114,13 +3164,13 @@ export const StorefrontView: React.FC = () => {
                               {product.shortDescription}
                             </p>
                             {product.sellerId && product.sellerName && (
-                              <button
-                                type="button"
-                                onClick={() => openShop(product.sellerId!)}
+                              <a
+                                href={shopPath(product.sellerId)}
+                                onClick={spaClick(() => openShop(product.sellerId!))}
                                 className="hidden lg:block mt-1.5 text-[11px] font-semibold text-[#0E7A43] hover:underline cursor-pointer truncate max-w-full"
                               >
                                 by {product.sellerName} · visit store
-                              </button>
+                              </a>
                             )}
                           </div>
                         </div>
@@ -3211,16 +3261,20 @@ export const StorefrontView: React.FC = () => {
         {subView === 'PRODUCT_DETAIL' && selectedProduct && (
           <div className="max-w-[1360px] mx-auto px-6 py-12 space-y-20">
             <div>
-              <button
-                onClick={() => {
+              <a
+                href={categoryPath(selectedProduct.category)}
+                onClick={spaClick(() => {
                   // Back to the list the product was opened from, at the same scroll position
                   if (window.history.state?.inSite) window.history.back();
-                  else setSubView('CATALOG');
-                }}
+                  else {
+                    setActiveCategory(selectedProduct.category);
+                    setSubView('CATALOG');
+                  }
+                })}
                 className="text-xs text-[#575653] hover:text-[#141413] mb-6 inline-flex items-center gap-2 cursor-pointer"
               >
                 <span>← Back to {selectedProduct.category}</span>
-              </button>
+              </a>
 
               {/* Contiguous Purchase Module: Sticky Gallery Left + Purchase Module Right */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
@@ -3490,19 +3544,11 @@ export const StorefrontView: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-2.5">
                       <RotateCcw className="w-4 h-4 text-[#8C6D46] shrink-0" />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSubView('REFUND_POLICY');
-                          window.history.pushState({ inSite: true, y: 0 }, '', '#refund-policy');
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="underline hover:text-[#141413] cursor-pointer text-left"
-                      >
+                      <a href="/refund-policy" onClick={spaClick(() => { setSubView('REFUND_POLICY'); window.history.pushState({ inSite: true, y: 0 }, '', '/refund-policy'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="inline-block underline hover:text-[#141413] cursor-pointer text-left">
                         {detailType === 'DIGITAL' || detailType === 'SOFTWARE'
                           ? 'Wrong or broken file? A working one or a full refund, as per our policy'
                           : 'Returns & refunds as per our policy'}
-                      </button>
+                      </a>
                     </div>
                     <div className="flex items-center gap-2.5">
                       <MessageCircle className="w-4 h-4 text-[#8C6D46] shrink-0" />
@@ -5846,10 +5892,10 @@ export const StorefrontView: React.FC = () => {
           onNavigate={(dest) => {
             if (dest === 'HOME' || dest === 'CATALOG') {
               setSubView(dest);
-              window.history.pushState({ inSite: true, y: 0 }, '', dest === 'HOME' ? '/' : '#catalog');
+              window.history.pushState({ inSite: true, y: 0 }, '', dest === 'HOME' ? '/' : '/catalog');
             } else {
               setSubView(dest);
-              window.history.pushState({ inSite: true, y: 0 }, '', `#${dest.toLowerCase().replace('_', '-')}`);
+              window.history.pushState({ inSite: true, y: 0 }, '', storeRouteUrl(dest as StoreSubView, ''));
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
@@ -5880,69 +5926,29 @@ export const StorefrontView: React.FC = () => {
                 </a>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubView('REFUND_POLICY');
-                    window.history.pushState({ inSite: true, y: 0 }, '', '#refund-policy');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="hover:text-white cursor-pointer transition-colors text-left py-1"
-                >
+                <a href="/refund-policy" onClick={spaClick(() => { setSubView('REFUND_POLICY'); window.history.pushState({ inSite: true, y: 0 }, '', '/refund-policy'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="inline-block hover:text-white cursor-pointer transition-colors text-left py-1">
                   Refund &amp; Return Policy
-                </button>
+                </a>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubView('TERMS');
-                    window.history.pushState({ inSite: true, y: 0 }, '', '#terms');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="hover:text-white cursor-pointer transition-colors text-left py-1"
-                >
+                <a href="/terms" onClick={spaClick(() => { setSubView('TERMS'); window.history.pushState({ inSite: true, y: 0 }, '', '/terms'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="inline-block hover:text-white cursor-pointer transition-colors text-left py-1">
                   Terms &amp; Conditions
-                </button>
+                </a>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubView('PRIVACY_POLICY');
-                    window.history.pushState({ inSite: true, y: 0 }, '', '#privacy-policy');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="hover:text-white cursor-pointer transition-colors text-left py-1"
-                >
+                <a href="/privacy-policy" onClick={spaClick(() => { setSubView('PRIVACY_POLICY'); window.history.pushState({ inSite: true, y: 0 }, '', '/privacy-policy'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="inline-block hover:text-white cursor-pointer transition-colors text-left py-1">
                   Privacy Policy
-                </button>
+                </a>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubView('SHIPPING_POLICY');
-                    window.history.pushState({ inSite: true, y: 0 }, '', '#shipping-policy');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="hover:text-white cursor-pointer transition-colors text-left py-1"
-                >
+                <a href="/shipping-policy" onClick={spaClick(() => { setSubView('SHIPPING_POLICY'); window.history.pushState({ inSite: true, y: 0 }, '', '/shipping-policy'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="inline-block hover:text-white cursor-pointer transition-colors text-left py-1">
                   Shipping &amp; Delivery Policy
-                </button>
+                </a>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubView('CONTACT_US');
-                    window.history.pushState({ inSite: true, y: 0 }, '', '#contact');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className="hover:text-white cursor-pointer transition-colors text-left py-1"
-                >
+                <a href="/contact" onClick={spaClick(() => { setSubView('CONTACT_US'); window.history.pushState({ inSite: true, y: 0 }, '', '/contact'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="inline-block hover:text-white cursor-pointer transition-colors text-left py-1">
                   Contact Us
-                </button>
+                </a>
               </li>
             </ul>
           </div>
@@ -5953,16 +5959,17 @@ export const StorefrontView: React.FC = () => {
             <ul className="space-y-1.5 text-white/60">
               {categories.map((c) => (
                 <li key={c.id}>
-                  <button
-                    onClick={() => {
+                  <a
+                    href={categoryPath(c.name)}
+                    onClick={spaClick(() => {
                       setActiveCategory(c.name);
                       setSubView('CATALOG');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="hover:text-white cursor-pointer transition-colors text-left py-1"
+                    })}
+                    className="inline-block hover:text-white cursor-pointer transition-colors text-left py-1"
                   >
                     {c.name}
-                  </button>
+                  </a>
                 </li>
               ))}
               <li className="pt-2">
@@ -6009,60 +6016,25 @@ export const StorefrontView: React.FC = () => {
         <div className="max-w-[1360px] mx-auto px-6 py-6 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 text-[11px] text-white/50">
           <span>© 2026 {settings.storeName}. All Rights Reserved.</span>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-white/60">
-            <button
-              onClick={() => {
-                setSubView('REFUND_POLICY');
-                window.history.pushState({ inSite: true, y: 0 }, '', '#refund-policy');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="hover:text-white cursor-pointer"
-            >
+            <a href="/refund-policy" onClick={spaClick(() => { setSubView('REFUND_POLICY'); window.history.pushState({ inSite: true, y: 0 }, '', '/refund-policy'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="hover:text-white cursor-pointer">
               Refund Policy
-            </button>
+            </a>
             <span>·</span>
-            <button
-              onClick={() => {
-                setSubView('TERMS');
-                window.history.pushState({ inSite: true, y: 0 }, '', '#terms');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="hover:text-white cursor-pointer"
-            >
+            <a href="/terms" onClick={spaClick(() => { setSubView('TERMS'); window.history.pushState({ inSite: true, y: 0 }, '', '/terms'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="hover:text-white cursor-pointer">
               Terms &amp; Conditions
-            </button>
+            </a>
             <span>·</span>
-            <button
-              onClick={() => {
-                setSubView('PRIVACY_POLICY');
-                window.history.pushState({ inSite: true, y: 0 }, '', '#privacy-policy');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="hover:text-white cursor-pointer"
-            >
+            <a href="/privacy-policy" onClick={spaClick(() => { setSubView('PRIVACY_POLICY'); window.history.pushState({ inSite: true, y: 0 }, '', '/privacy-policy'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="hover:text-white cursor-pointer">
               Privacy Policy
-            </button>
+            </a>
             <span>·</span>
-            <button
-              onClick={() => {
-                setSubView('SHIPPING_POLICY');
-                window.history.pushState({ inSite: true, y: 0 }, '', '#shipping-policy');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="hover:text-white cursor-pointer"
-            >
+            <a href="/shipping-policy" onClick={spaClick(() => { setSubView('SHIPPING_POLICY'); window.history.pushState({ inSite: true, y: 0 }, '', '/shipping-policy'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="hover:text-white cursor-pointer">
               Shipping Policy
-            </button>
+            </a>
             <span>·</span>
-            <button
-              onClick={() => {
-                setSubView('CONTACT_US');
-                window.history.pushState({ inSite: true, y: 0 }, '', '#contact');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="hover:text-white cursor-pointer"
-            >
+            <a href="/contact" onClick={spaClick(() => { setSubView('CONTACT_US'); window.history.pushState({ inSite: true, y: 0 }, '', '/contact'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="hover:text-white cursor-pointer">
               Contact Us
-            </button>
+            </a>
             {hasBlog && (
               <>
                 <span>·</span>
@@ -6086,7 +6058,7 @@ export const StorefrontView: React.FC = () => {
       <ConsentNotice
         onPrivacy={() => {
           setSubView('PRIVACY_POLICY');
-          window.history.pushState({ inSite: true, y: 0 }, '', '#privacy-policy');
+          window.history.pushState({ inSite: true, y: 0 }, '', '/privacy-policy');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
       />

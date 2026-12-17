@@ -7,6 +7,7 @@ import { ProductRatingBadge } from './SellerRating';
 import type { Product } from '../types/store';
 import { formatMoney } from '../services/currency';
 import { hasOpenQuestionOn, markQuestionSeen, myQuestions, rememberQuestion } from '../services/myQuestions';
+import { productPath, spaClick } from '../services/storeLinks';
 
 // Product page extras (server side: server/productExtras.ts):
 //   - "Tell me when it's back" for out-of-stock products
@@ -54,7 +55,8 @@ export function useRecentlyViewed() {
 
 const MiniCard: React.FC<{ p: Product; onSelect: (p: Product) => void; extra?: React.ReactNode }> = ({ p, onSelect, extra }) => (
   <div className="bg-white border border-black/[0.08] hover:border-[#141413] transition-colors flex flex-col">
-    <button type="button" onClick={() => onSelect(p)} className="text-left cursor-pointer">
+    {/* a real link to the product's page (a click opens it inside the store, as before) */}
+    <a href={productPath(p.id)} onClick={spaClick(() => onSelect(p))} className="block text-left cursor-pointer">
       <div className="aspect-square bg-[#F7F6F2] overflow-hidden">
         <ProductImage src={p.primaryImage} alt={p.name} category={p.category} className="w-full h-full object-cover" />
       </div>
@@ -63,7 +65,7 @@ const MiniCard: React.FC<{ p: Product; onSelect: (p: Product) => void; extra?: R
         <ProductRatingBadge rating={p.rating} reviewCount={p.reviewCount} size={10} />
         <div className="text-sm font-mono tabular-nums font-bold text-[#141413]">{formatMoney(p.price)}</div>
       </div>
-    </button>
+    </a>
     {extra}
   </div>
 );

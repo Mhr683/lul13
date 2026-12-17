@@ -11,7 +11,13 @@ import { ga4, type GaItem } from './ga4';
 import { consent } from './consent';
 
 // GA4 list name for product cards: the store screen they are on (home, catalog, shop, ...)
-const listName = () => (window.location.hash.replace(/^#/, '').split(/[/?]/)[0] || 'home').slice(0, 40);
+// (public pages have real addresses: /p/<id> = product, /c/<slug> = catalog, /s/<id> = shop)
+const PATH_LIST: Record<string, string> = { p: 'product', c: 'catalog', s: 'shop' };
+const listName = () => {
+  const fromHash = window.location.hash.replace(/^#/, '').split(/[/?]/)[0];
+  const first = window.location.pathname.split('/')[1] || '';
+  return (fromHash || PATH_LIST[first] || first || 'home').slice(0, 40);
+};
 // Product cards seen on screen go to GA4 as one view_item_list per screen, a moment after they show
 let seenForGa: GaItem[] = [];
 let seenTimer: ReturnType<typeof setTimeout> | undefined;

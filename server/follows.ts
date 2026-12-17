@@ -128,7 +128,7 @@ export function registerFollowRoutes(app: express.Express, d: FollowDeps) {
     const products = Array.from(entry.products.values()).map((p) => ({
       name: String(p.name || 'New product'),
       price: Number(p.price) || 0,
-      url: `${storeUrl()}/#product/${encodeURIComponent(p.id)}`,
+      url: `${storeUrl()}/p/${encodeURIComponent(p.id)}`,
       image: p.primaryImage || '',
     }));
     let sent = 0;

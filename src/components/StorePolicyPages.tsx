@@ -349,9 +349,9 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                         <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
                           Instant Response Channel
                         </div>
-                        <h3 className="text-lg font-bold text-emerald-950">
+                        <h2 className="text-lg font-bold text-emerald-950">
                           Chat on WhatsApp: {displayWa}
-                        </h3>
+                        </h2>
                         <p className="text-xs text-emerald-700">
                           {settings.helplineHours || 'Available Monday – Saturday: 9:00 AM – 9:00 PM PKT'}
                         </p>
@@ -413,9 +413,9 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
 
                 {/* Send Us a Message Form */}
                 <div className="border-t border-black/[0.08] pt-8 space-y-4">
-                  <h3 className="text-lg font-bold text-[#141413]">
+                  <h2 className="text-lg font-bold text-[#141413]">
                     Send Us an Inquiry Message
-                  </h3>
+                  </h2>
                   <p className="text-xs text-[#575653]">
                     Fill in your details below and our customer desk will attend to your request promptly.
                   </p>

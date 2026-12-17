@@ -58,7 +58,7 @@ const shortName = (name: string) => {
 export function registerProductExtrasRoutes(app: express.Express, d: ProductExtrasDeps) {
   const { adminDb } = d;
   const storeUrl = () => String(process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
-  const productUrl = (id: string) => `${storeUrl()}/#product/${encodeURIComponent(id)}`;
+  const productUrl = (id: string) => `${storeUrl()}/p/${encodeURIComponent(id)}`;
   const emailSettings = () => {
     const s = d.getSettings() || {};
     return { storeName: String(s.storeName || 'Store'), supportEmail: s.supportEmail || s.contactEmail || undefined };
