@@ -72,7 +72,7 @@ export function startMetaPixel(id: unknown) {
   pixelId = s;
   window.addEventListener('consent-changed', applyChoice);
   applyChoice();
-  consent.setActive('marketing');
+  consent.setActive('marketing', 'Meta (Facebook / Instagram)');
 }
 
 const product = (id: string, extra: Record<string, unknown> = {}) => ({ content_ids: [id], content_type: 'product', currency: 'PKR', ...extra });

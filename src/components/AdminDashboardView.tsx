@@ -49,7 +49,7 @@ import {
   Rocket,
   Megaphone,
   MessageCircleQuestion,
-  Activity, Search as SeoIcon,
+  Activity, Search as SeoIcon, Plug,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { auth, getAuthToken } from '../lib/firebase';
@@ -72,6 +72,7 @@ import { AdminGrowthPanel } from './AdminGrowthPanel';
 import { QuestionsInbox } from './QuestionsInbox';
 import { AdminTrafficPanel } from './AdminTrafficPanel';
 import { AdminSeoPanel } from './AdminSeoPanel';
+import { AdminIntegrationsPanel } from './AdminIntegrationsPanel';
 import { AdminPaymentKeysPanel } from './AdminPaymentKeysPanel';
 import { AdminShippingZonesEditor } from './AdminShippingZonesEditor';
 import { ADMIN_TABS, ROLE_LABELS, tabsForRole, type AdminTab } from '../services/adminRoles';
@@ -2593,6 +2594,7 @@ export const AdminDashboardView: React.FC<{
                 { id: 'GROWTH', label: 'Marketing & Growth', icon: Rocket },
                 { id: 'TRAFFIC', label: 'Traffic & Conversion', icon: Activity },
                 { id: 'SEO', label: 'SEO & Google', icon: SeoIcon },
+                { id: 'INTEGRATIONS', label: 'Integrations', icon: Plug },
                 { id: 'COUPONS', label: 'Promotions & Coupons', icon: Tag },
                 { id: 'REVIEWS', label: 'Client Reviews', icon: MessageSquare },
                 { id: 'QUESTIONS', label: 'Product Questions', icon: MessageCircleQuestion },
@@ -4095,6 +4097,7 @@ export const AdminDashboardView: React.FC<{
           {activeTab === 'QUESTIONS' && <QuestionsInbox mode="admin" />}
           {activeTab === 'TRAFFIC' && <AdminTrafficPanel />}
           {activeTab === 'SEO' && <AdminSeoPanel />}
+          {activeTab === 'INTEGRATIONS' && <AdminIntegrationsPanel />}
           {activeTab === 'SELLER_INBOX' && <AdminSellerInbox onUnreadChange={setSellerUnread} />}
 
           {activeTab === 'SETTINGS' && (

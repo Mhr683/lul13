@@ -63,6 +63,7 @@ import { registerPolicyRoutes } from './server/policy';
 import { registerSeoRoutes, guideProducts, brandIsShop, feedTitle } from './server/seo';
 import { registerGoogleDataRoutes } from './server/googleData';
 import { registerSeoJobs } from './server/seoJobs';
+import { registerIntegrations, publicIds } from './server/integrations';
 import { registerSellerAiRoutes } from './server/sellerAi';
 import { registerDailyVideo } from './server/dailyVideo';
 import { registerMarketingInternal } from './server/marketingInternal';
@@ -647,12 +648,12 @@ const cspScriptHashes = () => {
 const cspReportOnly = (extraScriptHash = '') =>
   [
     "default-src 'self'",
-    `script-src 'self' ${cspScriptHashes()}${extraScriptHash ? ' ' + extraScriptHash : ''} https://apis.google.com https://www.gstatic.com https://www.googletagmanager.com https://*.google-analytics.com https://connect.facebook.net https://challenges.cloudflare.com https://maps.googleapis.com https://maps.gstatic.com`,
+    `script-src 'self' ${cspScriptHashes()}${extraScriptHash ? ' ' + extraScriptHash : ''} https://apis.google.com https://www.gstatic.com https://www.googletagmanager.com https://*.google-analytics.com https://connect.facebook.net https://challenges.cloudflare.com https://maps.googleapis.com https://maps.gstatic.com https://www.clarity.ms https://*.clarity.ms https://analytics.tiktok.com`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
-    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://challenges.cloudflare.com https://www.exchangerate-api.com https://marketing.anokhashopinghub.shop",
+    "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com https://www.facebook.com https://connect.facebook.net https://challenges.cloudflare.com https://www.exchangerate-api.com https://marketing.anokhashopinghub.shop https://*.clarity.ms https://analytics.tiktok.com https://*.tiktokw.us",
     "frame-src 'self' https://challenges.cloudflare.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://www.google.com https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://td.doubleclick.net",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
@@ -3082,6 +3083,9 @@ app.get('/api/catalog/bootstrap', (_req, res) => {
     metaPixelId: /^\d{6,20}$/.test(String(process.env.META_PIXEL_ID || '')) ? String(process.env.META_PIXEL_ID) : '',
     // Google Analytics 4 Measurement ID (src/services/ga4.ts); public, not a secret
     ga4Id: /^G-[A-Z0-9]{4,15}$/i.test(String(process.env.GA4_MEASUREMENT_ID || '').trim()) ? String(process.env.GA4_MEASUREMENT_ID).trim().toUpperCase() : '',
+    // TikTok Pixel ID (src/services/tiktokPixel.ts) and Microsoft Clarity project ID (src/services/clarity.ts); public ids
+    tiktokPixelId: publicIds.tiktokPixel(),
+    clarityId: publicIds.clarity(),
     // the footer links to /blog only once a guide is published
     hasBlog: seo.publishedPosts().length > 0,
   });
@@ -6208,6 +6212,37 @@ sellerWallet = registerSellerWallet(app, {
       color: 'amber',
       paragraphs: lines,
       button: 'Open Admin → Sellers & Payouts',
+      sellerCenterUrl: adminUrl,
+      storeName: s.storeName,
+      supportEmail: s.supportEmail,
+    });
+  },
+});
+
+// Admin → Integrations: read-only live checks of every outside service, every 6 hours and on demand
+registerIntegrations(app, {
+  adminDb,
+  requireAdmin: requireAdmin as any,
+  port: Number(process.env.PORT) || PORT,
+  storeHost: STORE_HOST,
+  distDir: path.join(process.cwd(), 'dist'),
+  liveCount: () => liveProducts().length,
+  indexNow: () => ({ ...indexNowState }),
+  settings: () => catalogStore.settings() || {},
+  alertOwner: async (subject, lines) => {
+    const s: any = catalogStore.settings() || {};
+    const to = process.env.STORE_OWNER_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim() || s.supportEmail || s.contactEmail || '';
+    if (!to) return;
+    const adminUrl = STORE_HOST ? `https://admin.${STORE_HOST}/admin` : `${String(process.env.APP_URL || '').replace(/\/+$/, '')}/admin`;
+    await sendSellerEngagementEmail(adminDb, {
+      to,
+      ownerName: '',
+      shopName: 'Store',
+      subject,
+      title: 'An integration stopped working',
+      color: 'amber',
+      paragraphs: lines,
+      button: 'Open Admin → Integrations',
       sellerCenterUrl: adminUrl,
       storeName: s.storeName,
       supportEmail: s.supportEmail,

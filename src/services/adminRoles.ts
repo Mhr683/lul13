@@ -19,11 +19,13 @@ export type AdminTab =
   | 'GROWTH'
   | 'TRAFFIC'
   | 'SEO'
+  | 'INTEGRATIONS'
   | 'QUESTIONS';
 
 // Social media marketing is a separate app now (ai-marketing/, marketing.<domain>)
+// INTEGRATIONS (/api/admin/integrations) belongs to no team role: owner and admins only
 export const ADMIN_TABS: AdminTab[] = [
-  'DASHBOARD', 'CATALOG', 'ORDERS', 'RETURNS', 'GROWTH', 'TRAFFIC', 'SEO', 'COUPONS', 'REVIEWS', 'QUESTIONS',
+  'DASHBOARD', 'CATALOG', 'ORDERS', 'RETURNS', 'GROWTH', 'TRAFFIC', 'SEO', 'INTEGRATIONS', 'COUPONS', 'REVIEWS', 'QUESTIONS',
   'AI_COMMAND_CENTER', 'AI_TASKS', 'AUDIT_LOGS', 'NOTIFICATIONS', 'SETTINGS', 'SELLERS', 'SELLER_INBOX',
 ];
 

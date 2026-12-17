@@ -7,6 +7,7 @@
 // Refer & Earn links), search engines, other sites, or direct. The server adds everything up (server/analytics.ts).
 
 import { metaPixel } from './metaPixel';
+import { tiktokPixel } from './tiktokPixel';
 import { ga4, type GaItem } from './ga4';
 import { consent } from './consent';
 
@@ -172,23 +173,25 @@ function start() {
   }).observe(document.body, { childList: true, subtree: true });
 }
 
-// The same steps also go to the Meta Pixel (src/services/metaPixel.ts) and Google Analytics 4
-// (src/services/ga4.ts) when the store has them
+// The same steps also go to the Meta Pixel (src/services/metaPixel.ts), the TikTok Pixel
+// (src/services/tiktokPixel.ts) and Google Analytics 4 (src/services/ga4.ts) when the store has them
 let screens = 0;
 export const track = {
   /** A new screen of the store (home, catalog, product, checkout...); impressions count again per screen */
   pageView: () => {
     shown.clear();
     push({ t: 'pv' });
-    // the first screen's PageView is sent when the Pixel / GA4 start
+    // the first screen's PageView is sent when the Pixels / GA4 start
     if (screens++ > 0) {
       metaPixel.pageView();
+      tiktokPixel.pageView();
       ga4.pageView();
     }
   },
   productView: (item: GaItem) => {
     push({ t: 'view', p: item.id });
     metaPixel.viewContent(item.id);
+    tiktokPixel.viewContent(item.id);
     ga4.viewItem(item);
   },
   /** A seller's shop page opened (Seller Center → Traffic shows each seller their visits) */
@@ -197,6 +200,7 @@ export const track = {
     const qty = item.quantity || 1;
     push({ t: 'cart', p: item.id, n: qty });
     metaPixel.addToCart(item.id, qty);
+    tiktokPixel.addToCart(item.id, qty);
     ga4.addToCart(item);
   },
   removeFromCart: (item: GaItem) => ga4.removeFromCart(item),
@@ -204,6 +208,7 @@ export const track = {
   checkoutStarted: (list: GaItem[]) => {
     push({ t: 'chk' });
     metaPixel.initiateCheckout();
+    tiktokPixel.initiateCheckout();
     ga4.beginCheckout(list);
   },
   search: (term: string) => ga4.search(term),

@@ -705,6 +705,22 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Fake reviews ya jhoote daawe (jaise "No.1", "guaranteed") na likhein.',
     ],
   },
+  'admin.tab.INTEGRATIONS': {
+    title: 'Integrations',
+    what: 'Store se judi har bahar ki service (Google, Meta, WhatsApp, couriers, e-mail, payments, Clarity, TikTok, Pinterest) ek jagah: chal rahi hai ya nahi, aakhri sync kab hua aur aap ko kya karna hai. Sirf check hota hai; yahan se na koi post, na booking, na payment.',
+    steps: [
+      'Har line ka rang: LIVE = asli check kamyab; CONNECTED = keys/ID lagi hain magar asal data abhi aana hai; PENDING APPROVAL = platform ki manzoori ka intezar; OWNER ACTION = aap ka kaam baqi (neeche likha hai); ERROR = check fail hua; OFF = istemal nahi ho raha; NOT ELIGIBLE = Pakistan ke liye platform yeh suhulat nahi deta.',
+      '"Check all now" dabayein: har service dobara check hoti hai (2 minute mein ek dafa). Har 6 ghante baad yeh khud bhi hota hai.',
+      'Koi chalti service ERROR mein chali jaye to owner ko ek e-mail aati hai (har service ki din mein ek dafa tak).',
+      '"Pause alerts" se kisi service ki monitoring aur e-mail rok sakte hain (jaise jab aap khud us ka account badal rahe hon); "Resume" se wapas. Service khud band nahi hoti; usay band karne ke liye us ka apna panel istemal karein (jaise Couriers mein "enabled").',
+      '"Activity history" mein pichle checks aur har tabdeeli (jaise LIVE → ERROR) likhi hoti hai.',
+      'Server band ho to yeh checks aur alerts bhi band rehte hain; server chalne ke 5 minute baad pehla check hota hai.',
+    ],
+    tips: [
+      'Koi key ya token yahan nahi dikhta; woh sirf server par rehte hain.',
+      'TikTok Pixel aur Clarity tab tak band hain jab tak un ki ID server ki .env mein na ho; dono sirf customer ki cookie-ijazat ke baad chalte hain.',
+    ],
+  },
   'admin.tab.COUPONS': {
     title: 'Promotions & Coupons',
     steps: [

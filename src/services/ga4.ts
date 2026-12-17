@@ -99,7 +99,7 @@ export function startGa4(id: unknown) {
   w.gtag('config', mid, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
   window.addEventListener('consent-changed', applyChoice);
   applyChoice();
-  consent.setActive('analytics');
+  consent.setActive('analytics', 'Google Analytics');
 }
 
 const items = (list: GaItem[]) =>

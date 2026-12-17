@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { consent } from '../services/consent';
 
-// Cookie notice for the customer store. Shown only when the store has Google Analytics and / or the
-// Meta Pixel on and the shopper has not chosen yet; "Cookie settings" in the footer opens it again
-// (event 'open-consent'), where "No thanks" withdraws an earlier OK. Nothing is sent to Google or
-// Meta before the matching choice (src/services/ga4.ts, src/services/metaPixel.ts).
+// Cookie notice for the customer store. Shown only when the store has an analytics tool (Google
+// Analytics, Microsoft Clarity) and / or an ad pixel (Meta, TikTok) on and the shopper has not chosen
+// yet; it names the tools that are on. "Cookie settings" in the footer opens it again (event
+// 'open-consent'), where "No thanks" withdraws an earlier OK. Nothing is sent to any of them before the
+// matching choice (src/services/ga4.ts, clarity.ts, metaPixel.ts, tiktokPixel.ts).
 export default function ConsentNotice({ onPrivacy }: { onPrivacy?: () => void }) {
   const [open, setOpen] = useState(false);
   const [, setTick] = useState(0);
@@ -38,8 +39,8 @@ export default function ConsentNotice({ onPrivacy }: { onPrivacy?: () => void })
       className="fixed inset-x-2 bottom-2 z-[60] mx-auto max-w-xl rounded-xl border border-[#e5e3df] bg-white p-3 text-[13px] leading-snug text-[#37352f] shadow-lg sm:inset-x-4 sm:bottom-4 sm:p-4"
     >
       <p>
-        {ga && 'We use Google Analytics cookies to see which pages and products shoppers find useful. '}
-        {fb && 'With "Accept all", Meta (Facebook / Instagram) ad cookies also help us show our products to people who visited. '}
+        {ga && `We use ${consent.toolNames('analytics') || 'analytics'} cookies to see which pages and products shoppers find useful. `}
+        {fb && `With "Accept all", ${consent.toolNames('marketing') || 'advertising'} ad cookies also help us show our products to people who visited. `}
         Your name, phone and email are never shared.{' '}
         {onPrivacy && (
           <button type="button" onClick={onPrivacy} className="underline underline-offset-2">

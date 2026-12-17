@@ -165,6 +165,8 @@ import { stripPaymentSecrets } from '../services/paymentSecrets';
 import { getReferralCode } from '../services/referral';
 import { track, getAttribution } from '../services/analytics';
 import { metaPixel, startMetaPixel } from '../services/metaPixel';
+import { tiktokPixel, startTikTokPixel } from '../services/tiktokPixel';
+import { startClarity } from '../services/clarity';
 import { ga4, startGa4, ga4Disabled, type GaItem } from '../services/ga4';
 
 // A cart line as a GA4 item (product id, name, category, price, quantity; no customer data)
@@ -620,6 +622,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         // Google Analytics 4 (customer store only; consent mode, src/services/ga4.ts)
         if (data.ga4Id) startGa4(data.ga4Id);
         else ga4Disabled();
+        // TikTok Pixel (marketing consent) and Microsoft Clarity (analytics consent); off without their ids
+        if (data.tiktokPixelId) startTikTokPixel(data.tiktokPixelId);
+        if (data.clarityId) startClarity(data.clarityId);
         // a published buying guide → the footer shows a "Buying guides" link (/blog)
         if (data.hasBlog) {
           (window as any).__hasBlog = true;
@@ -1219,6 +1224,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     ga4.addPaymentInfo(gaItems, String(payload.paymentMethod || ''));
     if (String((createdOrder as any)?.paymentMethod || '').toUpperCase() !== 'CARD') {
       metaPixel.purchase(String(createdOrder?.orderNumber || ''), grandTotal, cart.map((i) => i.productId));
+      tiktokPixel.purchase(String(createdOrder?.orderNumber || ''), grandTotal, cart.map((i) => i.productId));
       // GA4: one purchase per order number (several sellers' orders are one checkout)
       ga4.purchase(String(createdOrder?.orderNumber || ''), grandTotal, Number(payload.shippingFee) || 0, gaItems);
     }

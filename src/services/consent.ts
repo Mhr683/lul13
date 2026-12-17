@@ -34,17 +34,25 @@ export const dropCookies = (name: RegExp) => {
   } catch {}
 };
 
-// Which tools the store has switched on (set when they start); the notice asks only about those
+// Which tools the store has switched on (set when they start); the notice asks only about those and
+// names them (analytics: Google Analytics, Microsoft Clarity; marketing: Meta Pixel, TikTok Pixel)
 const active = { analytics: false, marketing: false };
+const names = { analytics: [] as string[], marketing: [] as string[] };
 
 export const consent = {
   analytics: (): Choice => read(A_KEY),
   marketing: (): Choice => read(M_KEY),
-  setActive: (kind: 'analytics' | 'marketing') => {
+  setActive: (kind: 'analytics' | 'marketing', name?: string) => {
     active[kind] = true;
+    if (name && !names[kind].includes(name)) names[kind].push(name);
     window.dispatchEvent(new Event('consent-changed'));
   },
   isActive: (kind: 'analytics' | 'marketing') => active[kind],
+  /** "Google Analytics and Microsoft Clarity" — the tools of one kind that are on */
+  toolNames: (kind: 'analytics' | 'marketing') => {
+    const n = names[kind];
+    return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0] || '';
+  },
   /** true when the notice should be shown (a tool is on and its choice was not made yet) */
   needsChoice: () => (active.analytics && !read(A_KEY)) || (active.marketing && !read(M_KEY)),
   set: (c: { analytics: 'granted' | 'denied'; marketing: 'granted' | 'denied' }) => {
