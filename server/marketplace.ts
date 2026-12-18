@@ -196,20 +196,24 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   };
 
-  // A seller's orders are read once and kept for 30 seconds (every order costs two reads); the
-  // seller's own updates and payouts drop the copy at once
+  // A seller's orders are read once and kept for 30 seconds (every order costs two reads); a new
+  // order, a change of one and payouts drop the copy at once
   const ordersCache = new Map<string, { at: number; orders: any[] }>();
+  const ordersChanges = new Map<string, number>();
   const sellerOrdersCached = async (sellerId: string) => {
     const hit = ordersCache.get(sellerId);
     if (hit && Date.now() - hit.at < 30_000) return hit.orders;
+    const changes = ordersChanges.get(sellerId);
     // Unpaid card orders are not the seller's yet: left out of lists, earnings and reports
     const orders = (await loadSellerOrders(sellerId, 1000)).filter((o: any) => !awaitingCardPayment(o));
-    ordersCache.set(sellerId, { at: Date.now(), orders });
+    // Changed while it was being read: this answer may be the old list, so it is not kept
+    if (ordersChanges.get(sellerId) === changes) ordersCache.set(sellerId, { at: Date.now(), orders });
     return orders;
   };
   // An order change also makes the Shop Coach report recalculate (so a fixed problem disappears)
   const forgetOrders = (sellerId: string) => {
     ordersCache.delete(sellerId);
+    ordersChanges.set(sellerId, (ordersChanges.get(sellerId) || 0) + 1);
     forgetCoach(sellerId);
   };
   // set once the coach cache exists (further down)

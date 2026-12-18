@@ -76,7 +76,7 @@ For a private Zapier app, the API already has what REST hooks need: subscribe (`
 
 | Need | Use |
 |---|---|
-| The ERP takes stock and orders | `GET /inventory`, `GET /orders?updated_since=…`, or webhooks |
+| The ERP takes stock and orders | `GET /inventory`, `GET /orders?updated_since=…`, or webhooks. Ask from a few minutes before your last sync and pass over the ids you have: the clocks of two systems are never the same |
 | The ERP pushes stock or tracking numbers | an **incoming address** (Admin → API & webhooks → "Incoming address"): signed `inventory.set` and `order.status` events |
 | A CRM needs customers | `GET /customers`; full contact details only with the permission `customers:contact` |
 | A marketplace needs the catalog | `GET /products`; Google, Meta and Pinterest already use the store's product feeds, not this API |

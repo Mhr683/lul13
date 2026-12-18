@@ -5232,7 +5232,11 @@ app.post('/api/orders/create', async (req, res) => {
     if (result && result.order) {
       const attribution = req.body?.attribution && typeof req.body.attribution === 'object' ? req.body.attribution : undefined;
       for (const c of result.created) analytics.recordOrder(c.order as any, attribution);
-      for (const c of result.created) apiHub?.orderCreated(c.order as any);
+      for (const c of result.created) {
+        // The seller's list is asked for again as soon as the order is announced
+        if ((c.order as any).sellerId) marketplace.forgetOrders(String((c.order as any).sellerId));
+        apiHub?.orderCreated(c.order as any);
+      }
       // "Bought together" suggestions learn from every checkout with 2+ different products
       productExtras.recordPurchase(items.map((it: any) => String(it.productId)));
       // An unpaid card order is not a purchase yet (ad platforms would count money never received)
@@ -5920,7 +5924,10 @@ async function applyOrderStatusWithStock(
     return { restored: restore, retaken: retake, changed: statusChanged || newTracking };
   });
   if (cancelledReason !== null) analytics.recordCancel(cancelledReason);
-  if (before) apiHub?.orderChanged(before, { ...(before as Order), ...updates });
+  if (before) {
+    if ((before as any).sellerId) marketplace.forgetOrders(String((before as any).sellerId));
+    apiHub?.orderChanged(before, { ...(before as Order), ...updates });
+  }
   if (hadCourierBooking && courierCancelBooking) {
     courierCancelBooking(orderRef.id).catch((err) => console.error('[couriers] cancel after order cancel failed:', err?.message || err));
   }

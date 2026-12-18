@@ -333,7 +333,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     id: 'listOrders', method: 'get', path: '/orders', tag: 'Orders', scope: 'orders:read', summary: 'List orders',
-    description: 'Newest first. With updated_since: in the order they were changed, oldest change first (good for syncing).',
+    description: 'Newest first. With updated_since: in the order they were changed, oldest change first (good for syncing: ask from a few minutes before your last sync and pass over the ids you have).',
     query: { status: text('Only this status', { enum: ORDER_STATUSES }), updated_since: time('Only orders changed after this time'), limit: limit(50, 20), cursor },
     response: page(Order),
   },
