@@ -19,7 +19,6 @@ export interface Schema {
   maximum?: number;
   minLength?: number;
   maxLength?: number;
-  pattern?: string;
   format?: string;
   nullable?: boolean;
   default?: string | number | boolean;
@@ -83,7 +82,6 @@ export function schemaErrors(s: Schema, v: unknown, at = ''): string[] {
       if (s.enum && !s.enum.includes(v)) return [`${where} must be one of: ${s.enum.join(', ')}`];
       if (s.minLength !== undefined && v.trim().length < s.minLength) return [`${where} must have at least ${s.minLength} characters`];
       if (v.length > (s.maxLength ?? 500)) return [`${where} may have at most ${s.maxLength ?? 500} characters`];
-      if (s.pattern && !new RegExp(s.pattern).test(v)) return [`${where} has a wrong format`];
       if (s.format === 'date-time' && Number.isNaN(Date.parse(v))) return [`${where} must be a date and time like 2026-12-18T10:00:00Z`];
       return [];
   }

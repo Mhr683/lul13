@@ -410,6 +410,19 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     return { left: max - w.n, seconds: Math.max(1, Math.ceil((w.until - now) / 1000)) };
   };
   const ipOf = (req: express.Request) => String(req.ip || '');
+  /** The scheme the caller used, as Cloudflare reports it: {"scheme":"https"}. '' when it says nothing */
+  const callerScheme = (req: express.Request): string => {
+    try {
+      return String(JSON.parse(String(req.headers['cf-visitor'] || '{}'))?.scheme || '').toLowerCase();
+    } catch {
+      return '';
+    }
+  };
+  /** The text after "Basic " in the Authorization header ('' = none, or too long to be one of ours) */
+  const basicOf = (req: express.Request): string => {
+    const h = String(req.headers.authorization || '');
+    return h.length <= 406 && h.slice(0, 6).toLowerCase() === 'basic ' ? h.slice(6).trim() : '';
+  };
   const slowDown = (seconds: number) => new ApiError(429, 'RATE_LIMITED', `Too many requests. Wait ${seconds} seconds.`, undefined, seconds);
   // A wrong key is answered normally at first; many from one address only get "too many" (a right key always works)
   const wrongKey = (req: express.Request, code: string, message: string) => {
@@ -539,7 +552,7 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     res.locals.startedAt = Date.now();
     baseHeaders(req, res, res.locals.requestId);
     // A key must not travel unencrypted (Cloudflare says which scheme the caller used)
-    if (/"scheme"\s*:\s*"http"/.test(String(req.headers['cf-visitor'] || ''))) {
+    if (callerScheme(req) === 'http') {
       return void send(res, 403, JSON.stringify({ error: { code: 'HTTPS_REQUIRED', message: 'Use https://', request_id: res.locals.requestId, details: [] } }));
     }
     next();
@@ -576,7 +589,7 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     try {
       if (!keysReady) return no(503, 'temporarily_unavailable', 'The store is starting. Try again in a minute.');
       const b: Doc = req.body && typeof req.body === 'object' ? req.body : {};
-      const basic = /^Basic ([A-Za-z0-9+/=]{4,400})$/.exec(String(req.headers.authorization || ''))?.[1];
+      const basic = basicOf(req);
       const [user, ...rest] = basic ? Buffer.from(basic, 'base64').toString('utf8').split(':') : [];
       const secret = String(basic ? decodeURIComponent(rest.join(':')) : b.client_secret || '');
       const clientId = String(basic ? user : b.client_id || '');
@@ -658,8 +671,15 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
   }
   const byPath = new Map<string, string[]>();
   for (const o of OPERATIONS) byPath.set(o.path, [...(byPath.get(o.path) || []), o.method.toUpperCase()]);
+  /** /products/abc (or /products/abc/) is an address of /products/{product_id} */
+  const isAddressOf = (pattern: string, path: string): boolean => {
+    const want = pattern.split('/');
+    const have = path.split('/');
+    if (have.length === want.length + 1 && !have[have.length - 1]) have.pop();
+    return have.length === want.length && want.every((x, i) => (x.startsWith('{') ? have[i] !== '' : x === have[i]));
+  };
   router.use((req, res) => {
-    const there = [...byPath].find(([p]) => new RegExp(`^${p.replace(/\{\w+\}/g, '[^/]+')}/?$`).test(req.path));
+    const there = [...byPath].find(([p]) => isAddressOf(p, req.path));
     if (there) res.setHeader('Allow', there[1].join(', '));
     const e = there ? new ApiError(405, 'METHOD_NOT_ALLOWED', `Use ${there[1].join(' or ')} here.`) : new ApiError(404, 'NOT_FOUND', 'This address does not exist. See /api/v1/docs.');
     fail(res, e, { id: res.locals.requestId, at: 0, op: 'unknown', target: '', code: '' });
