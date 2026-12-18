@@ -1,0 +1,10 @@
+{
+  "name": "anokha-shopping-hub-zapier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Private Zapier app for the Anokha Shopping Hub API",
+  "main": "index.js",
+  "dependencies": {
+    "zapier-platform-core": "19.4.0"
+  }
+}

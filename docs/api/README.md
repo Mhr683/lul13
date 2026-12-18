@@ -48,15 +48,30 @@ for other people's accounts (authorization code flow).
 
 ## 3. Zapier
 
-There is no Anokha app in Zapier's directory. Use "Webhooks by Zapier" (a paid Zapier feature):
+There is no Anokha app in Zapier's directory. Two ways:
+
+**A. Your own private Zapier app** (building one is free; only people you invite see it). The code is in
+[zapier-app](zapier-app): triggers New Order, Order Status Changed, Stock Changed; actions Change Order Status
+and Set Stock. It checks the signature of every event by itself. On a computer with Node.js 22 or newer:
+
+```
+cd docs/api/zapier-app
+npm install
+npx zapier-platform-cli login
+npx zapier-platform-cli register "Anokha Shopping Hub"
+npx zapier-platform-cli push
+```
+
+`login` is done by the owner of the Zapier account. Afterwards the app is in the Zap editor, and asks for a key of
+the store. State: the code was tested in Zapier's own test runner against the live API with a test key; it has not
+been uploaded to a Zapier account yet.
+
+**B. "Webhooks by Zapier"** (a paid Zapier feature):
 
 - **Trigger:** "Catch Raw Hook" gives an address. Add it to the store with
   `POST /api/v1/webhooks` and `{"url": "…", "events": ["order.created"]}`, then
   `POST /api/v1/webhooks/{webhook_id}/test` sends an example for Zapier to learn the fields.
 - **Action:** "Custom Request" with the method, the address and the header `Authorization: Bearer YOUR_KEY`.
-
-For a private Zapier app, the API already has what REST hooks need: subscribe (`POST /webhooks`), unsubscribe
-(`DELETE /webhooks/{id}`, or answer `410`) and examples (`GET /events/samples`).
 
 ## 4. Make
 
@@ -69,8 +84,19 @@ For a private Zapier app, the API already has what REST hooks need: subscribe (`
 - **Credential:** "Header Auth" with the name `Authorization` and the value `Bearer YOUR_KEY`.
 - **Trigger:** the "Webhook" node; switch on "Raw body" to be able to check the signature.
 - **Action:** the "HTTP Request" node ("Import cURL" accepts the examples of the reference).
-- [n8n-new-orders.json](n8n-new-orders.json) is a small example (new orders every 15 minutes). Import it and
-  choose your credential. It holds no key.
+
+Examples to import (they hold no key; choose your credentials after the import). All three ran in n8n 2.50.16
+against the live API with a test key:
+
+| File | What it does | Credentials |
+|---|---|---|
+| [n8n-new-orders.json](n8n-new-orders.json) | Asks for new orders every 15 minutes, each order once. Works behind a router too | Header Auth |
+| [n8n-signed-events.json](n8n-signed-events.json) | Receives events at once, checks the signature, passes over repeats. n8n must have a public https address; add that address with `POST /webhooks` | Crypto: its "Hmac Secret" is the `whsec_…` of the webhook |
+| [n8n-woocommerce-stock.json](n8n-woocommerce-stock.json) | A stock change in a WooCommerce shop is written to the product with the same SKU | Header Auth, WooCommerce API |
+
+The WooCommerce example takes simple products with counted stock only (no variations), and one direction only:
+an order placed at Anokha does not lower the stock in WooCommerce. With two directions the same piece can be
+counted twice, so plan that with care. n8n must be reachable for the WooCommerce shop.
 
 ## 6. ERP, CRM, marketplaces
 

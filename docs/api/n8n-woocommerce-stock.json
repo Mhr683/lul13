@@ -1,0 +1,106 @@
+{
+  "name": "WooCommerce stock to Anokha (same SKU)",
+  "nodes": [
+    {
+      "parameters": { "event": "product.updated" },
+      "id": "8b2e3d41-6c2f-4d73-9a21-2c7e8d3a0001",
+      "name": "Product changed in WooCommerce",
+      "type": "n8n-nodes-base.wooCommerceTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "webhookId": "8b2e3d41-6c2f-4d73-9a21-2c7e8d3a00aa"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ Boolean($json.sku) && $json.type === 'simple' && $json.manage_stock === true && Number.isInteger($json.stock_quantity) && $json.stock_quantity >= 0 }}",
+              "rightValue": "",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8b2e3d41-6c2f-4d73-9a21-2c7e8d3a0002",
+      "name": "Has a SKU and counted stock",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "url": "https://anokhashopinghub.shop/api/v1/products",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": { "parameters": [{ "name": "sku", "value": "={{ $json.sku }}" }, { "name": "status", "value": "ANY" }] },
+        "options": {}
+      },
+      "id": "8b2e3d41-6c2f-4d73-9a21-2c7e8d3a0003",
+      "name": "The same product at Anokha",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, -100],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.data.length === 1 && $json.data[0].variants.length === 0 && $json.data[0].stock !== $('Has a SKU and counted stock').item.json.stock_quantity }}",
+              "rightValue": "",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8b2e3d41-6c2f-4d73-9a21-2c7e8d3a0004",
+      "name": "Exactly one, and the stock differs",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [660, -100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://anokhashopinghub.shop/api/v1/inventory/{{ encodeURIComponent($json.data[0].id) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Idempotency-Key", "value": "=n8n-{{ $execution.id }}-{{ $itemIndex }}" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ stock: $('Has a SKU and counted stock').item.json.stock_quantity }) }}",
+        "options": {}
+      },
+      "id": "8b2e3d41-6c2f-4d73-9a21-2c7e8d3a0005",
+      "name": "Write the stock",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, -200],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Product changed in WooCommerce": { "main": [[{ "node": "Has a SKU and counted stock", "type": "main", "index": 0 }]] },
+    "Has a SKU and counted stock": { "main": [[{ "node": "The same product at Anokha", "type": "main", "index": 0 }], []] },
+    "The same product at Anokha": { "main": [[{ "node": "Exactly one, and the stock differs", "type": "main", "index": 0 }]] },
+    "Exactly one, and the stock differs": { "main": [[{ "node": "Write the stock", "type": "main", "index": 0 }], []] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}
