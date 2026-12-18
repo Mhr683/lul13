@@ -30,18 +30,16 @@ export function takeLinkSecrets() {
   }
   try {
     const url = new URL(window.location.href);
-    const token = url.searchParams.get('token');
-    const cart = url.searchParams.get('cart');
-    if (token === null && cart === null) return;
-    if (token !== null) {
-      url.searchParams.delete('token');
-      const order = (url.searchParams.get('order') || '').trim().toUpperCase();
-      kept.token = token.slice(0, 200);
-      kept.tokenOrder = order.slice(0, 60);
+    const params = url.searchParams;
+    if (!params.has('token') && !params.has('cart')) return;
+    if (params.has('token')) {
+      kept.token = (params.get('token') || '').slice(0, 200);
+      kept.tokenOrder = (params.get('order') || '').trim().toUpperCase().slice(0, 60);
+      params.delete('token');
     }
-    if (cart !== null) {
-      url.searchParams.delete('cart');
-      kept.cart = cart.slice(0, 200);
+    if (params.has('cart')) {
+      kept.cart = (params.get('cart') || '').slice(0, 200);
+      params.delete('cart');
     }
     save();
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
