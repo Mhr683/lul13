@@ -79,6 +79,16 @@ export const feedTitle = (name: unknown): string => {
   return out || whole;
 };
 
+/** Feed title within Google's 150 characters, cut after a whole word (never in the middle of one) */
+export const feedTitleShort = (name: unknown, max = 150): string => {
+  const t = feedTitle(name);
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max + 1);
+  const at = cut.lastIndexOf(' ');
+  const short = (at > max * 0.6 ? cut.slice(0, at) : t.slice(0, max)).replace(/[\s|,;:/&+-]+$/g, '').trim();
+  return short || t.slice(0, max);
+};
+
 /** true when the product's "brand" field holds a seller's shop name or the store's name (not a brand) */
 export const brandIsShop = (p: any, storeName = ''): boolean => {
   const norm = (s: unknown) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

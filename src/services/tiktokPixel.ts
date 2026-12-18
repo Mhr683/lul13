@@ -89,6 +89,8 @@ export function startTikTokPixel(id: unknown) {
 }
 
 const content = (id: string, extra: Record<string, unknown> = {}) => ({ contents: [{ content_id: id, content_type: 'product' }], currency: 'PKR', ...extra });
+// The product's price (times the quantity) as the event's value, when it is known (TikTok asks for it)
+const worth = (price?: number, qty = 1) => (Number.isFinite(price) && Number(price) > 0 ? { value: Math.round(Number(price) * qty) } : {});
 
 const SENT_KEY = 'tt_tx_v1';
 const alreadySent = (tx: string) => {
@@ -103,8 +105,8 @@ const alreadySent = (tx: string) => {
 export const tiktokPixel = {
   /** A new screen of the store (the first one is sent when the pixel starts) */
   pageView: () => ttq('page'),
-  viewContent: (productId: string) => ttq('track', 'ViewContent', content(productId)),
-  addToCart: (productId: string, qty = 1) => ttq('track', 'AddToCart', content(productId, { quantity: qty })),
+  viewContent: (productId: string, price?: number) => ttq('track', 'ViewContent', content(productId, worth(price))),
+  addToCart: (productId: string, qty = 1, price?: number) => ttq('track', 'AddToCart', content(productId, { quantity: qty, ...worth(price, qty) })),
   initiateCheckout: () => ttq('track', 'InitiateCheckout'),
   /** A placed order (not an unpaid card order), once per order number on this device */
   purchase: (orderNumber: string, value: number, productIds: string[]) => {

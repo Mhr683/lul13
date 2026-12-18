@@ -25,6 +25,7 @@ import { ReturnRequestCard } from './ReturnRequestCard';
 import { OrderCancelBox } from './OrderCancelBox';
 import { CardPaymentStatus } from './CardPaymentStatus';
 import { tokenForOrder } from '../services/myOrders';
+import { linkOrderToken } from '../services/linkSecrets';
 import { useStore } from '../context/StoreContext';
 import { auth } from '../lib/firebase';
 import { AuthModal } from './AuthPanel';
@@ -126,10 +127,7 @@ export const OrderTrackingPage: React.FC<{
       return;
     }
     // Orders from before login was required also need the private token from their e-mail link
-    const token =
-      tokenRef ||
-      tokenForOrder(orderRef.trim().toUpperCase()) ||
-      (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('token') || '' : '');
+    const token = tokenRef || tokenForOrder(orderRef.trim().toUpperCase()) || linkOrderToken(orderRef);
     lastRef.current = { order: orderRef, token };
     if (!silent) setLoading(true);
     setError(null);

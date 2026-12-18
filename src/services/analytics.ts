@@ -174,7 +174,11 @@ function start() {
 }
 
 // The same steps also go to the Meta Pixel (src/services/metaPixel.ts), the TikTok Pixel
-// (src/services/tiktokPixel.ts) and Google Analytics 4 (src/services/ga4.ts) when the store has them
+// (src/services/tiktokPixel.ts) and Google Analytics 4 (src/services/ga4.ts) when the store has them.
+// A new screen's address is written to the address bar a moment after the screen changes (a later
+// step of the same update), and the tags send the page address with each event: they are told
+// after it, so a product page view is not counted under the list it was opened from.
+const afterAddress = (fn: () => void) => setTimeout(fn, 0);
 let screens = 0;
 export const track = {
   /** A new screen of the store (home, catalog, product, checkout...); impressions count again per screen */
@@ -183,33 +187,39 @@ export const track = {
     push({ t: 'pv' });
     // the first screen's PageView is sent when the Pixels / GA4 start
     if (screens++ > 0) {
-      metaPixel.pageView();
-      tiktokPixel.pageView();
-      ga4.pageView();
+      afterAddress(() => {
+        metaPixel.pageView();
+        tiktokPixel.pageView();
+        ga4.pageView();
+      });
     }
   },
   productView: (item: GaItem) => {
     push({ t: 'view', p: item.id });
-    metaPixel.viewContent(item.id);
-    tiktokPixel.viewContent(item.id);
-    ga4.viewItem(item);
+    afterAddress(() => {
+      metaPixel.viewContent(item.id, item.price);
+      tiktokPixel.viewContent(item.id, item.price);
+      ga4.viewItem(item);
+    });
   },
   /** A seller's shop page opened (Seller Center → Traffic shows each seller their visits) */
   shopView: (sellerId: string) => push({ t: 'shop', p: sellerId }),
   addToCart: (item: GaItem) => {
     const qty = item.quantity || 1;
     push({ t: 'cart', p: item.id, n: qty });
-    metaPixel.addToCart(item.id, qty);
-    tiktokPixel.addToCart(item.id, qty);
+    metaPixel.addToCart(item.id, qty, item.price);
+    tiktokPixel.addToCart(item.id, qty, item.price);
     ga4.addToCart(item);
   },
   removeFromCart: (item: GaItem) => ga4.removeFromCart(item),
   viewCart: (list: GaItem[]) => ga4.viewCart(list),
   checkoutStarted: (list: GaItem[]) => {
     push({ t: 'chk' });
-    metaPixel.initiateCheckout();
-    tiktokPixel.initiateCheckout();
-    ga4.beginCheckout(list);
+    afterAddress(() => {
+      metaPixel.initiateCheckout();
+      tiktokPixel.initiateCheckout();
+      ga4.beginCheckout(list);
+    });
   },
   search: (term: string) => ga4.search(term),
 };

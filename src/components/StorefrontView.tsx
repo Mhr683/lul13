@@ -54,6 +54,7 @@ import { OrderTimeline } from './OrderTimeline';
 import { CustomerNotificationsBell } from './CustomerNotificationsBell';
 import { OrderChat } from './OrderChat';
 import { rememberOrder, tokenForOrder } from '../services/myOrders';
+import { linkOrderToken, takeLinkCartKey } from '../services/linkSecrets';
 import { GlobalHeaderSearch } from './GlobalHeaderSearch';
 import { HeaderNavDropdowns } from './HeaderNavDropdowns';
 import { buildNavSections, productMatchesNav } from '../data/navMatch';
@@ -909,8 +910,9 @@ export const StorefrontView: React.FC = () => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const orderParam = params.get('order');
+      // The link's token was taken out of the address bar when the page started (linkSecrets.ts).
       // Back from the card payment page the link has no token: this device remembered it
-      const tokenParam = params.get('token') || (orderParam ? tokenForOrder(orderParam) : '');
+      const tokenParam = orderParam ? linkOrderToken(orderParam) || tokenForOrder(orderParam) : '';
       if (orderParam) {
         setTrackingOrderInput(orderParam);
         if (tokenParam) setTrackingTokenInput(tokenParam);
@@ -1434,13 +1436,11 @@ export const StorefrontView: React.FC = () => {
   const cartRestoreDone = useRef(false);
   useEffect(() => {
     if (cartRestoreDone.current || typeof window === 'undefined') return;
-    const token = new URLSearchParams(window.location.search).get('cart') || '';
-    if (!/^[a-f0-9]{32}$/.test(token)) return;
     if (!catalogProducts.length) return; // waits for the catalog
     cartRestoreDone.current = true;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('cart');
-    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    // the key left the address bar when the page started (src/services/linkSecrets.ts)
+    const token = takeLinkCartKey();
+    if (!/^[a-f0-9]{32}$/.test(token)) return;
     fetch(`/api/carts/restore/${token}`)
       .then((r) => r.json())
       .then((d) => {

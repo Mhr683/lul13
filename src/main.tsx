@@ -5,6 +5,11 @@ import App from './App.tsx';
 import './index.css';
 import {applyPortalBranding} from './portalBranding';
 import {captureInstallPrompt} from './hooks/usePWAInstall';
+import {takeLinkSecrets} from './services/linkSecrets';
+
+// Private keys in a link (order tracking token, cart reminder key) leave the address bar before any
+// analytics or advertising tag can read the page address (src/services/linkSecrets.ts)
+takeLinkSecrets();
 
 // seller.<domain>/ and admin.<domain>/ answered from the offline cache skip the server's move to
 // /seller or /admin, and a page outside the app's scope cannot be installed: go there now.

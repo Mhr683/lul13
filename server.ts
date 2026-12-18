@@ -60,7 +60,7 @@ import { createExchangeRates } from './server/exchangeRates';
 import { checkShippingAddress, checkPhone, addressOneLine } from './src/services/intlAddress';
 import { ALL_WORLD_COUNTRIES } from './src/services/addressAndPaymentVerification';
 import { registerPolicyRoutes } from './server/policy';
-import { registerSeoRoutes, guideProducts, brandIsShop, feedTitle } from './server/seo';
+import { registerSeoRoutes, guideProducts, brandIsShop, feedTitleShort } from './server/seo';
 import { registerGoogleDataRoutes } from './server/googleData';
 import { registerSeoJobs } from './server/seoJobs';
 import { registerIntegrations, publicIds } from './server/integrations';
@@ -2901,7 +2901,7 @@ app.get('/feeds/products.xml', (req, res) => {
       return [
         '<item>',
         `<g:id>${x(p.id)}</g:id>`,
-        `<g:title>${x(feedTitle(p.name).slice(0, 150))}</g:title>`,
+        `<g:title>${x(feedTitleShort(p.name))}</g:title>`,
         `<g:description>${x(text)}</g:description>`,
         `<g:link>${x(`${origin}/p/${encodeURIComponent(p.id)}`)}</g:link>`,
         `<g:image_link>${x(image)}</g:image_link>`,

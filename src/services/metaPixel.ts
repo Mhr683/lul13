@@ -76,6 +76,8 @@ export function startMetaPixel(id: unknown) {
 }
 
 const product = (id: string, extra: Record<string, unknown> = {}) => ({ content_ids: [id], content_type: 'product', currency: 'PKR', ...extra });
+// The product's price (times the quantity) as the event's value, when it is known
+const worth = (price?: number, qty = 1) => (Number.isFinite(price) && Number(price) > 0 ? { value: Math.round(Number(price) * qty) } : {});
 
 // A Purchase is sent once per order on this device (a reload of the thank-you screen does not repeat it)
 const SENT_KEY = 'fb_tx_v1';
@@ -91,8 +93,8 @@ const alreadySent = (tx: string) => {
 export const metaPixel = {
   /** A new screen of the store (the first one is sent when the Pixel starts) */
   pageView: () => fbq('track', 'PageView'),
-  viewContent: (productId: string) => fbq('track', 'ViewContent', product(productId)),
-  addToCart: (productId: string, qty = 1) => fbq('track', 'AddToCart', product(productId, { num_items: qty })),
+  viewContent: (productId: string, price?: number) => fbq('track', 'ViewContent', product(productId, worth(price))),
+  addToCart: (productId: string, qty = 1, price?: number) => fbq('track', 'AddToCart', product(productId, { num_items: qty, ...worth(price, qty) })),
   initiateCheckout: () => fbq('track', 'InitiateCheckout'),
   /** A placed order (not an unpaid card order). The eventID is the same as the server's Conversions
    * API Purchase (server/ads.ts: "order-<orderNumber>"), so Meta counts the order once. */
