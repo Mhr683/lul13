@@ -8409,8 +8409,8 @@ app.post('/api/helpline/contact-ticket', async (req, res) => {
     return res.status(429).json({ error: 'Too many requests. Please try again shortly.' });
   }
   const { name, email, phone, orderNumber, category, subject, message, channel } = req.body || {};
-  if (!name || !email || !message) {
-    return res.status(400).json({ error: 'Name, email, and message are required.' });
+  if (!name || !message || !(email || phone)) {
+    return res.status(400).json({ error: 'Your name, a message, and an email address or phone number are required.' });
   }
   if (String(message).length > 3000) {
     return res.status(400).json({ error: 'Message is too long.' });
@@ -8435,7 +8435,7 @@ app.post('/api/helpline/contact-ticket', async (req, res) => {
     id,
     ticketNumber,
     name: String(name).trim().slice(0, 110),
-    email: String(email).trim().toLowerCase().slice(0, 250),
+    email: String(email || '').trim().toLowerCase().slice(0, 250),
     ...(phone ? { phone: String(phone).trim().slice(0, 30) } : {}),
     ...(orderNumber ? { orderNumber: String(orderNumber).trim().toUpperCase().slice(0, 40) } : {}),
     category: category || 'GENERAL',
@@ -8466,7 +8466,7 @@ app.post('/api/helpline/contact-ticket', async (req, res) => {
   res.json({
     success: true,
     ticketNumber,
-    message: `Your ticket #${ticketNumber} has been received. Our team will reply at ${ticket.email}.`,
+    message: `Your ticket #${ticketNumber} has been received. Our team will reply at ${ticket.email || ticket.phone}.`,
     ticket: publicTicket,
     aiAutoReply,
   });

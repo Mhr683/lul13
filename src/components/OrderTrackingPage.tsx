@@ -99,8 +99,7 @@ export const OrderTrackingPage: React.FC<{
   initialPhone?: string;
   initialToken?: string;
 }> = ({ settings, onNavigate, initialOrderNumber = '', initialPhone = '', initialToken = '' }) => {
-  const rawWa = settings.whatsappNumber || settings.helplineWhatsApp || '923001234567';
-  const cleanWa = rawWa.replace(/[^0-9]/g, '');
+  const cleanWa = String(settings.whatsappNumber || settings.helplineWhatsApp || '').replace(/[^0-9]/g, '');
 
   // Orders belong to the signed-in account that placed them: signed out, nothing is shown
   // (server/orderAccess.ts checks the same on every request)
@@ -285,12 +284,15 @@ export const OrderTrackingPage: React.FC<{
     </ul>
   );
 
+  // no number yet (settings still loading) = a link that does nothing, never somebody else's number
   const waHelp = (o?: Order | null) =>
-    `https://wa.me/${cleanWa}?text=${encodeURIComponent(
-      o
-        ? `Assalam-o-Alaikum! I am checking on my order #${o.orderNumber}.${o.trackingNumber ? ` Tracking: ${o.trackingNumber}.` : ''} Please give me an update.`
-        : `Assalam-o-Alaikum! I need help tracking my order.`
-    )}`;
+    cleanWa
+      ? `https://wa.me/${cleanWa}?text=${encodeURIComponent(
+          o
+            ? `Assalam-o-Alaikum! I am checking on my order #${o.orderNumber}.${o.trackingNumber ? ` Tracking: ${o.trackingNumber}.` : ''} Please give me an update.`
+            : `Assalam-o-Alaikum! I need help tracking my order.`
+        )}`
+      : undefined;
 
   return (
     <div className="min-h-screen bg-[#F5F4F0] text-[#141413]">

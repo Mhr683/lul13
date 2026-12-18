@@ -174,6 +174,7 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
     steps: [
       '"Store WhatsApp Number": click-to-chat aur order confirm ke liye.',
       '"Contact Us Page Message": Contact page ke upar ki line.',
+      'Contact page ke form ka paigham Notifications ke support inbox mein ticket ban kar aata hai. Customer ka phone ya email zaroor hota hai; sirf phone ho to jawab WhatsApp ya call se dein.',
       '"Refund & Return Policy": wapsi ke qawaid (jaise 7 din).',
       '"Shipping & Delivery Policy": delivery ka waqt aur courier.',
       '"Terms & Conditions" aur "Privacy Policy".',

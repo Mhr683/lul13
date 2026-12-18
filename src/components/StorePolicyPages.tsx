@@ -54,12 +54,11 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
   initialToken = '',
   onOpenOrder,
 }) => {
-  // WhatsApp number normalization
-  const rawWa = settings.whatsappNumber || settings.helplineWhatsApp || '923001234567';
-  const cleanWa = rawWa.replace(/[^0-9]/g, '');
-  const displayWa =
-    settings.helplineWhatsAppFormatted ||
-    (rawWa.startsWith('+') ? rawWa : `+${rawWa}`);
+  // The store's WhatsApp number in digits; empty until the settings are loaded (the links then do nothing)
+  const cleanWa = String(settings.whatsappNumber || settings.helplineWhatsApp || '').replace(/[^0-9]/g, '');
+  const displayWa = settings.helplineWhatsAppFormatted || (cleanWa ? `+${cleanWa}` : '');
+  const waLink = (text: string) => (cleanWa ? `https://wa.me/${cleanWa}?text=${encodeURIComponent(text)}` : undefined);
+  const storeEmail = settings.helplineEmail || settings.contactEmail || settings.supportEmail || '';
 
   // Contact Form states
   const [contactName, setContactName] = useState('');
@@ -69,18 +68,24 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
   const [contactMessage, setContactMessage] = useState('');
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [contactSending, setContactSending] = useState(false);
+  const [contactError, setContactError] = useState('');
 
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!contactName.trim() || !contactMessage.trim()) return;
+    if (!contactEmail.trim() && !contactPhone.trim()) {
+      setContactError('Please give your phone number or email address, so that we can answer you.');
+      return;
+    }
+    setContactError('');
     setContactSending(true);
     try {
-      await fetch('/api/helpline/tickets', {
+      const res = await fetch('/api/helpline/contact-ticket', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: contactName,
-          email: contactEmail || 'customer@store.com',
+          email: contactEmail,
           phone: contactPhone,
           orderNumber: contactOrderNum,
           category: 'GENERAL_INQUIRY',
@@ -89,11 +94,16 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
           channel: 'WEB_FORM',
         }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setContactError(data.error || 'Your message was not sent. Please try again, or write to us on WhatsApp.');
+        return;
+      }
       setContactSubmitted(true);
       setContactMessage('');
     } catch (err) {
       console.warn('Failed to submit contact ticket:', err);
-      setContactSubmitted(true);
+      setContactError('Your message was not sent. Please check your internet connection and try again.');
     } finally {
       setContactSending(false);
     }
@@ -229,7 +239,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
           <div className="flex items-center gap-3">
             {/* Quick WhatsApp Header Link */}
             <a
-              href={`https://wa.me/${cleanWa}?text=${encodeURIComponent(`Assalam-o-Alaikum! I have a question regarding ${settings.storeName || 'your store'}.`)}`}
+              href={waLink(`Assalam-o-Alaikum! I have a question regarding ${settings.storeName || 'your store'}.`)}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-[11px] rounded transition-colors shadow-xs"
@@ -288,7 +298,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                   </div>
                   <div className="flex flex-wrap gap-2 shrink-0">
                     <a
-                      href={`https://wa.me/${cleanWa}?text=${encodeURIComponent('Assalam-o-Alaikum! I would like to request a return/refund for my order.')}`}
+                      href={waLink('Assalam-o-Alaikum! I would like to request a return/refund for my order.')}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded transition-colors"
@@ -350,7 +360,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                           Instant Response Channel
                         </div>
                         <h2 className="text-lg font-bold text-emerald-950">
-                          Chat on WhatsApp: {displayWa}
+                          Chat on WhatsApp{displayWa ? `: ${displayWa}` : ''}
                         </h2>
                         <p className="text-xs text-emerald-700">
                           {settings.helplineHours || 'Available Monday – Saturday: 9:00 AM – 9:00 PM PKT'}
@@ -358,7 +368,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                       </div>
                     </div>
                     <a
-                      href={`https://wa.me/${cleanWa}?text=${encodeURIComponent(`Assalam-o-Alaikum! I have an inquiry for ${settings.storeName || 'your store'}.`)}`}
+                      href={waLink(`Assalam-o-Alaikum! I have an inquiry for ${settings.storeName || 'your store'}.`)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded shadow-sm transition-colors w-full sm:w-auto"
@@ -377,10 +387,10 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                       <span>Email Support</span>
                     </div>
                     <a
-                      href={`mailto:${settings.helplineEmail || settings.contactEmail || 'support@store.com'}`}
+                      href={storeEmail ? `mailto:${storeEmail}` : undefined}
                       className="text-xs font-mono text-blue-600 hover:underline block pt-1"
                     >
-                      {settings.helplineEmail || settings.contactEmail || 'support@store.com'}
+                      {storeEmail || '\u00a0'}
                     </a>
                     <p className="text-[11px] text-[#787774]">Inquiries replied within 24 hours.</p>
                   </div>
@@ -417,7 +427,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                     Send Us an Inquiry Message
                   </h2>
                   <p className="text-xs text-[#575653]">
-                    Fill in your details below and our customer desk will attend to your request promptly.
+                    Fill in your details below and our customer desk will attend to your request promptly. We need a phone number or an email address to answer you.
                   </p>
 
                   {contactSubmitted ? (
@@ -503,6 +513,11 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                           className="w-full px-3.5 py-2.5 bg-[#FAF9F5] border border-black/20 text-xs focus:border-black focus:outline-none"
                         />
                       </div>
+                      {contactError && (
+                        <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded px-3 py-2">
+                          {contactError}
+                        </p>
+                      )}
                       <div className="flex justify-end">
                         <button
                           type="submit"
@@ -610,13 +625,13 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                 Connect directly with our customer concierge desk on WhatsApp for sizing advice, payment verification, and dispatch updates.
               </p>
               <a
-                href={`https://wa.me/${cleanWa}?text=${encodeURIComponent(`Assalam-o-Alaikum! I would like help from ${settings.storeName || 'the store'}.`)}`}
+                href={waLink(`Assalam-o-Alaikum! I would like help from ${settings.storeName || 'the store'}.`)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 text-[#064e3b] font-bold text-xs rounded transition-colors shadow-xs"
               >
                 <MessageCircle className="w-4 h-4 fill-current" />
-                Chat Now: {displayWa}
+                Chat Now{displayWa ? `: ${displayWa}` : ''}
               </a>
             </div>
 

@@ -434,8 +434,8 @@ export const StorefrontView: React.FC = () => {
   const [helplineOrderNumber, setHelplineOrderNumber] = useState<string | undefined>(undefined);
 
   // WhatsApp number normalization for store links
-  const rawWa = settings.whatsappNumber || settings.helplineWhatsApp || '923001234567';
-  const cleanWa = rawWa.replace(/[^0-9]/g, '');
+  const cleanWa = String(settings.whatsappNumber || settings.helplineWhatsApp || '').replace(/[^0-9]/g, '');
+  const storeEmail = settings.helplineEmail || settings.contactEmail || settings.supportEmail || '';
 
   // The bag as the analytics services take it
   const cartForGa = () => cart.map((i) => ({ id: i.productId, name: i.name, category: i.category, price: i.price, quantity: i.quantity, variant: i.variantLabel }));
@@ -3865,7 +3865,7 @@ export const StorefrontView: React.FC = () => {
                         <div className="pt-1.5 flex flex-wrap items-center gap-3 text-[11px] border-t border-amber-200">
                           <span className="text-amber-800 font-medium">Need instant assistance?</span>
                           <a
-                            href={`https://wa.me/${cleanWa}?text=${encodeURIComponent(`Assalam-o-Alaikum! I need help completing my order on ${settings.storeName || 'your store'}: "${checkoutErrorBanner}"`)}`}
+                            href={cleanWa ? `https://wa.me/${cleanWa}?text=${encodeURIComponent(`Assalam-o-Alaikum! I need help completing my order on ${settings.storeName || 'your store'}: "${checkoutErrorBanner}"`)}` : undefined}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded transition-colors"
@@ -5055,7 +5055,7 @@ export const StorefrontView: React.FC = () => {
                           <p className="text-amber-900">{checkoutErrorBanner}</p>
                           <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px]">
                             <a
-                              href={`https://wa.me/${cleanWa}?text=${encodeURIComponent(`Assalam-o-Alaikum! I need assistance placing my order on ${settings.storeName || 'your store'}: "${checkoutErrorBanner}"`)}`}
+                              href={cleanWa ? `https://wa.me/${cleanWa}?text=${encodeURIComponent(`Assalam-o-Alaikum! I need assistance placing my order on ${settings.storeName || 'your store'}: "${checkoutErrorBanner}"`)}` : undefined}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-emerald-800 font-bold hover:underline"
@@ -5997,11 +5997,11 @@ export const StorefrontView: React.FC = () => {
             <ul className="space-y-2 text-white/60">
               <li>
                 <a
-                  href={`mailto:${settings.helplineEmail || settings.contactEmail || 'support@store.com'}`}
+                  href={storeEmail ? `mailto:${storeEmail}` : undefined}
                   className="hover:text-white flex items-center gap-1.5 transition-colors"
                 >
                   <Mail className="w-3.5 h-3.5 text-white/60 shrink-0" />
-                  <span>{settings.helplineEmail || settings.contactEmail || 'support@store.com'}</span>
+                  <span>{storeEmail || '\u00a0'}</span>
                 </a>
               </li>
               {/* Only the number set in Admin → Settings → 05 (Helpline) */}
