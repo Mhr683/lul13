@@ -27,8 +27,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      # package-lock.json is not kept in git, so dependencies are resolved fresh (strict peer checks)
-      - run: npm install --no-audit --no-fund
+      # Exactly the versions in package-lock.json (the same ones production runs); fails if the lockfile
+      # and package.json do not match
+      - run: npm ci --no-audit --no-fund
       - name: Typecheck (lint)
         run: npm run lint
       - name: Admin route permission check (every staff route has a section; deny by default)
@@ -47,9 +48,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: npm install --package-lock-only --no-audit --no-fund
-      # Fails on high / critical advisories in production dependencies
-      - run: npm audit --omit=dev --audit-level=high
+      # Fails on high / critical advisories in the production dependencies of the committed lockfile
+      - run: npm audit --package-lock-only --omit=dev --audit-level=high
 
   firestore-rules:
     name: Firestore rules tests (emulator only)
