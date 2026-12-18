@@ -62,6 +62,15 @@ export function createCatalogStore(
   const unsubs: Record<string, () => void> = {};
   // Told when a product the copy knew as out of stock has stock again (back-in-stock alerts)
   let restockHook: ((product: Doc) => void) | null = null;
+  // Told about every product that really changed (null before = new, null after = deleted): API events
+  let changeHook: ((before: Doc | null, after: Doc | null) => void) | null = null;
+  const tellChange = (before: Doc | null, after: Doc | null) => {
+    try {
+      changeHook?.(before, after);
+    } catch (err: any) {
+      console.warn('[Catalog] change hook failed:', err?.message);
+    }
+  };
 
   const localFile = path.join(opts.dir, 'catalog-snapshot.json.gz');
 
@@ -196,14 +205,19 @@ export function createCatalogStore(
       let first = true;
       unsubs[name] = q.onSnapshot(
         (snap) => {
+          // What was known before this answer. On a first start (no saved copy) nothing is "new"
+          const known = name === 'products' && changeHook ? (first && (full || !since()) ? new Map(target) : target) : null;
+          const tell = Boolean(known?.size);
           if (first && (full || !since())) {
             // A full read replaces the copy, so products deleted meanwhile disappear too
             target.clear();
           }
           let latest = since();
           for (const ch of snap.docChanges()) {
-            if (ch.type === 'removed') target.delete(ch.doc.id);
-            else {
+            if (ch.type === 'removed') {
+              if (tell && known!.has(ch.doc.id)) tellChange(known!.get(ch.doc.id)!, null);
+              target.delete(ch.doc.id);
+            } else {
               const data: Doc = { ...(ch.doc.data() as Doc), id: ch.doc.id };
               if (name === 'products' && restockHook) {
                 const before = target.get(ch.doc.id);
@@ -215,10 +229,13 @@ export function createCatalogStore(
                   }
                 }
               }
+              if (tell) tellChange(known!.get(ch.doc.id) || null, data);
               target.set(ch.doc.id, name === 'products' ? data : (ch.doc.data() as Doc));
               latest = maxIso(latest, data.updatedAt);
             }
           }
+          // Deleted while this server was off: in the saved copy, but not in the full read
+          if (tell && known !== target) for (const [id, p] of known!) if (!target.has(id)) tellChange(p, null);
           onSynced(latest);
           if (first) {
             first = false;
@@ -387,8 +404,14 @@ export function createCatalogStore(
     setRestockHook: (fn: (product: Doc) => void) => {
       restockHook = fn;
     },
+    /** Runs for every product that was added, changed or deleted (seen by the live listener) */
+    setChangeHook: (fn: (before: Doc | null, after: Doc | null) => void) => {
+      changeHook = fn;
+    },
     /** Called after the server deletes a product (deletions are not seen by the changes-only sync) */
     removeProduct: (id: string) => {
+      const gone = products.get(id);
+      if (gone) tellChange(gone, null);
       products.delete(id);
       privates.delete(id);
       changed();

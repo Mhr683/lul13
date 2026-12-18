@@ -1,0 +1,101 @@
+# Connecting other systems to the store
+
+The full reference (every address, field, permission and error) is made by the server itself, so it always
+matches the running version:
+
+- People: `https://anokhashopinghub.shop/api/v1/docs`
+- Programs: `https://anokhashopinghub.shop/api/v1/openapi.json` (OpenAPI 3.0.3)
+
+This file explains how to connect the usual tools. "Tested" below means tested from end to end on the
+staging copy of the store with a program that speaks the same protocol. It does not mean that the
+product named was opened and tried: that needs an account with each service.
+
+## 1. Get a key
+
+Admin → Integrations → **API & webhooks** → **New key**. Only the owner can do this.
+
+1. Begin with "Test data only (sandbox)". Such a key (`ahk_test_…`) sees made-up products and orders.
+2. Choose only the permissions that the job needs.
+3. Copy the key at once; it is never shown again. Keep it in the other system's credential store, not in a
+   web page, app, sheet or chat.
+4. When the test works, make a live key (`ahk_live_…`) for the same job and revoke the test key.
+
+```
+curl https://anokhashopinghub.shop/api/v1/me -H "Authorization: Bearer YOUR_KEY"
+```
+
+OAuth 2.0 (client credentials) is there for tools that ask for it:
+
+| Field | Value |
+|---|---|
+| Token address | `https://anokhashopinghub.shop/api/v1/oauth/token` |
+| Client id | the 12 letters and numbers after `ahk_live_` or `ahk_test_` |
+| Client secret | the whole key |
+| Scope | permissions with a space between them, e.g. `orders:read inventory:write` |
+
+A token works for one hour and stops at once when its key is revoked. There is no "log in with Anokha"
+for other people's accounts (authorization code flow).
+
+## 2. Rules every connection should follow
+
+- **Changes:** send an `Idempotency-Key` header with a new text for each change. After a timeout, repeat the
+  request with the **same** text; it is then done only once. Stock changes are refused without it.
+- **`RESULT_UNKNOWN`:** read the present state first. Use a new text only if the change is missing.
+- **429 / 503:** wait the seconds in `Retry-After`.
+- **Reading orders:** do not read all orders again and again (there is a daily limit). Use a webhook, or
+  `GET /events?cursor=…`, or `GET /orders?updated_since=…`.
+- **Webhooks:** check the signature, answer 2xx within 10 seconds, and skip event ids you have seen.
+
+## 3. Zapier
+
+There is no Anokha app in Zapier's directory. Use "Webhooks by Zapier" (a paid Zapier feature):
+
+- **Trigger:** "Catch Raw Hook" gives an address. Add it to the store with
+  `POST /api/v1/webhooks` and `{"url": "…", "events": ["order.created"]}`, then
+  `POST /api/v1/webhooks/{webhook_id}/test` sends an example for Zapier to learn the fields.
+- **Action:** "Custom Request" with the method, the address and the header `Authorization: Bearer YOUR_KEY`.
+
+For a private Zapier app, the API already has what REST hooks need: subscribe (`POST /webhooks`), unsubscribe
+(`DELETE /webhooks/{id}`, or answer `410`) and examples (`GET /events/samples`).
+
+## 4. Make
+
+- **Trigger:** "Webhooks → Custom webhook"; add its address to the store as above.
+- **Action:** "HTTP → Make a request" with the header `Authorization: Bearer YOUR_KEY`. "HTTP → Make an OAuth
+  2.0 request" works with the values in section 1 (flow type: client credentials).
+
+## 5. n8n
+
+- **Credential:** "Header Auth" with the name `Authorization` and the value `Bearer YOUR_KEY`.
+- **Trigger:** the "Webhook" node; switch on "Raw body" to be able to check the signature.
+- **Action:** the "HTTP Request" node ("Import cURL" accepts the examples of the reference).
+- [n8n-new-orders.json](n8n-new-orders.json) is a small example (new orders every 15 minutes). Import it and
+  choose your credential. It holds no key.
+
+## 6. ERP, CRM, marketplaces
+
+| Need | Use |
+|---|---|
+| The ERP takes stock and orders | `GET /inventory`, `GET /orders?updated_since=…`, or webhooks |
+| The ERP pushes stock or tracking numbers | an **incoming address** (Admin → API & webhooks → "Incoming address"): signed `inventory.set` and `order.status` events |
+| A CRM needs customers | `GET /customers`; full contact details only with the permission `customers:contact` |
+| A marketplace needs the catalog | `GET /products`; Google, Meta and Pinterest already use the store's product feeds, not this API |
+| One shop connects its own system | a key that "belongs to" that shop: it sees only that shop's products, stock and orders |
+
+## 7. AI agents
+
+Give the agent `openapi.json` and a key with the smallest permissions (begin with a test key). Every request
+of a key is in Admin → Integrations → API & webhooks, and changes are in the audit log. There is no MCP server
+in this version.
+
+## 8. What the API does not do
+
+- No refunds, returns, payments, payouts, courier bookings, coupons, or making and deleting products: these
+  stay in the admin console and Seller Center.
+- No bank details, ID cards, supplier names or cost prices, for any key.
+- A change that an admin's browser writes straight to an order in the database sends no webhook; changes
+  through the console's status buttons, Seller Center, couriers and the API do.
+- The sandbox follows the rules for orders and stock, but does not check product texts (such as phone numbers
+  in a description) as the real store does.
+- A page of `GET /orders?status=…` can hold fewer orders than `limit` while there are more: go on until
+  `has_more` is false.

@@ -37,8 +37,11 @@ export interface MarketplaceDeps {
   requireAdmin: Handler;
   applyOrderStatusWithStock: (
     ref: FirebaseFirestore.DocumentReference,
-    updates: Record<string, any> & { status: string }
+    updates: Record<string, any> & { status: string },
+    allowed?: (current: any) => boolean
   ) => Promise<{ restored: boolean; retaken: boolean }>;
+  /** The order was changed meanwhile, so `allowed` refused the change */
+  isOrderChangedError?: (err: unknown) => boolean;
   appendTrackingEvent: (existing: any, event: { at: string; status?: string; location?: string; note: string }) => any[];
   isInsufficientStockError: (err: unknown) => boolean;
   /** Live (ACTIVE) products of one seller from the server's in-memory catalog mirror, or null while it loads */
@@ -1298,39 +1301,46 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     return order && order.sellerId === uid ? { ref, order } : null;
   };
 
-  app.post('/api/seller/orders/status', requireSeller, async (req, res) => {
-    const uid = (req as any).user.uid as string;
-    const status = String(req.body?.status || '');
-    const trackingNumber = str(req.body?.trackingNumber, 110);
-    const courierName = str(req.body?.courierName, 60);
-    if (!SELLER_ORDER_STATUSES.includes(status)) return res.status(400).json({ error: 'Sellers cannot set this status.' });
+  // One seller moves one of their own orders: used by Seller Center (below) and by an API key of that shop
+  // (server/apiLive.ts), which also sends `allowed`, checked again inside the transaction
+  const answer = (http: number, body: any) => ({ http, body });
+  const setOrderStatusAsSeller = async (
+    uid: string,
+    shopName: string,
+    input: { orderId?: any; status?: any; trackingNumber?: any; courierName?: any; reason?: any },
+    allowed?: (current: any) => boolean
+  ): Promise<{ http: number; body: any }> => {
+    const status = String(input.status || '');
+    const trackingNumber = str(input.trackingNumber, 110);
+    const courierName = str(input.courierName, 60);
+    if (!SELLER_ORDER_STATUSES.includes(status)) return answer(400, { error: 'Sellers cannot set this status.' });
     try {
-      const own = await loadOwnOrder(uid, String(req.body?.orderId || ''));
-      if (!own) return res.status(404).json({ error: 'Order not found.' });
+      const own = await loadOwnOrder(uid, String(input.orderId || ''));
+      if (!own) return answer(404, { error: 'Order not found.' });
       const { ref, order } = own;
       if (awaitingCardPayment(order)) {
-        return res.status(409).json({ error: 'This order is waiting for the customer’s card payment. It cannot be changed until it is paid.' });
+        return answer(409, { error: 'This order is waiting for the customer’s card payment. It cannot be changed until it is paid.' });
       }
       if (CLOSED_STATUSES.includes(order.status)) {
-        return res.status(409).json({ error: 'This order is closed. Please contact the store to change it.' });
+        return answer(409, { error: 'This order is closed. Please contact the store to change it.' });
       }
       if (status === 'CANCELLED' && SHIPPED_OR_LATER.includes(order.status)) {
-        return res.status(409).json({ error: 'A shipped order cannot be cancelled. Please contact the store for a return.' });
+        return answer(409, { error: 'A shipped order cannot be cancelled. Please contact the store for a return.' });
       }
       if (order.delivery?.returnStartedAt && ['OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'].includes(status)) {
-        return res.status(409).json({ error: 'This parcel is coming back to you. Press "Return received" when you have it.' });
+        return answer(409, { error: 'This parcel is coming back to you. Press "Return received" when you have it.' });
       }
       // A parcel booked with the store's courier account is moved on by the courier's own updates
       const booked = order.courierBooking?.active && order.courierBooking?.trackingNumber ? order.courierBooking : null;
       if (booked && ['OUT_FOR_DELIVERY', 'DELIVERED'].includes(status)) {
-        return res.status(409).json({ error: `This parcel is with ${booked.courier}. Its delivery is updated by ${booked.courier} itself.` });
+        return answer(409, { error: `This parcel is with ${booked.courier}. Its delivery is updated by ${booked.courier} itself.` });
       }
       if (booked && trackingNumber && trackingNumber !== booked.trackingNumber) {
-        return res.status(409).json({ error: `This order is booked with ${booked.courier} (tracking ${booked.trackingNumber}). Its tracking number cannot be changed.` });
+        return answer(409, { error: `This order is booked with ${booked.courier} (tracking ${booked.trackingNumber}). Its tracking number cannot be changed.` });
       }
       const finalTracking = trackingNumber || order.trackingNumber || '';
       if (SHIPPED_OR_LATER.includes(status) && finalTracking.length < 4) {
-        return res.status(400).json({ error: 'Enter the courier tracking number before marking the parcel as shipped.' });
+        return answer(400, { error: 'Enter the courier tracking number before marking the parcel as shipped.' });
       }
       const updates: Record<string, any> & { status: string } = { status, updatedAt: new Date().toISOString() };
       if (trackingNumber) updates.trackingNumber = trackingNumber;
@@ -1342,21 +1352,27 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
         // Cancelling an order the customer asked to cancel accepts their request
         const asked = order.cancelRequest?.status === 'PENDING';
         updates.cancellationReason =
-          str(req.body?.reason, 300) ||
-          (asked ? `Cancelled at the customer's request: ${order.cancelRequest.reason}` : `Cancelled by seller (${(req as any).seller.shopName})`);
+          str(input.reason, 300) ||
+          (asked ? `Cancelled at the customer's request: ${order.cancelRequest.reason}` : `Cancelled by seller (${shopName})`);
         updates.cancelledAt = updates.updatedAt;
         if (asked) updates.cancelRequest = { ...order.cancelRequest, status: 'APPROVED', decidedAt: updates.updatedAt, decidedBy: 'seller' };
         // Money already taken online goes back to the customer
         if (order.paymentMethod === 'CARD' && order.paymentStatus === 'PAID') updates.paymentStatus = 'REFUND_PENDING';
       }
-      await d.applyOrderStatusWithStock(ref, updates);
+      await d.applyOrderStatusWithStock(ref, updates, allowed);
       forgetOrders(uid);
-      res.json({ success: true });
+      return answer(200, { success: true });
     } catch (err) {
-      if (d.isInsufficientStockError(err)) return res.status(409).json({ error: (err as Error).message });
+      if (d.isInsufficientStockError(err)) return answer(409, { error: (err as Error).message });
+      if (d.isOrderChangedError?.(err)) return answer(409, { error: (err as Error).message, code: 'STATE_CHANGED' });
       console.error('[seller/orders/status] failed:', err);
-      res.status(503).json({ error: 'Could not update the status. Please try again.' });
+      return answer(503, { error: 'Could not update the status. Please try again.' });
     }
+  };
+
+  app.post('/api/seller/orders/status', requireSeller, async (req, res) => {
+    const r = await setOrderStatusAsSeller((req as any).user.uid, String((req as any).seller.shopName || ''), req.body || {});
+    res.status(r.http).json(r.body);
   });
 
   // Packing steps between "Packed" and "Shipped": label attached, then ready for pickup. Each one
@@ -2508,6 +2524,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     requireSeller,
     forgetSeller,
     forgetOrders,
+    setOrderStatusAsSeller,
     suspendSeller,
     sellerData: {
       productsOf,

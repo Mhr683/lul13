@@ -717,11 +717,32 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Koi chalti service ERROR mein chali jaye to owner ko ek e-mail aati hai (har service ki din mein ek dafa tak).',
       '"Pause alerts" se kisi service ki monitoring aur e-mail rok sakte hain (jaise jab aap khud us ka account badal rahe hon); "Resume" se wapas. Service khud band nahi hoti; usay band karne ke liye us ka apna panel istemal karein (jaise Couriers mein "enabled").',
       '"Activity history" mein pichle checks aur har tabdeeli (jaise LIVE → ERROR) likhi hoti hai.',
+      'Upar "API & webhooks" mein doosre systems (Zapier, Make, n8n, ERP) ke liye keys bante hain; us ka apna "?" hai.',
       'Server band ho to yeh checks aur alerts bhi band rehte hain; server chalne ke 5 minute baad pehla check hota hai.',
     ],
     tips: [
       'Koi key ya token yahan nahi dikhta; woh sirf server par rehte hain.',
       'TikTok Pixel aur Clarity tab tak band hain jab tak un ki ID server ki .env mein na ho; dono sirf customer ki cookie-ijazat ke baad chalte hain.',
+    ],
+  },
+  'admin.integrations.api': {
+    title: 'API & webhooks',
+    what: 'Doosre programs (Zapier, Make, n8n, ERP, AI agent) ko store se jorne ki jagah. Har program ko apni alag key milti hai jo sirf wohi kaam kar sakti hai jo aap chunein. Keys sirf store ka malik bana aur band kar sakta hai.',
+    steps: [
+      'Pehle "New key" → "Test data only (sandbox)" se test key banayein. Yeh sirf farzi products aur orders dekhti hai, asli store ko chhoo nahi sakti.',
+      'Naam likhein (jaise "n8n stock sync"), phir sirf zaroori permissions chunein. "CAREFUL" wali permission tab dein jab waqai zaroorat ho.',
+      'Key ek hi dafa dikhti hai: "Copy" kar ke doosre system mein rakhein. Gum ho jaye to purani "Revoke" kar ke nayi banayein.',
+      '"Documentation" mein har kaam ka tareeqa aur misaal hai; n8n, Make aur Postman wahan ki openapi.json file khud parh lete hain.',
+      'Test theek chale to live key banayein. "One shop" wali key sirf us ek dukaan ke products aur orders dekhti hai.',
+      'Webhooks doosra system khud apni key se lagata hai. Naya order, status, product ya stock badalte hi usay khabar jati hai; jawab na mile to taqreeban 2 din tak 7 dafa dobara koshish hoti hai.',
+      '"Incoming address": agar ERP khud store ko stock ya order status bhejna chahe to us ka address aur secret yahan se lein.',
+      '"Revoke" se key aur us ke webhooks usi waqt band ho jate hain (do dafa dabana parta hai).',
+    ],
+    tips: [
+      'Key ko WhatsApp, e-mail ya kisi web page par na dalein; jis ke paas key hai woh us ki permissions istemal kar sakta hai.',
+      'Customer ka poora phone, e-mail aur address sirf "customers:contact" wali key ko milta hai; warna chhupa hua (jaise ***123) jata hai.',
+      'Refund aur return API se nahi hote, sirf admin panel se.',
+      'Orders, customers aur dukanein parhne ki roz ki had hai taake free database band na ho; products aur stock par yeh had nahi.',
     ],
   },
   'admin.tab.COUPONS': {

@@ -62,6 +62,8 @@ await call('PATCH', `sellers/s-rules-1`, OWNER, { status: 'APPROVED' });
 await call('PATCH', `seller_private/s-rules-1`, OWNER, { iban: 'TEST' });
 await call('PATCH', `email_logs/e-rules-1`, OWNER, { to: 'c@rules.test' });
 await call('PATCH', `support_tickets/t-rules-1`, OWNER, { subject: 'x' });
+await call('PATCH', `api_keys/k-rules-1`, OWNER, { name: 'x', hash: 'x' });
+await call('PATCH', `api_webhooks/w-rules-1`, OWNER, { url: 'https://example.com/x' });
 
 const admin = await newUser('ADMIN');
 const manager = await newUser('MANAGER');
@@ -93,6 +95,10 @@ const cases = [
   ['R20', 'Customer cannot save a product', customer, 'PATCH', `products/${product.id}`, product, 403],
   ['R21', 'Customer can read an active product', customer, 'GET', `products/${product.id}`, null, 200],
   ['R22', 'Signed-out visitor cannot save a category', {}, 'PATCH', `categories/${category.id}`, category, 403],
+  ['R23', 'API keys are never read from a browser, not even by an admin (server only)', admin, 'GET', 'api_keys/k-rules-1', null, 403],
+  ['R24', 'API keys are never written from a browser', admin, 'PATCH', 'api_keys/k-rules-2', { hash: 'x' }, 403],
+  ['R25', 'API webhooks are never read from a browser', admin, 'GET', 'api_webhooks/w-rules-1', null, 403],
+  ['R26', 'Signed-out visitor cannot write an API webhook', {}, 'PATCH', 'api_webhooks/w-rules-2', { url: 'x' }, 403],
 ];
 
 let failed = 0;

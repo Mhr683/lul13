@@ -64,6 +64,9 @@ import { registerSeoRoutes, guideProducts, brandIsShop, feedTitleShort } from '.
 import { registerGoogleDataRoutes } from './server/googleData';
 import { registerSeoJobs } from './server/seoJobs';
 import { registerIntegrations, publicIds } from './server/integrations';
+import { createApiHub, type ApiHub } from './server/apiHub';
+import { apiHubHealth, registerApiHubAdmin } from './server/apiHubAdmin';
+import { registerWhatsappWebhook } from './server/whatsappWebhook';
 import { registerSellerAiRoutes } from './server/sellerAi';
 import { registerDailyVideo } from './server/dailyVideo';
 import { registerMarketingInternal } from './server/marketingInternal';
@@ -550,6 +553,12 @@ app.use((req, res, next) => {
 // Behind Cloud Run / AI Studio's proxy: take the visitor's address from X-Forwarded-For (one hop),
 // so per-visitor limits do not lump every customer together
 app.set('trust proxy', 1);
+// The public API for outside systems (server/apiHub.ts) reads its own bodies (256 KB, exact bytes for
+// signatures) and answers in its own form, so it comes before the store's parsers; filled further down
+const apiV1 = express.Router();
+app.use('/api/v1', apiV1);
+// Signed by Meta over the exact bytes (server/whatsappWebhook.ts)
+app.use('/api/webhooks/whatsapp', express.raw({ type: () => true, limit: '1mb' }));
 // Seller picture / video uploads arrive as the raw file (checked again in server/marketplace.ts)
 app.use('/api/seller/media/upload', express.raw({ type: () => true, limit: '52mb' }));
 app.use('/api/returns/upload', express.raw({ type: () => true, limit: '9mb' }));
@@ -5223,6 +5232,7 @@ app.post('/api/orders/create', async (req, res) => {
     if (result && result.order) {
       const attribution = req.body?.attribution && typeof req.body.attribution === 'object' ? req.body.attribution : undefined;
       for (const c of result.created) analytics.recordOrder(c.order as any, attribution);
+      for (const c of result.created) apiHub?.orderCreated(c.order as any);
       // "Bought together" suggestions learn from every checkout with 2+ different products
       productExtras.recordPurchase(items.map((it: any) => String(it.productId)));
       // An unpaid card order is not a purchase yet (ad platforms would count money never received)
@@ -5819,15 +5829,18 @@ app.post('/api/checkout/courier-rates', limitPerIp('courier-rates', 30), async (
   }
 });
 
+// Events for the public API and its webhooks (server/apiHub.ts), set when it is registered below
+let apiHub: ApiHub | null = null;
 async function applyOrderStatusWithStock(
   orderRef: FirebaseFirestore.DocumentReference,
   updates: Partial<Order> & { status: string },
   // Optional: the change is made only if the order (read inside the transaction) still allows it
   allowed?: (current: Order) => boolean
-): Promise<{ restored: boolean; retaken: boolean }> {
+): Promise<{ restored: boolean; retaken: boolean; changed: boolean }> {
   let cancelledReason: string | null = null;
   let hadCourierBooking = false;
   let fromStatus = '';
+  let before: Order | null = null;
   const result = await adminDb.runTransaction(async (tx) => {
     cancelledReason = null;
     const fresh = await tx.get(orderRef);
@@ -5835,6 +5848,7 @@ async function applyOrderStatusWithStock(
     const order = fresh.data() as Order;
     if (allowed && !allowed(order)) throw new OrderStateChangedError('The order was changed meanwhile.');
     fromStatus = String(order.status || '');
+    before = { ...order, id: orderRef.id };
     if (updates.status === 'CANCELLED' && order.status !== 'CANCELLED') {
       cancelledReason = String((updates as any).cancellationReason || (order as any).cancellationReason || '');
       hadCourierBooking = Boolean((order as any).courierBooking?.active);
@@ -5902,9 +5916,11 @@ async function applyOrderStatusWithStock(
           }
         : {}),
     } as any);
-    return { restored: restore, retaken: retake };
+    const newTracking = updates.trackingNumber !== undefined && updates.trackingNumber !== order.trackingNumber;
+    return { restored: restore, retaken: retake, changed: statusChanged || newTracking };
   });
   if (cancelledReason !== null) analytics.recordCancel(cancelledReason);
+  if (before) apiHub?.orderChanged(before, { ...(before as Order), ...updates });
   if (hadCourierBooking && courierCancelBooking) {
     courierCancelBooking(orderRef.id).catch((err) => console.error('[couriers] cancel after order cancel failed:', err?.message || err));
   }
@@ -6094,9 +6110,10 @@ const marketplace = registerMarketplaceRoutes(app, {
   adminDb,
   requireAuth,
   requireAdmin,
-  applyOrderStatusWithStock: (ref, updates) => applyOrderStatusWithStock(ref, updates as any),
+  applyOrderStatusWithStock: (ref, updates, allowed) => applyOrderStatusWithStock(ref, updates as any, allowed as any),
   appendTrackingEvent,
   isInsufficientStockError: (err) => err instanceof InsufficientStockError,
+  isOrderChangedError: (err) => err instanceof OrderStateChangedError,
   archiveImageUrls,
   aiKeyState: sellerAiState,
   activeProductsOfSeller: (sellerId) => (catalogStore.ready ? catalogStore.productsOfSeller(sellerId, true) : null),
@@ -6229,26 +6246,28 @@ registerIntegrations(app, {
   liveCount: () => liveProducts().length,
   indexNow: () => ({ ...indexNowState }),
   settings: () => catalogStore.settings() || {},
-  alertOwner: async (subject, lines) => {
-    const s: any = catalogStore.settings() || {};
-    const to = process.env.STORE_OWNER_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim() || s.supportEmail || s.contactEmail || '';
-    if (!to) return;
-    const adminUrl = STORE_HOST ? `https://admin.${STORE_HOST}/admin` : `${String(process.env.APP_URL || '').replace(/\/+$/, '')}/admin`;
-    await sendSellerEngagementEmail(adminDb, {
-      to,
-      ownerName: '',
-      shopName: 'Store',
-      subject,
-      title: 'An integration stopped working',
-      color: 'amber',
-      paragraphs: lines,
-      button: 'Open Admin → Integrations',
-      sellerCenterUrl: adminUrl,
-      storeName: s.storeName,
-      supportEmail: s.supportEmail,
-    });
-  },
+  apiHub: () => apiHubHealth(apiHub),
+  alertOwner: (subject, lines) => alertIntegrationOwner(subject, lines),
 });
+async function alertIntegrationOwner(subject: string, lines: string[]) {
+  const s: any = catalogStore.settings() || {};
+  const to = process.env.STORE_OWNER_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim() || s.supportEmail || s.contactEmail || '';
+  if (!to) return;
+  const adminUrl = STORE_HOST ? `https://admin.${STORE_HOST}/admin` : `${String(process.env.APP_URL || '').replace(/\/+$/, '')}/admin`;
+  await sendSellerEngagementEmail(adminDb, {
+    to,
+    ownerName: '',
+    shopName: 'Store',
+    subject,
+    title: 'An integration stopped working',
+    color: 'amber',
+    paragraphs: lines,
+    button: 'Open Admin → Integrations',
+    sellerCenterUrl: adminUrl,
+    storeName: s.storeName,
+    supportEmail: s.supportEmail,
+  });
+}
 
 // Welcome / first listing messages, start-listing e-mails and health alerts, all automatic
 const SELLER_CENTER_URL = STORE_HOST ? `https://seller.${STORE_HOST}` : `${String(process.env.APP_URL || '').replace(/\/+$/, '')}/seller`;
@@ -6533,6 +6552,51 @@ registerMarketingInternal(app, {
   dailyVideos: () => dailyVideo.handedOff(),
 });
 
+// Public API for outside systems: /api/v1, its webhooks, and Admin → Integrations → API. A problem while it
+// starts (its own small database file, for example) must never keep the store from starting.
+registerWhatsappWebhook(app, { adminDb, limitPerIp: (name, max) => limitPerIp(name, max) as any });
+try {
+  const apiOrigin = pageOrigin();
+  const writeAudit = (actorUid: string, actorName: string, action: string, resource: string, details: string) => {
+    const id = `log-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    adminDb
+      .collection('audit_logs')
+      .doc(id)
+      .set({ id, actorUid, actorName: actorName.slice(0, 110), action, resource, details: details.slice(0, 480), createdAt: new Date().toISOString() })
+      .catch((err) => console.warn('[api] audit entry not saved:', err?.message));
+  };
+  const hub = createApiHub(apiV1, {
+    adminDb,
+    catalog: catalogStore,
+    dir: path.join(process.cwd(), '.private'),
+    origin: apiOrigin,
+    priceOf,
+    isQuotaHit: firestoreQuotaHit,
+    setOrderStatusAsStore,
+    setOrderStatusAsSeller: marketplace.setOrderStatusAsSeller,
+    applyProductPatches: marketplace.sellerData.applyProductPatches,
+    ordersOfSeller: marketplace.sellerData.ordersOf,
+    forgetOrders: marketplace.forgetOrders,
+    alertOwner: alertIntegrationOwner,
+    audit: (key, action, resource, details) => writeAudit(`api:${key.id}`, `API key "${key.name}"`, action, resource, details),
+  });
+  apiHub = hub;
+  catalogStore.setChangeHook(hub.productChanged);
+  registerApiHubAdmin(app, hub, {
+    requireAdmin,
+    requireSuperAdmin,
+    origin: apiOrigin,
+    shops: () => {
+      const m = new Map<string, string>();
+      if (catalogStore.ready) for (const p of catalogStore.allProducts() as any[]) if (p.sellerId && p.sellerId !== HOUSE_SELLER_ID) m.set(p.sellerId, String(p.sellerName || p.sellerId));
+      return [...m].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    audit: (who, action, details) => writeAudit(who.uid, who.name, action, 'ApiHub', details),
+  });
+} catch (err: any) {
+  console.error('[api] the public API did not start:', err?.message || err);
+}
+
 // Courier accounts (PostEx, Leopards, Trax): booking, labels and automatic delivery tracking
 const courierModule = registerCourierRoutes(app, {
   adminDb,
@@ -6564,10 +6628,17 @@ registerPolicyRoutes(app, {
   recordReturn: (reason) => analytics.recordReturn(reason),
 });
 
-app.post('/api/orders/update-status', requireAdmin, async (req, res) => {
-  const { orderId, orderNumber, status, trackingNumber, carrier, courierName, reason } = req.body;
+// Moves an order to another status as the store: stock, tracking page, wallet and e-mails follow. Used by
+// the admin console (below) and by the public API (server/apiLive.ts), which also sends `allowed`: the
+// order, read again inside the transaction, must still permit the change.
+const answer = (http: number, body: any) => ({ http, body });
+async function setOrderStatusAsStore(
+  input: { orderId?: string; orderNumber?: string; status?: any; trackingNumber?: any; carrier?: any; courierName?: any; reason?: any },
+  allowed?: (current: Order) => boolean
+): Promise<{ http: number; body: any }> {
+  const { orderId, orderNumber, status, trackingNumber, carrier, courierName, reason } = input;
   if (!orderId && !orderNumber) {
-    return res.status(400).json({ error: 'orderId or orderNumber is required.' });
+    return answer(400, { error: 'orderId or orderNumber is required.' });
   }
   const ORDER_STATUSES = [
     'PENDING_CONFIRMATION', 'PENDING', 'CONFIRMED', 'PROCESSING', 'PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY',
@@ -6575,7 +6646,7 @@ app.post('/api/orders/update-status', requireAdmin, async (req, res) => {
     'QUOTE_REQUESTED', 'QUOTE_READY', 'QUOTE_ACCEPTED', 'QUOTE_REJECTED', 'QUOTE_EXPIRED',
   ];
   if (!status || !ORDER_STATUSES.includes(status)) {
-    return res.status(400).json({ error: 'A valid order status is required.' });
+    return answer(400, { error: 'A valid order status is required.' });
   }
 
   try {
@@ -6597,17 +6668,17 @@ app.post('/api/orders/update-status', requireAdmin, async (req, res) => {
       }
     } catch (e) {
       console.error('Firestore lookup error in update-status:', e);
-      return res.status(503).json({ error: 'Service temporarily unavailable: failed to query database.' });
+      return answer(503, { error: 'Service temporarily unavailable: failed to query database.' });
     }
 
     const orderData: Order | null = orderSnap && orderSnap.exists ? (orderSnap.data() as Order) : null;
 
     if (!orderData || !orderDocRef) {
-      return res.status(404).json({ error: 'Order not found.' });
+      return answer(404, { error: 'Order not found.' });
     }
     // Unpaid card order: only cancelling is allowed (it confirms itself when the payment arrives)
     if (orderData.paymentMethod === 'CARD' && orderData.paymentStatus !== 'PAID' && status !== 'CANCELLED' && orderData.status !== 'CANCELLED') {
-      return res.status(409).json({ error: 'This order is waiting for the customer’s card payment. It is confirmed automatically once paid; you can only cancel it now.' });
+      return answer(409, { error: 'This order is waiting for the customer’s card payment. It is confirmed automatically once paid; you can only cancel it now.' });
     }
 
     const now = new Date().toISOString();
@@ -6648,14 +6719,16 @@ app.post('/api/orders/update-status', requireAdmin, async (req, res) => {
     }
 
     // Status and stock change together (stock back on cancel/return, taken again on reactivation)
+    let changed = true;
     try {
-      await applyOrderStatusWithStock(orderDocRef, { ...updates, status });
+      ({ changed } = await applyOrderStatusWithStock(orderDocRef, { ...updates, status }, allowed));
     } catch (dbErr: any) {
       if (dbErr instanceof InsufficientStockError) {
-        return res.status(409).json({ error: dbErr.message, code: 'INSUFFICIENT_STOCK' });
+        return answer(409, { error: dbErr.message, code: 'INSUFFICIENT_STOCK' });
       }
+      if (dbErr instanceof OrderStateChangedError) return answer(409, { error: dbErr.message, code: 'STATE_CHANGED' });
       console.error('Failed to update Firestore order in update-status:', dbErr);
-      return res.status(503).json({ error: 'Service temporarily unavailable: failed to update order in database.' });
+      return answer(503, { error: 'Service temporarily unavailable: failed to update order in database.' });
     }
 
     const mergedOrder: Order = {
@@ -6677,8 +6750,10 @@ app.post('/api/orders/update-status', requireAdmin, async (req, res) => {
       appUrl: process.env.APP_URL || '',
     };
 
-    // Trigger emails based on state transitions
-    if (status === 'SHIPPED') {
+    // Trigger emails based on state transitions. A program may send the same change twice or at the same
+    // moment: the customer hears of it once (the admin console can still send the e-mail again)
+    const tellCustomer = changed || !allowed;
+    if (tellCustomer && status === 'SHIPPED') {
       (async () => {
         try {
           await sendOrderShippedEmail(
@@ -6692,7 +6767,7 @@ app.post('/api/orders/update-status', requireAdmin, async (req, res) => {
           console.error('[UpdateStatus] Error dispatching shipped email:', e);
         }
       })().catch(() => {});
-    } else if (status === 'CANCELLED') {
+    } else if (tellCustomer && status === 'CANCELLED') {
       (async () => {
         try {
           await sendOrderCancelledEmail(
@@ -6707,7 +6782,7 @@ app.post('/api/orders/update-status', requireAdmin, async (req, res) => {
       })().catch(() => {});
     }
 
-    res.json({
+    return answer(200, {
       success: true,
       order: mergedOrder,
       carrier: cleanCarrier,
@@ -6715,8 +6790,13 @@ app.post('/api/orders/update-status', requireAdmin, async (req, res) => {
     });
   } catch (err: any) {
     console.error('Error in /api/orders/update-status:', err);
-    res.status(500).json({ error: err?.message || 'Failed to update order status.' });
+    return answer(500, { error: err?.message || 'Failed to update order status.' });
   }
+}
+
+app.post('/api/orders/update-status', requireAdmin, async (req, res) => {
+  const r = await setOrderStatusAsStore(req.body || {});
+  res.status(r.http).json(r.body);
 });
 
 // 6.5. POST /api/orders/confirm (Admin confirms customer order)

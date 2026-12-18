@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import dns from 'dns/promises';
 import { ADAPTERS } from './couriers';
+import { whatsappWebhookReady } from './whatsappWebhook';
 
 // Admin → Integrations: one place that shows whether each outside service the store uses is really
 // working, when it last synced, how many products it carries and what still needs the owner.
@@ -41,6 +42,8 @@ export interface IntegrationDeps {
   indexNow: () => { lastAt: string; lastCount: number; lastStatus: string };
   settings: () => any;
   alertOwner: (subject: string, lines: string[]) => Promise<void>;
+  /** State of the store's own public API and its webhooks (server/apiHubAdmin.ts) */
+  apiHub: () => { ok: boolean; used: boolean; api: string; lastSync: string; hookCount: number; hooksOk: boolean; hooks: string };
 }
 
 const env = (k: string) => String(process.env[k] || '').trim();
@@ -267,6 +270,28 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
         });
       }
       return out;
+    },
+    // The store's own public API and webhooks; WhatsApp delivery reports
+    async () => {
+      const a = d.apiHub();
+      return [
+        { id: 'public_api', name: 'Store API (/api/v1)', group: 'Operations', status: !a.ok ? 'ERROR' : a.used ? 'LIVE' : 'CONNECTED', detail: a.api, lastSync: a.lastSync || undefined },
+        { id: 'public_api_webhooks', name: 'Store webhooks (events to other systems)', group: 'Operations', status: !a.hooksOk ? 'ERROR' : a.hookCount ? 'LIVE' : 'OFF', detail: a.hooks || 'No webhook yet' },
+      ] as IntegrationResult[];
+    },
+    async () => {
+      const ready = whatsappWebhookReady();
+      const w = ready ? ((await d.adminDb.collection('integration_status').doc('whatsapp_webhook').get()).data() as any) : null;
+      const c = w?.counts || {};
+      return {
+        id: 'whatsapp_webhook',
+        name: 'WhatsApp delivery reports (webhook)',
+        group: 'Meta',
+        status: !ready ? 'OWNER_ACTION' : w?.lastAt ? 'LIVE' : 'CONNECTED',
+        detail: !ready ? 'Ready in the store, but off: WA_VERIFY_TOKEN and META_APP_SECRET are not set' : w?.lastAt ? `Since the last start: ${c.delivered || 0} delivered, ${c.read || 0} read, ${c.failed || 0} failed, ${c.received || 0} received` : 'Keys are set; Meta has not sent anything yet',
+        lastSync: w?.lastAt,
+        ownerAction: ready ? undefined : 'After the store has its own WhatsApp number: put the two values in .env and enter the address /api/webhooks/whatsapp in the Meta app (WhatsApp → Configuration).',
+      };
     },
     // E-mail
     async () => {

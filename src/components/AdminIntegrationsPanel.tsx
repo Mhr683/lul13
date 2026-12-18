@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, PauseCircle, PlayCircle } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { HelpDot } from './HelpDot';
+import { AdminApiHubPanel } from './AdminApiHubPanel';
 
 // Admin → Integrations: every outside service the store uses, its real status from the server's
 // read-only checks (server/integrations.ts), last sync, product counts, what the owner still has to do,
@@ -61,6 +62,7 @@ export const AdminIntegrationsPanel: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [part, setPart] = useState<'status' | 'api'>('status');
 
   const load = useCallback(async () => {
     try {
@@ -106,10 +108,22 @@ export const AdminIntegrationsPanel: React.FC = () => {
         <h3 className="font-serif text-lg flex items-center gap-2">
           Integrations <HelpDot id="admin.tab.INTEGRATIONS" />
         </h3>
-        <button type="button" className={btnDark} disabled={busy} onClick={checkNow}>
-          <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} /> {busy ? 'Checking…' : 'Check all now'}
-        </button>
+        {part === 'status' && (
+          <button type="button" className={btnDark} disabled={busy} onClick={checkNow}>
+            <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} /> {busy ? 'Checking…' : 'Check all now'}
+          </button>
+        )}
       </div>
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Integrations">
+        {([['status', 'Connected services'], ['api', 'API & webhooks']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={part === id} className={part === id ? btnDark : btn} onClick={() => setPart(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {part === 'api' && <AdminApiHubPanel api={api} />}
+      {part === 'status' && (
+        <>
       {error && <p className="p-3 bg-rose-50 border border-rose-200 text-rose-900">{error}</p>}
       {note && <p className="text-[#575653]">{note}</p>}
       <p className="text-[#575653]">
@@ -175,6 +189,8 @@ export const AdminIntegrationsPanel: React.FC = () => {
           <p className="text-[#575653]">Nothing yet.</p>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 };
