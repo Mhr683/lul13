@@ -86,6 +86,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Returns tab kholein. Har darkhwast mein customer ki wajah aur tasveer hoti hai.',
       '"Your side" mein apni baat likhein (jaise "dispatch se pehle check kiya tha, packing ki photo...").',
       'Bhej dein. Faisla store karta hai; "Store decision" mein nazar aata hai.',
+      'Upar "Returns come back to" mein woh pata hai jahan manzoor shuda wapsi ka parcel aayega. Badalna ho to Profile → "Return address" mein badlein.',
     ],
     tips: ['Packing ke waqt parcel ki photo rakhein; return ke jhagre mein kaam aati hai.'],
   },
@@ -140,7 +141,8 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     what: 'Mobile, shehar, pata, tasveer aur payout ka bank / wallet.',
     steps: [
       'Profile tab kholein.',
-      'Mobile, City aur Address sahi likhein: courier yahin se parcel uthata hai.',
+      'Pickup / shipping address: Mobile, City aur Pickup address sahi likhein. Courier yahin se parcel uthata hai, aur orders isi pate se bheje jate hain.',
+      'Return address: wapsi wale parcel (manzoor shuda returns) yahan aate hain. Default mein "Same as my pickup address" par tick hota hai. Kisi aur jagah (doosri dukaan, godam ya ghar) mangwana ho to tick hata kar naam, phone, city aur poora pata likhein.',
       'Bank / wallet, Account title aur Account number / IBAN likhein: payouts yahin aate hain.',
       'Tasveer badalni ho to upar apni tasveer par click karein.',
       'Save dabayein.',
@@ -652,6 +654,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Har darkhwast mein customer ki wajah, tasveer aur "Seller says" hota hai.',
       'Sahi ho to "Approve return", warna "Reject".',
       'Galti courier ya customer ki ho to "Not the seller\'s fault" chunein; seller par jurmana nahi lagta.',
+      '"Send back to" batata hai ke manzoor shuda wapsi ka parcel kahan bhejna hai: seller ka return address, ya agar alag nahi diya to us ka pickup address. "incomplete" likha ho to seller se Profile mein return address poora karwayein.',
     ],
   },
   'admin.tab.GROWTH': {

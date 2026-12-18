@@ -389,7 +389,12 @@ export const AdminSellersPanel: React.FC = () => {
                     Tax ID / VAT: <span className="font-mono">{s.privateData?.taxId || '—'}</span>
                   </div>
                   <div className="break-all">{payoutSummary(s.privateData?.payout, s.privateData || undefined)}</div>
-                  <div className="text-[#454441]">{s.privateData?.address}</div>
+                  <div className="text-[#454441]">Pickup: {s.privateData?.address || '—'}</div>
+                  {s.privateData?.returnSameAsPickup === false && s.privateData?.returnAddress && (
+                    <div className="text-[#454441]">
+                      Returns: {[s.privateData.returnAddress, s.privateData.returnCity].filter(Boolean).join(', ')}
+                    </div>
+                  )}
                   <div>
                     Ships from:{' '}
                     <strong>

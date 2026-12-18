@@ -57,7 +57,14 @@ export interface SellerPrivate {
   idNumber?: string;
   /** NTN / VAT / EIN / TRN ... */
   taxId?: string;
+  /** Pickup / shipping address: where the courier collects parcels */
   address: string;
+  /** Return address (src/services/sellerAddress.ts); absent or returnSameAsPickup = the pickup address */
+  returnSameAsPickup?: boolean;
+  returnName?: string;
+  returnPhone?: string;
+  returnCity?: string;
+  returnAddress?: string;
   /** How the seller is paid (Pakistani bank, IBAN, US routing number or Payoneer) */
   payout?: import('../services/vendorRules').PayoutDetails;
   bankName: string;

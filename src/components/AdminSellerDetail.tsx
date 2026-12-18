@@ -8,6 +8,7 @@ import { REINSTATEMENT_FEE } from '../data/policies';
 import { payoutSummary } from '../services/vendorRules';
 import { storeOrigin } from './ShareProductButton';
 import { HelpDot } from './HelpDot';
+import { returnAddressOf, addressLine } from '../services/sellerAddress';
 
 // Admin: one seller's full profile and performance report: bio and payout details, orders by
 // stage, sales and earnings (today / 7 days / 30 days / all time), returns and cancellations,
@@ -223,7 +224,14 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
               <strong>City:</strong> {s.city || '-'}
             </div>
             <div className="sm:col-span-2">
-              <strong>Address:</strong> {p.address || '-'}
+              <strong>Pickup / shipping address:</strong> {p.address || '-'}
+            </div>
+            <div className="sm:col-span-2 break-words">
+              <strong>Return address:</strong>{' '}
+              {(() => {
+                const r = returnAddressOf(s, p);
+                return r.sameAsPickup ? 'same as the pickup address' : `${addressLine(r)}${r.complete ? '' : ' (incomplete)'}`;
+              })()}
             </div>
             <div>
               <strong>{(s.countryCode || 'PK') === 'PK' ? 'CNIC' : 'ID / passport'}:</strong>{' '}

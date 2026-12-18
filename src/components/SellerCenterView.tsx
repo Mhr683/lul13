@@ -58,6 +58,7 @@ import { DIRECT_SOURCE, SOURCE_APPS, isDirectSource, normalizeSource } from '../
 import { fixLink, shrinkImage, checkPicture, MAX_IMAGES } from './ProductMediaEditor';
 import { ShareProductButton, shopShareUrl, storeOrigin } from './ShareProductButton';
 import { PAYOUT_METHODS, type PayoutDetails, type SellerType } from '../services/vendorRules';
+import { addressLine, type SellerAddressView } from '../services/sellerAddress';
 import { ALL_WORLD_COUNTRIES } from '../services/addressAndPaymentVerification';
 import { callingCodeOf } from '../services/intlAddress';
 import { ShopCoachReport, type Coach } from './ShopCoachReport';
@@ -1242,12 +1243,16 @@ const ComingBackParcels: React.FC = () => {
 const ReturnsTab: React.FC = () => {
   const { showToast } = useStore();
   const [list, setList] = useState<any[] | null>(null);
+  const [returnTo, setReturnTo] = useState<SellerAddressView | null>(null);
   const [replyFor, setReplyFor] = useState('');
   const [reply, setReply] = useState('');
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     api('/api/seller/returns')
-      .then((d) => setList(d.returns || []))
+      .then((d) => {
+        setList(d.returns || []);
+        setReturnTo(d.returnTo || null);
+      })
       .catch((err) => {
         showToast(err.message);
         setList([]);
@@ -1273,6 +1278,13 @@ const ReturnsTab: React.FC = () => {
   return (
     <div className="space-y-4">
       <ComingBackParcels />
+      {returnTo && (
+        // Where approved returns are sent (changed in Profile → Return address)
+        <Callout tone={returnTo.complete ? 'info' : 'warning'} icon="📦">
+          <strong>Returns come back to{returnTo.sameAsPickup ? ' your pickup address' : ' your return address'}:</strong>{' '}
+          <span className="break-words">{returnTo.complete ? addressLine(returnTo) : 'address, city or phone is missing. Add it in Profile → Return address.'}</span>
+        </Callout>
+      )}
       <HowItWorks title="How returns work">
         <p>Customers can ask for a return or replacement within 7 days of delivery. The store decides each request, so give your side before it does.</p>
         <p>Upheld complaints count against the product (3 customers = delisted, fake = locked) and the return shipping is taken off your payout.</p>
@@ -4721,6 +4733,12 @@ const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onS
     phone: seller.phone || '',
     city: seller.city || '',
     address: privateData.address || '',
+    // Return address: the pickup address unless the seller gives another one
+    returnSameAsPickup: privateData.returnSameAsPickup !== false,
+    returnName: privateData.returnName || '',
+    returnPhone: privateData.returnPhone || '',
+    returnCity: privateData.returnCity || '',
+    returnAddress: privateData.returnAddress || '',
     bankName: privateData.bankName || '',
     accountTitle: privateData.accountTitle || '',
     accountNumber: privateData.accountNumber || '',
@@ -4875,20 +4893,57 @@ const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onS
         }}
       />
 
-      <Panel title="Contact & pickup" subtitle="The courier picks up parcels from this address">
+      <Panel title="Pickup / shipping address" subtitle="The courier collects your parcels from here (orders ship from this address)">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className={labelCls}>Mobile</label>
-            <input className={inputCls} value={form.phone} onChange={set('phone')} inputMode="tel" placeholder="03xx xxxxxxx" />
+            <input className={inputCls} value={form.phone} onChange={set('phone')} inputMode="tel" autoComplete="tel" placeholder="03xx xxxxxxx" />
           </div>
           <div>
             <label className={labelCls}>City</label>
-            <input className={inputCls} value={form.city} onChange={set('city')} />
+            <input className={inputCls} value={form.city} onChange={set('city')} autoComplete="address-level2" />
           </div>
           <div className="sm:col-span-2">
             <label className={labelCls}>Pickup address</label>
-            <textarea className={inputCls} rows={2} value={form.address} onChange={set('address')} />
+            <textarea className={inputCls} rows={2} value={form.address} onChange={set('address')} autoComplete="street-address" placeholder="House / shop no., street, area" />
           </div>
+        </div>
+      </Panel>
+
+      <Panel title="Return address" subtitle="Approved customer returns are sent back here">
+        <div className="space-y-4">
+          <label className="flex items-start gap-2 text-[13px] cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-0.5 w-4 h-4 accent-[#0E7A43]"
+              checked={form.returnSameAsPickup}
+              onChange={(e) => setForm((f) => ({ ...f, returnSameAsPickup: e.target.checked }))}
+            />
+            <span>
+              <strong>Same as my pickup address</strong>
+              <span className="block text-[12px] text-[#6B6963]">Untick to receive returns at another address (another shop, a warehouse or home).</span>
+            </span>
+          </label>
+          {!form.returnSameAsPickup && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className={labelCls}>Name (who receives the parcel)</label>
+                <input className={inputCls} value={form.returnName} onChange={set('returnName')} placeholder={seller.shopName} maxLength={80} />
+              </div>
+              <div>
+                <label className={labelCls}>Phone</label>
+                <input className={inputCls} value={form.returnPhone} onChange={set('returnPhone')} inputMode="tel" placeholder="03xx xxxxxxx" maxLength={20} />
+              </div>
+              <div>
+                <label className={labelCls}>City</label>
+                <input className={inputCls} value={form.returnCity} onChange={set('returnCity')} maxLength={60} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={labelCls}>Return address</label>
+                <textarea className={inputCls} rows={2} value={form.returnAddress} onChange={set('returnAddress')} placeholder="House / shop no., street, area" maxLength={300} />
+              </div>
+            </div>
+          )}
         </div>
       </Panel>
 

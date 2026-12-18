@@ -3,6 +3,7 @@ import { RefreshCw, RotateCcw } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { auth } from '../lib/firebase';
 import { formatPKR } from '../services/abstractions';
+import { addressLine, type SellerAddressView } from '../services/sellerAddress';
 import { HelpDot } from './HelpDot';
 
 // Admin: customers' return / replacement requests (Customer Protection Policy). Approving with
@@ -34,6 +35,7 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
   const { showToast } = useStore();
   const [list, setList] = useState<any[] | null>(null);
   const [charge, setCharge] = useState(0);
+  const [sendBackTo, setSendBackTo] = useState<Record<string, SellerAddressView>>({});
   const [filter, setFilter] = useState<Filter>('OPEN');
   const [deciding, setDeciding] = useState<{ id: string; decision: 'APPROVE' | 'REJECT' } | null>(null);
   const [fault, setFault] = useState<'SELLER' | 'OTHER'>('SELLER');
@@ -45,6 +47,7 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
       const d = await api('/api/admin/returns');
       setList(d.returns || []);
       setCharge(Number(d.returnCharge) || 0);
+      setSendBackTo(d.sendBackTo || {});
       onOpenCount?.((d.returns || []).filter((r: any) => r.status === 'OPEN').length);
     } catch (err: any) {
       showToast(err.message);
@@ -126,6 +129,18 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
             </div>
             <p>{(r.items || []).map((it: any) => `${it.name} ×${it.quantity}`).join(', ')}</p>
             <p className="whitespace-pre-line text-[#454441]">"{r.details}"</p>
+            {/* Where the item goes back to when the return is approved (the seller's return address) */}
+            {r.status !== 'REJECTED' &&
+              (() => {
+                const to = sendBackTo[r.sellerId];
+                if (!to) return <p className="text-[#575653]">Send back to: the store (store's own item)</p>;
+                return (
+                  <p className={`break-words ${to.complete ? 'text-[#454441]' : 'text-amber-800'}`}>
+                    <strong>Send back to{to.sameAsPickup ? ' (pickup address)' : ' (return address)'}:</strong>{' '}
+                    {to.complete ? addressLine(to) : `${addressLine(to) || '—'} — incomplete: ask the seller to fill the return address in Profile`}
+                  </p>
+                );
+              })()}
             {r.photos?.length > 0 && (
               <div className="flex gap-2">
                 {r.photos.map((p: string) => (

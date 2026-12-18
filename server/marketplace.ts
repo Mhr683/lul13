@@ -15,6 +15,7 @@ import type { ProductVariant } from '../src/types/store';
 import { KYC_LABELS, KYC_MAX_BYTES, idDocTypeFor, requiredKyc, type KycKind } from '../src/services/sellerOnboarding';
 import { checkVendorApplication } from '../src/services/vendorRules';
 import { checkPhone } from '../src/services/intlAddress';
+import { cleanReturnAddress } from '../src/services/sellerAddress';
 
 // Marketplace: seller applications, the Seller Center API (own shop, products, orders, earnings)
 // and the admin side (approve/suspend sellers, commission, payouts).
@@ -562,6 +563,10 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       shopCache.delete(uid);
     }
     if (b.address !== undefined) priv.address = str(b.address, 300);
+    // Return address: the pickup address, or a separate one (src/services/sellerAddress.ts)
+    const ret = cleanReturnAddress(b);
+    if (ret.error) return res.status(400).json({ error: ret.error });
+    if (ret.fields) Object.assign(priv, ret.fields);
     if (b.bankName !== undefined) priv.bankName = str(b.bankName, 60);
     if (b.accountTitle !== undefined) priv.accountTitle = str(b.accountTitle, 80);
     if (b.accountNumber !== undefined) priv.accountNumber = str(b.accountNumber, 40).replace(/\s+/g, '');

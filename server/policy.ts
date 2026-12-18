@@ -2,6 +2,7 @@ import { buyerOwns } from './orderAccess';
 import type express from 'express';
 import crypto from 'crypto';
 import { POLICY, RETURN_REASONS, RETURN_REASON_LABEL, type ReturnReason, deliveredAtOf, returnDaysLeft, dispatchClockStart } from './policyRules';
+import { returnAddressOf, type SellerAddressView } from '../src/services/sellerAddress';
 
 // Customer Protection Policy and Supplier Code of Conduct, enforced:
 //
@@ -217,8 +218,10 @@ export function registerPolicyRoutes(app: express.Express, d: PolicyDeps) {
           return r;
         })
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+      // Where approved returns come back to (the seller's own details; changed in Profile)
+      const [shop, priv] = await Promise.all([adminDb.collection('sellers').doc(uid).get(), adminDb.collection('seller_private').doc(uid).get()]);
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ success: true, returns: list });
+      res.json({ success: true, returns: list, returnTo: returnAddressOf(shop.data() as any, priv.data() as any) });
     } catch (err) {
       console.error('[seller/returns] failed:', err);
       res.status(503).json({ error: 'Could not load return requests.' });
@@ -260,8 +263,16 @@ export function registerPolicyRoutes(app: express.Express, d: PolicyDeps) {
           }),
         };
       }
+      // Where each return goes back to: the seller's return address (read fresh, never cached)
+      const sellerIds = Array.from(new Set(adminReturnsCache.list.map((r) => String(r.sellerId || '')).filter((id) => id && id !== d.HOUSE_SELLER_ID))).slice(0, 300);
+      const sendBackTo: Record<string, SellerAddressView> = {};
+      if (sellerIds.length) {
+        const shops = await adminDb.getAll(...sellerIds.map((id) => adminDb.collection('sellers').doc(id)));
+        const privs = await adminDb.getAll(...sellerIds.map((id) => adminDb.collection('seller_private').doc(id)));
+        sellerIds.forEach((id, i) => (sendBackTo[id] = returnAddressOf(shops[i].data() as any, privs[i].data() as any)));
+      }
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ success: true, returns: adminReturnsCache.list, returnCharge: await returnCharge() });
+      res.json({ success: true, returns: adminReturnsCache.list, returnCharge: await returnCharge(), sendBackTo });
     } catch (err) {
       console.error('[admin/returns] failed:', err);
       res.status(503).json({ error: 'Could not load return requests.' });
