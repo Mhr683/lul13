@@ -152,7 +152,7 @@ export function registerApiHubAdmin(
       res.json({ ok: true });
     } catch (err: any) {
       console.error('[api-hub] revoke failed:', err?.message);
-      res.status(503).json({ error: 'The key was not revoked. Please try again.' });
+      res.status(503).json({ error: 'The key has stopped, but the database did not answer: it is saved again every 30 seconds. Look here again in a few minutes, and do not restart the server before that.' });
     }
   });
 

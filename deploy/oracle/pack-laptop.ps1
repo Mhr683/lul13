@@ -11,8 +11,11 @@
 #                                                                                    (move day: no data is lost)
 param([switch]$Final)
 $ErrorActionPreference = 'Stop'
-$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $rt = Join-Path $env:USERPROFILE 'anokha-runtime'
+# The running store works from anokha-runtime\live: its code, data and settings are what moves, never those of
+# the folder this script lies in (the development folder can hold an old copy)
+$repo = Join-Path $rt 'live'
+if (-not (Test-Path (Join-Path $repo 'server.ts'))) { throw "no live folder at $repo" }
 $node = Join-Path $rt 'node\node.exe'
 $git = Join-Path $env:LOCALAPPDATA 'GitHubDesktop\app-3.6.10\resources\app\git\cmd\git.exe'
 if (-not (Test-Path $git)) { $git = 'git' }

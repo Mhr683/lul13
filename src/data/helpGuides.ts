@@ -735,6 +735,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       '"Documentation" mein har kaam ka tareeqa aur misaal hai; n8n, Make aur Postman wahan ki openapi.json file khud parh lete hain.',
       'Test theek chale to live key banayein. "One shop" wali key sirf us ek dukaan ke products aur orders dekhti hai.',
       'Webhooks doosra system khud apni key se lagata hai. Naya order, status, product ya stock badalte hi usay khabar jati hai; jawab na mile to taqreeban 2 din tak 7 dafa dobara koshish hoti hai.',
+      'AI agent (MCP) ke liye address upar likha hai (…/api/v1/mcp). Agent ko apni alag key dein aur sirf "Read" wali permissions; agent ko wohi kaam nazar aate hain jin ki key ko ijazat hai.',
       '"Incoming address": agar ERP khud store ko stock ya order status bhejna chahe to us ka address aur secret yahan se lein.',
       '"Revoke" se key aur us ke webhooks usi waqt band ho jate hain (do dafa dabana parta hai).',
     ],

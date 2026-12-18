@@ -350,7 +350,7 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
       { id: 'meta_shops', name: 'Facebook / Instagram Shops (checkout)', group: 'Social', status: 'NOT_ELIGIBLE', detail: 'Meta does not offer Shops for businesses based in Pakistan' },
       { id: 'pinterest_ads', name: 'Pinterest catalog / shopping ads', group: 'Social', status: 'NOT_ELIGIBLE', detail: 'Pinterest ads and catalogs are not available for Pakistan accounts' },
       { id: 'daraz', name: 'Daraz marketplace', group: 'Marketplaces', status: 'OWNER_ACTION', detail: 'Not connected', ownerAction: 'Needs a Daraz seller account and an approved Daraz Open Platform app.' },
-      { id: 'shopify_woo', name: 'Shopify / WooCommerce', group: 'Marketplaces', status: 'OFF', detail: 'Not used: sellers import products with the CSV import in Seller Center' },
+      { id: 'shopify_woo', name: 'Shopify / WooCommerce', group: 'Marketplaces', status: 'OFF', detail: 'No direct link. Sellers import products with the CSV import in Seller Center; n8n or another program can link a shop through the public API' },
     ] as IntegrationResult[],
   ];
 

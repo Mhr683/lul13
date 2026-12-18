@@ -84,9 +84,24 @@ For a private Zapier app, the API already has what REST hooks need: subscribe (`
 
 ## 7. AI agents
 
-Give the agent `openapi.json` and a key with the smallest permissions (begin with a test key). Every request
-of a key is in Admin → Integrations → API & webhooks, and changes are in the audit log. There is no MCP server
-in this version.
+**MCP (Model Context Protocol):** `https://anokhashopinghub.shop/api/v1/mcp`, transport "Streamable HTTP", header
+`Authorization: Bearer YOUR_KEY`.
+
+```
+claude mcp add --transport http anokha https://anokhashopinghub.shop/api/v1/mcp --header "Authorization: Bearer YOUR_KEY"
+```
+
+- The agent sees only the tools its key has the permission for (begin with a test key and read permissions).
+  Give a write permission only when a person approves each change in the agent's program.
+- Product names, reviews and order texts are written by sellers and customers. The server tells agents to
+  treat them as data, but an agent can still be misled by a text: the key's permissions are the real limit.
+- Webhooks are not among the tools, because their answers hold secrets. Lists give at most 25 entries.
+- Versions of the protocol: 2026-07-28, 2025-11-25 and 2025-06-18. No sessions, no streams.
+- There is no OAuth login page. Programs that can only connect that way cannot use this address.
+
+**Without MCP:** give the agent `openapi.json` and a key.
+
+Every request of a key is in Admin → Integrations → API & webhooks, and changes are in the audit log.
 
 ## 8. What the API does not do
 

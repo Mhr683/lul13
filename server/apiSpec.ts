@@ -559,7 +559,7 @@ details{background:#fff;border:1px solid #e3e0d7;border-radius:8px;margin:8px 0;
 summary span:last-child{color:#575653}.m{font-weight:700;font-size:11px;padding:3px 7px;border-radius:4px;color:#fff;background:#1d4ed8}.post{background:#15803d}.patch{background:#b45309}.delete{background:#b91c1c}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff}td{border-top:1px solid #eeebe2;padding:6px 8px;vertical-align:top;min-width:90px}small{color:#575653}
 </style></head><body><main><h1>Anokha Shopping Hub API</h1><p>Version ${API_VERSION}. Base address <code>${esc(origin)}/api/v1</code>. Machine-readable: <a href="/api/v1/openapi.json">openapi.json</a> (OpenAPI 3.0, can be imported into Postman, n8n, Make and AI agents).</p>
-<nav><a href="#start">Start</a><a href="#limits">Limits</a><a href="#webhooks">Webhooks</a><a href="#incoming">Incoming webhooks</a>${tags.map((t) => `<a href="#${slug(t)}">${esc(t)}</a>`).join('')}</nav>
+<nav><a href="#start">Start</a><a href="#limits">Limits</a><a href="#webhooks">Webhooks</a><a href="#incoming">Incoming webhooks</a><a href="#agents">AI agents (MCP)</a>${tags.map((t) => `<a href="#${slug(t)}">${esc(t)}</a>`).join('')}</nav>
 <section id="start"><h2>Start</h2><p>The store owner makes keys in <b>Admin → Integrations → API &amp; webhooks</b>. A test key (<code>ahk_test_…</code>) works on made-up sandbox data and can never reach the real store; build with it first. A live key (<code>ahk_live_…</code>) works on the real store. Keep keys on your server: never in a web page, app or shared file.</p>
 <pre>curl ${esc(origin)}/api/v1/me -H "Authorization: Bearer $ANOKHA_API_KEY"</pre>
 <p>Lists answer <code>{ "data": [...], "has_more": true, "next_cursor": "..." }</code>. Mistakes answer <code>{ "error": { "code", "message", "request_id" } }</code>.</p>
@@ -572,5 +572,7 @@ summary span:last-child{color:#575653}.m{font-weight:700;font-size:11px;padding:
 <section id="incoming"><h2>Incoming webhooks</h2><p>For systems that push changes to the store (for example an ERP that reports stock). The owner makes an incoming address for a key in the admin console. Send <code>POST /api/v1/incoming/{id}</code> with the header <code>X-Anokha-Signature</code>, made the same way as above with the secret of that address, and a body like:</p>
 <pre>{ "id": "your-own-event-id-1", "type": "inventory.set", "data": { "product_id": "prod-1", "stock": 12 } }
 { "id": "your-own-event-id-2", "type": "order.status", "data": { "order_id": "ORD-123456", "status": "SHIPPED", "tracking_number": "PX123456" } }</pre>
-<p>The same event id is handled once. The address can only do what its key may do.</p></section>${ops}</main></body></html>`;
+<p>The same event id is handled once. The address can only do what its key may do.</p></section>
+<section id="agents"><h2>AI agents (MCP)</h2><p>Agents that speak the Model Context Protocol connect to <code>${esc(origin)}/api/v1/mcp</code> (Streamable HTTP) with the header <code>Authorization: Bearer YOUR_KEY</code>. They see only the tools their key has the permission for; the key's limits and log apply. Start with a test key. There is no login page for agents: programs that can only sign in with OAuth in a browser cannot use this address.</p>
+<pre>claude mcp add --transport http anokha ${esc(origin)}/api/v1/mcp --header "Authorization: Bearer $ANOKHA_API_KEY"</pre></section>${ops}</main></body></html>`;
 }

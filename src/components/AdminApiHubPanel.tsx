@@ -241,7 +241,7 @@ export const AdminApiHubPanel: React.FC<{ api: Call }> = ({ api }) => {
         </div>
       </div>
       <p className="text-[#575653]">
-        Zapier, Make, n8n, an ERP or another program can work with the store through <code className="break-all">{data.base}</code>. Start with a test key: it sees made-up data only.
+        Zapier, Make, n8n, an ERP or another program can work with the store through <code className="break-all">{data.base}</code>. Start with a test key: it sees made-up data only. AI agents (MCP) use <code className="break-all">{data.base}/mcp</code>.
       </p>
       {!data.canChange && <p className="p-3 bg-sky-50 border border-sky-200 text-sky-900">You can look here. Only the store owner can make or stop keys.</p>}
       {!data.ready && <p className="p-3 bg-amber-50 border border-amber-200 text-amber-900">The list of keys is still loading. Press Refresh in a moment.</p>}

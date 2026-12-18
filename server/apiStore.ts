@@ -176,7 +176,8 @@ export function openApiStore(dir: string) {
     logRequest: (r: { id: string; keyId: string; mode: string; op: string; method: string; target: string; status: number; code: string; ms: number; ip: string }) => {
       const now = Date.now();
       q.log.run(r.id, now, r.keyId, r.mode, r.op, r.method, r.target.slice(0, 120), r.status, r.code, r.ms, r.ip);
-      q.use.run(dayOf(now), r.keyId || '-', 1, r.status >= 400 ? 1 : 0, r.status === 429 ? 1 : 0, 0, now);
+      // A refused MCP tool call travels inside a 200 answer: its code tells it
+      q.use.run(dayOf(now), r.keyId || '-', 1, r.status >= 400 || r.code ? 1 : 0, r.status === 429 ? 1 : 0, 0, now);
     },
     /** Adds database documents read for a key (0 = the store itself) */
     addReads: (keyId: string, n: number) => q.use.run(dayOf(), keyId || '-', 0, 0, 0, n, Date.now()),
@@ -188,7 +189,7 @@ export function openApiStore(dir: string) {
       ),
     failures: (limit: number) =>
       rows<{ id: string; at: number; key_id: string; op: string; method: string; target: string; status: number; code: string; ms: number; ip: string }>(
-        db.prepare('SELECT id, at, key_id, op, method, target, status, code, ms, ip FROM requests WHERE status >= 400 ORDER BY seq DESC LIMIT ?').all(limit)
+        db.prepare("SELECT id, at, key_id, op, method, target, status, code, ms, ip FROM requests WHERE status >= 400 OR code <> '' ORDER BY seq DESC LIMIT ?").all(limit)
       ),
     speed: (since: number) => {
       const ms = rows<{ ms: number }>(db.prepare('SELECT ms FROM requests WHERE at >= ? ORDER BY ms').all(since)).map((r) => r.ms);

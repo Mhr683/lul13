@@ -18,6 +18,7 @@ import {
   sellerView, stockView, type ApiSource, type OrderMove,
 } from './apiSource';
 import { createLiveSource, type LiveDeps } from './apiLive';
+import { answerMcp, shortAnswer, splitArguments, toolsFor } from './apiMcp';
 import { checkSignature, cleanWebhookUrl, createWebhookSender, loadMasterKey, secretFor, type Webhook } from './apiWebhooks';
 
 type Doc = Record<string, any>;
@@ -513,6 +514,15 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     if (scope && !scopes.includes(scope)) throw new ApiError(403, 'SCOPE_MISSING', `This key does not have the permission ${scope}.`);
   };
 
+  /** One operation, done at most once per Idempotency-Key (the addresses and the MCP tools both end here) */
+  const perform = (o: Operation, c: Ctx, idem: string, name: string, fingerprint: () => string) => {
+    if (o.needsIdempotencyKey && !idem) throw new ApiError(400, 'IDEMPOTENCY_KEY_MISSING', 'Send the header "Idempotency-Key" with a new text for every change.');
+    if (idem && !/^[\x21-\x7e]{1,100}$/.test(idem)) throw new ApiError(400, 'INVALID_REQUEST', 'Idempotency-Key: 1 to 100 letters, numbers or signs without spaces.');
+    const go = async () => ({ status: o.status || 200, body: JSON.stringify(await handlers[o.id](c)) });
+    if (!idem || o.method === 'get' || o.method === 'delete' || o.secretAnswer) return go().then((r) => ({ ...r, repeated: false }));
+    return once(c.key, name, fingerprint(), go);
+  };
+
   const route = (o: Operation) => async (req: Req, res: express.Response) => {
     const log: Log = { id: res.locals.requestId, at: res.locals.startedAt, op: o.id, target: Object.values(req.params).join('/'), code: '' };
     try {
@@ -529,14 +539,7 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
         if (errors.length) throw new ApiError(400, 'INVALID_REQUEST', 'The body is not right.', errors);
       }
       const idem = String(req.headers['idempotency-key'] || '');
-      if (o.needsIdempotencyKey && !idem) throw new ApiError(400, 'IDEMPOTENCY_KEY_MISSING', 'Send the header "Idempotency-Key" with a new text for every change.');
-      if (idem && !/^[\x21-\x7e]{1,100}$/.test(idem)) throw new ApiError(400, 'INVALID_REQUEST', 'Idempotency-Key: 1 to 100 letters, numbers or signs without spaces.');
-      const go = async () => ({ status: o.status || 200, body: JSON.stringify(await handlers[o.id](context(key, scopes, req.params, q.values, body))) });
-      if (!idem || req.method === 'GET' || req.method === 'DELETE' || o.secretAnswer) {
-        const r = await go();
-        return void send(res, r.status, r.body);
-      }
-      const r = await once(key, `req:${idem}`, sha256(`${req.method} ${req.path}\n${req.rawBody || ''}`), go);
+      const r = await perform(o, context(key, scopes, req.params, q.values, body), idem, `req:${idem}`, () => sha256(`${req.method} ${req.path}\n${req.rawBody || ''}`));
       if (r.repeated) res.setHeader('Idempotent-Replay', 'true');
       send(res, r.status, r.body);
     } catch (err) {
@@ -661,6 +664,51 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     }
   });
 
+  // AI agents (MCP): the same operations as tools, with the same keys, permissions, limits and log (server/apiMcp.ts)
+  router.post('/mcp', async (req: Req, res) => {
+    const log: Log = { id: res.locals.requestId, at: res.locals.startedAt, op: 'mcp', target: '', code: '' };
+    try {
+      // A web page of somebody else must not use a visitor's connection to talk to this address
+      const from = String(req.headers.origin || '');
+      if (from && from !== d.origin) throw new ApiError(403, 'ORIGIN_NOT_ALLOWED', 'This address is for programs, not for web pages.');
+      const { key, scopes } = authenticate(req);
+      log.key = key;
+      limitKey(res, key);
+      if (!req.is('application/json')) throw new ApiError(400, 'INVALID_REQUEST', 'Send the body as JSON with the header "Content-Type: application/json".');
+      const header = (name: string) => String(req.headers[name] || '');
+      const r = await answerMcp(
+        req.body,
+        { version: header('mcp-protocol-version'), method: header('mcp-method'), name: header('mcp-name') },
+        toolsFor(scopes, key.mode),
+        async (tool, args) => {
+          const wrong = schemaErrors(tool.input, args, 'arguments');
+          if (wrong.length) return { ok: false, code: 'INVALID_REQUEST', message: 'The arguments are not right.', details: wrong };
+          const { params, query, body, idem } = splitArguments(tool, args);
+          log.target = Object.values(params).join('/');
+          try {
+            needScope(scopes, tool.op.scope as Scope | null);
+            const x = await perform(tool.op, context(key, scopes, params, query, body), idem, `mcp:${idem}`, () => sha256(JSON.stringify([tool.name, params, body])));
+            const answer = JSON.parse(x.body);
+            if (x.status >= 400) return { ok: false, code: answer.error.code, message: answer.error.message, details: answer.error.details || [] };
+            return { ok: true, answer: shortAnswer(tool, answer) };
+          } catch (err: any) {
+            if (err instanceof ApiError) return { ok: false, code: err.code, message: err.message, details: err.details || [] };
+            console.error(`[api] mcp ${tool.name} ${log.id} failed:`, err?.message || err);
+            return { ok: false, code: 'INTERNAL', message: 'Something went wrong here. Please try again later.', details: [] };
+          }
+        }
+      );
+      log.op = r.op;
+      log.code = r.code;
+      if (r.body) send(res, r.status, JSON.stringify(r.body));
+      else res.status(r.status).end();
+    } catch (err) {
+      fail(res, err, log);
+    } finally {
+      done(req, res, log);
+    }
+  });
+
   for (const o of OPERATIONS) {
     if (o.scope === 'public') continue;
     if (!handlers[o.id]) {
@@ -669,7 +717,7 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     }
     router[o.method](o.path.replace(/\{(\w+)\}/g, ':$1'), route(o));
   }
-  const byPath = new Map<string, string[]>();
+  const byPath = new Map<string, string[]>([['/mcp', ['POST']]]);
   for (const o of OPERATIONS) byPath.set(o.path, [...(byPath.get(o.path) || []), o.method.toUpperCase()]);
   /** /products/abc (or /products/abc/) is an address of /products/{product_id} */
   const isAddressOf = (pattern: string, path: string): boolean => {
@@ -703,12 +751,22 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     ready: () => keysReady && hooksReady,
     sendNow: () => void sender.run(),
     dropKey: async (k: ApiKey) => {
-      await saveKey({ ...k, status: 'REVOKED', revokedAt: new Date().toISOString() });
-      store.dropTokens(k.id);
-      for (const h of webhooks.values()) {
-        if (h.keyId !== k.id) continue;
-        await saveHook({ ...h, status: 'DISABLED', disabledReason: 'The key was revoked' });
+      // First here, so that the key stops at once even when the database is slow or away
+      const key: ApiKey = { ...k, status: 'REVOKED', revokedAt: new Date().toISOString() };
+      const hooks = [...webhooks.values()].filter((h) => h.keyId === k.id).map((h): Webhook => ({ ...h, status: 'DISABLED', disabledReason: 'The key was revoked' }));
+      keys.set(key.id, key);
+      store.dropTokens(key.id);
+      for (const h of hooks) {
+        webhooks.set(h.id, h);
         store.dropPending(h.id, 'The key was revoked');
+      }
+      const save = () => Promise.all([saveKey(key), ...hooks.map(saveHook)]);
+      const again = (left: number): unknown => left > 0 && setTimeout(() => save().catch(() => again(left - 1)), 30_000).unref();
+      try {
+        await save();
+      } catch (err) {
+        again(100);
+        throw err;
       }
     },
     newIncomingSecret: async (k: ApiKey) => {
