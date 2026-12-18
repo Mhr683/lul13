@@ -18,8 +18,13 @@ let pixelId = '';
 let started = false;
 const isStore = () => typeof window !== 'undefined' && !/^\/(seller|admin)(\/|$)/i.test(window.location.pathname) && !/^(seller|admin)\./i.test(window.location.hostname);
 const allowed = () => consent.marketing() === 'granted';
+// A visit that starts on a product: the product can open before the store's settings (with the Pixel ID) arrive.
+// The event waits for them, but only if the shopper had already chosen "Accept all" when it happened
+const early: unknown[][] = [];
 const fbq = (...args: unknown[]) => {
-  if (!started || !allowed()) return;
+  if (!allowed()) return;
+  if (!pixelId && args[1] !== 'PageView' && early.length < 30) early.push(args);
+  if (!started) return;
   try {
     (window as any).fbq?.(...args);
   } catch {
@@ -48,6 +53,7 @@ const load = () => {
   w.fbq('consent', 'grant');
   w.fbq('init', pixelId);
   w.fbq('track', 'PageView');
+  for (const args of early.splice(0)) w.fbq(...args);
 };
 
 // Runs when the shopper's choice changes
@@ -62,6 +68,7 @@ const applyChoice = () => {
     try {
       (window as any).fbq?.('consent', 'revoke');
     } catch {}
+    early.length = 0;
     if (consent.marketing() === 'denied') dropCookies(/^_fb[pc]$/);
   }
 };

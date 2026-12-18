@@ -17,8 +17,13 @@ let started = false;
 const isStore = () => typeof window !== 'undefined' && !/^\/(seller|admin)(\/|$)/i.test(window.location.pathname) && !/^(seller|admin)\./i.test(window.location.hostname);
 const allowed = () => consent.marketing() === 'granted';
 
+// A visit that starts on a product: the product can open before the store's settings (with the Pixel ID) arrive.
+// The event waits for them, but only if the shopper had already chosen "Accept all" when it happened
+const early: unknown[][] = [];
 const ttq = (method: string, ...args: unknown[]) => {
-  if (!started || !allowed()) return;
+  if (!allowed()) return;
+  if (!pixelId && method === 'track' && early.length < 30) early.push(args);
+  if (!started) return;
   try {
     (window as any).ttq?.[method]?.(...args);
   } catch {
@@ -62,6 +67,7 @@ const loadBaseCode = (id: string) => {
   };
   q.load(id);
   q.page();
+  for (const args of early.splice(0)) q.track(...args);
 };
 
 const applyChoice = () => {
@@ -75,6 +81,7 @@ const applyChoice = () => {
     try {
       (window as any).ttq?.revokeConsent?.();
     } catch {}
+    early.length = 0;
     if (consent.marketing() === 'denied') dropCookies(/^_ttp$/);
   }
 };

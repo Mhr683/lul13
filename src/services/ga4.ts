@@ -94,8 +94,11 @@ export function startGa4(id: unknown) {
     ad_personalization: 'denied',
   });
   w.gtag('set', 'ads_data_redaction', true);
+  // Page views are sent per store screen (single-page app), see ga4.pageView. Google's tag starts at the
+  // 'js' command and passes over the 'config' below as a repeat, so this has to come before both;
+  // otherwise the first screen is counted twice, once with the full address (?order=...)
+  w.gtag('set', 'send_page_view', false);
   w.gtag('js', new Date());
-  // page views are sent per store screen (single-page app), see ga4.pageView
   w.gtag('config', mid, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
   window.addEventListener('consent-changed', applyChoice);
   applyChoice();

@@ -437,18 +437,8 @@ export const StorefrontView: React.FC = () => {
   const rawWa = settings.whatsappNumber || settings.helplineWhatsApp || '923001234567';
   const cleanWa = rawWa.replace(/[^0-9]/g, '');
 
-  // Traffic analytics: each screen is a page view; the product page and checkout are funnel steps
+  // The bag as the analytics services take it
   const cartForGa = () => cart.map((i) => ({ id: i.productId, name: i.name, category: i.category, price: i.price, quantity: i.quantity, variant: i.variantLabel }));
-  useEffect(() => {
-    track.pageView();
-    if (subView === 'CHECKOUT') track.checkoutStarted(cartForGa());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subView]);
-  useEffect(() => {
-    if (subView === 'PRODUCT_DETAIL' && selectedProduct?.id)
-      track.productView({ id: selectedProduct.id, name: selectedProduct.name, category: selectedProduct.category, price: selectedProduct.price });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subView, selectedProduct?.id]);
   // Footer "Buying guides" link once a guide is published (flag from the catalog bootstrap)
   const [hasBlog, setHasBlog] = useState(() => !!(window as any).__hasBlog);
   useEffect(() => {
@@ -502,11 +492,14 @@ export const StorefrontView: React.FC = () => {
       if (st?.inSite || st?.exitMarker) return;
       const href = window.location.href;
       const landedOn = parseStoreRoute().view;
-      window.history.replaceState({ exitMarker: true }, '', '/');
+      // Written past the listeners the tags put on history.pushState: these entries are not pages the
+      // customer opened, and the Meta Pixel would count each of them
+      const put = (how: 'pushState' | 'replaceState', state: unknown, url: string) => History.prototype[how].call(window.history, state, '', url);
+      put('replaceState', { exitMarker: true }, '/');
       // Came from a shared link (a shop, product, campaign...): back goes to the store's home page
       // first, so the customer can look at the rest of the store; back again asks before leaving
-      if (landedOn !== 'HOME') window.history.pushState({ inSite: true, y: 0 }, '', '/');
-      window.history.pushState({ ...(st || {}), inSite: true }, '', href);
+      if (landedOn !== 'HOME') put('pushState', { inSite: true, y: 0 }, '/');
+      put('pushState', { ...(st || {}), inSite: true }, href);
     };
     armEvents.forEach((n) => window.addEventListener(n, armExitGuard, true));
 
@@ -1607,6 +1600,24 @@ export const StorefrontView: React.FC = () => {
             : subView === 'CATALOG'
               ? activeCategory !== 'ALL' ? catSlug(activeCategory) : pendingCatSlugRef.current || ''
               : '';
+  // Traffic analytics: each screen is one page view, and so is each product, shop, campaign and category;
+  // the product page and checkout are funnel steps
+  const screen = `${subView}:${['PRODUCT_DETAIL', 'SHOP', 'CAMPAIGN', 'CATALOG'].includes(subView) ? routeArg.toLowerCase() : ''}`;
+  const screenCounted = useRef('');
+  useEffect(() => {
+    if (screenCounted.current === screen) return;
+    // A product or campaign link is still being opened: the home page behind it was not visited
+    if (!screenCounted.current && subView === 'HOME' && ['PRODUCT_DETAIL', 'CAMPAIGN'].includes(parseStoreRoute().view)) return;
+    screenCounted.current = screen;
+    track.pageView();
+    if (subView === 'CHECKOUT') track.checkoutStarted(cartForGa());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, openingProductLink]);
+  useEffect(() => {
+    if (subView === 'PRODUCT_DETAIL' && selectedProduct?.id)
+      track.productView({ id: selectedProduct.id, name: selectedProduct.name, category: selectedProduct.category, price: selectedProduct.price });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subView, selectedProduct?.id]);
   // Each checkout step (summary, address, payment) opens at the top of the page
   // Not when the page was loaded on checkout (a refresh keeps the browser's own scroll position)
   const skipCheckoutScroll = useRef(firstRoute.view === 'CHECKOUT');
