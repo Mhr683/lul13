@@ -659,17 +659,16 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
     return mine;
   };
   /** The platform asked for, or an answer that says why not; a thrown error becomes a plain message */
-  const action = (path: string, guard: Handler, go: (p: Platform, req: express.Request, res: express.Response) => Promise<unknown>) =>
-    app.post(`/api/admin/integrations/${path}`, guard, async (req, res) => {
-      const p = platformById(String(req.body?.id || ''));
-      if (!p) return res.status(400).json({ error: 'Unknown integration.' });
-      try {
-        await (path === 'test' || path === 'run' ? go(p, req, res) : inOrder(() => go(p, req, res)));
-      } catch (e: any) {
-        console.warn(`[integrations] ${path} ${p.id}:`, e?.message);
-        if (!res.headersSent) res.status(503).json({ error: e?.name === 'CourierError' ? e.message : 'It was not saved because the database did not answer. Please try again.' });
-      }
-    });
+  const action = (name: string, go: (p: Platform, req: express.Request, res: express.Response) => Promise<unknown>) => async (req: express.Request, res: express.Response) => {
+    const p = platformById(String(req.body?.id || ''));
+    if (!p) return res.status(400).json({ error: 'Unknown integration.' });
+    try {
+      await (name === 'test' || name === 'run' ? go(p, req, res) : inOrder(() => go(p, req, res)));
+    } catch (e: any) {
+      console.warn(`[integrations] ${name} ${p.id}:`, e?.message);
+      if (!res.headersSent) res.status(503).json({ error: e?.name === 'CourierError' ? e.message : 'It was not saved because the database did not answer. Please try again.' });
+    }
+  };
   const changed = async (req: express.Request, p: Platform, act: string, text: string, part: Partial<Settings> = {}) => {
     if (Object.keys(part).length) await saveSettings(part);
     d.audit(who(req), act, `${p.name}: ${text}`);
@@ -685,7 +684,7 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
     return 0;
   };
 
-  action('pause', d.requireAdmin, async (p, req, res) => {
+  app.post('/api/admin/integrations/pause', d.requireAdmin, action('pause', async (p, req, res) => {
     const pause = req.body?.paused === true;
     const paused = { ...((await readSettings()).paused || {}) };
     if (pause) paused[p.id] = true;
@@ -693,9 +692,9 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
     await saveSettings({ paused });
     await addHistory([{ at: new Date().toISOString(), by: isOwner(req) ? 'owner' : 'admin', id: p.id, text: `${p.name}: alerts ${pause ? 'paused' : 'resumed'}` }]);
     res.json({ ok: true, paused });
-  });
+  }));
 
-  action('test', d.requireAdmin, async (p, req, res) => {
+  app.post('/api/admin/integrations/test', d.requireAdmin, action('test', async (p, req, res) => {
     const left = wait(`test:${p.id}`, 10);
     if (left) return res.status(429).json({ error: `Tested a moment ago. Please wait ${left} seconds.` });
     if (p.switch === 'api') {
@@ -716,9 +715,9 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
     const row = await checkOne(p.id, isOwner(req) ? 'owner' : 'admin');
     if (!row) return res.status(409).json({ error: p.fixed?.detail || 'There is nothing to test here.' });
     res.json({ ok: !['ERROR', 'OFF'].includes(row.status), message: row.detail });
-  });
+  }));
 
-  action('run', d.requireAdmin, async (p, req, res) => {
+  app.post('/api/admin/integrations/run', d.requireAdmin, action('run', async (p, req, res) => {
     if (!['indexnow', 'resend'].includes(p.id)) return res.status(400).json({ error: 'There is nothing to run here.' });
     if (p.id === 'indexnow' && !isOn('indexnow')) return res.status(409).json({ error: 'It is switched off. Switch it on first.' });
     const left = wait(`run:${p.id}`, p.id === 'resend' ? 600 : 120);
@@ -733,9 +732,9 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
     const s = d.indexNow();
     await checkOne(p.id, 'admin');
     res.json({ ok: true, message: n ? `${n} page(s) reported to Bing: ${s.lastStatus}.` : 'Nothing has changed since the last report.' });
-  });
+  }));
 
-  action('note', d.requireSuperAdmin, async (p, req, res) => {
+  app.post('/api/admin/integrations/note', d.requireSuperAdmin, action('note', async (p, req, res) => {
     const note = short(req.body?.note, 120);
     if (SECRET.test(note)) return res.status(400).json({ error: 'This looks like a key or a password. Write only which login is used, for example "Google login of the store".' });
     const notes = { ...((await readSettings()).notes || {}) };
@@ -743,9 +742,9 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
     else delete notes[p.id];
     await changed(req, p, 'INTEGRATION_NOTE', note ? 'account note changed' : 'account note removed', { notes });
     res.json({ ok: true });
-  });
+  }));
 
-  action('switch', d.requireSuperAdmin, async (p, req, res) => {
+  app.post('/api/admin/integrations/switch', d.requireSuperAdmin, action('switch', async (p, req, res) => {
     const on = req.body?.on === true;
     if (p.switch === 'none') return res.status(400).json({ error: p.switchNote });
     const typed = String(req.body?.confirm || '').trim() === 'OFF';
@@ -777,9 +776,9 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
       await changed(req, p, on ? 'INTEGRATION_ON' : 'INTEGRATION_OFF', `switched ${on ? 'on' : 'off'} (${keys.length} key(s))`);
     }
     res.json({ ok: true, on });
-  });
+  }));
 
-  action('connect', d.requireSuperAdmin, async (p, req, res) => {
+  app.post('/api/admin/integrations/connect', d.requireSuperAdmin, action('connect', async (p, req, res) => {
     if (!p.idField || !EDITABLE_IDS.includes(p.id)) return res.status(400).json({ error: p.manage || 'This one is not connected with an ID.' });
     const value = validId(p.id, req.body?.value);
     if (!value) return res.status(400).json({ error: `This is not a ${p.idField.label}. It looks like ${p.idField.example}.` });
@@ -790,9 +789,9 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
     useSwitchSettings({ ...now, ids });
     await checkOne(p.id, 'owner');
     res.json({ ok: true, message: `Connected with ${value}.` });
-  });
+  }));
 
-  action('disconnect', d.requireSuperAdmin, async (p, req, res) => {
+  app.post('/api/admin/integrations/disconnect', d.requireSuperAdmin, action('disconnect', async (p, req, res) => {
     const hub = d.hub();
     const keys = p.switch === 'api' && hub ? keysOfPlatform(hub, p.id).filter(keyLives) : [];
     if (p.switch !== 'api' && p.switch !== 'courier' && !p.idField) return res.status(400).json({ error: p.manage || p.switchNote });
@@ -821,9 +820,9 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
       await checkOne(p.id, 'owner');
     }
     res.json({ ok: true });
-  });
+  }));
 
-  action('missed', d.requireSuperAdmin, async (p, req, res) => {
+  app.post('/api/admin/integrations/missed', d.requireSuperAdmin, action('missed', async (p, req, res) => {
     const hub = d.hub();
     const keys = p.switch === 'api' && hub ? keysOfPlatform(hub, p.id).filter((k) => keyLives(k) && !k.paused) : [];
     const hooks = hub ? [...hub.webhooks.values()].filter((h) => h.status === 'ACTIVE' && keys.some((k) => k.id === h.keyId)) : [];
@@ -831,7 +830,7 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
     const n = hooks.reduce((s, h) => s + hub.sendMissed(h), 0);
     if (n) await changed(req, p, 'INTEGRATION_MISSED_SENT', `${n} missed event(s) sent`);
     res.json({ ok: true, message: n ? `${n} missed event(s) are being sent now.` : 'Nothing was missed.' });
-  });
+  }));
 
   // first check a few minutes after start (the catalog and the Google caches load first), then every 6 hours
   const first = setTimeout(() => runOnce('automatic').catch((e) => console.warn('[integrations]', e?.message)), 5 * 60_000);
