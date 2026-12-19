@@ -14,6 +14,7 @@ product named was opened and tried: that needs an account with each service.
 
 Admin → Integrations → **API & webhooks** → **New key**. Only the owner can do this.
 
+0. Choose the program under "For which program". Its ON / OFF switch in "All platforms" then works for this key.
 1. Begin with "Test data only (sandbox)". Such a key (`ahk_test_…`) sees made-up products and orders.
 2. Choose only the permissions that the job needs.
 3. Copy the key at once; it is never shown again. Keep it in the other system's credential store, not in a
@@ -42,9 +43,13 @@ for other people's accounts (authorization code flow).
   request with the **same** text; it is then done only once. Stock changes are refused without it.
 - **`RESULT_UNKNOWN`:** read the present state first. Use a new text only if the change is missing.
 - **429 / 503:** wait the seconds in `Retry-After`.
+- **403 `KEY_PAUSED`:** the owner switched this program off for now in Admin → Integrations. Do not ask for a new
+  key: the same key and the same webhooks work again when it is switched on.
 - **Reading orders:** do not read all orders again and again (there is a daily limit). Use a webhook, or
   `GET /events?cursor=…`, or `GET /orders?updated_since=…`.
 - **Webhooks:** check the signature, answer 2xx within 10 seconds, and skip event ids you have seen.
+- **Events while a program is switched off** are not sent by themselves later. The owner can send those of the last
+  30 days with "Send missed events"; each event is sent once, with its first id.
 
 ## 3. Zapier
 

@@ -1,5 +1,6 @@
 import type express from 'express';
 import crypto from 'crypto';
+import { isOn } from './integrationSwitches';
 
 // Ad platforms (Meta, Google Ads, TikTok) for the admin's Traffic & Conversion tab:
 //   - every 6 hours (and on "Refresh") the last 30 days of campaign stats are pulled from each
@@ -48,9 +49,9 @@ const metaVersion = () => env('META_API_VERSION') || 'v21.0';
 const configured = {
   meta: () => Boolean(env('META_ACCESS_TOKEN') && env('META_AD_ACCOUNT_ID')),
   google: () =>
-    ['GOOGLE_ADS_DEVELOPER_TOKEN', 'GOOGLE_ADS_CLIENT_ID', 'GOOGLE_ADS_CLIENT_SECRET', 'GOOGLE_ADS_REFRESH_TOKEN', 'GOOGLE_ADS_CUSTOMER_ID'].every((k) => env(k)),
+    isOn('google_ads') && ['GOOGLE_ADS_DEVELOPER_TOKEN', 'GOOGLE_ADS_CLIENT_ID', 'GOOGLE_ADS_CLIENT_SECRET', 'GOOGLE_ADS_REFRESH_TOKEN', 'GOOGLE_ADS_CUSTOMER_ID'].every((k) => env(k)),
   tiktok: () => Boolean(env('TIKTOK_ACCESS_TOKEN') && env('TIKTOK_ADVERTISER_ID')),
-  capi: () => Boolean(env('META_PIXEL_ID') && (env('META_CAPI_TOKEN') || env('META_ACCESS_TOKEN'))),
+  capi: () => Boolean(isOn('meta_pixel') && env('META_PIXEL_ID') && (env('META_CAPI_TOKEN') || env('META_ACCESS_TOKEN'))),
 };
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

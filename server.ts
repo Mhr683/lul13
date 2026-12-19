@@ -63,7 +63,8 @@ import { registerPolicyRoutes } from './server/policy';
 import { registerSeoRoutes, guideProducts, brandIsShop, feedTitleShort } from './server/seo';
 import { registerGoogleDataRoutes } from './server/googleData';
 import { registerSeoJobs } from './server/seoJobs';
-import { registerIntegrations, publicIds } from './server/integrations';
+import { registerIntegrations } from './server/integrations';
+import { isOn, tagId } from './server/integrationSwitches';
 import { createApiHub, type ApiHub } from './server/apiHub';
 import { apiHubHealth, registerApiHubAdmin } from './server/apiHubAdmin';
 import { registerWhatsappWebhook } from './server/whatsappWebhook';
@@ -2643,6 +2644,7 @@ const INDEXNOW_KEY = crypto.createHash('sha256').update(`${STORE_HOST || 'store'
 app.get(`/${INDEXNOW_KEY}.txt`, (_req, res) => res.type('text/plain').send(INDEXNOW_KEY));
 // last report, shown in Admin → SEO
 const indexNowState = { lastAt: '', lastCount: 0, lastStatus: '', key: `${INDEXNOW_KEY.slice(0, 4)}…` };
+let reportToIndexNow: () => Promise<number | null> = async () => null;
 {
   let known: Map<string, string> | null = null;
   let indexNowFails = 0;
@@ -2650,6 +2652,10 @@ const indexNowState = { lastAt: '', lastCount: 0, lastStatus: '', key: `${INDEXN
   const saved = () => adminDb.collection('seo_google').doc('indexnow');
   const check = async () => {
     if (!STORE_HOST || !catalogStore.ready) return;
+    if (!isOn('indexnow')) {
+      known = null; // switched on again: what changed since the last saved check is reported then
+      return;
+    }
     const checkedAt = new Date().toISOString();
     const live = liveProducts();
     const now = new Map<string, string>();
@@ -2691,6 +2697,13 @@ const indexNowState = { lastAt: '', lastCount: 0, lastStatus: '', key: `${INDEXN
   };
   setInterval(check, 30 * 60_000).unref?.();
   setTimeout(check, 3 * 60_000).unref?.();
+  /** "Report changes now": how many pages were reported; null = cannot be done now */
+  reportToIndexNow = async () => {
+    if (!STORE_HOST || !catalogStore.ready || !isOn('indexnow')) return null;
+    const before = indexNowState.lastAt;
+    await check();
+    return indexNowState.lastAt !== before ? indexNowState.lastCount : 0;
+  };
 }
 
 // Product feed for Google Merchant Center (free listings in the Shopping tab) and the Facebook /
@@ -2743,8 +2756,8 @@ const seo = registerSeoRoutes(app, {
   productSeoDescription,
   fitText,
   feedExcluded,
-  ga4Id: () => (/^G-[A-Z0-9]{4,15}$/i.test(String(process.env.GA4_MEASUREMENT_ID || '').trim()) ? String(process.env.GA4_MEASUREMENT_ID).trim().toUpperCase() : ''),
-  metaPixelId: () => (/^\d{6,20}$/.test(String(process.env.META_PIXEL_ID || '')) ? String(process.env.META_PIXEL_ID) : ''),
+  ga4Id: () => tagId('ga4'),
+  metaPixelId: () => tagId('meta_pixel'),
   indexNow: () => ({ ...indexNowState }),
 });
 // Weekly / monthly SEO reports and the 30- and 90-day reviews, scheduled inside this server
@@ -3089,12 +3102,13 @@ app.get('/api/catalog/bootstrap', (_req, res) => {
     coupons: catalogStore.coupons(),
     reviews: catalogStore.reviews(),
     // Meta Pixel for the customer store (src/services/metaPixel.ts); a Pixel ID is public, not a secret
-    metaPixelId: /^\d{6,20}$/.test(String(process.env.META_PIXEL_ID || '')) ? String(process.env.META_PIXEL_ID) : '',
+    // ('' while a service is switched off in Admin → Integrations: the browser then never loads it)
+    metaPixelId: tagId('meta_pixel'),
     // Google Analytics 4 Measurement ID (src/services/ga4.ts); public, not a secret
-    ga4Id: /^G-[A-Z0-9]{4,15}$/i.test(String(process.env.GA4_MEASUREMENT_ID || '').trim()) ? String(process.env.GA4_MEASUREMENT_ID).trim().toUpperCase() : '',
+    ga4Id: tagId('ga4'),
     // TikTok Pixel ID (src/services/tiktokPixel.ts) and Microsoft Clarity project ID (src/services/clarity.ts); public ids
-    tiktokPixelId: publicIds.tiktokPixel(),
-    clarityId: publicIds.clarity(),
+    tiktokPixelId: tagId('tiktok_pixel'),
+    clarityId: tagId('clarity'),
     // the footer links to /blog only once a guide is published
     hasBlog: seo.publishedPosts().length > 0,
   });
@@ -6243,10 +6257,30 @@ sellerWallet = registerSellerWallet(app, {
   },
 });
 
-// Admin → Integrations: read-only live checks of every outside service, every 6 hours and on demand
+// Admin → Integrations: live checks of every outside service (every 6 hours and on demand), their on / off
+// switches and what can be done with each of them
+function writeAudit(actorUid: string, actorName: string, action: string, resource: string, details: string) {
+  const id = `log-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+  adminDb
+    .collection('audit_logs')
+    .doc(id)
+    .set({ id, actorUid, actorName: actorName.slice(0, 110), action, resource, details: details.slice(0, 480), createdAt: new Date().toISOString() })
+    .catch((err) => console.warn('[audit] entry not saved:', err?.message));
+}
 registerIntegrations(app, {
   adminDb,
   requireAdmin: requireAdmin as any,
+  requireSuperAdmin: requireSuperAdmin as any,
+  audit: (who, action, details) => writeAudit(who.uid, who.name, action, 'Integrations', details),
+  hub: () => apiHub,
+  couriers: () => courierModule.control,
+  reportToIndexNow: () => reportToIndexNow(),
+  testEmail: async () => {
+    const r = await mailIntegrationOwner('Test e-mail from your store', ['This is the test e-mail you asked for in Admin → Integrations. E-mails of the store arrive.', 'Nothing needs to be done.'], 'E-mail works');
+    return Boolean(r?.success);
+  },
+  ai: () => aiKeyStatus(allAiKeys()),
+  database: () => ({ project: String(firebaseConfig.projectId || process.env.FIREBASE_PROJECT_ID || ''), full: firestoreQuotaHit() }),
   port: Number(process.env.PORT) || PORT,
   storeHost: STORE_HOST,
   distDir: path.join(process.cwd(), 'dist'),
@@ -6257,16 +6291,19 @@ registerIntegrations(app, {
   alertOwner: (subject, lines) => alertIntegrationOwner(subject, lines),
 });
 async function alertIntegrationOwner(subject: string, lines: string[]) {
+  await mailIntegrationOwner(subject, lines, 'An integration stopped working');
+}
+async function mailIntegrationOwner(subject: string, lines: string[], title: string) {
   const s: any = catalogStore.settings() || {};
   const to = process.env.STORE_OWNER_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim() || s.supportEmail || s.contactEmail || '';
-  if (!to) return;
+  if (!to) return null;
   const adminUrl = STORE_HOST ? `https://admin.${STORE_HOST}/admin` : `${String(process.env.APP_URL || '').replace(/\/+$/, '')}/admin`;
-  await sendSellerEngagementEmail(adminDb, {
+  return sendSellerEngagementEmail(adminDb, {
     to,
     ownerName: '',
     shopName: 'Store',
     subject,
-    title: 'An integration stopped working',
+    title,
     color: 'amber',
     paragraphs: lines,
     button: 'Open Admin → Integrations',
@@ -6564,14 +6601,6 @@ registerMarketingInternal(app, {
 registerWhatsappWebhook(app, { adminDb, limitPerIp: (name, max) => limitPerIp(name, max) as any });
 try {
   const apiOrigin = pageOrigin();
-  const writeAudit = (actorUid: string, actorName: string, action: string, resource: string, details: string) => {
-    const id = `log-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-    adminDb
-      .collection('audit_logs')
-      .doc(id)
-      .set({ id, actorUid, actorName: actorName.slice(0, 110), action, resource, details: details.slice(0, 480), createdAt: new Date().toISOString() })
-      .catch((err) => console.warn('[api] audit entry not saved:', err?.message));
-  };
   const hub = createApiHub(apiV1, {
     adminDb,
     catalog: catalogStore,

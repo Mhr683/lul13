@@ -438,7 +438,7 @@ const ERROR_SCHEMA = obj({
 const ERRORS: Record<string, string> = {
   400: 'Something in the request is wrong (see details)',
   401: 'The key is missing, wrong, expired or revoked',
-  403: 'The key may not do this',
+  403: 'The key may not do this, or the store switched it off for now (KEY_PAUSED)',
   404: 'Not found',
   409: 'Not possible in the present state, or the same Idempotency-Key was used for another request',
   429: 'Too many requests: wait the number of seconds in Retry-After',

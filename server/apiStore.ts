@@ -165,6 +165,20 @@ export function openApiStore(dir: string) {
     deliveriesOf: (webhookId: string, limit: number) =>
       rows<DeliveryRow>(db.prepare('SELECT * FROM deliveries WHERE webhook_id = ? ORDER BY created_at DESC, id LIMIT ?').all(webhookId, limit)),
     failedDeliveries: (limit: number) => rows<DeliveryRow>(db.prepare("SELECT * FROM deliveries WHERE state = 'FAILED' ORDER BY done_at DESC LIMIT ?").all(limit)),
+    /** Events of the last 30 days that were never put in the queue of this webhook (it was switched off) */
+    eventsWithoutDelivery: (webhookId: string, mode: string, types: string[], since: number, limit: number) =>
+      types.length
+        ? rows<any>(
+            db
+              .prepare(
+                `SELECT * FROM events e WHERE e.mode = ? AND e.at >= ? AND e.type IN (${types.map(() => '?').join(', ')}) AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.webhook_id = ? AND d.event_id = e.id) ORDER BY e.seq LIMIT ?`
+              )
+              .all(mode, since, ...types, webhookId, limit)
+          ).map((r) => ({ seq: Number(r.seq), id: String(r.id), type: String(r.type), mode: String(r.mode), at: Number(r.at), data: JSON.parse(r.data), sellerId: String(r.seller_id), keyId: String(r.key_id) }))
+        : [],
+    /** Deliveries that were waiting when the webhook was switched off */
+    droppedDeliveries: (webhookId: string, reason: string, limit: number) =>
+      rows<{ id: string }>(db.prepare("SELECT id FROM deliveries WHERE webhook_id = ? AND state = 'FAILED' AND last_error = ? ORDER BY created_at LIMIT ?").all(webhookId, reason, limit)).map((r) => r.id),
     lastDelivered: (webhookId: string) =>
       Number((db.prepare("SELECT MAX(done_at) AS n FROM deliveries WHERE webhook_id = ? AND state = 'DELIVERED'").get(webhookId) as any)?.n) || 0,
     deliveryCounts: (since: number) =>
@@ -191,6 +205,13 @@ export function openApiStore(dir: string) {
       rows<{ id: string; at: number; key_id: string; op: string; method: string; target: string; status: number; code: string; ms: number; ip: string }>(
         db.prepare("SELECT id, at, key_id, op, method, target, status, code, ms, ip FROM requests WHERE status >= 400 OR code <> '' ORDER BY seq DESC LIMIT ?").all(limit)
       ),
+    /** Newest refused or failed requests of these keys */
+    failuresOf: (keyIds: string[], limit: number) =>
+      keyIds.length
+        ? rows<{ at: number; key_id: string; op: string; status: number; code: string }>(
+            db.prepare(`SELECT at, key_id, op, status, code FROM requests WHERE key_id IN (${keyIds.map(() => '?').join(', ')}) AND (status >= 400 OR code <> '') ORDER BY seq DESC LIMIT ?`).all(...keyIds, limit)
+          )
+        : [],
     speed: (since: number) => {
       const ms = rows<{ ms: number }>(db.prepare('SELECT ms FROM requests WHERE at >= ? ORDER BY ms').all(since)).map((r) => r.ms);
       const at = (p: number) => (ms.length ? ms[Math.min(ms.length - 1, Math.floor(ms.length * p))] : 0);

@@ -65,6 +65,7 @@ class CourierError extends Error {
   /** unclear: the request may have reached the courier but no answer came (a parcel may exist) */
   constructor(message: string, public code?: string, public unclear = false) {
     super(message);
+    this.name = 'CourierError';
   }
 }
 
@@ -1344,5 +1345,33 @@ export function registerCourierRoutes(app: express.Express, d: CourierDeps) {
     }
   });
 
-  return { cancelBooking, quoteParcels, planDelivery };
+  // ---------------------------------------------------------------- Admin → Integrations
+  const hasKey = (acc?: CourierAccount) => Boolean(acc?.secrets && Object.values(acc.secrets).some(Boolean));
+  /** Parcels booked with this courier that are still on the way */
+  const onTheWay = async (id: CourierId) => {
+    const snap = await adminDb.collection('orders').where('courierBooking.active', '==', true).limit(300).get();
+    // An order finished by hand keeps the mark until the next tracking run, so its status counts too
+    return snap.docs.filter((x) => (x.data() as any).courierBooking?.courierId === id && ACTIVE_STATUSES.includes((x.data() as any).status)).length;
+  };
+  const control = {
+    state: async (id: CourierId) => {
+      const cfg = await loadConfig(true);
+      return { saved: hasKey(cfg.accounts?.[id]), enabled: Boolean(cfg.accounts?.[id]?.enabled), onTheWay: await onTheWay(id), others: Object.entries(cfg.accounts || {}).filter(([x, a]) => x !== id && a?.enabled).length };
+    },
+    setEnabled: async (id: CourierId, enabled: boolean) => {
+      const cfg = await loadConfig(true);
+      const acc = cfg.accounts?.[id];
+      if (!hasKey(acc)) throw new CourierError('Save the API key first.');
+      await saveConfig({ accounts: { ...(cfg.accounts || {}), [id]: { ...acc, enabled } } });
+    },
+    /** Removes the saved keys; pickup address and rate card stay for the next time */
+    disconnect: async (id: CourierId) => {
+      const cfg = await loadConfig(true);
+      const acc = cfg.accounts?.[id];
+      if (!hasKey(acc)) return;
+      // merge: true keeps old map entries, so every key is emptied by name
+      await saveConfig({ accounts: { ...(cfg.accounts || {}), [id]: { ...acc, enabled: false, secrets: Object.fromEntries(Object.keys(acc!.secrets || {}).map((k) => [k, ''])) } } });
+    },
+  };
+  return { cancelBooking, quoteParcels, planDelivery, control };
 }

@@ -4097,7 +4097,7 @@ export const AdminDashboardView: React.FC<{
           {activeTab === 'QUESTIONS' && <QuestionsInbox mode="admin" />}
           {activeTab === 'TRAFFIC' && <AdminTrafficPanel />}
           {activeTab === 'SEO' && <AdminSeoPanel />}
-          {activeTab === 'INTEGRATIONS' && <AdminIntegrationsPanel />}
+          {activeTab === 'INTEGRATIONS' && <AdminIntegrationsPanel onOpenTab={setActiveTab} />}
           {activeTab === 'SELLER_INBOX' && <AdminSellerInbox onUnreadChange={setSellerUnread} />}
 
           {activeTab === 'SETTINGS' && (

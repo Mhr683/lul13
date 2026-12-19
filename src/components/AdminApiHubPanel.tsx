@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Ban, BookOpen, Copy, KeyRound, Plus, Power, RefreshCw, RotateCcw, Webhook } from 'lucide-react';
+import { Ban, BookOpen, Copy, KeyRound, PlugZap, Plus, Power, RefreshCw, RotateCcw, Send, Webhook } from 'lucide-react';
 import { HelpDot } from './HelpDot';
+import { PLATFORMS, platformById } from '../data/integrationCatalog';
 
 // Admin → Integrations → API: keys for outside systems (Zapier, Make, n8n, an ERP...), their webhooks and
 // how the API is doing (server/apiHubAdmin.ts). A new key or secret is shown once, right after it is made,
@@ -9,9 +10,9 @@ import { HelpDot } from './HelpDot';
 type Scope = { id: string; label: string; seller: boolean; sellerOnly: boolean; sensitive: boolean };
 type Key = {
   id: string; name: string; mode: 'live' | 'test'; owner: 'STORE' | 'SELLER'; sellerName: string; scopes: string[]; last4: string; ratePerMinute: number; ipAllow: string[];
-  createdAt: string; createdBy: string; expiresAt: string; state: 'ACTIVE' | 'REVOKED' | 'EXPIRED'; incoming: boolean; requests7d: number; errors7d: number; lastUsedAt: string;
+  createdAt: string; createdBy: string; expiresAt: string; state: 'ACTIVE' | 'PAUSED' | 'REVOKED' | 'EXPIRED'; platform: string; incoming: boolean; requests7d: number; errors7d: number; lastUsedAt: string;
 };
-type Hook = { id: string; keyName: string; mode: string; host: string; events: string[]; status: 'ACTIVE' | 'DISABLED'; disabledReason: string; lastDeliveredAt: string; lastState: string; lastError: string };
+type Hook = { id: string; keyName: string; mode: string; host: string; events: string[]; status: 'ACTIVE' | 'DISABLED'; disabledReason: string; lastDeliveredAt: string; lastState: string; lastError: string; missed: number };
 type Data = {
   ready: boolean;
   canChange: boolean;
@@ -36,8 +37,9 @@ const field = 'w-full min-w-0 border border-black/20 bg-white px-3 py-2 min-h-[4
 const box = 'bg-white border border-black/10 rounded-lg';
 const tag = 'inline-block px-1.5 py-0.5 text-[10px] font-bold rounded-sm';
 
-const NewKeyForm: React.FC<{ data: Data; busy: boolean; onMake: (body: unknown) => void; onClose: () => void }> = ({ data, busy, onMake, onClose }) => {
-  const [name, setName] = useState('');
+const NewKeyForm: React.FC<{ data: Data; busy: boolean; connectFor: string; onMake: (body: unknown) => void; onClose: () => void }> = ({ data, busy, connectFor, onMake, onClose }) => {
+  const [platform, setPlatform] = useState(connectFor || 'other');
+  const [name, setName] = useState(connectFor && connectFor !== 'other' ? `${platformById(connectFor)?.name} ${new Date().toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`.slice(0, 60) : '');
   const [mode, setMode] = useState<'test' | 'live'>('test');
   const [owner, setOwner] = useState<'STORE' | 'SELLER'>('STORE');
   const [sellerId, setSellerId] = useState('');
@@ -54,11 +56,21 @@ const NewKeyForm: React.FC<{ data: Data; busy: boolean; onMake: (body: unknown) 
       className={`${box} p-3 space-y-3`}
       onSubmit={(e) => {
         e.preventDefault();
-        onMake({ name, mode, owner, sellerId, scopes: chosen, days: Number(days), ratePerMinute: Number(rate), ipAllow: ips.split(/[\s,]+/).filter(Boolean) });
+        onMake({ platform, name, mode, owner, sellerId, scopes: chosen, days: Number(days), ratePerMinute: Number(rate), ipAllow: ips.split(/[\s,]+/).filter(Boolean) });
       }}
     >
       <h5 className="font-bold">New key</h5>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <label className="space-y-1 block min-w-0">
+          <span className="font-semibold">For which program</span>
+          <select className={field} value={platform} onChange={(e) => setPlatform(e.target.value)}>
+            {PLATFORMS.filter((p) => p.switch === 'api').map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="space-y-1 block min-w-0">
           <span className="font-semibold">Name</span>
           <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder="n8n stock sync" maxLength={60} required />
@@ -167,12 +179,14 @@ const ShownOnce: React.FC<{ title: string; rows: { label: string; value: string 
   );
 };
 
-export const AdminApiHubPanel: React.FC<{ api: Call }> = ({ api }) => {
+/** `connectFor`: opened with "Connect" on a platform: the form for its key is open at once */
+export const AdminApiHubPanel: React.FC<{ api: Call; connectFor?: string }> = ({ api, connectFor = '' }) => {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const [good, setGood] = useState('');
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState(false);
+  const [form, setForm] = useState(Boolean(connectFor));
   const [once, setOnce] = useState<{ title: string; rows: { label: string; value: string }[] } | null>(null);
   const [confirm, setConfirm] = useState('');
 
@@ -188,12 +202,14 @@ export const AdminApiHubPanel: React.FC<{ api: Call }> = ({ api }) => {
     load();
   }, [load]);
 
-  const act = async (go: () => Promise<void>) => {
+  const act = async (go: () => Promise<any>) => {
     setBusy(true);
     setNote('');
+    setGood('');
     try {
-      await go();
+      const r = await go();
       await load();
+      if (r?.message) (r.ok ? setGood : setNote)(r.message);
     } catch (e: any) {
       setNote(e.message);
     } finally {
@@ -213,7 +229,7 @@ export const AdminApiHubPanel: React.FC<{ api: Call }> = ({ api }) => {
       setOnce({ title: `Incoming webhook of "${k.name}"`, rows: [{ label: 'Address', value: r.url }, { label: 'Secret', value: r.secret }] });
     });
   /** The first press asks, the second does it (no browser pop-up) */
-  const sure = (id: string, go: () => Promise<void>) => (confirm === id ? act(go) : setConfirm(id));
+  const sure = (id: string, go: () => Promise<any>) => (confirm === id ? act(go) : setConfirm(id));
 
   if (error) return <p className="p-3 bg-rose-50 border border-rose-200 text-rose-900">{error}</p>;
   if (!data) return <p className="text-[#575653]">Loading…</p>;
@@ -246,8 +262,9 @@ export const AdminApiHubPanel: React.FC<{ api: Call }> = ({ api }) => {
       {!data.canChange && <p className="p-3 bg-sky-50 border border-sky-200 text-sky-900">You can look here. Only the store owner can make or stop keys.</p>}
       {!data.ready && <p className="p-3 bg-amber-50 border border-amber-200 text-amber-900">The list of keys is still loading. Press Refresh in a moment.</p>}
       {note && <p className="p-3 bg-rose-50 border border-rose-200 text-rose-900">{note}</p>}
+      {good && <p role="status" className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-900">{good}</p>}
       {once && <ShownOnce title={once.title} rows={once.rows} onClose={() => setOnce(null)} />}
-      {form && <NewKeyForm data={data} busy={busy} onMake={makeKey} onClose={() => setForm(false)} />}
+      {form && data.canChange && <NewKeyForm data={data} busy={busy} connectFor={connectFor} onMake={makeKey} onClose={() => setForm(false)} />}
 
       <div className="grid gap-2 grid-cols-2 lg:grid-cols-4">
         {[
@@ -273,19 +290,19 @@ export const AdminApiHubPanel: React.FC<{ api: Call }> = ({ api }) => {
                 <div className="font-semibold break-words">
                   {k.name}{' '}
                   <span className={`${tag} ${k.mode === 'live' ? 'bg-rose-100 text-rose-900' : 'bg-sky-100 text-sky-900'}`}>{k.mode === 'live' ? 'LIVE' : 'TEST'}</span>{' '}
-                  <span className={`${tag} ${k.state === 'ACTIVE' ? 'bg-emerald-100 text-emerald-900' : 'bg-stone-200 text-stone-800'}`}>{k.state}</span>
+                  <span className={`${tag} ${k.state === 'ACTIVE' ? 'bg-emerald-100 text-emerald-900' : k.state === 'PAUSED' ? 'bg-stone-700 text-white' : 'bg-stone-200 text-stone-800'}`}>{k.state === 'PAUSED' ? 'SWITCHED OFF' : k.state}</span>
                 </div>
                 <p className="break-all text-[#575653]">
-                  ahk_{k.mode}_{k.id}_…{k.last4} · {k.owner === 'SELLER' ? k.sellerName : 'whole store'} · {k.ratePerMinute}/minute{k.ipAllow.length ? ` · only from ${k.ipAllow.join(', ')}` : ''}
+                  ahk_{k.mode}_{k.id}_…{k.last4} · {k.platform ? `${k.platform} · ` : ''}{k.owner === 'SELLER' ? k.sellerName : 'whole store'} · {k.ratePerMinute}/minute{k.ipAllow.length ? ` · only from ${k.ipAllow.join(', ')}` : ''}
                 </p>
                 <p className="break-words">{k.scopes.join(', ')}</p>
                 <p className="text-[#575653]">
                   Last used: {when(k.lastUsedAt)} · 7 days: {k.requests7d} requests, {k.errors7d} with errors · until {when(k.expiresAt)}
                 </p>
               </div>
-              {data.canChange && k.state === 'ACTIVE' && (
+              {data.canChange && (k.state === 'ACTIVE' || k.state === 'PAUSED') && (
                 <div className="flex flex-wrap gap-2 shrink-0">
-                  <button type="button" className={btn} disabled={busy} onClick={() => (k.incoming ? sure(`in:${k.id}`, () => incoming(k)) : incoming(k))}>
+                  <button type="button" className={btn} disabled={busy || k.state === 'PAUSED'} onClick={() => (k.incoming ? sure(`in:${k.id}`, () => incoming(k)) : incoming(k))}>
                     <Webhook className="w-3.5 h-3.5" /> {confirm === `in:${k.id}` ? 'Yes, replace the old secret' : k.incoming ? 'New incoming secret' : 'Incoming address'}
                   </button>
                   <button type="button" className={`${btn} ${confirm === k.id ? 'border-rose-600 text-rose-800' : ''}`} disabled={busy} onClick={() => sure(k.id, () => api(`/api/admin/api-hub/keys/${k.id}/revoke`, {}))}>
@@ -316,9 +333,21 @@ export const AdminApiHubPanel: React.FC<{ api: Call }> = ({ api }) => {
                 {w.disabledReason && <p className="text-orange-900 break-words">{w.disabledReason}</p>}
               </div>
               {data.canChange && (
-                <button type="button" className={`${btn} self-start shrink-0`} disabled={busy} onClick={() => act(() => api(`/api/admin/api-hub/webhooks/${w.id}/state`, { on: w.status !== 'ACTIVE' }))}>
-                  <Power className="w-3.5 h-3.5" /> {w.status === 'ACTIVE' ? 'Switch off' : 'Switch on'}
-                </button>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  {w.status === 'ACTIVE' && (
+                    <button type="button" className={btn} disabled={busy} onClick={() => act(() => api(`/api/admin/api-hub/webhooks/${w.id}/test`, {}))}>
+                      <PlugZap className="w-3.5 h-3.5" /> Send a test event
+                    </button>
+                  )}
+                  {w.status === 'ACTIVE' && w.missed > 0 && (
+                    <button type="button" className={btn} disabled={busy} onClick={() => sure(`ms:${w.id}`, async () => ({ ok: true, message: `${(await api(`/api/admin/api-hub/webhooks/${w.id}/missed`, {})).sent} missed event(s) are being sent now.` }))}>
+                      <Send className="w-3.5 h-3.5" /> {confirm === `ms:${w.id}` ? `Yes, send ${w.missed} now` : `Send missed events (${w.missed})`}
+                    </button>
+                  )}
+                  <button type="button" className={btn} disabled={busy} onClick={() => act(() => api(`/api/admin/api-hub/webhooks/${w.id}/state`, { on: w.status !== 'ACTIVE' }))}>
+                    <Power className="w-3.5 h-3.5" /> {w.status === 'ACTIVE' ? 'Switch off' : 'Switch on'}
+                  </button>
+                </div>
               )}
             </li>
           ))}

@@ -15,6 +15,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
+import { isOn } from './integrationSwitches';
 import { famousBrandIn } from '../src/services/brandRules';
 import { DEFAULT_NEW_SELLER_FREE_DAYS } from '../src/services/promotions';
 import { BLOCKED, GRAPH, LOCAL_BRANDS, graph, loadPicture, pageAccess, pkDate, pkHour } from './socialShared';
@@ -330,7 +331,7 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
     const mail = d
       .emailOwner(`🎬 Aaj ki video: ${j.productName.slice(0, 60)}`, [text.split('\n\n')[0], 'Video dekh kar Yes ya No dabayein. Yes par aaj shaam 5 baje Facebook aur Instagram par post hogi.'], 'Video dekhein', link)
       .catch((e) => console.warn('[daily-video] e-mail failed:', e?.message));
-    if (waPhone && waToken && owner) {
+    if (waPhone && waToken && owner && isOn('whatsapp')) {
       const send = (body: any) =>
         fetch(`${GRAPH}/${waPhone}/messages`, {
           method: 'POST',

@@ -44,6 +44,10 @@ type Handler = (c: Ctx) => Promise<Doc> | Doc;
 const WEBHOOKS_PER_KEY = 10;
 const TOKEN_SECONDS = 3600;
 const RETRY_LISTENER_MS = 5 * 60_000;
+/** Why a webhook is off when the owner switched it off: only such a webhook comes back with its platform */
+export const OFF_BY_STORE = 'Switched off by the store';
+const DROPPED = 'The webhook was switched off';
+const MISSED_MAX = 500;
 
 export function createApiHub(router: express.Router, d: ApiHubDeps) {
   const { adminDb } = d;
@@ -93,6 +97,8 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     expiresAt: String(x.expiresAt || ''),
     revokedAt: x.revokedAt ? String(x.revokedAt) : undefined,
     incomingVersion: Math.max(0, Math.floor(Number(x.incomingVersion) || 0)),
+    platform: String(x.platform || ''),
+    paused: x.paused === true,
   });
   const readHook = (id: string, x: Doc): Webhook => ({
     id,
@@ -132,7 +138,7 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     disable: async (h, reason, tellOwner) => {
       const k = keys.get(h.keyId);
       await saveHook({ ...h, status: 'DISABLED', disabledReason: reason });
-      store.dropPending(h.id, 'The webhook was switched off');
+      store.dropPending(h.id, DROPPED);
       if (tellOwner && h.mode === 'live') {
         const host = new URL(h.url).hostname;
         await d
@@ -142,13 +148,31 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     },
   });
   const eventBody = (e: Pick<StoredEvent, 'id' | 'type' | 'mode' | 'at' | 'data'>) => ({ id: e.id, type: e.type, api_version: 'v1', mode: e.mode, created_at: new Date(e.at).toISOString(), data: e.data });
-  const keyWorks = (k: ApiKey | undefined): k is ApiKey => Boolean(k && k.status === 'ACTIVE' && Date.parse(k.expiresAt) > Date.now());
+  const keyWorks = (k: ApiKey | undefined): k is ApiKey => Boolean(k && !keyProblem({ ...k, ipAllow: [] }, ''));
+  /** The events this webhook asked for and its key may see, whether or not it is switched on */
+  const isFor = (h: Webhook, k: ApiKey, type: EventType, mode: string, keyId: string, sellerId: string) =>
+    h.mode === mode && h.events.includes(type) && k.scopes.includes(EVENT_TYPES[type].scope) && (mode === 'live' || k.id === keyId) && (k.owner === 'STORE' || k.sellerId === sellerId);
   const mayReceive = (h: Webhook, type: EventType, mode: string, keyId: string, sellerId: string) => {
     const k = keys.get(h.keyId);
-    return (
-      h.status === 'ACTIVE' && h.mode === mode && h.events.includes(type) && keyWorks(k) && k.scopes.includes(EVENT_TYPES[type].scope) &&
-      (mode === 'live' || k.id === keyId) && (k.owner === 'STORE' || k.sellerId === sellerId)
-    );
+    return h.status === 'ACTIVE' && keyWorks(k) && isFor(h, k, type, mode, keyId, sellerId);
+  };
+  /** What happened while the webhook was off (the API keeps events for 30 days) */
+  const missedOf = (h: Webhook) => {
+    const k = keys.get(h.keyId);
+    if (!k) return { events: [], dropped: [] };
+    const events = store
+      .eventsWithoutDelivery(h.id, h.mode, h.events.filter((t) => Object.prototype.hasOwnProperty.call(EVENT_TYPES, t)), Date.parse(h.createdAt) || Date.now(), MISSED_MAX)
+      .filter((e) => isFor(h, k, e.type as EventType, e.mode, e.keyId, e.sellerId));
+    return { events, dropped: store.droppedDeliveries(h.id, DROPPED, MISSED_MAX) };
+  };
+  const newDelivery = () => `dlv_${crypto.randomBytes(9).toString('hex')}`;
+  const sendSample = (h: Webhook) => {
+    const type = h.events[0] as EventType;
+    const ev = sample(type, h.mode);
+    const id = newDelivery();
+    store.addDelivery(id, h.id, ev.id, type, JSON.stringify(ev));
+    void sender.run();
+    return id;
   };
   const emit = (mode: 'live' | 'test', keyId: string, type: EventType, e: { sellerId: string; unique: string; data: Doc }) => {
     try {
@@ -158,7 +182,7 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
       const body = JSON.stringify(eventBody(ev));
       let added = 0;
       for (const h of webhooks.values()) {
-        if (mayReceive(h, type, mode, keyId, e.sellerId) && store.addDelivery(`dlv_${crypto.randomBytes(9).toString('hex')}`, h.id, ev.id, type, body)) added++;
+        if (mayReceive(h, type, mode, keyId, e.sellerId) && store.addDelivery(newDelivery(), h.id, ev.id, type, body)) added++;
       }
       if (added) void sender.run();
     } catch (err: any) {
@@ -366,12 +390,7 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     testWebhook: (c) => {
       const h = hookOf(c);
       if (h.status !== 'ACTIVE') throw new ApiError(409, 'WEBHOOK_OFF', 'The webhook is switched off.');
-      const type = h.events[0] as EventType;
-      const ev = sample(type, h.mode);
-      const id = `dlv_${crypto.randomBytes(9).toString('hex')}`;
-      store.addDelivery(id, h.id, ev.id, type, JSON.stringify(ev));
-      void sender.run();
-      return { delivery_id: id };
+      return { delivery_id: sendSample(h) };
     },
     rotateWebhookSecret: async (c) => {
       const h = hookOf(c);
@@ -441,6 +460,8 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     if (!cred || !key || (cred.kind === 'KEY' && (key.mode !== cred.mode || !sameHash(key.hash, cred.hash)))) throw wrongKey(req, 'KEY_WRONG', 'This key or token is not valid.');
     const problem = keyProblem(key, ipOf(req));
     if (problem === 'IP_NOT_ALLOWED') throw new ApiError(403, problem, 'This key may not be used from this internet address.');
+    // 403, not 401: the key is right and works again later, so a program must not throw it away
+    if (problem === 'PAUSED') throw new ApiError(403, 'KEY_PAUSED', 'The store switched this connection off for now. The same key works again when it is switched on.');
     if (problem) throw new ApiError(401, `KEY_${problem}`, problem === 'EXPIRED' ? 'This key has expired.' : 'This key was revoked.');
     // A token never keeps a permission that its key lost meanwhile
     return { key, scopes: token ? key.scopes.filter((s) => token.scopes.includes(s)) : key.scopes };
@@ -604,6 +625,7 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
         return r.left < 0 ? no(429, 'slow_down', 'Too many wrong attempts. Try again later.') : no(401, 'invalid_client', 'client_id or client_secret is wrong.');
       }
       log.key = key;
+      if (keyProblem(key, ipOf(req)) === 'PAUSED') return no(403, 'access_denied', 'The store switched this connection off for now.');
       if (keyProblem(key, ipOf(req))) return no(401, 'invalid_client', 'This key is revoked, expired or not allowed from this internet address.');
       if (count(`token:${key.id}`, 30).left < 0) return no(429, 'slow_down', 'Too many tokens. One token works for an hour: use it again.');
       const asked = String(b.scope || '').split(/\s+/).filter(Boolean);
@@ -631,7 +653,7 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
       if (!key || bad) throw wrongKey(req, bad === 'TOO_OLD' ? 'SIGNATURE_TOO_OLD' : 'BAD_SIGNATURE', bad === 'TOO_OLD' ? 'The time of the signature is more than 5 minutes off.' : 'The address or the signature is not right.');
       log.key = key;
       const problem = keyProblem(key, ipOf(req));
-      if (problem) throw new ApiError(403, `KEY_${problem}`, 'The key of this address is revoked, expired or not allowed from this internet address.');
+      if (problem) throw new ApiError(403, `KEY_${problem}`, 'The key of this address is revoked, expired, switched off or not allowed from this internet address.');
       limitKey(res, key);
       let event: any;
       try {
@@ -739,6 +761,22 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
   });
 
   // ---------------------------------------------------------------- for the admin console and the checks
+  /** Uses the change at once, even when the database is slow or away, and saves it again until it is kept */
+  const stopNow = async (list: ApiKey[], hooks: Webhook[], why: string) => {
+    for (const k of list) keys.set(k.id, k);
+    for (const h of hooks) {
+      webhooks.set(h.id, h);
+      store.dropPending(h.id, why);
+    }
+    const save = () => Promise.all([...list.map(saveKey), ...hooks.map(saveHook)]);
+    const again = (left: number): unknown => left > 0 && setTimeout(() => save().catch(() => again(left - 1)), 30_000).unref();
+    try {
+      await save();
+    } catch (err) {
+      again(100);
+      throw err;
+    }
+  };
   return {
     orderCreated,
     orderChanged,
@@ -751,23 +789,46 @@ export function createApiHub(router: express.Router, d: ApiHubDeps) {
     ready: () => keysReady && hooksReady,
     sendNow: () => void sender.run(),
     dropKey: async (k: ApiKey) => {
-      // First here, so that the key stops at once even when the database is slow or away
-      const key: ApiKey = { ...k, status: 'REVOKED', revokedAt: new Date().toISOString() };
       const hooks = [...webhooks.values()].filter((h) => h.keyId === k.id).map((h): Webhook => ({ ...h, status: 'DISABLED', disabledReason: 'The key was revoked' }));
-      keys.set(key.id, key);
-      store.dropTokens(key.id);
-      for (const h of hooks) {
-        webhooks.set(h.id, h);
-        store.dropPending(h.id, 'The key was revoked');
+      store.dropTokens(k.id);
+      await stopNow([{ ...k, status: 'REVOKED', revokedAt: new Date().toISOString() }], hooks, 'The key was revoked');
+    },
+    /** Admin → Integrations: off = these keys are refused and their webhooks stop; nothing is deleted */
+    pauseKeys: async (list: ApiKey[]) => {
+      const hooks = [...webhooks.values()].filter((h) => h.status === 'ACTIVE' && list.some((k) => k.id === h.keyId)).map((h): Webhook => ({ ...h, status: 'DISABLED', disabledReason: OFF_BY_STORE }));
+      await stopNow(list.map((k) => ({ ...k, paused: true })), hooks, DROPPED);
+    },
+    /** On again: the same keys and the webhooks the store itself switched off */
+    resumeKeys: async (list: ApiKey[]) => {
+      for (const k of list) await saveKey({ ...k, paused: false });
+      for (const h of [...webhooks.values()]) {
+        if (h.status === 'DISABLED' && h.disabledReason === OFF_BY_STORE && list.some((k) => k.id === h.keyId)) await saveHook({ ...h, status: 'ACTIVE', disabledReason: '' });
       }
-      const save = () => Promise.all([saveKey(key), ...hooks.map(saveHook)]);
-      const again = (left: number): unknown => left > 0 && setTimeout(() => save().catch(() => again(left - 1)), 30_000).unref();
-      try {
-        await save();
-      } catch (err) {
-        again(100);
-        throw err;
+    },
+    /** A made-up event to one webhook; answers what the receiver said (or that it is still being tried) */
+    testHook: async (h: Webhook, waitMs = 12_000) => {
+      const id = sendSample(h);
+      const end = Date.now() + waitMs;
+      for (;;) {
+        const x = store.delivery(id);
+        if (x?.state === 'DELIVERED') return { ok: true, status: x.last_status, error: '' };
+        if (x && x.attempts > 0 && x.state !== 'SENDING') return { ok: false, status: x.last_status, error: x.last_error || 'No answer' };
+        if (Date.now() > end) return { ok: false, status: 0, error: 'No answer yet; it is tried again by itself' };
+        await new Promise((r) => setTimeout(r, 150));
       }
+    },
+    missedCount: (h: Webhook) => {
+      const m = missedOf(h);
+      return m.events.length + m.dropped.length;
+    },
+    /** Sends what this webhook missed, oldest first, each event once */
+    sendMissed: (h: Webhook) => {
+      const m = missedOf(h);
+      let n = 0;
+      for (const e of m.events) if (store.addDelivery(newDelivery(), h.id, e.id, e.type, JSON.stringify(eventBody(e)))) n++;
+      for (const id of m.dropped) if (store.retryDelivery(id)) n++;
+      if (n) void sender.run();
+      return n;
     },
     newIncomingSecret: async (k: ApiKey) => {
       const next = { ...k, incomingVersion: k.incomingVersion + 1 };

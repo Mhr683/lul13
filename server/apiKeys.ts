@@ -47,6 +47,10 @@ export interface ApiKey {
   revokedAt?: string;
   /** 0 = no incoming webhook address; raised for a new secret (the secret itself is never stored) */
   incomingVersion: number;
+  /** The program it was made for (src/data/integrationCatalog.ts); '' on older keys */
+  platform?: string;
+  /** Switched off in Admin → Integrations: refused until it is switched on again */
+  paused?: boolean;
 }
 
 export const sha256 = (s: string) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
@@ -77,12 +81,16 @@ export const sameHash = (a: string, b: string) => {
 };
 
 /** '' = the key may be used now; otherwise the reason it may not */
-export function keyProblem(k: ApiKey, ip: string, now = Date.now()): '' | 'REVOKED' | 'EXPIRED' | 'IP_NOT_ALLOWED' {
+export function keyProblem(k: ApiKey, ip: string, now = Date.now()): '' | 'REVOKED' | 'EXPIRED' | 'PAUSED' | 'IP_NOT_ALLOWED' {
   if (k.status !== 'ACTIVE') return 'REVOKED';
   if (!(Date.parse(k.expiresAt) > now)) return 'EXPIRED';
+  if (k.paused) return 'PAUSED';
   if (k.ipAllow.length && !ipAllowed(k.ipAllow, ip)) return 'IP_NOT_ALLOWED';
   return '';
 }
+
+/** Not revoked and not expired (a paused key counts: it can be switched on again) */
+export const keyLives = (k: ApiKey) => ['', 'PAUSED'].includes(keyProblem({ ...k, ipAllow: [] }, ''));
 
 const plainIp = (ip: string) => ip.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
 /** "203.0.113.7" or "203.0.113.0/24" (IPv4 or IPv6); anything else is refused when the key is made */

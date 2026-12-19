@@ -8,6 +8,7 @@
 
 import type express from 'express';
 import crypto from 'node:crypto';
+import { isOn } from './integrationSwitches';
 
 type Deps = {
   adminDb: FirebaseFirestore.Firestore;
@@ -86,9 +87,11 @@ export function registerGoogleDataRoutes(app: express.Express, d: Deps) {
   const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
   // ---------------------------------------------------------------- Search Console
+  // Switched off in Admin → Integrations: Google is not asked, the saved numbers stay
+  const savedOnly = async (id: string): Promise<any> => ({ connected: false, ...((await doc(id).get().catch(() => null))?.data() || {}), note: 'Switched off in Admin → Integrations; showing saved data.' });
   let gscRunning: Promise<any> | null = null;
   const fetchGsc = () =>
-    (gscRunning ||= (async () => {
+    !isOn('google_search_console') ? savedOnly('gsc') : (gscRunning ||= (async () => {
       const base = `https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site)}`;
       // Search Console data is about 2-3 days behind; ask up to yesterday
       const end = day(Date.now() - 86400_000);
@@ -196,7 +199,7 @@ export function registerGoogleDataRoutes(app: express.Express, d: Deps) {
   const acct = `accounts/${d.merchantId}`;
   let mcRunning: Promise<any> | null = null;
   const fetchMerchant = (by: string) =>
-    (mcRunning ||= (async () => {
+    !isOn('google_merchant_center') ? savedOnly('merchant') : (mcRunning ||= (async () => {
       try {
         if (!d.merchantId) throw new GoogleError(0, 'MERCHANT_CENTER_ID is not set in the server settings.');
         const products: any[] = [];

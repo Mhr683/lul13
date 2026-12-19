@@ -8,8 +8,8 @@ import type { HelpGuide } from '../data/helpGuides';
 let guidesLoaded: Record<string, HelpGuide> | null = null;
 let guidesLoading: Promise<Record<string, HelpGuide>> | null = null;
 const loadGuides = () =>
-  (guidesLoading ||= Promise.all([import('../data/helpGuides'), import('../data/helpGuidesMore')]).then(
-    ([base, more]) => (guidesLoaded = { ...base.HELP_GUIDES, ...more.HELP_GUIDES_MORE })
+  (guidesLoading ||= Promise.all([import('../data/helpGuides'), import('../data/helpGuidesMore'), import('../data/integrationCatalog')]).then(
+    ([base, more, platforms]) => (guidesLoaded = { ...base.HELP_GUIDES, ...more.HELP_GUIDES_MORE, ...platforms.PLATFORM_GUIDES })
   ));
 
 // A small colourful "?" circle next to a function in Admin and Seller Center. Clicking it opens that
