@@ -50,7 +50,7 @@ export interface Platform {
   /** The admin section with its own settings */
   tab?: { id: AdminTab; label: string };
   /** Nothing to check by the server: this is simply how it is */
-  fixed?: { status: PlatformStatus; detail: string; action?: string };
+  fixed?: { status: PlatformStatus; detail: string; action?: string; /** When a person last saw it work */ okAt?: string };
   /** Where it was tried with made-up data before any key existed on the live store */
   tested?: string;
   /** The "?" guide and the steps when something is wrong, in simple Roman Urdu like the other guides */
@@ -135,10 +135,13 @@ export const PLATFORMS: Platform[] = [
   },
   {
     id: 'google_business', name: 'Google Business Profile', group: 'Google ecosystem', site: 'https://business.google.com/', switch: 'none',
-    switchNote: 'Not connected.', fixed: { status: 'OFF', detail: 'Only for a shop or office that customers can visit; a purely online store cannot get a profile.' },
-    does: ['Shows a shop on Google Maps with address, hours and reviews'], cost: 'Free.',
-    help: ['Yeh sirf us dukaan ke liye hai jahan customer khud aa sakta ho. Sirf online dukaan ko Google yeh profile nahi deta.', 'Agar aap ki asli dukaan ya daftar hai to business.google.com par khud banayein; Google tasdeeq ke liye video ya khat maangta hai.'],
-    fix: ['Koi masla nahi; sirf zaroorat ho to banayein.'],
+    switchNote: 'The profile lives at Google; the store does not read or change it. It is edited, hidden or closed on the official page.',
+    fixed: { status: 'CONNECTED', detail: 'The store’s profile exists and Google shows it as verified. This was looked up by hand; the store does not check it by itself.', okAt: '2026-12-19T13:00:00Z' },
+    manage: 'Sign in on the official page with the Google login that owns the profile.',
+    does: ['Shows the shop in Google Maps and Search with address, hours, phone and reviews'], cost: 'Free.',
+    limits: 'Google allows it only for a place that customers can visit during the given hours. Posting to it from a program needs a separate permission from Google.',
+    help: ['Yeh Google Maps aur Google Search mein dukaan ka card hai: pata, waqt, phone, tasveerein aur reviews.', 'Dukaan ki profile bani hui hai aur Google ne "Verified" ki hui hai. Pata, waqt ya tasveer badalne ke liye "Sign in" dabayein.', 'Jo pata aur waqt likha ho wahan customer ko us waqt koi milna chahiye. Sirf online dukaan ko Google yeh profile nahi deta aur ghalat maloomat par band kar sakta hai.'],
+    fix: ['"Suspended" likha aaye: pata, naam aur waqt asal ke mutabiq theek karein, phir wahin "Appeal" dabayein.', 'Profile nazar na aaye: aap doosre Google login mein hain; us login se kholein jis ne profile banayi thi.', 'Google khud pata ya waqt badalne ka mashwara de ("Google updates"): parh kar sahi ho to manzoor karein, warna wapas apna likhein.'],
   },
   // ---------------------------------------------------------------- Social media and advertising
   {

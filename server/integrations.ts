@@ -605,7 +605,7 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
         const base = a
           ? { status: a.status, detail: a.detail, account: a.account, okAt: a.okAt, lastSync: a.lastSync, usage: a.usage, ownerAction: a.ownerAction }
           : p.fixed
-            ? { status: p.fixed.status, detail: p.fixed.detail, ownerAction: p.fixed.action }
+            ? { status: p.fixed.status, detail: p.fixed.detail, ownerAction: p.fixed.action, okAt: p.fixed.okAt }
             : p.switch === 'api'
               ? { status: 'ERROR' as const, detail: 'The store API has not started yet. Look again in a minute.' }
               : s
