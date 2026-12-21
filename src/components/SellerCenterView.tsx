@@ -2967,7 +2967,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
             brandProofUrl: '',
             adminHiddenReason: '',
             info,
-            variants: e.variants.map((v) => ({ ...v, id: Math.random().toString(36).slice(2, 10), sku: '', stock: '0' })),
+            variants: e.variants.map((v) => ({ ...v, id: crypto.getRandomValues(new Uint32Array(1))[0].toString(36), sku: '', stock: '0' })),
             delivery: { link: '', note: '', keys: '' },
           };
         });
