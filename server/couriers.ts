@@ -71,29 +71,50 @@ class CourierError extends Error {
 
 // ---------------------------------------------------------------- small helpers
 
-async function call(url: string, init: RequestInit & { timeoutMs?: number } = {}) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), init.timeoutMs || 25_000);
-  try {
-    const res = await fetch(url, { ...init, signal: ctrl.signal });
-    const text = await res.text();
-    let json: any = null;
+/** No connection was opened at all, so nothing reached the courier: trying again is safe, also for a booking */
+const NO_CONNECTION = new Set(['UND_ERR_CONNECT_TIMEOUT', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH']);
+const CONNECT_TRIES = 3;
+const CONNECT_RETRY_MS = 2_000;
+/** fetch() says only "fetch failed"; the reason is in its cause (or in the first of several, for more addresses) */
+const failCode = (err: any) => String(err?.cause?.code || err?.cause?.errors?.[0]?.code || err?.code || '');
+
+export async function call(url: string, init: RequestInit & { timeoutMs?: number } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), init.timeoutMs || 25_000);
     try {
-      json = text ? JSON.parse(text) : null;
-    } catch {
-      /* not JSON */
+      const res = await fetch(url, { ...init, signal: ctrl.signal });
+      const text = await res.text();
+      let json: any = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        /* not JSON */
+      }
+      return { ok: res.ok, status: res.status, json, text };
+    } catch (err: any) {
+      const code = failCode(err);
+      const noConnection = err?.name !== 'AbortError' && NO_CONNECTION.has(code);
+      if (noConnection && attempt < CONNECT_TRIES) {
+        clearTimeout(t);
+        await new Promise((r) => setTimeout(r, CONNECT_RETRY_MS));
+        continue;
+      }
+      // A request that changes something (booking) and got no answer may still have been carried out.
+      // One that never got a connection did not reach the courier at all.
+      const sent = !noConnection && String(init.method || 'GET').toUpperCase() !== 'GET';
+      throw new CourierError(
+        err?.name === 'AbortError'
+          ? 'The courier did not answer in time.'
+          : noConnection
+            ? `Could not reach the courier: its server did not open a connection (${attempt} tries, ${code}). Nothing was sent. Try again in a few minutes.`
+            : `Could not reach the courier (${err?.message || err}).`,
+        undefined,
+        sent
+      );
+    } finally {
+      clearTimeout(t);
     }
-    return { ok: res.ok, status: res.status, json, text };
-  } catch (err: any) {
-    // A request that changes something (booking) and got no answer may still have been carried out
-    const sent = String(init.method || 'GET').toUpperCase() !== 'GET';
-    throw new CourierError(
-      err?.name === 'AbortError' ? 'The courier did not answer in time.' : `Could not reach the courier (${err?.message || err}).`,
-      undefined,
-      sent
-    );
-  } finally {
-    clearTimeout(t);
   }
 }
 

@@ -63,6 +63,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     ],
     tips: [
       'Order confirm hone ke 48 ghante ke andar courier ko dena zaroori hai, warna late shumar hota hai.',
+      '"Book & ship" par "Nothing was sent" likha aaye to koi parcel book nahi hua: thori der baad dobara dabayein. "A parcel may exist" likha ho to pehle courier ke portal mein dekhein.',
       'Jo product doosri app (Oshi, YourMart...) se hai, us par "Order these items on the source app" likha aata hai: wahan se order kar lein.',
     ],
   },
@@ -410,7 +411,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     steps: [
       'Confirm: order dekhein; kuch poochhna ho to order card ke "💬 Chat" mein customer se poochhein, phir "✓ Confirm".',
       'Packed: parcel tayyar ho to "📦 Packed".',
-      'Ship: courier ko dein aur tracking ke saath "Ship" (ya "Book & ship").',
+      'Ship: courier ko dein aur tracking ke saath "Ship" (ya "Book & ship"). "Nothing was sent" likha aaye to kuch book nahi hua: thori der baad dobara dabayein.',
       'Delivered: pahunch jaye to "✓ Delivered".',
     ],
   },

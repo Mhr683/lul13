@@ -98,6 +98,10 @@ const GRAPH = 'https://graph.facebook.com/v21.0';
 const HOUR = 3600_000;
 const AUTO_EVERY_MS = 6 * HOUR;
 const MIN_GAP_MS = 2 * 60_000;
+/** Something that worked and fails now is looked at once more after this long, before it counts as an error */
+const RECHECK_AUTO_MS = 30_000;
+/** ... and when someone pressed "check": the page waits for the answer, and Cloudflare gives up after 100 s */
+const RECHECK_ASKED_MS = 5_000;
 const HISTORY_MAX = 150;
 
 async function getJson(url: string, headers: Record<string, string> = {}) {
@@ -546,12 +550,33 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
     const settings = await readSettings();
     const before = (await doc('latest').get()).data() as any;
     const prev: Record<string, IntegrationResult> = Object.fromEntries(((before?.results || []) as IntegrationResult[]).map((r) => [r.id, r]));
-    const found = (await Promise.all(checks.map(safely))).flat();
+    const rounds = await Promise.all(checks.map(safely));
+    // A platform that did not answer for a moment is not broken: what newly fails is checked once more a little
+    // later, and only counts (with its e-mail) when it fails again
+    const isNew = (r: Found) => r.status === 'ERROR' && Boolean(prev[r.id]) && prev[r.id].status !== 'ERROR';
+    const again = rounds.map((found, i) => (found.some(isNew) ? i : -1)).filter((i) => i >= 0);
+    const recovered: Found[] = [];
+    const waitMs = by === 'automatic' ? RECHECK_AUTO_MS : RECHECK_ASKED_MS;
+    if (again.length) {
+      await new Promise((r) => setTimeout(r, waitMs));
+      const second = await Promise.all(again.map((i) => safely(checks[i])));
+      again.forEach((i, k) => {
+        for (const r of rounds[i]) if (isNew(r) && second[k].find((s) => s.id === r.id)?.status !== 'ERROR') recovered.push(r);
+        rounds[i] = second[k];
+      });
+    }
+    const found = rounds.flat();
     const checkedAt = new Date().toISOString();
     const results = found.map((r) => finish(r, prev[r.id], checkedAt, Boolean(settings.paused?.[r.id])));
     const newlyBroken = results.filter((r) => !r.paused && r.status === 'ERROR' && prev[r.id] && prev[r.id].status !== 'ERROR');
     await doc('latest').set({ checkedAt, by, results });
-    await addHistory([{ at: checkedAt, by, text: `Checked ${results.length}: ${results.filter((r) => r.status === 'ERROR').length} error(s)` }, ...changeLines(results, prev, checkedAt, by)]);
+    const lookedAgain: Line[] = recovered.map((r) => ({
+      at: checkedAt,
+      by,
+      id: r.id,
+      text: `${platformById(r.id)?.name || r.id}: no answer at first (${short(r.detail, 100)}), fine when checked again ${waitMs / 1000} s later`,
+    }));
+    await addHistory([{ at: checkedAt, by, text: `Checked ${results.length}: ${results.filter((r) => r.status === 'ERROR').length} error(s)` }, ...lookedAgain, ...changeLines(results, prev, checkedAt, by)]);
 
     // one e-mail per integration per day when something that worked stops working
     const sent: Record<string, string> = settings.alertedAt || {};
