@@ -394,7 +394,7 @@ export function createCatalogStore(
 
   const pack = (data: unknown): PackedAnswer => {
     const json = JSON.stringify(data);
-    return { json, etag: `W/"${crypto.createHash('sha1').update(json).digest('base64url')}"`, gzip: zlib.gzipSync(json), br: null };
+    return { json, etag: `W/"${crypto.createHash('sha256').update(json).digest('base64url')}"`, gzip: zlib.gzipSync(json), br: null };
   };
   // The smallest form takes about 2 seconds of work: made beside the requests (not in their way), and only once
   // the catalog has been quiet for a moment. Until then the gzip form is sent.
