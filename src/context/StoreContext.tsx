@@ -64,8 +64,12 @@ function friendlyAuthError(error: any): string {
 
 // The Seller Center app (/seller) is a separate app and loads none of the store / admin data
 const SELLER_PORTAL = portalFromLocation() === 'SELLER';
+// The admin works with whole product records, never with the shop's short list
+const ADMIN_PORTAL = portalFromLocation() === 'ADMIN';
 // When the catalog was last fetched from the server (skips a second download right after startup)
 let lastCatalogLoad = 0;
+// The admin's list (whole records, drafts too) is on screen: the shop's list must not replace it
+let adminListShown = false;
 
 // Profile confirmed on the previous visit (UI hint only, see the userProfile state below)
 const PROFILE_CACHE_KEY = 'store_profile_cache_v1';
@@ -146,6 +150,7 @@ import {
   OrderPrivate,
 } from '../types/store';
 import { generateCourierTrackingUrl } from '../services/shippingService';
+import { isShortCopy, loadDescriptions as fetchDescriptions, withDescriptions } from '../services/catalogTexts';
 import { INITIAL_SETTINGS } from '../data/seedData';
 import { isBuiltInOwnerEmail } from '../config/owners';
 import {
@@ -197,6 +202,8 @@ interface StoreContextValue {
 
   // Store Data
   products: Product[];
+  /** The shop's list comes without the long descriptions: gets them all (the search uses them) */
+  loadDescriptions: () => Promise<void>;
   categories: Category[];
   coupons: Coupon[];
   reviews: Review[];
@@ -355,13 +362,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const saved = localStorage.getItem(PRODUCTS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed) && !(ADMIN_PORTAL && parsed.some(isShortCopy))) return parsed;
       }
     } catch {
       // ignore
     }
     return [];
   });
+  const loadDescriptions = async () => {
+    if (await fetchDescriptions(products)) setProducts((prev) => withDescriptions(prev));
+  };
 
   const [categories, setCategories] = useState<Category[]>(() => {
     try {
@@ -446,7 +456,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     try {
       if (products && products.length > 0) {
-        localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(products));
+        // descriptions fetched for a search are not kept on the phone: the next visit starts without them
+        localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(products.map((p) => (isShortCopy(p) ? { ...p, description: undefined } : p))));
       }
     } catch {
       // ignore
@@ -472,15 +483,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         // Marked as loading at once: the store-data effect below (started in the same moment) then does
         // not download the same catalog a second time
         lastCatalogLoad = Date.now();
-        const prodRes = await fetch('/api/catalog/products');
+        const prodRes = await fetch(ADMIN_PORTAL ? '/api/catalog/products' : '/api/catalog/list');
         if (prodRes.ok) {
           const prodData = await prodRes.json();
-          if (Array.isArray(prodData.products)) {
+          if (Array.isArray(prodData.products) && !adminListShown) {
             lastCatalogLoad = Date.now();
-            setProducts(prodData.products);
-            try {
-              localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(prodData.products));
-            } catch {}
+            setProducts(withDescriptions(prodData.products));
           }
         }
       } catch (e) {
@@ -594,12 +602,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const timers: ReturnType<typeof setInterval>[] = [];
     const unsubs: (() => void)[] = [];
 
-    const applyProducts = (list: Product[]) => {
-      setProducts(list);
-      try {
-        localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(list));
-      } catch {}
-    };
     const applyCategories = (list: Category[]) => {
       setCategories(list);
       try {
@@ -652,12 +654,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           await auth.authStateReady();
           if (auth.currentUser) headers.Authorization = `Bearer ${await auth.currentUser.getIdToken()}`;
         }
-        const res = await fetch('/api/catalog/products', { headers, cache: 'no-store' });
+        // customers: "no-cache" asks the server whether the list changed, and downloads it only then
+        const res = await (isAdmin ? fetch('/api/catalog/products', { headers, cache: 'no-store' }) : fetch('/api/catalog/list', { cache: 'no-cache' }));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!cancelled && Array.isArray(data.products)) {
           lastCatalogLoad = Date.now();
-          applyProducts(data.products as Product[]);
+          adminListShown = isAdmin;
+          setProducts(withDescriptions(data.products as Product[]));
         }
       } catch (err) {
         console.warn('Catalog unavailable, keeping the products on screen:', err);
@@ -668,8 +672,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!SELLER_PORTAL) {
       // The catalog was usually just loaded at startup; admins need theirs (with drafts) right away
       if (isAdmin || Date.now() - lastCatalogLoad > 60_000) loadProducts();
-      // customers: every 10 minutes (the whole catalog is ~170 KB, a lot on mobile data every 2 minutes;
-      // the server checks prices and stock again at checkout)
+      // customers: every 10 minutes (a download only when something changed; the server checks prices and
+      // stock again at checkout)
       timers.push(setInterval(loadProducts, isAdmin ? 60_000 : 600_000));
     }
     loadBootstrap();
@@ -1641,36 +1645,44 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       updatedAt: now,
     };
 
+    // An existing product: only what this save changes is written. Everything else (more pictures, sizes,
+    // specifications, country, shipping, sale price, locks, stock sold in the meantime) stays as it is saved.
+    const changes: Partial<Product> = existingProd ? { id: prodId, updatedAt: now } : cleanProduct;
+    if (existingProd) {
+      for (const k of Object.keys(cleanProduct) as (keyof Product)[]) {
+        // the shop's short list does not have this text: not known here is not the same as empty
+        if (existingProd[k] === undefined && input[k] === undefined && isShortCopy(existingProd)) continue;
+        if (JSON.stringify(cleanProduct[k]) !== JSON.stringify(existingProd[k])) Object.assign(changes, { [k]: cleanProduct[k] });
+      }
+    }
+
     // Admin-only supplier/cost data lives in product_private/{id}, never on the public product
     const existingPrivate = productPrivate[prodId];
     const pickNumber = (v: unknown) =>
       v === undefined || v === null || v === '' || isNaN(Number(v)) ? undefined : Math.max(0, Number(v));
-    const privateFields: ProductPrivate = {
-      productId: prodId,
-      supplierName: (input.supplierName ?? existingPrivate?.supplierName ?? 'Own Stock') as string,
-      supplierProductUrl: String(input.supplierProductUrl ?? existingPrivate?.supplierProductUrl ?? '').slice(0, 1000),
-      supplierSku: String(input.supplierSku ?? existingPrivate?.supplierSku ?? '').slice(0, 100),
-      updatedAt: now,
+    const privateFields: ProductPrivate = { productId: prodId, updatedAt: now };
+    const supplierText = (k: 'supplierName' | 'supplierProductUrl' | 'supplierSku', fallback: string, max: number) => {
+      const v = input[k] ?? existingPrivate?.[k] ?? (existingProd ? undefined : fallback);
+      if (v !== undefined) privateFields[k] = String(v).slice(0, max);
     };
+    supplierText('supplierName', 'Own Stock', 200);
+    supplierText('supplierProductUrl', '', 1000);
+    supplierText('supplierSku', '', 100);
     const supplierCost = pickNumber(input.supplierCostPrice ?? existingPrivate?.supplierCostPrice);
     if (supplierCost !== undefined) privateFields.supplierCostPrice = supplierCost;
     const costPrice = pickNumber(input.costPrice ?? existingPrivate?.costPrice);
     if (costPrice !== undefined) privateFields.costPrice = costPrice;
 
-    const fullProduct: Product = mergeProductPrivate(cleanProduct, privateFields);
+    const fullProduct: Product = mergeProductPrivate({ ...existingProd, ...cleanProduct }, privateFields);
 
     // Always update local reactive state and localStorage immediately
     setProducts((prev) => {
       const exists = prev.some((p) => p.id === prodId || p.sku.toLowerCase() === cleanProduct.sku.toLowerCase());
-      const next = exists
-        ? prev.map((p) => (p.id === prodId || p.sku.toLowerCase() === cleanProduct.sku.toLowerCase() ? cleanProduct : p))
+      return exists
+        ? prev.map((p) => (p.id === prodId ? { ...p, ...changes } : p.sku.toLowerCase() === cleanProduct.sku.toLowerCase() ? { ...p, ...cleanProduct } : p))
         : [cleanProduct, ...prev];
-      try {
-        localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(next));
-      } catch {}
-      return next;
     });
-    setProductPrivate((prev) => ({ ...prev, [prodId]: privateFields }));
+    setProductPrivate((prev) => ({ ...prev, [prodId]: { ...prev[prodId], ...privateFields } }));
 
     // Persist through the server (it splits public and private data)
     (async () => {
@@ -1681,14 +1693,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify(fullProduct),
+        body: JSON.stringify({ ...changes, ...privateFields }),
       }).catch(() => {});
     })();
 
     if (firebaseUser && isAdmin) {
       try {
-        await setDoc(doc(db, 'products', prodId), cleanProduct);
-        await setDoc(doc(db, 'product_private', prodId), privateFields);
+        // "merge": a plain setDoc replaces the whole record, and every field not named here would be gone
+        await setDoc(doc(db, 'products', prodId), changes, { merge: true });
+        await setDoc(doc(db, 'product_private', prodId), privateFields, { merge: true });
+      } catch (error) {
+        // e.g. a download product, whose record only the server may write: the save above has done it
+        console.warn(`Firestore saveProduct sync error for ${prodId}:`, error);
+      }
+      try {
         await recordAuditLog(
           actionLabel || (existingProd ? 'PRODUCT_UPDATED' : 'PRODUCT_CREATED'),
           `Product:${cleanProduct.sku}`,
@@ -1705,7 +1723,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           );
         }
       } catch (error) {
-        console.warn(`Firestore saveProduct sync error for ${prodId}:`, error);
+        console.warn(`Audit log for ${prodId} failed:`, error);
       }
     }
 
@@ -1728,13 +1746,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (p && p.id) map.set(p.id, p);
       });
       splitItems.forEach((s) => {
-        map.set(s.id, s.publicData as Product);
+        map.set(s.id, { ...map.get(s.id), ...(s.publicData as Product) });
       });
-      const next = Array.from(map.values());
-      try {
-        localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(next));
-      } catch {}
-      return next;
+      return Array.from(map.values());
     });
 
     // 2. Persist through the server in chunks: a Firestore batch holds at most 500 writes and
@@ -1802,16 +1816,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         try {
           const batch = writeBatch(db);
           for (const s of chunk) {
-            batch.set(doc(db, 'products', s.id), s.publicData);
-            if (s.privateData) batch.set(doc(db, 'product_private', s.id), { ...s.privateData, updatedAt: now });
+            // "merge": what the file does not mention (more pictures, sizes, specifications) stays
+            batch.set(doc(db, 'products', s.id), s.publicData, { merge: true });
+            if (s.privateData) batch.set(doc(db, 'product_private', s.id), { ...s.privateData, updatedAt: now }, { merge: true });
           }
           await batch.commit();
         } catch (err) {
           // One invalid product fails the whole batch: retry this chunk one by one
           for (const s of chunk) {
             try {
-              await setDoc(doc(db, 'products', s.id), s.publicData);
-              if (s.privateData) await setDoc(doc(db, 'product_private', s.id), { ...s.privateData, updatedAt: now });
+              await setDoc(doc(db, 'products', s.id), s.publicData, { merge: true });
+              if (s.privateData) await setDoc(doc(db, 'product_private', s.id), { ...s.privateData, updatedAt: now }, { merge: true });
             } catch (itemErr) {
               failed++;
               lastError = itemErr;
@@ -1903,7 +1918,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       slug,
       description: (input.description || `${input.name} collection.`).slice(0, 580),
       seoTitle: (input.seoTitle || `${input.name} — ${settings.storeName}`).slice(0, 150),
-      seoDescription: (input.seoDescription || `Explore ${input.name} handcrafted by ${settings.storeName}.`).slice(0, 310),
+      seoDescription: (input.seoDescription || `Shop ${input.name} online at ${settings.storeName}.`).slice(0, 310),
       productCount: input.productCount ?? products.filter((p) => p.category === input.name).length,
     };
 
@@ -2466,6 +2481,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         refreshStepUp,
         signOut,
         products: productsView,
+        loadDescriptions,
         categories,
         coupons,
         reviews,

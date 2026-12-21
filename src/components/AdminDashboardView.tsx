@@ -156,7 +156,7 @@ const DEMO_AI_COMMANDS = [
   'Find products without SEO descriptions and generate SEO metadata for them.',
   'Create a 10% discount coupon EID10 for orders above PKR 3,000.',
   'Show orders that have not shipped.',
-  'Rewrite all descriptions in the Personal Care & Beauty category in simple, friendly English.',
+  'Show products in the Personal Care & Beauty category.',
   'Analyze today’s store sales and best-selling categories.',
 ];
 
@@ -1099,10 +1099,16 @@ export const AdminDashboardView: React.FC<{
       }
 
       case 'generateMissingSEO': {
-        const targets = products.filter(
-          (p) => !p.seoDescription || p.seoDescription.trim() === ''
-        );
-        const listToProcess = targets.length > 0 ? targets : products.slice(0, 3);
+        // Only products whose search text is empty, and only from what the product itself says: nothing is made up
+        const wanted = String(args.category || 'ALL').toLowerCase();
+        const targets = products.filter((p) => !p.seoDescription?.trim() && (wanted === 'all' || p.category.toLowerCase() === wanted));
+        const ownText = (p: Product) => (p.shortDescription || p.description || '').replace(/\s+/g, ' ').trim();
+        const listToProcess = targets.filter(ownText);
+        const withoutText = targets.length - listToProcess.length;
+        const skipped = withoutText ? ` ${withoutText} product(s) have no description to take it from: write that first.` : '';
+        if (!listToProcess.length) {
+          return { status: 'EXECUTED', summary: `Nothing changed: ${targets.length ? 'no product could be filled.' : 'every product already has its SEO text.'}${skipped}` };
+        }
         const taskId = `task-seo-${Date.now()}`;
         await createOrUpdateAITask({
           id: taskId,
@@ -1118,11 +1124,9 @@ export const AdminDashboardView: React.FC<{
           await saveProduct(
             {
               ...p,
-              seoTitle: `${p.name} — Handcrafted ${p.category} | ${settings.storeName}`,
-              seoDescription: `Acquire the ${p.name} by ${p.brand}. ${
-                p.shortDescription || 'Crafted from noble materials with insured global courier delivery.'
-              }`,
-              seoKeywords: `${p.name.toLowerCase()}, ${p.category.toLowerCase()}, ${p.brand.toLowerCase()}, bespoke luxury`,
+              seoTitle: p.seoTitle || `${p.name} | ${settings.storeName}`,
+              seoDescription: ownText(p).length > 155 ? `${ownText(p).slice(0, 154).replace(/\s\S*$/, '')}…` : ownText(p),
+              seoKeywords: p.seoKeywords || [p.name, p.category, p.brand].filter(Boolean).join(', ').toLowerCase(),
             },
             'AI_TOOL:generateMissingSEO'
           );
@@ -1136,7 +1140,7 @@ export const AdminDashboardView: React.FC<{
           status: 'COMPLETED',
           totalItems: listToProcess.length,
           completedItems: done,
-          summary: `Generated SEO titles, meta descriptions, and keywords for ${done} products.`,
+          summary: `Filled the empty SEO texts of ${done} products from their own descriptions.${skipped}`,
         });
 
         return {
@@ -1147,31 +1151,12 @@ export const AdminDashboardView: React.FC<{
         };
       }
 
-      case 'rewriteCategoryDescriptions': {
-        const targetKey = String(args.categoryOrProduct || '').toLowerCase();
-        const tone = String(args.tone || 'Luxury');
-        const matches = products.filter(
-          (p) =>
-            p.category.toLowerCase().includes(targetKey) ||
-            p.name.toLowerCase().includes(targetKey)
-        );
-        const list = matches.length > 0 ? matches : selectedAdminProduct ? [selectedAdminProduct] : [];
-        let updatedCount = 0;
-        for (const p of list) {
-          await saveProduct(
-            {
-              ...p,
-              description: `[${tone} Edition] Meticulously realized by ${p.brand} artisans, the ${p.name} exemplifies enduring architectural proportion and tactile permanence. ${p.shortDescription || ''}`,
-            },
-            `AI_TOOL:rewriteDescriptions(${tone})`
-          );
-          updatedCount++;
-        }
+      case 'rewriteCategoryDescriptions':
+        // This command used to put one invented sentence in place of every real description
         return {
           status: 'EXECUTED',
-          summary: `Rewrote ${updatedCount} product description(s) in "${tone}" tone.`,
+          summary: 'Nothing changed. Please rewrite descriptions in Seller Center: the assistant there works from the facts of each product.',
         };
-      }
 
       case 'generateProductImages': {
         const queryStr = String(args.productIdOrName || '').toLowerCase();

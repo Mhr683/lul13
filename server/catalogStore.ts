@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
@@ -40,6 +41,19 @@ const RETRY_MS = 5 * 60 * 1000;
 const SAVE_LOCAL_EVERY_MS = 2 * 60 * 1000;
 const SAVE_REMOTE_EVERY_MS = 15 * 60 * 1000;
 
+// What the shop's list leaves out: the description comes with the product page and the first search, the rest is
+// only used by the server's own pages and the admin
+const LIST_LEAVES_OUT = ['description', 'seoDescription', 'seoTitle', 'slug'];
+const PACK_AFTER_MS = 15_000;
+
+/** An answer that is the same for every customer, ready to send. `br` follows a little later (see squeeze) */
+export interface PackedAnswer {
+  json: string;
+  etag: string;
+  gzip: Buffer;
+  br: Buffer | null;
+}
+
 export function createCatalogStore(
   adminDb: FirebaseFirestore.Firestore,
   opts: { toPublic: (p: Doc) => Doc; dir: string; onListenerError?: (err: any) => void }
@@ -59,6 +73,9 @@ export function createCatalogStore(
   let lastRemoteSave = 0;
   let publicJson: string | null = null;
   let publicGzip: Buffer | null = null;
+  let packedList: PackedAnswer | null = null;
+  let packedTexts: PackedAnswer | null = null;
+  let packTimer: ReturnType<typeof setTimeout> | null = null;
   const unsubs: Record<string, () => void> = {};
   // Told when a product the copy knew as out of stock has stock again (back-in-stock alerts)
   let restockHook: ((product: Doc) => void) | null = null;
@@ -78,6 +95,14 @@ export function createCatalogStore(
     dirty = true;
     publicJson = null;
     publicGzip = null;
+    packedList = null;
+    packedTexts = null;
+    if (packTimer) clearTimeout(packTimer);
+    packTimer = setTimeout(() => {
+      packTimer = null;
+      if (productsReady) squeeze(publicList()).then(() => squeeze(publicTexts()));
+    }, PACK_AFTER_MS);
+    packTimer.unref?.();
   };
 
   const maxIso = (a: string, b: unknown) => (typeof b === 'string' && b > a ? b : a);
@@ -365,6 +390,37 @@ export function createCatalogStore(
     return pub;
   };
 
+  // ------------------------------------------------------------------ answers for the shop pages
+
+  const pack = (data: unknown): PackedAnswer => {
+    const json = JSON.stringify(data);
+    return { json, etag: `W/"${crypto.createHash('sha1').update(json).digest('base64url')}"`, gzip: zlib.gzipSync(json), br: null };
+  };
+  // The smallest form takes about 2 seconds of work: made beside the requests (not in their way), and only once
+  // the catalog has been quiet for a moment. Until then the gzip form is sent.
+  const squeeze = (a: PackedAnswer) =>
+    new Promise<void>((done) => {
+      if (a.br) return done();
+      const { BROTLI_PARAM_QUALITY, BROTLI_PARAM_SIZE_HINT } = zlib.constants;
+      zlib.brotliCompress(a.json, { params: { [BROTLI_PARAM_QUALITY]: 11, [BROTLI_PARAM_SIZE_HINT]: Buffer.byteLength(a.json) } }, (err, out) => {
+        if (!err) a.br = out;
+        done();
+      });
+    });
+  const activeProducts = () => Array.from(products.values()).filter((p) => p.status === 'ACTIVE');
+  const publicList = () => {
+    if (!packedList) {
+      const list = activeProducts().map((p) => {
+        const short = { ...toPublicMarked(p) };
+        for (const k of LIST_LEAVES_OUT) delete short[k];
+        return short;
+      });
+      packedList = pack({ success: true, total: list.length, products: list });
+    }
+    return packedList;
+  };
+  const publicTexts = () => (packedTexts ||= pack({ texts: Object.fromEntries(activeProducts().map((p) => [p.id, String(p.description || '')])) }));
+
   return {
     start,
     get ready() {
@@ -388,6 +444,10 @@ export function createCatalogStore(
       }
       return { json: publicJson, gzip: publicGzip! };
     },
+    /** The list the shop pages download: everything needed to show, find and sell, without the long texts */
+    publicList,
+    /** The descriptions of all live products, by product id */
+    publicTexts,
     allProducts: () => Array.from(products.values()),
     product: (id: string) => products.get(id) || null,
     productsOfSeller: (sellerId: string, activeOnly = false) => {

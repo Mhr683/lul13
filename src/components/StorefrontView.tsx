@@ -49,6 +49,7 @@ import { findShops, listShops } from '../services/shopCode';
 import { useStore } from '../context/StoreContext';
 import { auth } from '../lib/firebase';
 import { Product, PaymentMethod, Order } from '../types/store';
+import { loadDescription } from '../services/catalogTexts';
 import { ProductImage } from './ProductImage';
 import { OrderTimeline } from './OrderTimeline';
 import { CustomerNotificationsBell } from './CustomerNotificationsBell';
@@ -355,6 +356,7 @@ export const StorefrontView: React.FC = () => {
     submitReview,
     showToast,
     authReady,
+    loadDescriptions,
   } = useStore();
 
   // Live flash deals become the price (the normal price shows crossed out); re-checked every minute
@@ -1584,6 +1586,33 @@ export const StorefrontView: React.FC = () => {
     setSubView('PRODUCT_DETAIL');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // The list comes without the long descriptions: the open product gets its own. If that does not work the page
+  // shows the short text, and asks once more after a moment
+  useEffect(() => {
+    const p = selectedProduct;
+    if (!p || p.description !== undefined) return;
+    let gone = false;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const ask = (last: boolean) =>
+      loadDescription(p)
+        .then((description) => !gone && setSelectedProduct((now) => (now?.id === p.id ? { ...now, description } : now)))
+        .catch(() => {
+          if (!gone && !last) again = setTimeout(() => ask(true), 4000);
+        });
+    ask(false);
+    return () => {
+      gone = true;
+      clearTimeout(again);
+    };
+  }, [selectedProduct]);
+
+  // A search also looks through the descriptions
+  const searching = Boolean(searchQuery.trim()) && products.length > 0;
+  useEffect(() => {
+    if (searching) loadDescriptions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searching]);
 
   // Opens the product of a #product/<id> link as soon as it is in the catalog
   useEffect(() => {

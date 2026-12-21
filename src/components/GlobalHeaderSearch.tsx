@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useLayoutEffect, useDeferredValue } from 'react';
 import { Search, X, ArrowRight, ArrowLeft, Store } from 'lucide-react';
 import { Product } from '../types/store';
+import { useStore } from '../context/StoreContext';
 import { ProductImage } from './ProductImage';
 import { formatMoney } from '../services/currency';
 import { findShops, listShops } from '../services/shopCode';
@@ -46,6 +47,12 @@ function matches({ cat, sub, text }: Entry, q: string, tokens: string[]) {
 
 export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products, categories, onSelectProduct, onViewAllResults, onSelectShop, fullWidth = false }) => {
   const [isOpen, setIsOpen] = useState(false);
+  // The words of the descriptions are searched too: they are fetched when the search is opened
+  const { loadDescriptions } = useStore();
+  useEffect(() => {
+    if (isOpen) loadDescriptions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('ALL');
   const [active, setActive] = useState(-1);

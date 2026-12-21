@@ -47,7 +47,7 @@ import { offlineSupportReply, offlineProductContent } from './server/offlineAnsw
 import { createOrderQueue } from './server/orderQueue';
 import { adminStepUpRequired, hasLiveSession, hasLiveStepUp, registerStepUpRoutes } from './server/stepUp';
 import { safeFetch } from './server/safeFetch';
-import { createCatalogStore } from './server/catalogStore';
+import { createCatalogStore, type PackedAnswer } from './server/catalogStore';
 import { searchProducts, productFacts, plainIntent, speakFemale, transcribeVoice, findWhatsAppNumber, waLink, detectLanguage, closingLines, languageName, INTENT_JSON_FIELDS, intentFromJson, parseJsonReply, type HelplineProduct, type ReplyLanguage, type ProductIntent } from './server/helplineProducts';
 import { registerSellerInboxRoutes } from './server/sellerInbox';
 import { registerFeedbackRoutes } from './server/feedback';
@@ -1257,25 +1257,13 @@ const storeToolDeclarations: FunctionDeclaration[] = [
   },
   {
     name: 'generateMissingSEO',
-    description: 'Automatically generate and save SEO titles, meta descriptions, and keywords for all products missing SEO metadata.',
+    description: 'Fill the empty SEO titles, meta descriptions and keywords of products from their own descriptions. Products that have these texts are not changed.',
     parameters: {
       type: Type.OBJECT,
       properties: {
         category: { type: Type.STRING, description: 'Optional category filter or ALL' },
         tone: { type: Type.STRING, description: 'Tone: Luxury, Professional, Minimal, Persuasive' },
       },
-    },
-  },
-  {
-    name: 'rewriteCategoryDescriptions',
-    description: 'Rewrite product descriptions in a specified tone for a given category or product.',
-    parameters: {
-      type: Type.OBJECT,
-      properties: {
-        categoryOrProduct: { type: Type.STRING, description: 'Category name or specific product name' },
-        tone: { type: Type.STRING, description: 'Tone: Luxury, Premium, Minimal, Persuasive, Professional' },
-      },
-      required: ['categoryOrProduct', 'tone'],
     },
   },
   {
@@ -1821,6 +1809,37 @@ app.get('/api/catalog/products', async (req, res) => {
   }
 });
 
+// The same for every customer: a visitor who has this version already gets "304, nothing new" instead of the download
+const sendPacked = (req: express.Request, res: express.Response, a: PackedAnswer) => {
+  res.setHeader('Cache-Control', 'public, max-age=30');
+  res.setHeader('Vary', 'Accept-Encoding');
+  res.setHeader('ETag', a.etag);
+  const bare = (tag: string) => tag.trim().replace('W/', '');
+  if (String(req.headers['if-none-match'] || '').split(',').map(bare).includes(bare(a.etag))) return res.status(304).end();
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const takes = String(req.headers['accept-encoding'] || '').split(',').map((e) => e.split(';')[0].trim());
+  const packed = a.br && takes.includes('br') ? { name: 'br', body: a.br } : takes.includes('gzip') ? { name: 'gzip', body: a.gzip } : null;
+  if (!packed) return res.end(a.json);
+  res.setHeader('Content-Encoding', packed.name);
+  return res.end(packed.body);
+};
+const catalogLoading = (res: express.Response) => {
+  res.setHeader('Retry-After', '30');
+  return res.status(503).json({ error: 'The catalog is loading. Please try again in a moment.' });
+};
+
+// What the shop pages download first: the live products without their long texts (see catalogStore.publicList)
+app.get('/api/catalog/list', (req, res) => (catalogStore.ready ? sendPacked(req, res, catalogStore.publicList()) : catalogLoading(res)));
+// The descriptions: all of them for the search, or the one of an open product page
+app.get('/api/catalog/texts', (req, res) => (catalogStore.ready ? sendPacked(req, res, catalogStore.publicTexts()) : catalogLoading(res)));
+app.get('/api/catalog/texts/:id', (req, res) => {
+  if (!catalogStore.ready) return catalogLoading(res);
+  const p = catalogStore.product(String(req.params.id));
+  if (!p || p.status !== 'ACTIVE') return res.status(404).json({ error: 'This product is not in the store.' });
+  res.setHeader('Cache-Control', 'public, max-age=30');
+  return res.json({ description: String(p.description || '') });
+});
+
 // Share link of one product (/p/<productId>): WhatsApp, Facebook etc. read the preview (picture, name,
 // price) from these tags; a person is sent straight on to the product page. From the catalog copy,
 // so sharing costs no database reads.
@@ -2014,7 +2033,7 @@ const imagePreload = (src: unknown, widths: number[], sizes: string, fallbackWid
     .join(', ')}" imagesizes="${escAttr(sizes)}">`;
 };
 // The catalog the store page downloads first (StoreContext), asked for while the scripts still load
-const CATALOG_PRELOAD = '<link rel="preload" href="/api/catalog/products" as="fetch" crossorigin="anonymous">';
+const CATALOG_PRELOAD = '<link rel="preload" href="/api/catalog/list" as="fetch" crossorigin="anonymous">';
 /** A picture in the size the app asks for (same addresses as the app's <img srcset>) */
 const smallCopyUrl = (src: unknown, width: number) => {
   const s = smallCopySource(src);
@@ -2075,7 +2094,7 @@ const startAfterFirstPaint = (html: string): { html: string; hash: string } => {
   const deps = [...html.matchAll(preloadTag)].map((x) => x[1]);
   // the catalog download (CATALOG_PRELOAD) also starts with the app instead of before the first paint
   const catalog = html.includes(CATALOG_PRELOAD);
-  const js = `(function(){var d=0;function go(){if(d)return;d=1;${JSON.stringify(deps)}.forEach(function(h){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href=h;document.head.appendChild(l)});${catalog ? `var c=document.createElement('link');c.rel='preload';c.as='fetch';c.crossOrigin='anonymous';c.href='/api/catalog/products';document.head.appendChild(c);` : ''}var s=document.createElement('script');s.type='module';s.crossOrigin='';s.src=${JSON.stringify(m[1])};document.head.appendChild(s)}requestAnimationFrame(function(){setTimeout(go,0)});setTimeout(go,1500)})();`;
+  const js = `(function(){var d=0;function go(){if(d)return;d=1;${JSON.stringify(deps)}.forEach(function(h){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href=h;document.head.appendChild(l)});${catalog ? `var c=document.createElement('link');c.rel='preload';c.as='fetch';c.crossOrigin='anonymous';c.href='/api/catalog/list';document.head.appendChild(c);` : ''}var s=document.createElement('script');s.type='module';s.crossOrigin='';s.src=${JSON.stringify(m[1])};document.head.appendChild(s)}requestAnimationFrame(function(){setTimeout(go,0)});setTimeout(go,1500)})();`;
   return {
     html: html.replace(preloadTag, '').replace(CATALOG_PRELOAD, '').replace(m[0], `<script>${js}</script>`),
     hash: `'sha256-${crypto.createHash('sha256').update(js, 'utf8').digest('base64')}'`,

@@ -611,12 +611,17 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     title: 'AI Command Center',
     what: 'AI ko seedha hukm dein: SEO likhna, qeemat badalna, orders ka kaam.',
     steps: [
-      'Box mein hukm likhein, jaise "sab earbuds ki SEO description likho".',
+      'Box mein hukm likhein, jaise "stock 5 se kam wale products dikhao" ya "jin products ka SEO khali hai woh bhar do".',
       '"Execute" dabayein.',
       'Bari tabdeeli se pehle AI "AI Safety Confirmation" maangta hai: dekh kar "Approve & Execute" ya "Cancel Action".',
       '"One-Click Demo AI Commands" mein tayyar misalein hain.',
     ],
-    tips: ['Har tabdeeli Security Audit Log mein likhi jati hai.'],
+    tips: [
+      'Har tabdeeli Security Audit Log mein likhi jati hai.',
+      'Hukm sirf wohi cheez badalta hai jo aap kahein: qeemat badalne se tasveerein, sizes, specifications ya bika hua stock nahi badalta.',
+      'SEO ka hukm sirf khali SEO bharta hai, product ki apni description se. AI apni taraf se koi khoobi nahi likhta.',
+      'Description dobara likhwani ho to Seller Center ka assistant istemal karein: woh product ki asli maloomat se likhta hai.',
+    ],
   },
   'admin.tab.DASHBOARD': {
     title: 'Executive Analytics',
