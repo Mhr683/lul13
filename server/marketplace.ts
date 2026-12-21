@@ -1571,6 +1571,24 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     }
   });
 
+  // The seller's switch for the low-stock message (server/sellerEngagement.ts, at most one a day)
+  app.get('/api/seller/stock-alerts', requireSeller, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ success: true, on: (req as any).seller?.stockAlertsOff !== true });
+  });
+  app.post('/api/seller/stock-alerts', requireSeller, async (req, res) => {
+    const uid = (req as any).user.uid as string;
+    if (typeof req.body?.on !== 'boolean') return res.status(400).json({ error: 'Choose on or off.' });
+    try {
+      await sellersCol().doc(uid).set({ stockAlertsOff: !req.body.on }, { merge: true });
+      forgetSeller(uid);
+      res.json({ success: true, on: req.body.on });
+    } catch (err) {
+      console.error('[seller/stock-alerts] failed:', err);
+      res.status(503).json({ error: 'Could not save. Please try again.' });
+    }
+  });
+
   // ---------------------------------------------------------------- seller: profit report
 
   // Cost prices typed into the report, until the server's copy of product_private has them too

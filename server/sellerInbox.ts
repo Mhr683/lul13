@@ -109,9 +109,12 @@ export function registerSellerInboxRoutes(app: express.Express, d: SellerInboxDe
   let allSellersCache: { at: number; list: any[] } | null = null;
   const ownNoticesCache = new Map<string, { at: number; list: any[] }>();
   const noticesForSeller = async (uid: string) => {
-    if (!allSellersCache || Date.now() - allSellersCache.at > NOTICES_TTL) {
+    // kept in "shared": a notice posted while we wait below clears allSellersCache
+    let shared = allSellersCache;
+    if (!shared || Date.now() - shared.at > NOTICES_TTL) {
       const snap = await notices().where('audience', '==', 'ALL').limit(100).get();
-      allSellersCache = { at: Date.now(), list: snap.docs.map((doc) => ({ ...(doc.data() as any), id: doc.id })) };
+      shared = { at: Date.now(), list: snap.docs.map((doc) => ({ ...(doc.data() as any), id: doc.id })) };
+      allSellersCache = shared;
     }
     let own = ownNoticesCache.get(uid);
     if (!own || Date.now() - own.at > NOTICES_TTL) {
@@ -120,7 +123,7 @@ export function registerSellerInboxRoutes(app: express.Express, d: SellerInboxDe
       ownNoticesCache.set(uid, own);
       if (ownNoticesCache.size > 5000) ownNoticesCache.clear();
     }
-    return [...allSellersCache.list, ...own.list].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 100);
+    return [...shared.list, ...own.list].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 100);
   };
   const forgetNotices = (sellerId?: string) => {
     noticesCache = null;

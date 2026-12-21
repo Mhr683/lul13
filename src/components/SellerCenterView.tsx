@@ -1657,7 +1657,8 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
       {/* Today: new orders and products running out */}
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="New orders today" value={coach ? coach.newOrdersToday ?? 0 : '…'} icon={ShoppingCart} tone="bg-emerald-100 text-emerald-800" onClick={() => onGo('ORDERS')} />
-        <button type="button" onClick={() => onGo('PRODUCTS')} className={`${ui.card} sm:col-span-2 p-4 text-left cursor-pointer transition-shadow hover:shadow-md`}>
+        <div className={`${ui.card} sm:col-span-2 transition-shadow hover:shadow-md`}>
+        <button type="button" onClick={() => onGo('PRODUCTS')} className="w-full p-4 text-left cursor-pointer">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[12px] font-semibold text-[#6B6963]">Running low (5 or fewer left)</div>
             {lowStock.length > 0 && <span className={`${ui.chip} ${chipTone.amber}`}>{lowStock.length} product{lowStock.length === 1 ? '' : 's'}</span>}
@@ -1677,6 +1678,8 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
             </ul>
           )}
         </button>
+        <StockAlertSwitch />
+        </div>
       </div>
 
       {/* Shop Coach: health, charts and what to fix (also in the AI Assistant) */}
@@ -1849,6 +1852,39 @@ const ChatAiSwitch: React.FC = () => {
         details or numbers and never cancels an order. It stays quiet for 30 minutes after you write.
       </span>
       <HelpDot id="seller.order.chat" />
+    </label>
+  );
+};
+
+// Under "Running low" on the Dashboard: the daily low-stock message on / off
+const StockAlertSwitch: React.FC = () => {
+  const { showToast } = useStore();
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    api('/api/seller/stock-alerts')
+      .then((d) => setOn(d.on !== false))
+      .catch(() => setOn(null));
+  }, []);
+  if (on === null) return null;
+  return (
+    <label className="px-4 py-2.5 border-t border-[#EFEDE8] flex items-center gap-2.5 text-[12px] text-[#3A3936] cursor-pointer">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={async (e) => {
+          const next = e.target.checked;
+          setOn(next);
+          try {
+            await api('/api/seller/stock-alerts', { method: 'POST', body: JSON.stringify({ on: next }) });
+            showToast(next ? 'You get a message and an e-mail when stock runs low (one a day at most).' : 'Low-stock messages are off.');
+          } catch (err: any) {
+            setOn(!next);
+            showToast(err.message);
+          }
+        }}
+        className="w-4 h-4 accent-[#0E7A43] shrink-0"
+      />
+      Tell me by message and e-mail when stock runs low (one a day at most)
     </label>
   );
 };

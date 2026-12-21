@@ -404,6 +404,7 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       'Upar daayein apni dukaan ki tasveer dabayein: "View my shop", "Profile & payout", "Seller rules" aur "Logout".',
       'Dashboard ke 4 dabbe: "Orders to ship" (peela ho to bhejna baqi hai), "On the way", "Ready for payout", "Paid out so far". Kisi dabbe par click se us ka page khulta hai.',
       '"Running low": jin products ka stock 5 ya kam hai; waqt par barha dein.',
+      'Us ke neeche tick laga ho to stock kam ya khatam hote hi aap ko Messages mein paigham aur e-mail aati hai, din mein zyada se zyada ek. Nahi chahiye to tick hata dein.',
       '"Shop Coach": dukaan ki sehat aur kya behtar karna hai; "Refresh" se nayi report.',
       'Laal point "Your free AI key is not added": "🔑 Add my free AI key" dabayein aur AI Assistant ke upar "My AI keys" mein muft key lagayein. Pehli dafa Seller Center kholne par bhi yahi qadam poochha jata hai ("Later" se 3 din baad dobara).',
       'Coach "products have no video" bataye to "✨ Self fix" dabayein: likhein kaisi video chahiye, AI aap ki tasveeron se video bana kar listing mein laga deta hai. Ya "Upload my own video" se apni video daalein.',
