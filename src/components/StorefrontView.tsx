@@ -142,6 +142,7 @@ const CustomerHelplineDrawer = lazy(() => import('./CustomerHelplineDrawer').the
 const SellerShopPage = lazy(() => import('./SellerShopPage').then((m) => ({ default: m.SellerShopPage })));
 import { AuthModal } from './AuthPanel';
 import { CheckoutEmailVerify, loadVerifiedEmails } from './CheckoutEmailVerify';
+import { FieldHint, FieldStatus, fieldBorder, fieldLook } from './CheckoutField';
 import { MyProfilePanel, useCustomerBook } from './MyProfilePanel';
 import type { SavedAddress } from '../services/customerProfile';
 import type { ShippingAddress } from '../services/intlAddress';
@@ -837,6 +838,9 @@ export const StorefrontView: React.FC = () => {
   const [walletAccountTitle, setWalletAccountTitle] = useState('');
   const [wireReferenceNumber, setWireReferenceNumber] = useState('');
   const [checkoutErrorBanner, setCheckoutErrorBanner] = useState<string | null>(null);
+  // Checkout fields the customer has left with something in them; "Continue" pressed (then all of them are looked at)
+  const [leftFields, setLeftFields] = useState<Record<string, boolean>>({});
+  const [askedToContinue, setAskedToContinue] = useState(false);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const submittingOrderRef = useRef(false);
 
@@ -1272,6 +1276,38 @@ export const StorefrontView: React.FC = () => {
   const addressOk = digitalCart
     ? (customerName || profileName).trim().length >= 2 && addressVerification.emailValid && addressVerification.phoneValid
     : addressVerification.isFullyVerified;
+
+  // What is still needed for step 1, in the order of the form: words for the customer and the field to go to
+  const missingDetails = [
+    { ok: (customerName || profileName).trim().length >= 2, id: 'checkout-customer-name', what: 'your full name' },
+    { ok: addressVerification.emailValid, id: 'checkout-email', what: 'your e-mail address' },
+    { ok: digitalCart || addressVerification.districtValid, id: 'checkout-city', what: 'your city' },
+    { ok: digitalCart || addressVerification.postalValid, id: 'checkout-postal', what: 'the postal code' },
+    { ok: addressVerification.phoneValid, id: 'checkout-phone', what: 'your mobile number' },
+    { ok: digitalCart || addressVerification.streetValid, id: 'checkout-street', what: 'your house number and street' },
+  ].filter((f) => !f.ok);
+  const missingWords = missingDetails.map((f) => f.what).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  const lookOf = (key: string, valid: boolean, text: string) => fieldLook(valid, text, askedToContinue || Boolean(leftFields[key]));
+  const leaveField = (key: string, text: string) => {
+    if (text.trim() && !leftFields[key]) setLeftFields((l) => ({ ...l, [key]: true }));
+  };
+  const nameLook = lookOf('name', (customerName || profileName).trim().length >= 2, customerName);
+  const emailLook = lookOf('email', addressVerification.emailValid, customerEmail);
+  const cityLook = lookOf('city', addressVerification.districtValid, intlCity);
+  const postalLook = lookOf('postal', addressVerification.postalValid, postalCode);
+  const phoneLook = lookOf('phone', addressVerification.phoneValid, customerPhone);
+  const streetLook = lookOf('street', addressVerification.streetValid, streetAddress);
+  const deliveryLine = [
+    streetAddress,
+    effectiveTehsil ? `Tehsil: ${effectiveTehsil}` : '',
+    isNationalPakistan ? district : intlCity,
+    isNationalPakistan || hasStateList ? stateProvince : '',
+    postalCode,
+    country,
+  ]
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .join(', ');
 
   const paymentVerification = useMemo(
     () =>
@@ -1742,19 +1778,16 @@ export const StorefrontView: React.FC = () => {
     }, 120);
   };
 
+  const askForMissingDetails = () => {
+    setAskedToContinue(true);
+    setCheckoutErrorBanner(missingWords ? `Almost done. We still need ${missingWords}.` : 'Please look at your address once more.');
+    if (missingDetails[0]) focusCheckoutField(missingDetails[0].id);
+  };
+
   const handleConfirmAddress = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if ((customerName || profileName).trim().length < 2) {
-      setCheckoutErrorBanner('Enter your full name, the name the parcel will be addressed to.');
-      focusCheckoutField('checkout-customer-name');
-      return;
-    }
-    if (!addressOk) {
-      setCheckoutErrorBanner(
-        digitalCart
-          ? 'Please enter a valid e-mail and mobile number before proceeding to payment.'
-          : 'Address Verification Incomplete: Please fill all required address fields (Receiver Phone, Complete Street Address, Tehsil, Postal Code) before proceeding to payment.'
-      );
+    if (missingDetails.length > 0 || !addressOk) {
+      askForMissingDetails();
       return;
     }
     if (!emailProved) {
@@ -1762,6 +1795,7 @@ export const StorefrontView: React.FC = () => {
       return;
     }
     setCheckoutErrorBanner(null);
+    setAskedToContinue(false);
     setCheckoutStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -1777,12 +1811,8 @@ export const StorefrontView: React.FC = () => {
     }
 
     if (!addressOk) {
-      setCheckoutErrorBanner(
-        digitalCart
-          ? 'Please enter a valid e-mail and mobile number before continuing.'
-          : 'Please complete all required delivery details (Receiver Phone, Email and Complete Street Address) before continuing.'
-      );
       setCheckoutStep(1);
+      askForMissingDetails();
       return;
     }
 
@@ -1798,9 +1828,8 @@ export const StorefrontView: React.FC = () => {
     }
 
     if ((customerName || profileName).trim().length < 2) {
-      setCheckoutErrorBanner('Enter your full name, the name the parcel will be addressed to.');
       setCheckoutStep(1);
-      focusCheckoutField('checkout-customer-name');
+      askForMissingDetails();
       return;
     }
 
@@ -3799,19 +3828,13 @@ export const StorefrontView: React.FC = () => {
                         Private Client Checkout
                       </h1>
                       <p className="text-xs text-[#575653] mt-0.5">
-                        Real-Time Address, Postal & Anti-Fraud Payment Verification System
+                        {digitalCart ? 'Two short steps: your details, then how to pay.' : 'Two short steps: your address, then how to pay.'}
                       </p>
                     </div>
                     <span
-                      className={`px-3 py-1 text-xs font-mono border ${
-                        addressOk && paymentVerification.valid
-                          ? 'bg-emerald-950 text-emerald-200 border-emerald-700'
-                          : 'bg-amber-50 text-amber-900 border-amber-300'
-                      }`}
+                      className="px-3 py-1 text-xs font-semibold rounded-full border border-black/15 bg-white text-[#575653]"
                     >
-                      {addressOk && paymentVerification.valid
-                        ? '✓ SYSTEM VERIFIED · ANTI-FRAUD PROTECTED'
-                        : '⚠ VERIFICATION IN PROGRESS'}
+                      {`Step ${checkoutStep === 2 ? 2 : 1} of 2`}
                     </span>
                   </div>
 
@@ -3906,7 +3929,7 @@ export const StorefrontView: React.FC = () => {
                       <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                       <div className="space-y-1.5 flex-1">
                         <div className="font-bold text-amber-950 flex items-center justify-between">
-                          <span className="text-sm">Notice: Order Could Not Be Completed</span>
+                          <span className="text-sm">Please look at this first</span>
                           <button
                             type="button"
                             onClick={() => setCheckoutErrorBanner(null)}
@@ -3942,17 +3965,9 @@ export const StorefrontView: React.FC = () => {
                         {digitalCart ? '01. Your details (no parcel: nothing to deliver to an address)' : '01. Client Identity & Verified Delivery Destination'}
                       </h2>
                       <span
-                        className={`text-[11px] font-mono font-semibold ${
-                          addressOk ? 'text-emerald-700' : 'text-rose-700'
-                        }`}
+                        className={`text-[11px] font-semibold ${missingDetails.length === 0 ? 'text-emerald-700' : 'text-[#6B6A66]'}`}
                       >
-                        {addressOk
-                          ? digitalCart
-                            ? '✓ DETAILS COMPLETE'
-                            : '✓ RIGHT ADDRESS (ALL FIELDS VERIFIED)'
-                          : digitalCart
-                          ? '✕ DETAILS INCOMPLETE'
-                          : '✕ ADDRESS INCOMPLETE OR WRONG FORMAT'}
+                        {missingDetails.length === 0 ? (digitalCart ? '✓ Details complete' : '✓ Address complete') : 'Takes about a minute'}
                       </span>
                     </div>
 
@@ -3990,6 +4005,8 @@ export const StorefrontView: React.FC = () => {
                             setStreetAddress('');
                             setAddressLine2('');
                             setPostalCode('');
+                            setLeftFields({});
+                            setAskedToContinue(false);
                           }}
                           className="text-xs font-semibold underline text-[#141413] cursor-pointer"
                         >
@@ -4092,37 +4109,29 @@ export const StorefrontView: React.FC = () => {
                           autoComplete="name"
                           value={customerName}
                           onChange={(e) => setCustomerName(e.target.value)}
+                          onBlur={() => leaveField('name', customerName)}
+                          aria-invalid={nameLook === 'fix'}
                           placeholder="Enter your full name"
-                          className={`w-full px-3.5 py-2.5 border text-xs ${
-                            checkoutErrorBanner && customerName.trim().length < 2
-                              ? 'border-red-500 ring-1 ring-red-500'
-                              : 'border-black/15'
-                          }`}
+                          className={`w-full px-3.5 py-2.5 border text-xs ${fieldBorder(nameLook)}`}
                         />
                       </div>
 
                       <div>
                         <div className="flex items-center justify-between mb-1">
-                          <label className="text-xs text-[#575653]">Email Address</label>
-                          <span
-                            className={`text-[10px] font-mono ${
-                              addressVerification.emailValid ? 'text-emerald-700' : 'text-rose-700'
-                            }`}
-                          >
-                            {!addressVerification.emailValid ? '✕ Wrong Email' : emailProved ? '✓ Verified' : 'Not verified yet'}
-                          </span>
+                          <label htmlFor="checkout-email" className="text-xs text-[#575653]">Email Address</label>
+                          <FieldStatus look={emailLook === 'ok' && !emailProved ? 'quiet' : emailLook} ok="✓ Verified" quiet={emailLook === 'ok' ? 'Not verified yet' : ''} fix="Please check this e-mail" />
                         </div>
                         <input
+                          id="checkout-email"
                           type="email"
                           required
+                          autoComplete="email"
                           value={customerEmail}
                           onChange={(e) => setCustomerEmail(e.target.value)}
-                          placeholder="client@domain.com"
-                          className={`w-full px-3.5 py-2.5 border text-xs ${
-                            addressVerification.emailValid
-                              ? 'border-emerald-600/60 bg-emerald-50/20'
-                              : 'border-rose-600 bg-rose-50/30'
-                          }`}
+                          onBlur={() => leaveField('email', customerEmail)}
+                          aria-invalid={emailLook === 'fix'}
+                          placeholder="name@example.com"
+                          className={`w-full px-3.5 py-2.5 border text-xs ${fieldBorder(emailLook)}`}
                         />
                         {!emailProved && (
                           <CheckoutEmailVerify
@@ -4167,13 +4176,7 @@ export const StorefrontView: React.FC = () => {
                           <label className="text-xs text-[#575653]">
                             State / Province / Region{isNationalPakistan ? '' : ' (optional)'} ({availableStates.length} in {country})
                           </label>
-                          <span
-                            className={`text-[10px] font-mono ${
-                              addressVerification.stateValid ? 'text-emerald-700' : 'text-rose-700'
-                            }`}
-                          >
-                            {addressVerification.stateValid ? '✓ Verified State' : '✕ Select State'}
-                          </span>
+                          <FieldStatus look={addressVerification.stateValid ? 'ok' : 'fix'} fix="Please choose" />
                         </div>
                         <select
                           value={stateIso}
@@ -4205,22 +4208,21 @@ export const StorefrontView: React.FC = () => {
                       {!digitalCart && !isNationalPakistan && (
                         <div>
                           <div className="flex items-center justify-between mb-1">
-                            <label className="text-xs text-[#575653]">City / Town</label>
-                            <span className={`text-[10px] font-mono ${addressVerification.districtValid ? 'text-emerald-700' : 'text-rose-700'}`}>
-                              {addressVerification.districtValid ? '✓ City entered' : '✕ Enter city'}
-                            </span>
+                            <label htmlFor="checkout-city" className="text-xs text-[#575653]">City / Town</label>
+                            <FieldStatus look={cityLook} fix="Please enter your city" />
                           </div>
                           <input
+                            id="checkout-city"
                             type="text"
                             required
                             autoComplete="address-level2"
                             value={intlCity}
                             onChange={(e) => setIntlCity(e.target.value)}
+                            onBlur={() => leaveField('city', intlCity)}
+                            aria-invalid={cityLook === 'fix'}
                             maxLength={80}
                             placeholder="e.g. Dubai, London, Toronto"
-                            className={`w-full px-3.5 py-2.5 border text-xs ${
-                              addressVerification.districtValid ? 'border-emerald-600/60 bg-emerald-50/20' : 'border-rose-600 bg-rose-50/30'
-                            }`}
+                            className={`w-full px-3.5 py-2.5 border text-xs ${fieldBorder(cityLook)}`}
                           />
                         </div>
                       )}
@@ -4232,13 +4234,7 @@ export const StorefrontView: React.FC = () => {
                           <label className="text-xs text-[#575653]">
                             District ({availableDistricts.length} in {stateProvince})
                           </label>
-                          <span
-                            className={`text-[10px] font-mono ${
-                              addressVerification.districtValid ? 'text-emerald-700' : 'text-rose-700'
-                            }`}
-                          >
-                            {addressVerification.districtValid ? '✓ Verified District' : '✕ Wrong District'}
-                          </span>
+                          <FieldStatus look={addressVerification.districtValid ? 'ok' : 'fix'} fix="Please choose" />
                         </div>
                         <select
                           value={district}
@@ -4261,13 +4257,7 @@ export const StorefrontView: React.FC = () => {
                           <label className="text-xs text-[#575653]">
                             Tehsil ({availableTehsils.length} in {district})
                           </label>
-                          <span
-                            className={`text-[10px] font-mono ${
-                              addressVerification.tehsilValid ? 'text-emerald-700' : 'text-rose-700'
-                            }`}
-                          >
-                            {addressVerification.tehsilValid ? '✓ Verified Tehsil' : '✕ Required'}
-                          </span>
+                          <FieldStatus look={addressVerification.tehsilValid ? 'ok' : 'fix'} fix="Please choose" />
                         </div>
                         {!isCustomTehsil ? (
                           <div className="space-y-1.5">
@@ -4324,34 +4314,28 @@ export const StorefrontView: React.FC = () => {
                       {!digitalCart && postalRule.used && (
                       <div>
                         <div className="flex items-center justify-between mb-1">
-                          <label className="text-xs text-[#575653]">
+                          <label htmlFor="checkout-postal" className="text-xs text-[#575653]">
                             {postalRule.label} ({selectedCountryRecord.isoCode}){postalRule.required ? '' : ' (optional)'}
                           </label>
-                          <span
-                            className={`text-[10px] font-mono font-semibold ${
-                              addressVerification.postalValid ? 'text-emerald-700' : 'text-rose-700'
-                            }`}
-                          >
-                            {addressVerification.postalValid ? '✓ Right Postal Code' : '✕ Wrong Postal Code'}
-                          </span>
+                          <FieldStatus look={postalLook} />
                         </div>
                         <input
+                          id="checkout-postal"
                           type="text"
                           required={postalRule.required}
                           autoComplete="postal-code"
                           value={postalCode}
                           onChange={(e) => setPostalCode(e.target.value)}
+                          onBlur={() => leaveField('postal', postalCode)}
+                          aria-invalid={postalLook === 'fix'}
+                          aria-describedby="checkout-postal-hint"
                           placeholder={postalRule.example ? `e.g. ${postalRule.example}` : ''}
-                          className={`w-full px-3.5 py-2.5 border text-xs font-mono ${
-                            addressVerification.postalValid
-                              ? 'border-emerald-600/60 bg-emerald-50/20'
-                              : 'border-rose-600 bg-rose-50/30'
-                          }`}
+                          className={`w-full px-3.5 py-2.5 border text-xs font-mono ${fieldBorder(postalLook)}`}
                         />
                         <div className="flex flex-wrap items-center justify-between text-[10px] mt-1 gap-1">
-                          <span className={addressVerification.postalValid ? 'text-emerald-700' : 'text-rose-700 font-medium'}>
+                          <FieldHint look={postalLook} id="checkout-postal-hint" hint={postalRule.required ? '' : 'You can leave this empty.'}>
                             {addressVerification.fieldMessages.postal}
-                          </span>
+                          </FieldHint>
                           {suggestedPakistanPostalCode && postalCode.trim() !== suggestedPakistanPostalCode && (
                             <button
                               type="button"
@@ -4368,16 +4352,10 @@ export const StorefrontView: React.FC = () => {
                       {/* Receiver Phone with Real-Time Country Dial Code Check */}
                       <div>
                         <div className="flex items-center justify-between mb-1">
-                          <label className="text-xs text-[#575653]">
-                            {digitalCart ? 'Mobile number' : 'Courier Receiver Ph. No.'} ({selectedCountryRecord.phonePrefix})
+                          <label htmlFor="checkout-phone" className="text-xs text-[#575653]">
+                            {digitalCart ? 'Mobile number' : 'Mobile number for the courier'} ({selectedCountryRecord.phonePrefix})
                           </label>
-                          <span
-                            className={`text-[10px] font-mono font-semibold ${
-                              addressVerification.phoneValid ? 'text-emerald-700' : 'text-rose-700'
-                            }`}
-                          >
-                            {addressVerification.phoneValid ? '✓ Right Phone' : '✕ Wrong Phone'}
-                          </span>
+                          <FieldStatus look={phoneLook} fix="Please check this number" />
                         </div>
                         <div className="flex">
                           {/* The country's dialling code; the customer types the local number (or +code number) */}
@@ -4385,23 +4363,23 @@ export const StorefrontView: React.FC = () => {
                             {selectedCountryRecord.flag} +{phoneCallingCode}
                           </span>
                           <input
+                            id="checkout-phone"
                             type="tel"
                             required
                             autoComplete="tel"
                             inputMode="tel"
                             value={customerPhone}
                             onChange={(e) => setCustomerPhone(e.target.value)}
+                            onBlur={() => leaveField('phone', customerPhone)}
+                            aria-invalid={phoneLook === 'fix'}
+                            aria-describedby="checkout-phone-hint"
                             placeholder={isNationalPakistan ? '0300 1234567' : 'Local number, e.g. 50 123 4567'}
-                            className={`w-full min-w-0 px-3.5 py-2.5 border text-xs font-mono ${
-                              addressVerification.phoneValid
-                                ? 'border-emerald-600/60 bg-emerald-50/20'
-                                : 'border-rose-600 bg-rose-50/30'
-                            }`}
+                            className={`w-full min-w-0 px-3.5 py-2.5 border text-xs font-mono ${fieldBorder(phoneLook)}`}
                           />
                         </div>
-                        <span className="block text-[10px] text-[#787774] mt-1">
+                        <FieldHint look={phoneLook} id="checkout-phone-hint" hint={digitalCart ? '' : 'The courier calls this number before the delivery.'}>
                           {addressVerification.fieldMessages.phone}
-                        </span>
+                        </FieldHint>
                         <label className="mt-1.5 flex items-start gap-1.5 text-[10px] text-[#575653] cursor-pointer">
                           <input type="checkbox" checked={cartReminderConsent} onChange={(e) => setCartReminderConsent(e.target.checked)} className="mt-0.5" />
                           If I don't finish my order, you may send me one reminder by e-mail and on WhatsApp / SMS.
@@ -4412,34 +4390,28 @@ export const StorefrontView: React.FC = () => {
                       {!digitalCart && (
                       <div className="sm:col-span-2">
                         <div className="flex items-center justify-between mb-1">
-                          <label className="text-xs text-[#575653]">
+                          <label htmlFor="checkout-street" className="text-xs text-[#575653]">
                             Address line 1: house / building number and street
                           </label>
-                          <span
-                            className={`text-[10px] font-mono font-semibold ${
-                              addressVerification.streetValid ? 'text-emerald-700' : 'text-rose-700'
-                            }`}
-                          >
-                            {addressVerification.streetValid ? '✓ Right Street Address' : '✕ Wrong / Incomplete Street'}
-                          </span>
+                          <FieldStatus look={streetLook} fix="A little more, please" />
                         </div>
                         <input
+                          id="checkout-street"
                           type="text"
                           required
                           autoComplete="address-line1"
                           value={streetAddress}
                           onChange={(e) => setStreetAddress(e.target.value)}
+                          onBlur={() => leaveField('street', streetAddress)}
+                          aria-invalid={streetLook === 'fix'}
+                          aria-describedby="checkout-street-hint"
                           maxLength={200}
                           placeholder={isNationalPakistan ? 'House/Plot #, Street #, Sector/Phase' : 'e.g. Flat 402, Al Noor Building, Street 12'}
-                          className={`w-full px-3.5 py-2.5 border text-xs ${
-                            addressVerification.streetValid
-                              ? 'border-emerald-600/60 bg-emerald-50/20'
-                              : 'border-rose-600 bg-rose-50/30'
-                          }`}
+                          className={`w-full px-3.5 py-2.5 border text-xs ${fieldBorder(streetLook)}`}
                         />
-                        <span className="block text-[10px] text-[#787774] mt-1">
-                          {addressVerification.fieldMessages.street} · {addressVerification.fieldMessages.location}
-                        </span>
+                        <FieldHint look={streetLook} id="checkout-street-hint" hint="House or plot number, street and area, so that the rider finds you.">
+                          {streetLook === 'ok' ? addressVerification.fieldMessages.location : addressVerification.fieldMessages.street}
+                        </FieldHint>
                       </div>
                       )}
 
@@ -4480,40 +4452,25 @@ export const StorefrontView: React.FC = () => {
                     {/* Address Live Verification & Confirmation Status Box */}
                     <div
                       className={`p-4 border rounded-lg text-xs ${
-                        addressOk
+                        missingDetails.length === 0
                           ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950'
-                          : 'bg-amber-50/90 border-amber-300 text-amber-950'
+                          : askedToContinue
+                          ? 'bg-amber-50/90 border-amber-300 text-amber-950'
+                          : 'bg-[#F7F6F2] border-black/10 text-[#141413]'
                       }`}
                     >
                       <div className="flex items-start gap-3">
-                        {addressOk ? (
+                        {missingDetails.length === 0 ? (
                           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                         ) : (
-                          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                          <Info className={`w-5 h-5 shrink-0 mt-0.5 ${askedToContinue ? 'text-amber-700' : 'text-[#6B6A66]'}`} />
                         )}
                         <div className="space-y-1.5 flex-1">
-                          <div className="flex items-center justify-between">
-                            <strong className="text-xs font-bold uppercase tracking-wide">
-                              {addressOk
-                                ? digitalCart
-                                  ? '✓ Details complete'
-                                  : '✓ Address Verified & Ready for Confirmation'
-                                : digitalCart
-                                ? '⚠ Details incomplete'
-                                : '⚠ Address Verification in Progress'}
-                            </strong>
-                            <span
-                              className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded ${
-                                addressOk
-                                  ? 'bg-emerald-200 text-emerald-900'
-                                  : 'bg-amber-200 text-amber-900'
-                              }`}
-                            >
-                              {addressOk ? 'READY FOR PAYMENT' : 'ADDRESS INCOMPLETE'}
-                            </span>
-                          </div>
+                          <strong className="block text-xs font-bold">
+                            {missingDetails.length > 0 ? 'Still needed' : digitalCart ? '✓ Details complete' : '✓ Address complete'}
+                          </strong>
 
-                          {addressOk ? (
+                          {missingDetails.length === 0 ? (
                             <>
                               <p className="text-emerald-900 font-medium">
                                 {customerName} · <span className="font-mono">{customerPhone}</span> · {customerEmail}
@@ -4521,7 +4478,7 @@ export const StorefrontView: React.FC = () => {
                               <p className="text-emerald-800 text-[11px] font-mono">
                                 {digitalCart
                                   ? 'No parcel: you get the download / access on your order page and by e-mail after your payment is confirmed.'
-                                  : `${streetAddress}, ${effectiveTehsil ? `Tehsil: ${effectiveTehsil}, ` : ''}${district}, ${stateProvince}, ${postalCode}, ${country}`}
+                                  : deliveryLine}
                               </p>
                               <p className="text-[11px] text-emerald-800 pt-1 font-medium border-t border-emerald-200/80">
                                 {digitalCart
@@ -4530,11 +4487,7 @@ export const StorefrontView: React.FC = () => {
                               </p>
                             </>
                           ) : (
-                            <p className="text-amber-900 text-[11px] leading-relaxed">
-                              {digitalCart
-                                ? 'Please enter your name, e-mail and mobile number.'
-                                : 'Please complete the delivery address (street / area, phone number, tehsil and postal code are required so the parcel arrives without delay).'}
-                            </p>
+                            <p className="text-[11px] leading-relaxed">{`${missingWords.charAt(0).toUpperCase()}${missingWords.slice(1)}.`}</p>
                           )}
                         </div>
                       </div>
@@ -4544,11 +4497,10 @@ export const StorefrontView: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleConfirmAddress}
-                      disabled={!addressOk}
                       className="w-full py-4 bg-[#F85606] hover:bg-[#E04D05] text-white text-xs font-bold uppercase tracking-widest rounded shadow-sm disabled:opacity-40 disabled:hover:bg-[#F85606] cursor-pointer transition-colors flex items-center justify-center gap-2"
                     >
-                      {!addressOk ? (
-                        <span>{digitalCart ? 'Enter your details above to continue' : 'Complete Address Verification Above to Continue'}</span>
+                      {missingDetails.length > 0 ? (
+                        <span>Continue</span>
                       ) : digitalCart ? (
                         <>
                           <Check className="w-4 h-4" />
@@ -4580,7 +4532,7 @@ export const StorefrontView: React.FC = () => {
                               {digitalCart ? '✓ Your details' : '✓ Confirmed Delivery Address'}
                             </strong>
                             <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-200 text-emerald-900 font-semibold font-mono">
-                              VERIFIED
+                              COMPLETE
                             </span>
                           </div>
                           <p className="text-xs text-emerald-950 font-medium mt-0.5">
@@ -4589,7 +4541,7 @@ export const StorefrontView: React.FC = () => {
                           <p className="text-[11px] text-emerald-800 mt-0.5">
                             {digitalCart
                               ? 'No parcel: the download / access comes after your payment is confirmed.'
-                              : `${streetAddress}, ${effectiveTehsil ? `Tehsil: ${effectiveTehsil}, ` : ''}${district}, ${stateProvince}, ${postalCode}, ${country}`}
+                              : deliveryLine}
                           </p>
                           {!digitalCart && orderNotes && (
                             <p className="text-[10px] text-emerald-700 mt-1 italic">
@@ -4622,17 +4574,13 @@ export const StorefrontView: React.FC = () => {
                         <p className="text-[11px] text-[#575653] mt-0.5">
                           {isNationalPakistan
                             ? 'Pakistan Checkout · Supported payment methods: Cash on Delivery, NayaPay, and RAAST/IBAN bank transfer with TID.'
-                            : 'International orders outside Pakistan require 100% Advance Settlement or Logistics Freight Quote.'}
+                            : 'Outside Pakistan you pay in advance, or ask us for a shipping price first.'}
                         </p>
                       </div>
                       <span
-                        className={`text-[11px] font-mono font-semibold ${
-                          paymentVerification.valid ? 'text-emerald-700' : 'text-rose-700'
-                        }`}
+                        className={`text-[11px] font-semibold ${paymentVerification.valid ? 'text-emerald-700' : 'text-[#6B6A66]'}`}
                       >
-                        {paymentVerification.valid
-                          ? `✓ METHOD READY (Risk Score: ${paymentVerification.fraudScore}%)`
-                          : '✕ PAYMENT DETAILS REQUIRED'}
+                        {paymentVerification.valid ? '✓ Ready' : 'One more detail needed'}
                       </span>
                     </div>
 
@@ -4640,7 +4588,7 @@ export const StorefrontView: React.FC = () => {
                     <div className="flex items-center gap-2.5 p-3.5 bg-amber-50/70 border border-amber-300 text-xs text-amber-900 rounded">
                       <ShieldCheck className="w-4 h-4 shrink-0 text-amber-700" />
                       <span className="font-medium leading-relaxed">
-                        Select Cash on Delivery or transfer via Bank / RAAST / NayaPay and submit your Transaction ID (TID). Orders remain <strong>PENDING_VERIFICATION</strong> until verified by store administration.
+                        Choose how to pay. If you send the money by bank, RAAST or NayaPay, enter the Transaction ID (TID) from your receipt: we check the payment, then confirm your order.
                       </span>
                     </div>
 
@@ -4954,9 +4902,9 @@ export const StorefrontView: React.FC = () => {
 
                         {/* Order Verification Notice */}
                         <div className="p-3 bg-amber-50/80 border border-amber-300 rounded text-[11px] text-amber-950 space-y-1">
-                          <strong className="block font-semibold">⚠️ Verification Workflow:</strong>
+                          <strong className="block font-semibold">What happens next</strong>
                           <p className="leading-relaxed">
-                            Your order will stay in <strong>PENDING_VERIFICATION</strong> status. Our administration team will verify the transfer in our bank records. Only after admin approval will the payment status change to <strong>Payment Received</strong>.
+                            We look for your transfer in our bank account. When it has arrived, your order changes to <strong>Payment Received</strong> and we go on with it.
                           </p>
                         </div>
 
@@ -5033,9 +4981,9 @@ export const StorefrontView: React.FC = () => {
 
                         {/* Order Verification Notice */}
                         <div className="p-3 bg-amber-50/80 border border-amber-300 rounded text-[11px] text-amber-950 space-y-1">
-                          <strong className="block font-semibold">⚠️ Verification Workflow:</strong>
+                          <strong className="block font-semibold">What happens next</strong>
                           <p className="leading-relaxed">
-                            Your order will stay in <strong>PENDING_VERIFICATION</strong> status. Our administrator will verify the funds in our NayaPay wallet before marking the order as <strong>Payment Received</strong>.
+                            We look for your transfer in our NayaPay wallet. When it has arrived, your order changes to <strong>Payment Received</strong> and we go on with it.
                           </p>
                         </div>
 
@@ -5077,10 +5025,10 @@ export const StorefrontView: React.FC = () => {
 
                     {/* Real-Time Payment Status Validation Banner */}
                     <div
-                      className={`p-3 border rounded text-xs font-mono ${
+                      className={`p-3 border rounded text-xs ${
                         paymentVerification.valid
                           ? 'bg-emerald-50/70 border-emerald-600/40 text-emerald-900'
-                          : 'bg-rose-50/70 border-rose-500/40 text-rose-900'
+                          : 'bg-[#F7F6F2] border-black/15 text-[#141413]'
                       }`}
                     >
                       {paymentVerification.message}
@@ -5105,7 +5053,7 @@ export const StorefrontView: React.FC = () => {
                       <div className="p-4 bg-amber-50 border-2 border-amber-400 rounded text-[#141413] text-xs leading-relaxed shadow-sm flex items-start gap-3">
                         <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                         <div className="space-y-1 flex-1">
-                          <strong className="block text-amber-950 font-bold">Checkout Notice:</strong>
+                          <strong className="block text-amber-950 font-bold">Please look at this first</strong>
                           <p className="text-amber-900">{checkoutErrorBanner}</p>
                           <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px]">
                             <a
@@ -5153,7 +5101,7 @@ export const StorefrontView: React.FC = () => {
                             <span>Processing & Confirming Order... Please wait</span>
                           </div>
                         ) : !paymentVerification.valid ? (
-                          'Complete Payment Details to Continue'
+                          'Enter the Transaction ID to continue'
                         ) : (
                           <>
                             <Lock className="w-4 h-4" />
@@ -5173,7 +5121,7 @@ export const StorefrontView: React.FC = () => {
                         ? 'Pay cash directly to courier on delivery.'
                         : paymentMethod === 'CARD'
                         ? 'You will be taken to the secure card payment page.'
-                        : 'Order will stay in PENDING_VERIFICATION status until verified and approved by the store administrator.'}
+                        : 'We check your payment, then confirm the order.'}
                     </p>
                   </div>
                 )}

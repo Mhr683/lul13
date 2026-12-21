@@ -642,14 +642,14 @@ export function verifyPostalCodeForLocation(input: {
   const rule = getPostalRuleForCountry(country);
 
   if (!code) {
-    return { valid: false, message: 'Postal / ZIP code is required.' };
+    return { valid: false, message: 'Please enter the postal code.' };
   }
 
   // 1. Syntax check against country rule
   if (!rule.regex.test(code)) {
     return {
       valid: false,
-      message: `Invalid format: Expected ${rule.example} for ${country}.`,
+      message: `A postal code here looks like ${rule.example}.${country === 'PK' ? ' You can also leave it empty.' : ''}`,
     };
   }
 
@@ -668,7 +668,7 @@ export function verifyPostalCodeForLocation(input: {
   if (isDummy) {
     return {
       valid: false,
-      message: `"${code}" is an invalid dummy or sequential code. Please enter the authentic postal code.`,
+      message: `${code} is not a real postal code. Please check it${country === 'PK' ? ', or leave it empty' : ''}.`,
     };
   }
 
@@ -677,7 +677,7 @@ export function verifyPostalCodeForLocation(input: {
     if (code.startsWith('0')) {
       return {
         valid: false,
-        message: 'Invalid Pakistan Post Code: Postal codes in Pakistan do not start with 0.',
+        message: 'Postal codes in Pakistan do not start with 0. Please check it, or leave it empty.',
       };
     }
 
@@ -694,7 +694,7 @@ export function verifyPostalCodeForLocation(input: {
     if (!isInAnyPakistaniZone) {
       return {
         valid: false,
-        message: `Postal code ${code} is outside Pakistan Post assigned routing territories (10000–92999).`,
+        message: `${code} is not a postal code of Pakistan (10000–92999). Please check it, or leave it empty.`,
       };
     }
 
@@ -713,13 +713,13 @@ export function verifyPostalCodeForLocation(input: {
       if (isKnown || inRange) {
         return {
           valid: true,
-          message: `Verified Pakistan Post Code for ${displayCityName} (${code} GPO/Sector).`,
+          message: `Postal code of ${displayCityName}`,
           suggestedCode: data.gpoCode,
         };
       } else {
         return {
           valid: false,
-          message: `"${code}" does not match ${displayCityName}. Official ${displayCityName} GPO code is ${data.gpoCode}.`,
+          message: `${code} is not a postal code of ${displayCityName}. The main one is ${data.gpoCode}. You can also leave it empty.`,
           suggestedCode: data.gpoCode,
         };
       }
@@ -727,7 +727,7 @@ export function verifyPostalCodeForLocation(input: {
 
     return {
       valid: true,
-      message: `Verified Pakistan Post routing format (${code}).`,
+      message: 'Postal code of Pakistan',
     };
   }
 
@@ -737,14 +737,14 @@ export function verifyPostalCodeForLocation(input: {
     if (num < 501 || num > 99950) {
       return {
         valid: false,
-        message: `ZIP code ${code} is outside valid USPS territory (00501–99950).`,
+        message: `${code} is not a ZIP code of the United States. Please check it.`,
       };
     }
   }
 
   return {
     valid: true,
-    message: `Verified Postal Code for ${input.cityName ? input.cityName + ', ' : ''}${country}.`,
+    message: 'Postal code looks right',
   };
 }
 
@@ -924,20 +924,20 @@ export function verifyAddressAndIdentity(input: {
     fieldMessages: {
       location:
         countryValid && stateValid && districtValid
-          ? `Verified Global Address: ${activeTehsil ? activeTehsil + ', ' : ''}${activeDistrict}${input.stateName ? `, ${input.stateName}` : ''}, ${input.countryName} (${input.countryIsoCode})`
+          ? `Delivery to: ${activeTehsil ? activeTehsil + ', ' : ''}${activeDistrict}${input.stateName ? `, ${input.stateName}` : ''}, ${input.countryName}`
           : isPk
-          ? 'Select a valid Country, Province / State, and District.'
+          ? 'Please choose the country, province and district.'
           : 'Enter the city.',
-      district: districtValid ? (isPk ? 'Verified District' : 'City entered') : isPk ? 'Select a valid District' : 'Enter the city',
-      tehsil: tehsilValid ? 'Verified Tehsil' : 'Select or enter Tehsil',
+      district: districtValid ? (isPk ? 'District chosen' : 'City entered') : isPk ? 'Please choose the district' : 'Please enter the city',
+      tehsil: tehsilValid ? 'Tehsil chosen' : 'Please choose the tehsil',
       street: streetValid
-        ? 'Verified Street & Building format'
-        : 'Wrong Address: Enter complete house/building number, street, and sector/area (min 6 chars).',
+        ? 'Street address complete'
+        : 'Please add the house or building number, the street and the area.',
       postal: isPk ? (postalOptional ? 'Postal code (optional)' : pkPostal!.message) : intlPostal!.message,
-      phone: phoneValid ? `Verified receiver phone: ${phoneCheck.international}` : phoneCheck.message || `Enter a valid ${prefix} phone number.`,
+      phone: phoneValid ? `Your number: ${phoneCheck.international}` : phoneCheck.message || `Please enter a ${prefix} phone number.`,
       email: emailValid
-        ? 'Verified Client Email'
-        : 'Wrong Email: Enter a valid email address for receipt notifications.',
+        ? 'E-mail address complete'
+        : 'Please check the e-mail address: your order news goes there.',
     },
   };
 }
@@ -971,7 +971,7 @@ export function verifyPaymentInstrument(input: {
     return {
       valid: false,
       message:
-        'Fraud & Policy Block: Cash on Delivery (COD) is strictly restricted to Pakistan National orders. International orders require advance settlement.',
+        'Cash on Delivery is available inside Pakistan only. Please choose another way to pay.',
       fraudScore: 95,
     };
   }
@@ -980,7 +980,7 @@ export function verifyPaymentInstrument(input: {
   if (input.paymentMethod === 'COD') {
     return {
       valid: true,
-      message: 'Pakistan National Cash on Delivery (COD) selected. Total payable upon delivery to courier.',
+      message: 'Cash on Delivery: you pay the rider when the parcel arrives.',
       fraudScore: 5,
     };
   }
@@ -1000,13 +1000,13 @@ export function verifyPaymentInstrument(input: {
     if (tid.length < 6) {
       return {
         valid: false,
-        message: 'Enter your 6+ digit NayaPay Transaction ID (TID) from your transfer receipt.',
+        message: 'After sending the money, enter the NayaPay Transaction ID (TID) from your receipt (6 or more characters).',
         fraudScore: 50,
       };
     }
     return {
       valid: true,
-      message: `NayaPay TID Submitted (${tid}): Order will stay PENDING_VERIFICATION until admin approval.`,
+      message: `Transaction ID ${tid} added. Place your order now: we check the payment, then confirm it.`,
       fraudScore: 3,
     };
   }
@@ -1017,13 +1017,13 @@ export function verifyPaymentInstrument(input: {
     if (tid.length < 6) {
       return {
         valid: false,
-        message: 'Pay with JazzCash / Easypaisa, then enter the Transaction ID (TID) from your payment message (6+ digits).',
+        message: 'Pay with JazzCash / Easypaisa, then enter the Transaction ID (TID) from your payment message (6 or more characters).',
         fraudScore: 50,
       };
     }
     return {
       valid: true,
-      message: `JazzCash / Easypaisa TID submitted (${tid}). The store checks the payment, then confirms your order.`,
+      message: `Transaction ID ${tid} added. Place your order now: we check the payment, then confirm it.`,
       fraudScore: 3,
     };
   }
@@ -1039,13 +1039,13 @@ export function verifyPaymentInstrument(input: {
     if (tid.length < 6) {
       return {
         valid: false,
-        message: 'Enter your 6+ digit Bank Transfer / RAAST Transaction ID (TID) / Reference Number.',
+        message: 'After sending the money, enter the Transaction ID (TID) or reference number from your bank receipt (6 or more characters).',
         fraudScore: 50,
       };
     }
     return {
       valid: true,
-      message: `Bank Transfer / RAAST TID Submitted (${tid}): Order will stay PENDING_VERIFICATION until admin approval.`,
+      message: `Transaction ID ${tid} added. Place your order now: we check the payment, then confirm it.`,
       fraudScore: 3,
     };
   }
@@ -1054,7 +1054,7 @@ export function verifyPaymentInstrument(input: {
   if (input.paymentMethod === 'MANUAL_QUOTE') {
     return {
       valid: true,
-      message: 'International Shipping & Tariff Quote Requested: Order logged for logistics quote. Payment not requested until formal freight proposal is accepted.',
+      message: 'We work out the shipping cost and send you the price. You pay only after you have agreed to it.',
       fraudScore: 2,
     };
   }
@@ -1065,20 +1065,20 @@ export function verifyPaymentInstrument(input: {
     if (tid.length < 6) {
       return {
         valid: false,
-        message: 'Enter your 6+ digit Transaction Reference (TID) to initiate manual payment verification.',
+        message: 'Please enter the Transaction ID (TID) of your payment (6 or more characters).',
         fraudScore: 50,
       };
     }
     return {
       valid: true,
-      message: `Manual Reference Submitted (${tid}): Recorded as PENDING_VERIFICATION until admin review.`,
+      message: `Transaction ID ${tid} added. Place your order now: we check the payment, then confirm it.`,
       fraudScore: 4,
     };
   }
 
   return {
     valid: false,
-    message: 'Select a valid payment protocol.',
+    message: 'Please choose how you want to pay.',
     fraudScore: 50,
   };
 }
