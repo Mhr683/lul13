@@ -28,7 +28,13 @@ export interface AnalyticsDeps {
 
 export const SOURCES = ['direct', 'meta', 'google', 'tiktok', 'social', 'whatsapp', 'search', 'other'] as const;
 type Source = (typeof SOURCES)[number];
-const EVENT_TYPES = { imp: 'impressions', clk: 'clicks', view: 'productViews', pv: 'pageViews', cart: 'addToCart', chk: 'checkoutStarted' } as const;
+const EVENT_TYPES = {
+  imp: 'impressions', clk: 'clicks', view: 'productViews', pv: 'pageViews', cart: 'addToCart', chk: 'checkoutStarted',
+  // Checkout step by step: login asked / done there, the address and payment steps opened, and every sign-in with an e-mail code
+  lgn: 'loginAsked', lok: 'loginDone', adr: 'addressStep', pay: 'paymentStep', lcd: 'loginByCode',
+} as const;
+// Steps that belong to the visit, not to a product
+const VISIT_STEPS = new Set(['pv', 'chk', 'lgn', 'lok', 'adr', 'pay', 'lcd']);
 type Counters = Record<string, number>;
 type Day = {
   c: Counters; // totals
@@ -168,7 +174,7 @@ export function createAnalytics(d: AnalyticsDeps) {
       add(day.c, field, n);
       if (e.t === 'pv') add(day.hrs, String(hourOf(now)));
       const pid = typeof e.p === 'string' && /^[A-Za-z0-9_.-]{1,128}$/.test(e.p) ? e.p : '';
-      if (pid && e.t !== 'pv' && e.t !== 'chk') {
+      if (pid && !VISIT_STEPS.has(e.t)) {
         const key = e.t === 'imp' ? 'i' : e.t === 'clk' ? 'c' : e.t === 'view' ? 'v' : 'a';
         const prod = (day.p[pid] ||= {});
         add(prod, key, n);
@@ -395,6 +401,13 @@ export function createAnalytics(d: AnalyticsDeps) {
       { key: 'productViews', label: 'Product views', value: totals.productViews || 0 },
       { key: 'addToCart', label: 'Add to cart', value: totals.addToCart || 0 },
       { key: 'checkoutStarted', label: 'Checkout started', value: totals.checkoutStarted || 0 },
+      // Counted since these steps exist; left out for older periods, where they would read as zero
+      ...(totals.addressStep || totals.paymentStep
+        ? [
+            { key: 'addressStep', label: 'Address step', value: totals.addressStep || 0 },
+            { key: 'paymentStep', label: 'Payment step', value: totals.paymentStep || 0 },
+          ]
+        : []),
       { key: 'orders', label: 'Orders placed', value: totals.orders || 0 },
     ].map((s, i, all) => ({
       ...s,
@@ -440,6 +453,8 @@ export function createAnalytics(d: AnalyticsDeps) {
         return { source, campaign: rest.join('|'), orders: v.o || 0, revenue: v.r || 0 };
       }),
       funnel: steps,
+      // The login at checkout: how many guests were asked, how many went on, and sign-ins with an e-mail code (whole store)
+      checkoutLogin: { asked: totals.loginAsked || 0, done: totals.loginDone || 0, rate: pct(totals.loginDone || 0, totals.loginAsked || 0), byCode: totals.loginByCode || 0 },
       mostViewed: [...rows].sort((a, b) => b.views - a.views || b.clicks - a.clicks).slice(0, 10),
       mostSold: [...rows].sort((a, b) => b.sold - a.sold).filter((r) => r.sold > 0).slice(0, 10),
       sellers: {

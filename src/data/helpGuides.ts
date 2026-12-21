@@ -674,7 +674,8 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     title: 'Traffic & Conversion',
     steps: [
       'Visitors, orders aur kahan se aaye (Google, Facebook...) dekhein.',
-      '"Conversion funnel": kitne log product dekhte, cart mein daalte aur order karte hain.',
+      '"Conversion funnel": kitne log product dekhte, cart mein daalte, checkout kholte aur order karte hain. "Address step" aur "Payment step" sirf us din se ginay jate hain jab se ye qadam jode gaye; purani tareekhon mein nahi dikhte.',
+      '"Login at checkout": kitne mehmaan logon se login manga gaya aur kitne aage barhe. % kam ho to login wali jagah par log ruk rahe hain. Customer ab sirf e-mail aur 6-digit code se login kar sakta hai (password ke baghair); team aur seller accounts password ya Google hi istemal karte hain.',
       'Sab se zyada dekhe / bike products, cancel aur return ki wajah.',
       'Gehra rang = rush ka waqt; deals aur ads usi waqt chalayein.',
       '"Excel" ya "PDF" se report download karein.',

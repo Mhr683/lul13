@@ -6,6 +6,7 @@ import {
   getRedirectResult,
   browserPopupRedirectResolver,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   sendEmailVerification,
@@ -182,6 +183,10 @@ interface StoreContextValue {
   signInWithGoogle: () => Promise<AuthResult>;
   signUpWithEmail: (name: string, email: string, password: string) => Promise<AuthResult>;
   signInWithEmail: (email: string, password: string) => Promise<AuthResult>;
+  /** Customers can sign in with a 6-digit e-mail code (server/emailSignIn.ts) */
+  codeSignIn: boolean;
+  requestSignInCode: (email: string) => Promise<AuthResult & { ticket?: string; retryAfter?: number }>;
+  signInWithCode: (email: string, code: string, ticket: string) => Promise<AuthResult>;
   resetPassword: (email: string) => Promise<AuthResult>;
   resendVerificationEmail: () => Promise<AuthResult>;
   refreshAccount: () => Promise<void>;
@@ -625,6 +630,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         // TikTok Pixel (marketing consent) and Microsoft Clarity (analytics consent); off without their ids
         if (data.tiktokPixelId) startTikTokPixel(data.tiktokPixelId);
         if (data.clarityId) startClarity(data.clarityId);
+        setCodeSignIn(data.codeSignIn === true);
         // a published buying guide → the footer shows a "Buying guides" link (/blog)
         if (data.hasBlog) {
           (window as any).__hasBlog = true;
@@ -837,6 +843,32 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   // Auth Actions
+  const [codeSignIn, setCodeSignIn] = useState(false);
+  const postCode = async (path: string, body: unknown) => {
+    try {
+      const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      return res.ok ? { ok: true, ...data } : { ok: false, message: data?.error || 'Something went wrong. Please try again.', retryAfter: data?.retryAfter };
+    } catch {
+      return { ok: false, message: 'Please check your internet connection and try again.' };
+    }
+  };
+  const requestSignInCode = (email: string) => postCode('/api/auth/email-code', { email: email.trim() });
+  const signInWithCode = async (email: string, code: string, ticket: string): Promise<AuthResult> => {
+    const d: any = await postCode('/api/auth/email-code/verify', { email: email.trim(), code, ticket });
+    if (!d.ok) return { ok: false, message: d.message };
+    try {
+      await signInWithCustomToken(auth, d.token);
+    } catch (error: any) {
+      return { ok: false, message: friendlyAuthError(error) };
+    }
+    if (d.isNew) ga4.signUp('email_code');
+    else ga4.login('email_code');
+    track.signedInWithCode();
+    showToast(d.oldPasswordRemoved ? 'Signed in. Your old password was removed because this e-mail was never confirmed; use "Forgot password" to set a new one.' : 'Signed in successfully.');
+    return { ok: true };
+  };
+
   const signInWithGoogle = async (): Promise<AuthResult> => {
     try {
       await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
@@ -1128,7 +1160,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       createdAt: new Date().toISOString(),
     };
     try {
-      await setDoc(doc(db, 'notifications', notifId), notif);
+      // At most 2 seconds: Firebase answers only when it has a connection, and the order page (or a sent
+      // message) must not wait for this notice. Without a connection it is written later.
+      const saved = setDoc(doc(db, 'notifications', notifId), notif);
+      saved.catch(() => {});
+      await Promise.race([saved, new Promise((r) => setTimeout(r, 2000))]);
     } catch (err) {
       console.warn('Could not persist notification:', err);
     }
@@ -2420,6 +2456,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         signInWithGoogle,
         signUpWithEmail,
         signInWithEmail,
+        codeSignIn,
+        requestSignInCode,
+        signInWithCode,
         resetPassword,
         resendVerificationEmail,
         refreshAccount,

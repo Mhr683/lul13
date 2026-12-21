@@ -221,5 +221,8 @@ export const track = {
       ga4.beginCheckout(list);
     });
   },
+  /** Login asked / done at checkout, address and payment step opened (Admin → Traffic shows where shoppers stop) */
+  checkoutStep: (step: 'loginAsked' | 'loginDone' | 'address' | 'payment') => push({ t: { loginAsked: 'lgn', loginDone: 'lok', address: 'adr', payment: 'pay' }[step] }),
+  signedInWithCode: () => push({ t: 'lcd' }),
   search: (term: string) => ga4.search(term),
 };

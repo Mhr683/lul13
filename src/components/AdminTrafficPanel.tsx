@@ -17,6 +17,7 @@ type Report = {
   series: { date: string; visitors: number; pageViews: number; impressions: number; clicks: number; productViews: number; addToCart: number; checkoutStarted: number; orders: number; revenue: number }[];
   sources: { source: string; visitors: number }[];
   funnel: { key: string; label: string; value: number; ofPrevious: number | null; dropOff: number | null }[];
+  checkoutLogin?: { asked: number; done: number; rate: number; byCode: number };
   mostViewed: { id: string; name: string; impressions: number; clicks: number; views: number; addToCart: number; sold: number }[];
   mostSold: { id: string; name: string; impressions: number; clicks: number; views: number; addToCart: number; sold: number }[];
   sellers: { registered: number | null; weeks: { week: string; activeSellers: number; orders: number }[]; top: { id: string; name: string; orders: number }[] };
@@ -199,6 +200,11 @@ const sections = (r: Report): { name: string; header: string[]; rows: (string | 
   },
   { name: 'Sources', header: ['Source', 'New visitors'], rows: r.sources.map((s) => [SOURCE_LABEL[s.source] || s.source, s.visitors]) },
   { name: 'Funnel', header: ['Step', 'Count', '% of previous', 'Drop-off %'], rows: r.funnel.map((f) => [f.label, f.value, f.ofPrevious ?? '', f.dropOff ?? '']) },
+  {
+    name: 'Login at checkout',
+    header: ['Guests asked to log in', 'Logged in and went on', '%', 'Sign-ins with an e-mail code (whole store)'],
+    rows: r.checkoutLogin ? [[r.checkoutLogin.asked, r.checkoutLogin.done, r.checkoutLogin.rate, r.checkoutLogin.byCode]] : [],
+  },
   {
     name: 'Products',
     header: ['Product', 'Impressions', 'Clicks', 'Views', 'Add to cart', 'Sold (units)'],
@@ -402,6 +408,12 @@ export const AdminTrafficPanel: React.FC = () => {
                   </div>
                 );
               })}
+              {report.checkoutLogin && report.checkoutLogin.asked + report.checkoutLogin.byCode > 0 && (
+                <div className="pt-2 border-t border-black/10 text-[#575653]">
+                  <strong className="text-[#141413]">Login at checkout:</strong> {num(report.checkoutLogin.asked)} guests were asked, {num(report.checkoutLogin.done)} logged in and went on ({report.checkoutLogin.rate}%).
+                  Sign-ins with an e-mail code in the whole store: {num(report.checkoutLogin.byCode)}.
+                </div>
+              )}
             </div>
           </div>
 

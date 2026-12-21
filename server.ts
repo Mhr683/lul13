@@ -118,6 +118,8 @@ import {
   sendSupportReplyEmail,
   sendOrderChatMessageEmail,
   sendCheckoutEmailCode,
+  sendSignInCodeEmail,
+  sendUsePasswordEmail,
   sendLoginCheckEmail,
   sendSellerStatusEmail,
   sendSellerEngagementEmail,
@@ -125,6 +127,7 @@ import {
 } from './src/services/serverEmailService';
 import { startSellerEngagement } from './server/sellerEngagement';
 import { registerCheckoutEmailRoutes, isEmailVerifiedFor, normEmail } from './server/checkoutEmail';
+import { emailCodeSignInOn, registerEmailSignInRoutes } from './server/emailSignIn';
 import { buyerOwns } from './server/orderAccess';
 
 dotenv.config();
@@ -3111,6 +3114,8 @@ app.get('/api/catalog/bootstrap', (_req, res) => {
     clarityId: tagId('clarity'),
     // the footer links to /blog only once a guide is published
     hasBlog: seo.publishedPosts().length > 0,
+    // customers may sign in with an e-mail code (server/emailSignIn.ts)
+    codeSignIn: emailCodeSignInOn(),
   });
 });
 
@@ -6377,6 +6382,25 @@ registerCheckoutEmailRoutes(app, {
     const storeName = catalogStore.settings()?.storeName || 'Store';
     return sendCheckoutEmailCode(adminDb, { to, code, storeName });
   },
+});
+
+// Customers sign in with a 6-digit e-mail code (never the owner, the team or sellers)
+registerEmailSignInRoutes(app, {
+  adminDb,
+  adminAuth,
+  limitPerIp,
+  isStaffOrSeller: async (email, uid) => {
+    const [owner, invite, profile, seller] = await Promise.all([
+      isOwnerEmail(email),
+      adminDb.collection('admin_invites').doc(email).get(),
+      uid ? adminDb.collection('users').doc(uid).get() : null,
+      uid ? adminDb.collection('sellers').doc(uid).get() : null,
+    ]);
+    return owner || invite.exists || Boolean(seller?.exists) || (Boolean(profile?.exists) && String(profile?.data()?.role || 'CUSTOMER') !== 'CUSTOMER');
+  },
+  ensureProfile: async (uid, email) => (await resolveUserFresh({ uid, email, email_verified: true })).role,
+  sendCode: (to, code) => sendSignInCodeEmail(adminDb, { to, code, storeName: catalogStore.settings()?.storeName || 'Store' }),
+  sendUsePassword: (to) => sendUsePasswordEmail(adminDb, { to, storeName: catalogStore.settings()?.storeName || 'Store' }),
 });
 
 // Order chat between the customer and the seller (open while the order runs; no contact details)

@@ -14,6 +14,8 @@ export interface EmailLogEntry {
     | 'SUPPORT_REPLY'
     | 'ORDER_CHAT_MESSAGE'
     | 'CHECKOUT_EMAIL_CODE'
+  | 'SIGN_IN_CODE'
+  | 'SIGN_IN_USE_PASSWORD'
     | 'BACK_IN_STOCK'
     | 'ABANDONED_CART'
     | 'QUESTION_ANSWERED'
@@ -403,6 +405,50 @@ export async function sendCheckoutEmailCode(
   });
   const text = `Your ${storeName} e-mail verification code: ${params.code} (valid for 10 minutes).\n\nIf you did not ask for this, ignore this e-mail.`;
   return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'CHECKOUT_EMAIL_CODE', metadata: {} });
+}
+
+// ============================================================================
+// CUSTOMER SIGN-IN WITH A CODE (server/emailSignIn.ts)
+// ============================================================================
+export async function sendSignInCodeEmail(
+  adminDb: FirebaseFirestore.Firestore | null | undefined,
+  params: { to: string; code: string; storeName?: string }
+): Promise<SendEmailResult> {
+  const storeName = params.storeName || 'Store';
+  // The subject is saved in email_logs, so it never contains the code
+  const subject = `Your sign-in code | ${storeName}`;
+  const html = wrapEmailHtml({
+    storeName,
+    bannerTitle: 'Your sign-in code',
+    bannerSubtitle: 'No password needed',
+    bannerColor: 'dark',
+    contentHtml: `
+      <p style="margin: 0 0 16px 0; font-size: 14px;">Type this code on the page you have open to sign in and continue. It works once, for 10 minutes.</p>
+      <p style="margin: 0 0 20px 0; font-size: 30px; letter-spacing: 6px; font-family: monospace; font-weight: 700; color: #111827;">${escapeHtml(params.code)}</p>
+      <p style="margin: 0; font-size: 12px; color: #6B7280;">If you did not ask for this, ignore this e-mail: nobody can sign in without the code. Never share it with anyone; we never ask for it by phone or WhatsApp.</p>`,
+  });
+  const text = `Your ${storeName} sign-in code: ${params.code} (works once, for 10 minutes).\n\nIf you did not ask for this, ignore this e-mail. Never share this code with anyone.`;
+  return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'SIGN_IN_CODE', metadata: {} });
+}
+
+/** A seller or team account asked for a customer code: it keeps its password / Google sign-in */
+export async function sendUsePasswordEmail(
+  adminDb: FirebaseFirestore.Firestore | null | undefined,
+  params: { to: string; storeName?: string }
+): Promise<SendEmailResult> {
+  const storeName = params.storeName || 'Store';
+  const subject = `Sign in with your password or Google | ${storeName}`;
+  const line = 'Someone asked for a sign-in code for this address. For your safety this account does not sign in with a code: please use your password or Google. If you have no password yet, choose "Use a password" and then "Forgot password".';
+  const html = wrapEmailHtml({
+    storeName,
+    bannerTitle: 'Use your password or Google',
+    bannerSubtitle: 'Sign-in to your account',
+    bannerColor: 'dark',
+    contentHtml: `
+      <p style="margin: 0 0 16px 0; font-size: 14px;">${escapeHtml(line)}</p>
+      <p style="margin: 0; font-size: 12px; color: #6B7280;">If this was not you, you can ignore this e-mail. Nobody was signed in.</p>`,
+  });
+  return sendViaResend(adminDb, { to: params.to, subject, html, text: `${line}\n\nIf this was not you, you can ignore this e-mail. Nobody was signed in.`, type: 'SIGN_IN_USE_PASSWORD', metadata: {} });
 }
 
 // ============================================================================

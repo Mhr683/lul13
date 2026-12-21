@@ -1,10 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import { MIN_SELLER_PASSWORD_SCORE, passwordStrength } from '../services/sellerOnboarding';
 import { saveAddress, saveDetails } from '../services/customerProfile';
 import { AddressForm, draftProblem, draftToPayload, emptyDraft, type AddressDraft } from './AddressForm';
 
-type AuthMode = 'LOGIN' | 'SIGNUP' | 'FORGOT';
+type AuthMode = 'CODE' | 'LOGIN' | 'SIGNUP' | 'FORGOT';
+
+// Google does not allow its sign-in inside the browser of another app (a link opened in Facebook,
+// Instagram, TikTok...): the customer would only see Google's error page
+const inAppBrowser = () => /FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|TikTok|Snapchat|Pinterest\/|Line\//i.test(navigator.userAgent);
 
 interface AuthPanelProps {
   title?: string;
@@ -15,14 +19,17 @@ interface AuthPanelProps {
   strongPassword?: boolean;
   /** Store sign-up: also take the mobile number and the full delivery address (saved to My Account) */
   collectDelivery?: boolean;
+  /** Customers: sign in or sign up with a 6-digit e-mail code (server/emailSignIn.ts) */
+  allowCode?: boolean;
 }
 
 // Login / sign-up / forgot-password form used by the storefront account modal and the admin gate
-export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSignup = true, onSuccess, strongPassword = false, collectDelivery = false }) => {
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, refreshAccount } = useStore();
+export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSignup = true, onSuccess, strongPassword = false, collectDelivery = false, allowCode = false }) => {
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, refreshAccount, codeSignIn, requestSignInCode, signInWithCode } = useStore();
+  const withCode = allowCode && codeSignIn;
   const [delivery, setDelivery] = useState<AddressDraft>(() => emptyDraft());
   const [badField, setBadField] = useState('');
-  const [mode, setMode] = useState<AuthMode>('LOGIN');
+  const [mode, setMode] = useState<AuthMode>(withCode ? 'CODE' : 'LOGIN');
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -33,7 +40,61 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
+  // E-mail code: the address it went to, the ticket that ties it to this browser, and the wait before another one
+  const [codeSent, setCodeSent] = useState<{ email: string; ticket: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [wait, setWait] = useState(0);
+  const codeInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+  useEffect(() => {
+    if (codeSent) codeInput.current?.focus();
+  }, [codeSent]);
+
+  const sendCode = async () => {
+    if (busy || wait > 0) return;
+    setError(null);
+    setInfo(null);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setError('Enter a correct e-mail address.');
+    setBusy(true);
+    const r = await requestSignInCode(email);
+    setBusy(false);
+    if (!r.ok || !r.ticket) {
+      if (r.retryAfter) setWait(Number(r.retryAfter) || 60);
+      return setError(r.message || 'Could not send the code. Please try again.');
+    }
+    setCode('');
+    setWait(60);
+    setCodeSent({ email: email.trim(), ticket: r.ticket });
+  };
+
+  const submitCode = async (value: string) => {
+    if (busy || !codeSent || value.length !== 6) return;
+    setError(null);
+    setBusy(true);
+    const r = await signInWithCode(codeSent.email, value, codeSent.ticket);
+    setBusy(false);
+    if (!r.ok) {
+      setCode('');
+      codeInput.current?.focus();
+      return setError(r.message || 'Something went wrong. Please try again.');
+    }
+    onSuccess?.();
+  };
+
+  // On a slow connection this window can open before the store says that codes are on: change to them
+  // then, unless the person has already typed something or chosen another way
+  const chosen = useRef(false);
+  useEffect(() => {
+    if (withCode && !chosen.current && !email && !password) setMode('CODE');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [withCode]);
+
   const switchMode = (next: AuthMode) => {
+    chosen.current = true;
     setMode(next);
     setError(null);
     setInfo(null);
@@ -122,12 +183,12 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
       <div className="space-y-1">
         <h2 className="text-xl font-display text-[#141413]">
           {title ||
-            (mode === 'SIGNUP' ? 'Create account' : mode === 'FORGOT' ? 'Password reset' : 'Sign in')}
+            (mode === 'SIGNUP' ? 'Create account' : mode === 'FORGOT' ? 'Password reset' : mode === 'CODE' ? 'Sign in or create account' : 'Sign in')}
         </h2>
         {subtitle && <p className="text-xs text-[#575653]">{subtitle}</p>}
       </div>
 
-      {mode !== 'FORGOT' && (
+      {mode !== 'FORGOT' && !codeSent && !(withCode && inAppBrowser()) && (
         <>
           <button
             type="button"
@@ -141,16 +202,100 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
               <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
               <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
             </svg>
-            {mode === 'SIGNUP' ? 'Sign up' : 'Sign in'} with Google
+            {mode === 'SIGNUP' ? 'Sign up' : mode === 'CODE' ? 'Continue' : 'Sign in'} with Google
           </button>
           <div className="flex items-center gap-3 text-[11px] text-[#787774]">
             <span className="flex-1 h-px bg-black/10" />
-            ya email se
+            {mode === 'CODE' ? 'or with your e-mail' : 'ya email se'}
             <span className="flex-1 h-px bg-black/10" />
           </div>
         </>
       )}
 
+      {mode === 'CODE' ? (
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (codeSent) submitCode(code);
+            else sendCode();
+          }}
+          className="space-y-3"
+        >
+          {!codeSent ? (
+            <div>
+              <label className="block text-xs text-[#575653] mb-1" htmlFor="auth-code-email">
+                E-mail address
+              </label>
+              <input
+                id="auth-code-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@gmail.com"
+                className={`${inputClass} text-base sm:text-sm`}
+              />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-xs text-[#575653]">
+                We sent a 6-digit code to <strong className="text-[#141413] break-all">{codeSent.email}</strong>. It can take a minute; look in spam too.
+              </p>
+              <label className="block text-xs text-[#575653]" htmlFor="auth-code">
+                6-digit code
+              </label>
+              <input
+                id="auth-code"
+                ref={codeInput}
+                value={code}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+                  setCode(v);
+                  // The last digit signs in by itself
+                  if (v.length === 6) submitCode(v);
+                }}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="••••••"
+                className={`${inputClass} text-center font-mono text-xl tracking-[0.4em]`}
+              />
+            </div>
+          )}
+          {error && (
+            <div role="alert" className="p-2.5 text-xs bg-rose-50 border border-rose-300 text-rose-800">
+              {error}
+            </div>
+          )}
+          <button
+            type="submit"
+            disabled={busy || (codeSent ? code.length !== 6 : wait > 0)}
+            className="w-full px-4 py-3 bg-[#141413] text-white text-sm font-semibold hover:bg-black cursor-pointer disabled:opacity-60"
+          >
+            {busy ? 'Please wait...' : codeSent ? 'Continue' : wait > 0 ? `Send again in ${wait}s` : 'Send me a code'}
+          </button>
+          {codeSent && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setCodeSent(null);
+                  setCode('');
+                  setError(null);
+                  setWait(0);
+                }}
+                className="py-1 underline cursor-pointer"
+              >
+                Change e-mail
+              </button>
+              <button type="button" onClick={sendCode} disabled={busy || wait > 0} className="py-1 font-semibold underline cursor-pointer disabled:opacity-60 disabled:no-underline">
+                {wait > 0 ? `Send again in ${wait}s` : 'Send again'}
+              </button>
+            </div>
+          )}
+        </form>
+      ) : (
       <form onSubmit={handleSubmit} className="space-y-3">
         {mode === 'SIGNUP' && collectDelivery && (
           <div className="space-y-2">
@@ -270,9 +415,14 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
             : 'Send reset link'}
         </button>
       </form>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        {mode === 'LOGIN' ? (
+        {mode === 'CODE' ? (
+          <button type="button" onClick={() => { setCodeSent(null); switchMode('LOGIN'); }} className="py-1 text-[#575653] underline cursor-pointer">
+            Use a password instead
+          </button>
+        ) : mode === 'LOGIN' ? (
           <>
             <button type="button" onClick={() => switchMode('FORGOT')} className="text-[#575653] underline cursor-pointer">
               Password bhool gaye?
@@ -286,6 +436,11 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
         ) : (
           <button type="button" onClick={() => switchMode('LOGIN')} className="font-semibold underline cursor-pointer">
             Back to sign in
+          </button>
+        )}
+        {withCode && mode !== 'CODE' && (
+          <button type="button" onClick={() => switchMode('CODE')} className="w-full text-left font-semibold underline cursor-pointer">
+            Sign in with an e-mail code (no password)
           </button>
         )}
       </div>
@@ -312,6 +467,7 @@ export const AuthModal: React.FC<{ open: boolean; onClose: () => void; onSuccess
         </button>
         <AuthPanel
           collectDelivery
+          allowCode
           subtitle={subtitle || 'Sign in to place orders and see your orders and saved addresses.'}
           onSuccess={onSuccess || onClose}
         />

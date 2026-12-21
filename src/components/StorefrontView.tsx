@@ -335,6 +335,7 @@ export const StorefrontView: React.FC = () => {
     appliedCoupon,
     settings,
     firebaseUser,
+    codeSignIn,
     userProfile,
     isAdmin,
     emailVerified,
@@ -669,7 +670,9 @@ export const StorefrontView: React.FC = () => {
   // Multi-Step Checkout & Anti-Fraud Verification State (All 250+ World Countries, 5,000+ States, 150,000+ Cities)
   // 0 order summary · 1 address · 2 payment · 3 confirmation (0–2 are kept in the address, so a refresh stays on the step)
   const [checkoutStep, setCheckoutStep] = useState<0 | 1 | 2 | 3>(() => checkoutStepFromHash());
-  const [customerName, setCustomerName] = useState(userProfile?.name || '');
+  // The profile of an account without a name holds the part of the e-mail before the @: not a name for a parcel
+  const profileName = userProfile?.name && userProfile.name !== (userProfile.email || '').split('@')[0] ? userProfile.name : '';
+  const [customerName, setCustomerName] = useState(profileName);
   const [customerEmail, setCustomerEmail] = useState(userProfile?.email || '');
   const [countryIso, setCountryIso] = useState('PK');
   // Shopper's country for smart routing (link / IP guess); a delivery country chosen at checkout replaces it
@@ -702,7 +705,7 @@ export const StorefrontView: React.FC = () => {
   // Prefill checkout contact details once a signed-in customer's profile loads
   useEffect(() => {
     if (!userProfile) return;
-    setCustomerName((prev) => prev || userProfile.name || '');
+    setCustomerName((prev) => prev || profileName);
     setCustomerEmail((prev) => prev || userProfile.email || '');
     setCustomerPhone((prev) => prev || userProfile.phone || '');
   }, [userProfile]);
@@ -785,6 +788,9 @@ export const StorefrontView: React.FC = () => {
     if (!firebaseUser || !proceedAfterLogin) return;
     setProceedAfterLogin(false);
     setAuthModalOpen(false);
+    track.checkoutStep('loginDone');
+    // The e-mail just proved by signing in goes on the order (not an older one kept on this device)
+    if (firebaseUser.emailVerified && firebaseUser.email) setCustomerEmail(firebaseUser.email);
     setCheckoutStep(1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [firebaseUser, proceedAfterLogin]);
@@ -792,6 +798,16 @@ export const StorefrontView: React.FC = () => {
   useEffect(() => {
     if (authReady && !firebaseUser && subView === 'CHECKOUT' && (checkoutStep === 1 || checkoutStep === 2)) setCheckoutStep(0);
   }, [authReady, firebaseUser, subView, checkoutStep]);
+
+  // Where shoppers stop (Admin → Traffic): each step counts once per checkout visit
+  const countedSteps = useRef(new Set<string>());
+  useEffect(() => {
+    if (subView !== 'CHECKOUT') return countedSteps.current.clear();
+    const step = proceedAfterLogin && authModalOpen ? 'loginAsked' : firebaseUser && checkoutStep === 1 ? 'address' : firebaseUser && checkoutStep === 2 ? 'payment' : null;
+    if (!step || countedSteps.current.has(step)) return;
+    countedSteps.current.add(step);
+    track.checkoutStep(step);
+  }, [subView, checkoutStep, firebaseUser, proceedAfterLogin, authModalOpen]);
 
   // E-mail proved with a 6-digit code (server/checkoutEmail.ts); the account's own proved e-mail counts
   const [verifiedEmails, setVerifiedEmails] = useState<string[]>([]);
@@ -805,7 +821,10 @@ export const StorefrontView: React.FC = () => {
       live = false;
     };
   }, [firebaseUser, subView]);
-  const emailProved = verifiedEmails.includes(customerEmail.trim().toLowerCase());
+  // The account's own proved e-mail counts at once, also while the list is loading or cannot be loaded
+  // (the server checks it again when the order is placed)
+  const orderEmail = customerEmail.trim().toLowerCase();
+  const emailProved = verifiedEmails.includes(orderEmail) || (Boolean(firebaseUser?.emailVerified) && firebaseUser?.email?.toLowerCase() === orderEmail);
   const [shippingMethodId, setShippingMethodId] = useState(SHIPPING_METHODS[0].id);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [paymentSubMethod, setPaymentSubMethod] = useState<'RAAST' | 'RAAST_SWIFT' | 'NAYAPAY' | 'BANK' | 'JAZZCASH_EASYPAISA'>('RAAST');
@@ -1249,7 +1268,7 @@ export const StorefrontView: React.FC = () => {
     cart.length > 0 &&
     cart.every((i) => !typeInfo(i.productType || products.find((p) => p.id === i.productId)?.productType).ships);
   const addressOk = digitalCart
-    ? (customerName || userProfile?.name || '').trim().length >= 2 && addressVerification.emailValid && addressVerification.phoneValid
+    ? (customerName || profileName).trim().length >= 2 && addressVerification.emailValid && addressVerification.phoneValid
     : addressVerification.isFullyVerified;
 
   const paymentVerification = useMemo(
@@ -1696,7 +1715,7 @@ export const StorefrontView: React.FC = () => {
 
   const handleConfirmAddress = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if ((customerName || userProfile?.name || '').trim().length < 2) {
+    if ((customerName || profileName).trim().length < 2) {
       setCheckoutErrorBanner('Enter your full name, the name the parcel will be addressed to.');
       focusCheckoutField('checkout-customer-name');
       return;
@@ -1749,7 +1768,7 @@ export const StorefrontView: React.FC = () => {
       return;
     }
 
-    if ((customerName || userProfile?.name || '').trim().length < 2) {
+    if ((customerName || profileName).trim().length < 2) {
       setCheckoutErrorBanner('Enter your full name, the name the parcel will be addressed to.');
       setCheckoutStep(1);
       focusCheckoutField('checkout-customer-name');
@@ -1804,7 +1823,7 @@ export const StorefrontView: React.FC = () => {
         : `Manual ${paymentMethod === 'NAYAPAY' ? 'NayaPay' : paymentMethod === 'WALLET_QR' ? 'JazzCash/Easypaisa' : 'Bank/RAAST'} Transfer · TID: ${effectiveTid}`;
 
       const order = await placeOrder({
-        customerName: customerName || userProfile?.name || 'Guest Customer',
+        customerName: customerName || profileName || 'Guest Customer',
         customerEmail: customerEmail || userProfile?.email || 'guest@example.com',
         customerPhone,
         destCountryIso: countryIso,
@@ -2170,7 +2189,13 @@ export const StorefrontView: React.FC = () => {
           setProceedAfterLogin(false);
         }}
         onSuccess={() => setAuthModalOpen(false)}
-        subtitle={proceedAfterLogin ? 'Log in or create a free account to place your order. Your cart stays as it is.' : undefined}
+        subtitle={
+          !proceedAfterLogin
+            ? undefined
+            : codeSignIn
+              ? 'Type your e-mail, then the 6-digit code we send. No password needed. Your cart stays as it is.'
+              : 'Log in or create a free account to place your order. Your cart stays as it is.'
+        }
       />
 
       {/* Mobile Slide-Over Navigation Drawer with Accordion Sections */}
@@ -5312,7 +5337,9 @@ export const StorefrontView: React.FC = () => {
                         Proceed {digitalCart ? 'to your details' : 'to delivery address'}
                       </button>
                       {!firebaseUser && (
-                        <p className="text-[11px] text-center text-[#575653]">Log in or create a free account to place your order.</p>
+                        <p className="text-[11px] text-center text-[#575653]">
+                          {codeSignIn ? 'Next: your e-mail and a 6-digit code. No password needed.' : 'Log in or create a free account to place your order.'}
+                        </p>
                       )}
                     </>
                   )}
