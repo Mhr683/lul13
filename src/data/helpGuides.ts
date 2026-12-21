@@ -75,9 +75,13 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Ek product ke liye "New product" dabayein aur form bharein (har khane ke saath ? mein tafseel hai).',
       'Bohat se products ke liye "CSV / Bulk listing" dabayein.',
       'Purana product badalna ho to us par "Edit" dabayein, tabdeeli karein, phir Save.',
+      'Milta julta naya product banana ho to us par "Share" ke sath copy ka nishan (do kaghaz) dabayein: poora form bhara hua khulta hai. Naam, qeemat, stock aur tasveer badal kar Save karein. Copy pehle Draft hoti hai, pehla product waisa hi rehta hai.',
       'Upar search box mein naam, SKU ya category likh kar product dhoondein.',
     ],
-    tips: ['"Hidden by store" ka matlab hai store ne product rok diya: wajah parh kar theek karein aur dobara save karein.'],
+    tips: [
+      '"Hidden by store" ka matlab hai store ne product rok diya: wajah parh kar theek karein aur dobara save karein.',
+      'Copy mein stock 0 hota hai aur SKU, barcode, flash sale, brand ka saboot, download link aur licence keys nahi aate: yeh har product ke apne hote hain.',
+    ],
   },
   'seller.tab.RETURNS': {
     title: 'Returns (wapsi ki darkhwastein)',

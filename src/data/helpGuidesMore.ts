@@ -490,6 +490,16 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       '"Your profit" = customer ki raqam − commission − supplier ki qeemat.',
     ],
   },
+  'seller.order.csv': {
+    title: 'Orders ki file (CSV)',
+    what: 'Jo list khuli hai wohi orders ek file mein: Excel ya Google Sheets mein kholein.',
+    steps: [
+      'Upar "Parcel count" se list chunein (jaise Delivered), ya "All orders".',
+      '"Download CSV" dabayein. File phone / computer ke Downloads mein aati hai.',
+      'Har line ek order: number, tareekh, items, raqam, commission, aap ki kamai, lagat, courier aur tracking number.',
+    ],
+    tips: ['Customer ka naam, phone aur pata file mein nahi hota: yeh sirf order bhejne ke liye hai, file mein phailne ke liye nahi.'],
+  },
   'seller.product.new': {
     title: 'Naya product daalna',
     steps: [

@@ -33,6 +33,7 @@ import {
   Upload,
   Download,
   Camera,
+  Copy,
   Search,
   Star,
   RotateCcw,
@@ -57,6 +58,8 @@ import { CategoryPicker, VariantsEditor, type VariantRow } from './SellerListing
 import { groupOfCategory, suggestCategories } from '../data/productCategories';
 import { DIRECT_SOURCE, SOURCE_APPS, isDirectSource, normalizeSource } from '../services/productSource';
 import { fixLink, shrinkImage, checkPicture, MAX_IMAGES } from './ProductMediaEditor';
+import { downloadCsv } from '../services/csvFile';
+import { ordersCsvRows } from '../services/ordersCsv';
 import { ShareProductButton, shopShareUrl, storeOrigin } from './ShareProductButton';
 import { PAYOUT_METHODS, type PayoutDetails, type SellerType } from '../services/vendorRules';
 import { addressLine, type SellerAddressView } from '../services/sellerAddress';
@@ -1979,8 +1982,22 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
       <ChatAiSwitch />
       {orders && <ParcelCount orders={orders} value={filter} onPick={setFilter} onRefresh={load} />}
       {orders && orders.length > 0 && (
-        <div className="text-[13px] font-bold text-[#141413]">
-          {pickedLabel} <span className="font-normal text-[#8A8780]">({visible.length})</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[13px] font-bold text-[#141413]">
+            {pickedLabel} <span className="font-normal text-[#8A8780]">({visible.length})</span>
+          </div>
+          {visible.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => downloadCsv(`orders_${filter.toLowerCase()}_${new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10)}.csv`, ordersCsvRows(visible))}
+                className={ui.secondary}
+              >
+                <Download className="w-4 h-4" /> Download CSV
+              </button>
+              <HelpDot id="seller.order.csv" />
+            </div>
+          )}
         </div>
       )}
 
@@ -2766,6 +2783,8 @@ const emptyProduct = {
   supplierProductUrl: '',
   supplierSku: '',
   adminHiddenReason: '',
+  /** Set when the form was opened with "Copy": the name of the first product */
+  copiedFrom: '',
   // Kind of product (chosen first; '' = not chosen yet) and its own fields (src/services/productTypes.ts)
   productType: '' as ProductType | '',
   typeDetails: {} as ProductTypeDetails,
@@ -2842,7 +2861,9 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
     });
   }, [products, search, filter]);
 
-  const openEditor = async (p: ListProduct) => {
+  // asCopy: the same form filled in as a new draft. What belongs to the first product only (its codes, stock, sale,
+  // brand proof, download link and licence keys) is left out.
+  const openEditor = async (p: ListProduct, asCopy = false) => {
     setOpening(p.id);
     try {
       const { product: full, supplier, brandProofUrl, delivery } = await api(`/api/seller/products/${encodeURIComponent(p.id)}`);
@@ -2892,7 +2913,30 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           note: delivery?.note || '',
           keys: Array.isArray(delivery?.keys) ? delivery.keys.join('\n') : '',
         },
+        copiedFrom: '',
       });
+      if (asCopy) {
+        setEditing((e) => {
+          if (!e) return e;
+          const { barcode, ...info } = e.info;
+          return {
+            ...e,
+            id: '',
+            copiedFrom: full.name,
+            name: `${String(full.name).slice(0, 180)} (copy)`,
+            status: 'DRAFT',
+            stock: '0',
+            flashPrice: '',
+            flashEndsAt: '',
+            brandProofUrl: '',
+            adminHiddenReason: '',
+            info,
+            variants: e.variants.map((v) => ({ ...v, id: Math.random().toString(36).slice(2, 10), sku: '', stock: '0' })),
+            delivery: { link: '', note: '', keys: '' },
+          };
+        });
+        window.scrollTo({ top: 0 });
+      }
     } catch (err: any) {
       showToast(err.message);
     } finally {
@@ -2938,7 +2982,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
       // Shipping is cleared, as every product is delivered in the customer's own country with the
       // store's rates. The source (direct seller / Oshi / YourMart / ...) is private: only the seller
       // and the store team see it, on the product and on its orders.
-      const { shipping, delivery, ...fields } = editing;
+      const { shipping, delivery, copiedFrom, ...fields } = editing;
       const direct = isDirectSource(editing.supplierName) || !kind.ships;
       const { product, heldForProof } = await api('/api/seller/products', {
         method: 'POST',
@@ -3083,7 +3127,10 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
             <button type="button" onClick={() => setEditing(null)} className={ui.secondary}>
               ← Back
             </button>
-            <h2 className="text-lg font-bold tracking-tight">{editing.id ? 'Edit product' : 'New product'}</h2>
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold tracking-tight">{editing.id ? 'Edit product' : 'New product'}</h2>
+              {editing.copiedFrom && <p className="text-[12px] text-[#575653] line-clamp-2">Copy of “{editing.copiedFrom}”. Set its stock, then make it live.</p>}
+            </div>
           </div>
           <span className={`${ui.chip} ${editing.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
             {editing.status === 'ACTIVE' ? '● Will be live' : 'Draft'}
@@ -3554,8 +3601,8 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                     </span>
                   )}
                 </div>
-                <div className="mt-auto pt-2 flex items-center gap-1.5">
-                  <button type="button" disabled={opening === p.id} onClick={() => openEditor(p)} className={`${ui.secondary} !px-3 !py-1.5`}>
+                <div className="mt-auto pt-2 flex flex-wrap items-center gap-1">
+                  <button type="button" disabled={opening === p.id} onClick={() => openEditor(p)} className={`${ui.secondary} !px-2 !py-1.5`}>
                     {opening === p.id ? 'Opening...' : 'Edit'}
                   </button>
                   {p.status === 'ACTIVE' && !p.adminHidden && (
@@ -3563,10 +3610,20 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                       productId={p.id}
                       productName={p.name}
                       price={p.price}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#0E7A43]/40 bg-[#E8F3EC] text-[#0B5E34] text-[12px] font-semibold cursor-pointer hover:bg-[#DCEFE3]"
+                      className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-[#0E7A43]/40 bg-[#E8F3EC] text-[#0B5E34] text-[12px] font-semibold cursor-pointer hover:bg-[#DCEFE3]"
                       showToast={showToast}
                     />
                   )}
+                  <button
+                    type="button"
+                    disabled={!!opening}
+                    onClick={() => openEditor(p, true)}
+                    aria-label={`Copy ${p.name}`}
+                    title="Make a new product from this one"
+                    className={`${ui.secondary} !px-2 !py-1.5`}
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
                   {p.status !== 'ARCHIVED' && (
                     <button
                       type="button"
