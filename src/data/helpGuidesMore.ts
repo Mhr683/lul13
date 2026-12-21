@@ -647,6 +647,22 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       'Khud madad chahiye? Upar hara 🎧 "Help" dabayein: AI Assistant (foran jawab) ya WhatsApp seller support (24 ghante mein jawab).',
     ],
   },
+  'seller.earnings.profit': {
+    title: 'Profit report (asal munafa)',
+    what: 'Chune hue dinon mein diye gaye orders ka poora hisaab: bikri se le kar aap ke haath mein bachne wale munafe tak.',
+    steps: [
+      'Upar se waqt chunein: This month, Last month, Last 30 days, This year, ya "Choose days" se apni tareekhein.',
+      '"Sales" = deliver ho chuke orders ki qeemat (aap ki apni discount nikal kar). Raaste wale orders munafe mein nahi gine jate; un ki andazan kamai upar likhi hoti hai.',
+      'Us mein se store ka commission, saaman ki lagat ("Cost of goods"), wapsi ke charges aur doosre charges nikalte hain. Aakhir mein "Your profit".',
+      'Kisi product ki lagat likhi na ho to us ke saamne khana aata hai: ek piece ki lagat likh kar "Save" dabayein. Yeh number sirf aap aur store team dekhte hain, product par kuch nahi badalta.',
+      '"Where your earning is now": kitni raqam mil chuki, kitni payout ke liye tayyar hai, kitni wapsi ke dinon mein ruki hai aur kitna cash aap ne khud liya.',
+      '"Download CSV" se yehi hisaab Excel / Google Sheets ke liye file mein aa jata hai.',
+    ],
+    tips: [
+      'Apne courier se bheje parcel ka courier bill store ko pata nahi hota: woh khud munafe se nikal lein.',
+      'Lagat order ke waqt wali li jati hai. Order ke waqt likhi na ho to aaj wali lagat lagti hai, aur report yeh saaf likhti hai.',
+    ],
+  },
   'seller.earnings.payouts': {
     title: 'Payouts (aap ko kab aur kitna mila)',
     steps: [

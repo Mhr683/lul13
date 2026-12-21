@@ -98,6 +98,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Earnings tab kholein.',
       'Har order ki "your earning" = order ki raqam − store ka commission.',
       'Order "Delivered" hone ke baad kamai payout ke liye tayyar hoti hai.',
+      '"Profit report" mein dekhein ke commission, saaman ki lagat aur charges ke baad asal munafa kitna bacha.',
       '"Payouts" mein woh raqam hai jo store ne aap ke bank / wallet mein bhej di (reference ke saath).',
       '"Return charges (unpaid)" mein wapsi ke kharche hain jo agle payout se katenge.',
     ],
@@ -341,6 +342,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Apna stock ho to "Direct seller / own stock" chunein.',
       'Doosri app se mangwate hain to woh app chunein (Oshi, YourMart, HHC, Markaz...). List mein na ho to "other app..." mein likhein.',
       'Us app ka link aur unki qeemat (optional) likh dein: order aane par wahan se mangwane mein aasani hogi.',
+      'Apna stock ho to "Cost price per piece" mein likhein ke ek piece aap ko kitne ka para. Earnings ki "Profit report" isi se asal munafa nikalti hai.',
     ],
   },
   'seller.product.weight': {

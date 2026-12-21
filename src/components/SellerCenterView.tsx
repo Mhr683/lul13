@@ -14,6 +14,7 @@ import {
 import { savedTab, useBackCloses, useTabHistory } from '../hooks/useTabHistory';
 import { CourierBookBox } from './CourierBookBox';
 import { SellerWalletPanel } from './SellerWalletPanel';
+import { SellerProfitPanel } from './SellerProfitPanel';
 import { courierApi } from '../services/courierClient';
 import { shrinkToSquareJpeg } from '../services/imageShrink';
 import {
@@ -2568,7 +2569,7 @@ const SellerOrderCard: React.FC<{
             </div>
             {Number(o.supplierCost) > 0 && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#6B6963]">Supplier cost</span>
+                <span className="text-[#6B6963]">Cost of goods</span>
                 <span>− {formatPKR(Number(o.supplierCost))}</span>
               </div>
             )}
@@ -2946,7 +2947,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           shipping: null,
           supplierName: normalizeSource(editing.supplierName),
           supplierProductUrl: direct ? '' : fixLink(editing.supplierProductUrl),
-          supplierCostPrice: direct ? 0 : Number(editing.supplierCostPrice) || 0,
+          supplierCostPrice: kind.ships ? Number(editing.supplierCostPrice) || 0 : 0,
           supplierSku: direct ? '' : editing.supplierSku,
           subcategory: groupOfCategory(editing.category) || undefined,
           price: Number(editing.price),
@@ -3392,7 +3393,13 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                 className="w-32 px-2 py-1.5 border border-black/15 bg-white text-xs focus:border-black focus:outline-none"
               />
             </div>
-            {!isDirectSource(editing.supplierName) && (
+            {isDirectSource(editing.supplierName) ? (
+              <div className="sm:w-1/3">
+                <label className={labelCls} htmlFor="product-cost">Cost price per piece (optional)</label>
+                <input id="product-cost" className={inputCls} value={editing.supplierCostPrice} onChange={set('supplierCostPrice')} inputMode="decimal" />
+                <p className="mt-1 text-[11px] text-[#575653]">What one piece costs you. Your profit report uses it.</p>
+              </div>
+            ) : (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div className="sm:col-span-2">
                   <label className={labelCls}>Product link on {normalizeSource(editing.supplierName)} (optional)</label>
@@ -4545,12 +4552,6 @@ const EarningsTab: React.FC = () => {
   const extra: [string, number, string, string?][] = [
     [`Store commission (${data.commissionPercent}%)`, -Number(s.commission), 'On every sale'],
     ...(Number(s.returnCharges) > 0 ? ([['Return charges', -Number(s.returnCharges), 'Taken off your next payout', 'text-rose-700']] as [string, number, string, string][]) : []),
-    ...(Number(s.supplierCost) > 0
-      ? ([
-          ['Supplier cost', -Number(s.supplierCost), 'Dropshipping cost of your orders'],
-          ['Estimated profit', Number(s.profit), 'Earnings minus supplier cost (returns not included)', 'text-emerald-700'],
-        ] as [string, number, string, string?][])
-      : []),
   ];
   return (
     <div className="space-y-4">
@@ -4568,7 +4569,9 @@ const EarningsTab: React.FC = () => {
         ))}
       </div>
 
-      <Panel title="Breakdown" flush>
+      <SellerProfitPanel api={api} showToast={showToast} />
+
+      <Panel title="Taken off so far" subtitle="All your orders, also those on the way" flush>
         <ul className="divide-y divide-[#EFEDE8] text-[12.5px]">
           {extra.map(([label, value, hint, cls]) => (
             <li key={label} className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3">

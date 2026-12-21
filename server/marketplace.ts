@@ -16,6 +16,7 @@ import { KYC_LABELS, KYC_MAX_BYTES, idDocTypeFor, requiredKyc, type KycKind } fr
 import { checkVendorApplication } from '../src/services/vendorRules';
 import { checkPhone } from '../src/services/intlAddress';
 import { cleanReturnAddress } from '../src/services/sellerAddress';
+import { buildProfitReport, orderMoney, pkDayOf } from './sellerProfit';
 
 // Marketplace: seller applications, the Seller Center API (own shop, products, orders, earnings)
 // and the admin side (approve/suspend sellers, commission, payouts).
@@ -189,6 +190,8 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
           // Own-courier COD: the seller collected the cash; the store's share went to their commission balance
           cashWithSeller: Boolean(p.cashWithSeller),
           storeDue: p.storeDue ?? 0,
+          // Sent with the store's courier: the delivery fee went to the store
+          shippingToStore: p.shippingToStore ?? 0,
           supplierItems,
           supplierCost,
         };
@@ -200,12 +203,18 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
   // order, a change of one and payouts drop the copy at once
   const ordersCache = new Map<string, { at: number; orders: any[] }>();
   const ordersChanges = new Map<string, number>();
+  // Sellers with more orders than one reading takes: their report says so instead of showing a total that is too low
+  const ORDERS_READ_MAX = 1000;
+  const moreOrdersThanRead = new Set<string>();
   const sellerOrdersCached = async (sellerId: string) => {
     const hit = ordersCache.get(sellerId);
     if (hit && Date.now() - hit.at < 30_000) return hit.orders;
     const changes = ordersChanges.get(sellerId);
     // Unpaid card orders are not the seller's yet: left out of lists, earnings and reports
-    const orders = (await loadSellerOrders(sellerId, 1000)).filter((o: any) => !awaitingCardPayment(o));
+    const all = await loadSellerOrders(sellerId, ORDERS_READ_MAX);
+    if (all.length >= ORDERS_READ_MAX) moreOrdersThanRead.add(sellerId);
+    else moreOrdersThanRead.delete(sellerId);
+    const orders = all.filter((o: any) => !awaitingCardPayment(o));
     // Changed while it was being read: this answer may be the old list, so it is not kept
     if (ordersChanges.get(sellerId) === changes) ordersCache.set(sellerId, { at: Date.now(), orders });
     return orders;
@@ -244,7 +253,8 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       if (o.delivery?.returnStartedAt && o.status !== 'DELIVERED') continue;
       commission += Number(o.commissionAmount) || 0;
       supplierCost += Number(o.supplierCost) || 0;
-      earnings += Number(o.sellerEarning) || 0;
+      // (cash the seller already collected counts too, not only what the store still sends)
+      earnings += orderMoney(o).earning / 100;
       if (o.status === 'DELIVERED') {
         if (o.payoutId) paid += Number(o.sellerEarning) || 0;
         else if (escrowReleased(o)) available += Number(o.sellerEarning) || 0;
@@ -1561,6 +1571,84 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     }
   });
 
+  // ---------------------------------------------------------------- seller: profit report
+
+  // Cost prices typed into the report, until the server's copy of product_private has them too
+  const justSavedCosts = new Map<string, { cost: number; at: number }>();
+  const costTodayOf = (products: any[]) => {
+    const kindOf = new Map(products.map((p) => [String(p.id), String(p.productType || 'PHYSICAL')]));
+    return (productId: string): number | null => {
+      const fresh = justSavedCosts.get(productId);
+      if (fresh && Date.now() - fresh.at < 5 * 60_000) return fresh.cost;
+      const p = d.supplierOf(productId);
+      const cost = Number(p?.supplierCostPrice ?? p?.costPrice) || 0;
+      if (cost > 0) return cost;
+      // Downloads, services, subscriptions and rented things are not bought again for each order
+      const kind = kindOf.get(productId);
+      return kind && (kind === 'RENTAL' || !typeInfo(kind as ProductType).ships) ? 0 : null;
+    };
+  };
+
+  app.get('/api/seller/profit', requireSeller, async (req, res) => {
+    const uid = (req as any).user.uid as string;
+    const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && Number.isFinite(Date.parse(String(v))) ? String(v) : '');
+    const today = pkDayOf(new Date().toISOString());
+    const from = day(req.query.from) || `${today.slice(0, 8)}01`;
+    const to = day(req.query.to) || today;
+    if (from > to) return res.status(400).json({ error: 'The first day must come before the last day.' });
+    // The private part of the catalog is still loading (the first seconds after a start)
+    if (d.supplierOf('') === undefined) return res.status(503).json({ error: 'The store has just started. Please try again in a minute.' });
+    try {
+      const [orders, products, chargesSnap, entriesSnap] = await Promise.all([
+        sellerOrdersCached(uid),
+        productsOf(uid),
+        adminDb.collection('seller_charges').where('sellerId', '==', uid).limit(500).get(),
+        adminDb.collection('seller_wallet_tx').where('sellerId', '==', uid).limit(1000).get(),
+      ]);
+      const charges = chargesSnap.docs.map((doc) => ({ ...(doc.data() as any), id: doc.id }));
+      const isShopFee = (c: any) => String(c.id).startsWith('chg-reinstate-');
+      // Orders, deposits and payouts on the balance are not costs; penalties, courier extras and corrections are
+      const fees = entriesSnap.docs.map((doc) => doc.data() as any).filter((e) => ['PENALTY', 'COURIER_WEIGHT', 'ADJUST'].includes(e.type));
+      const asCost = (list: any[], sign: 1 | -1) => list.map((c) => ({ amount: sign * (Number(c.amount) || 0), createdAt: String(c.createdAt || '') }));
+      const report = buildProfitReport({
+        orders,
+        returnCharges: asCost(charges.filter((c) => !isShopFee(c)), 1),
+        storeCharges: [...asCost(charges.filter(isShopFee), 1), ...asCost(fees, -1)],
+        from,
+        to,
+        closedStatuses: CLOSED_STATUSES,
+        escrowReleased,
+        costToday: costTodayOf(products),
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ success: true, report, notAllOrders: moreOrdersThanRead.has(uid) ? ORDERS_READ_MAX : 0 });
+    } catch (err) {
+      console.error('[seller/profit] failed:', err);
+      res.status(503).json({ error: 'Could not work out your profit. Please try again.' });
+    }
+  });
+
+  // The cost price of own products, typed into the report. Only this private number is saved: the product itself
+  // (price, status, pictures) stays as it is.
+  app.post('/api/seller/products/costs', requireSeller, async (req, res) => {
+    const uid = (req as any).user.uid as string;
+    const list: any[] = Array.isArray(req.body?.items) ? req.body.items.slice(0, 200) : [];
+    const items = list.map((it) => ({ id: str(it?.id, 128), cost: money(it?.cost) })).filter((it) => it.id && it.cost > 0 && it.cost <= 10_000_000);
+    if (!items.length || items.length !== list.length) return res.status(400).json({ error: 'Write the cost price in rupees, more than 0.' });
+    try {
+      const mine = new Set((await productsOf(uid)).map((p: any) => p.id));
+      if (items.some((it) => !mine.has(it.id))) return res.status(403).json({ error: 'This product does not belong to your shop.' });
+      const saved = await saveSupplierCosts(uid, items);
+      const at = Date.now();
+      if (justSavedCosts.size > 2000) justSavedCosts.clear();
+      for (const it of items) justSavedCosts.set(it.id, { cost: it.cost, at });
+      res.json({ success: true, saved });
+    } catch (err) {
+      console.error('[seller/products costs] failed:', err);
+      res.status(503).json({ error: 'Could not save the cost price. Please try again.' });
+    }
+  });
+
   // ---------------------------------------------------------------- admin: sellers
 
   // ---------------------------------------------------------------- admin: seller report & health
@@ -2524,6 +2612,37 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     return { updated, skipped };
   };
 
+  // Supplier price (and the supplier's link / SKU / picture, to find the product again) from the
+  // seller's price-list sync; only the seller's own products, private (product_private)
+  const saveSupplierCosts = async (
+    uid: string,
+    items: { id: string; cost: number; supplierName?: string; supplierProductUrl?: string; supplierSku?: string; supplierImageUrl?: string }[]
+  ) => {
+    const mine = new Set((await productsOf(uid)).map((p: any) => p.id));
+    const now = new Date().toISOString();
+    let batch = adminDb.batch();
+    let inBatch = 0;
+    let saved = 0;
+    for (const it of items) {
+      const cost = money(it.cost);
+      if (!mine.has(it.id) || !(cost > 0)) continue;
+      const doc: Record<string, any> = { productId: it.id, supplierCostPrice: cost, costPrice: cost, costCheckedAt: now, updatedAt: now };
+      if (it.supplierName) doc.supplierName = normalizeSource(it.supplierName);
+      if (it.supplierProductUrl && /^https:\/\//i.test(it.supplierProductUrl)) doc.supplierProductUrl = str(it.supplierProductUrl, 980);
+      if (it.supplierSku) doc.supplierSku = str(it.supplierSku, 80);
+      if (it.supplierImageUrl && /^https:\/\//i.test(it.supplierImageUrl)) doc.supplierImageUrl = str(it.supplierImageUrl, 980);
+      batch.set(adminDb.collection('product_private').doc(it.id), doc, { merge: true });
+      saved++;
+      if (++inBatch >= 400) {
+        await batch.commit();
+        batch = adminDb.batch();
+        inBatch = 0;
+      }
+    }
+    if (inBatch) await batch.commit();
+    return saved;
+  };
+
   return {
     requireSeller,
     forgetSeller,
@@ -2536,33 +2655,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       earningsOf,
       applyProductPatches,
       supplierOf: d.supplierOf,
-      // Supplier price (and the supplier's link / SKU / picture, to find the product again) from the
-      // seller's price-list sync; only the seller's own products, private (product_private)
-      saveSupplierCosts: async (uid: string, items: { id: string; cost: number; supplierName?: string; supplierProductUrl?: string; supplierSku?: string; supplierImageUrl?: string }[]) => {
-        const mine = new Set((await productsOf(uid)).map((p: any) => p.id));
-        const now = new Date().toISOString();
-        let batch = adminDb.batch();
-        let inBatch = 0;
-        let saved = 0;
-        for (const it of items) {
-          const cost = money(it.cost);
-          if (!mine.has(it.id) || !(cost > 0)) continue;
-          const doc: Record<string, any> = { productId: it.id, supplierCostPrice: cost, costPrice: cost, costCheckedAt: now, updatedAt: now };
-          if (it.supplierName) doc.supplierName = normalizeSource(it.supplierName);
-          if (it.supplierProductUrl && /^https:\/\//i.test(it.supplierProductUrl)) doc.supplierProductUrl = str(it.supplierProductUrl, 980);
-          if (it.supplierSku) doc.supplierSku = str(it.supplierSku, 80);
-          if (it.supplierImageUrl && /^https:\/\//i.test(it.supplierImageUrl)) doc.supplierImageUrl = str(it.supplierImageUrl, 980);
-          batch.set(adminDb.collection('product_private').doc(it.id), doc, { merge: true });
-          saved++;
-          if (++inBatch >= 400) {
-            await batch.commit();
-            batch = adminDb.batch();
-            inBatch = 0;
-          }
-        }
-        if (inBatch) await batch.commit();
-        return saved;
-      },
+      saveSupplierCosts,
       coachOf,
       setSellerFields: async (uid: string, fields: Record<string, any>) => {
         await sellersCol().doc(uid).set(fields, { merge: true });
