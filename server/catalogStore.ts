@@ -24,6 +24,8 @@ type Doc = Record<string, any>;
 interface Snapshot {
   v: 1;
   savedAt: string;
+  /** When the copy in Firestore was written last */
+  remoteSavedAt?: string;
   fullSyncAt: string;
   productsSyncedAt: string;
   privateSyncedAt: string;
@@ -40,7 +42,9 @@ const CHUNK_CHARS = 700_000; // well below Firestore's 1 MB document limit
 const FULL_SYNC_EVERY_MS = 24 * 60 * 60 * 1000;
 const RETRY_MS = 5 * 60 * 1000;
 const SAVE_LOCAL_EVERY_MS = 2 * 60 * 1000;
+// The copy in Firestore is for a server that lost its disk (about 570 write units each time, 2026-12-21)
 const SAVE_REMOTE_EVERY_MS = 15 * 60 * 1000;
+const SAVE_REMOTE_WITH_DISK_MS = 12 * 60 * 60 * 1000;
 
 // What the shop's list leaves out: the description comes with the product page and the first search, the rest is
 // only used by the server's own pages and the admin
@@ -72,6 +76,8 @@ export function createCatalogStore(
   let privateReady = false;
   let dirty = false;
   let lastRemoteSave = 0;
+  // This start found its copy on the disk, so the disk outlives a restart
+  let diskKeeps = false;
   let publicJson: string | null = null;
   let publicGzip: Buffer | null = null;
   let packedList: PackedAnswer | null = null;
@@ -128,8 +134,9 @@ export function createCatalogStore(
     dirty = false;
   };
 
-  const buildSnapshot = (): Snapshot => ({
+  const buildSnapshot = (remote: boolean): Snapshot => ({
     v: 1,
+    remoteSavedAt: new Date(remote ? Date.now() : lastRemoteSave).toISOString(),
     savedAt: new Date().toISOString(),
     fullSyncAt,
     productsSyncedAt,
@@ -193,7 +200,7 @@ export function createCatalogStore(
 
   const save = async (remote: boolean) => {
     if (!productsReady || !privateReady) return;
-    const packed = zlib.gzipSync(JSON.stringify(buildSnapshot()));
+    const packed = zlib.gzipSync(JSON.stringify(buildSnapshot(remote)));
     saveLocal(packed);
     if (remote) {
       try {
@@ -353,6 +360,8 @@ export function createCatalogStore(
     const snap = local || (await loadRemote());
     if (snap) {
       applySnapshot(snap);
+      diskKeeps = Boolean(local);
+      lastRemoteSave = Date.parse(String(local ? snap.remoteSavedAt : snap.savedAt)) || 0;
       console.log(`[Catalog] Loaded saved copy from ${local ? 'disk' : 'Firestore'}: ${products.size} products (saved ${snap.savedAt})`);
     }
     const needFull = !snap || !fullSyncAt || Date.now() - Date.parse(fullSyncAt) > FULL_SYNC_EVERY_MS;
@@ -360,7 +369,7 @@ export function createCatalogStore(
     listenSmall();
 
     setInterval(() => {
-      if (dirty) save(Date.now() - lastRemoteSave > SAVE_REMOTE_EVERY_MS).catch(() => {});
+      if (dirty) save(Date.now() - lastRemoteSave > (diskKeeps ? SAVE_REMOTE_WITH_DISK_MS : SAVE_REMOTE_EVERY_MS)).catch(() => {});
     }, SAVE_LOCAL_EVERY_MS).unref?.();
     setInterval(() => {
       // (the daily full read waits for the new day when most of this one is used; changes go on arriving meanwhile)
@@ -372,7 +381,7 @@ export function createCatalogStore(
       const exit = () => process.exit(0);
       // other modules (e.g. analytics) register last-moment saves in globalThis.__shutdownTasks
       const extra = ((globalThis as any).__shutdownTasks || []) as Array<() => Promise<unknown>>;
-      Promise.allSettled([dirty ? save(true) : Promise.resolve(), ...extra.map((f) => f())]).then(exit, exit);
+      Promise.allSettled([dirty ? save(!diskKeeps) : Promise.resolve(), ...extra.map((f) => f())]).then(exit, exit);
       setTimeout(exit, 6000).unref?.();
     });
   };

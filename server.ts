@@ -35,6 +35,7 @@ import { shipsToCountry } from './src/services/productShipping';
 import { walletQrReady } from './src/services/walletQr';
 import { CUSTOMER_PROTECTION } from './src/data/policies';
 import { startImportedPictureCopier } from './server/importedPictures';
+import { createPrivateMover } from './server/privateMover';
 import { setupCardPayments } from './server/cardPayments';
 import { ROLE_LABELS, adminAreaOfPath, hasFullAdminAccess, roleCanUseTab, type AdminTab } from './src/services/adminRoles';
 import { CANCEL_POLICY, CANCEL_REASONS, cancelOptionFor, codPausedUntil, recentStrikes, type CancelOption, type CancelRequest } from './src/services/cancelPolicy';
@@ -93,10 +94,8 @@ import {
 import type { PaymentSecrets } from './src/types/store';
 import {
   PRODUCT_PRIVATE_FIELDS,
-  hasProductPrivateFields,
   splitProductPrivate,
   mergeProductPrivate,
-  orderItemsHavePrivateFields,
   splitOrderItemsPrivate,
   mergeOrderPrivate,
 } from './src/services/privateData';
@@ -9180,53 +9179,6 @@ app.post('/api/admin/payment-secrets', requireAdmin, async (req, res) => {
   }
 });
 
-// One-time, idempotent move of supplier/cost data out of public product and order documents
-// into the admin-only product_private and order_private collections.
-async function migratePrivateSupplierData() {
-  let movedProducts = 0;
-  let movedOrders = 0;
-
-  const productsSnap = await adminDb.collection('products').get();
-  for (const docSnap of productsSnap.docs) {
-    const data = docSnap.data();
-    if (!hasProductPrivateFields(data)) continue;
-    const { privateData } = splitProductPrivate({ id: docSnap.id, ...data });
-    const batch = adminDb.batch();
-    if (privateData) {
-      batch.set(
-        adminDb.collection('product_private').doc(docSnap.id),
-        { ...privateData, updatedAt: new Date().toISOString() },
-        { merge: true }
-      );
-    }
-    batch.update(docSnap.ref, PRODUCT_PRIVATE_DELETE_PATCH);
-    await batch.commit();
-    movedProducts++;
-  }
-
-  const ordersSnap = await adminDb.collection('orders').get();
-  for (const docSnap of ordersSnap.docs) {
-    const data = docSnap.data() as Order;
-    if (!orderItemsHavePrivateFields(data.items)) continue;
-    const { publicItems, privateItems } = splitOrderItemsPrivate(data.items || []);
-    const batch = adminDb.batch();
-    batch.set(
-      adminDb.collection('order_private').doc(docSnap.id),
-      { orderId: docSnap.id, items: privateItems, updatedAt: new Date().toISOString() },
-      { merge: true }
-    );
-    batch.update(docSnap.ref, { items: publicItems });
-    await batch.commit();
-    movedOrders++;
-  }
-
-  if (movedProducts || movedOrders) {
-    console.log(`[Private Data Migration] Moved supplier data for ${movedProducts} products and ${movedOrders} orders.`);
-  }
-
-  await migratePaymentSecrets();
-}
-
 // Gateway merchant IDs / secret keys must never live in the publicly readable settings document:
 // copy any found there into settings_private/payment (without overwriting newer private values),
 // then remove them from the public document. One read when nothing needs moving.
@@ -9265,9 +9217,8 @@ async function startServer() {
   try {
     await adminDb.collection('settings').limit(1).get();
     console.log('[Firestore Admin] Initial test read succeeded.');
-    migratePrivateSupplierData().catch((migErr) =>
-      console.error('[Private Data Migration] Failed:', migErr)
-    );
+    migratePaymentSecrets().catch((err) => console.error('[Settings] payment fields could not be moved:', err?.message || err));
+    createPrivateMover({ adminDb, products: catalogStore.allProducts, ready: () => catalogStore.ready, mustWait: jobsMustWait }).start();
   } catch (dbTestErr) {
     console.error('FIRESTORE ADMIN ACCESS FAILED:', dbTestErr);
   }
