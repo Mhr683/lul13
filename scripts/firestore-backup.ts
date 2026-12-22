@@ -1,6 +1,6 @@
 // Firestore backup, check and restore (the store's main database: products, orders, sellers, wallet...).
 //
-//   node --import tsx scripts/firestore-backup.ts backup [dir]         save every collection (and sub-collection)
+//   node --import tsx scripts/firestore-backup.ts backup [dir] [--deep]  save every collection (and sub-collection)
 //   node --import tsx scripts/firestore-backup.ts verify <file>        read a backup back, compare it with the live
 //                                                                      database and rebuild every document as it
 //                                                                      would be written on a restore (writes nothing)
@@ -51,18 +51,43 @@ export function decode(v: any, db?: Firestore): any {
 }
 const hash = (o: unknown) => crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex');
 
+// Sub-collections: the store has none (2026-12-21), but only asking every single document proves it, and each question costs a
+// read, as much as the whole backup again. The free plan has 50,000 reads a day for the live store too. So an ordinary backup
+// asks the first documents of each collection, and all of them as soon as one has something inside; once a week (or with
+// --deep) every document is asked.
+const LOOK = 10;
+const DEEP_EVERY_DAYS = 7;
+let reads = 0;
+
 type Doc = { path: string; data: any };
-async function dumpCollection(col: FirebaseFirestore.CollectionReference, out: Doc[]) {
+async function dumpCollection(col: FirebaseFirestore.CollectionReference, out: Doc[], deep: boolean) {
   let last: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+  let askAll = deep;
+  // asked for 25 documents at a time (one request each); true = something was inside
+  const inside = async (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => {
+    let found = false;
+    for (let i = 0; i < docs.length; i += 25) {
+      const part = docs.slice(i, i + 25);
+      reads += part.length;
+      for (const list of await Promise.all(part.map((d) => d.ref.listCollections()))) {
+        for (const sub of list) {
+          found = true;
+          await dumpCollection(sub, out, deep);
+        }
+      }
+    }
+    return found;
+  };
   for (;;) {
     let q = col.orderBy('__name__').limit(500);
     if (last) q = q.startAfter(last);
     const snap = await q.get();
+    reads += Math.max(1, snap.size);
     for (const d of snap.docs) out.push({ path: d.ref.path, data: encode(d.data()) });
-    // sub-collections: asked for 25 documents at a time (one request each)
-    for (let i = 0; i < snap.docs.length; i += 25) {
-      const subs = await Promise.all(snap.docs.slice(i, i + 25).map((d) => d.ref.listCollections()));
-      for (const list of subs) for (const sub of list) await dumpCollection(sub, out);
+    if (askAll) await inside(snap.docs);
+    else if (!last && (await inside(snap.docs.slice(0, LOOK)))) {
+      askAll = true;
+      await inside(snap.docs.slice(LOOK));
     }
     if (snap.size < 500) break;
     last = snap.docs[snap.docs.length - 1];
@@ -72,10 +97,13 @@ async function dumpCollection(col: FirebaseFirestore.CollectionReference, out: D
 const defaultDir = () =>
   fs.existsSync('/opt/anokha') ? '/opt/anokha/backups/firestore' : path.join(os.homedir(), 'anokha-runtime', 'backups', 'firestore');
 
-async function backup(dir = defaultDir()) {
+async function backup(dir = defaultDir(), deep = false) {
   const db = connect();
   const docs: Doc[] = [];
-  for (const col of await db.listCollections()) await dumpCollection(col, docs);
+  const mark = `${defaultDir()}-deep-look.txt`;
+  const lastDeep = fs.existsSync(mark) ? fs.statSync(mark).mtimeMs : 0;
+  const askAll = deep || Date.now() - lastDeep > DEEP_EVERY_DAYS * 86_400_000;
+  for (const col of await db.listCollections()) await dumpCollection(col, docs, askAll);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const file = path.join(dir, `firestore-${stamp}.json.gz`);
@@ -85,8 +113,9 @@ async function backup(dir = defaultDir()) {
   for (const f of old) fs.unlinkSync(path.join(dir, f));
   const perCol: Record<string, number> = {};
   for (const d of docs) perCol[d.path.split('/')[0]] = (perCol[d.path.split('/')[0]] || 0) + 1;
-  console.log(`backup OK: ${docs.length} documents, ${(fs.statSync(file).size / 1024).toFixed(0)} KB -> ${path.basename(file)}`);
+  console.log(`backup OK: ${docs.length} documents, ${(fs.statSync(file).size / 1024).toFixed(0)} KB -> ${path.basename(file)}; about ${reads} database reads${askAll ? ' (every document asked for sub-collections, once a week)' : ''}`);
   console.log(JSON.stringify(perCol));
+  if (askAll) fs.writeFileSync(mark, new Date().toISOString());
 }
 
 function load(file: string) {
@@ -138,8 +167,9 @@ async function restore(file: string, collection: string, yes: boolean) {
   console.log(`restored ${docs.length} documents of ${collection} from ${path.basename(file)}`);
 }
 
-const [cmd, a, b, c] = process.argv.slice(2);
-const run = cmd === 'backup' ? backup(a) : cmd === 'verify' ? verify(a) : cmd === 'restore' ? restore(a, b, c === '--yes') : Promise.reject(new Error('Use: backup | verify <file> | restore <file> <collection> --yes'));
+const deepAsked = process.argv.includes('--deep');
+const [cmd, a, b, c] = process.argv.slice(2).filter((x) => x !== '--deep');
+const run = cmd === 'backup' ? backup(a, deepAsked) : cmd === 'verify' ? verify(a) : cmd === 'restore' ? restore(a, b, c === '--yes') : Promise.reject(new Error('Use: backup | verify <file> | restore <file> <collection> --yes'));
 run.then(() => process.exit(process.exitCode || 0), (err) => {
   console.error('FAILED:', err?.message || err);
   process.exit(1);
