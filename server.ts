@@ -541,6 +541,9 @@ async function getOptionalUser(
 
 const app = express();
 const PORT = 3000;
+// The store's own address on this computer. Requests to 127.0.0.1 never leave the machine, so plain http is right here;
+// anything that goes over a network must be https
+const OWN_ADDRESS = `http://127.0.0.1:${PORT}`;
 // Seller Center and Admin also answer on their own ports (see the end of this file)
 const PORTAL_PORTS: Record<string, 'seller' | 'admin'> = { '3001': 'seller', '3002': 'admin' };
 // Online they have their own subdomains (seller.<domain>, admin.<domain>), so each installs as its
@@ -6722,7 +6725,7 @@ const sellerAi = registerSellerAiRoutes(app, {
   // Pro AI video is paid by Google per video: it only ever uses the seller's OWN keys, never the store's
   sellerOwnKeys: (uid) => sellerAiKeys.get(uid)?.keys || [],
   storeMedia,
-  localOrigin: `http://127.0.0.1:${Number(process.env.PORT) || 3000}`,
+  localOrigin: OWN_ADDRESS,
   sellerData: marketplace.sellerData,
   setCoachViewedHook: marketplace.setCoachViewedHook,
   liveProducts,
@@ -6792,7 +6795,7 @@ const dailyVideo = registerDailyVideo(app, {
   storeMedia,
   mediaDir: MEDIA_DIR,
   publicOrigin: storePublicOrigin,
-  localOrigin: `http://127.0.0.1:${Number(process.env.PORT) || 3000}`,
+  localOrigin: OWN_ADDRESS,
   emailOwner: emailStoreOwner,
 });
 
@@ -6805,7 +6808,7 @@ registerMarketingInternal(app, {
   picturesOf: sellerAi.picturesOf,
   publicOrigin: storePublicOrigin,
   mediaDir: MEDIA_DIR,
-  localOrigin: `http://127.0.0.1:${Number(process.env.PORT) || 3000}`,
+  localOrigin: OWN_ADDRESS,
   storeName: () => String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub'),
   dailyVideos: () => dailyVideo.handedOff(),
 });

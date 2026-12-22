@@ -50,7 +50,7 @@ skip threshold:
 |---|---|---|---|
 | `express_open_redirect` | 5 | `server.ts` 523–535, 610–617 (portal / www / https redirects) | Safe: the target host is fixed to the store domain (or its own seller / admin subdomain); only the path comes from the request |
 | `express_xss` / `direct-response-write` | 4 + 2 | `server.ts` robots.txt / sitemap.xml; `marketplace.ts` KYC document view; `sellerAi.ts` coach picture | Safe: robots / sitemap are text / XML built from the configured store domain; the KYC view is owner / admin only with fixed content types; the coach picture is the seller's own product picture, only `image/*` accepted, private addresses refused, Bearer-token route (cannot be opened from a link) |
-| `react-insecure-request` | 1 | `server.ts` 1560 | Intentional local call to `http://127.0.0.1` (replaying queued orders on the same computer) |
+| `react-insecure-request` | 1 | `server.ts` 1560 (1703 on 2026-12-21) | Intentional local call to `http://127.0.0.1` (replaying queued orders on the same computer). Looked at again on 2026-12-21: its data changed (`key`, `agreed`), so GitHub showed it as new on `4faf7fb`; still only this computer, never a network |
 | `regex_dos` | 7 | host / scheme matchers, AI text matchers | Constant linear patterns on short, capped input |
 | `node_insecure_random_generator` | 12 | ids, shuffles, retry jitter | Not secrets |
 | `node_sha1` | 4 | picture-cache file names, coach-tip keys | Not security |
