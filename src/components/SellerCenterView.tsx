@@ -44,6 +44,7 @@ import {
   TrendingUp,
   CheckCircle2,
   Tag,
+  Users,
 } from 'lucide-react';
 import { SellerAiAssistant } from './SellerAiAssistant';
 import { SellerHelpButton, SellerHelpPanel } from './SellerHelpPanel';
@@ -93,6 +94,8 @@ import { VideoFixActions, VideoMakerModal } from './AiVideoMaker';
 import { AiKeyNudge, askForAiKey } from './AiKeyNudge';
 import { SellerTrafficTab } from './SellerTrafficTab';
 import { SellerCodesTab } from './SellerCodesTab';
+import { HelperInvites, SellerHelpersTab } from './SellerHelpersTab';
+import { helperTabs, type HelperArea, type HelperInvite } from '../services/shopHelpers';
 
 // Seller Center (/seller): marketplace sellers apply, then manage their own products, orders,
 // shipping/tracking and earnings. Everything goes through the /api/seller/* server routes.
@@ -100,7 +103,7 @@ import { SellerCodesTab } from './SellerCodesTab';
 // It opens instantly: the shop and product list from the last visit are shown at once (Firebase can
 // take many seconds to restore a sign-in) and refreshed in the background.
 
-const SELLER_TABS = ['DASHBOARD', 'TRAFFIC', 'CODES', 'AI', 'PRODUCTS', 'ORDERS', 'RETURNS', 'EARNINGS', 'REVIEWS', 'QUESTIONS', 'MESSAGES', 'PROFILE', 'RULES'] as const;
+const SELLER_TABS = ['DASHBOARD', 'TRAFFIC', 'CODES', 'AI', 'PRODUCTS', 'ORDERS', 'RETURNS', 'EARNINGS', 'REVIEWS', 'QUESTIONS', 'MESSAGES', 'PROFILE', 'HELPERS', 'RULES'] as const;
 type Tab = (typeof SELLER_TABS)[number];
 
 type ThreadMessage = { id: string; from: 'SELLER' | 'ADMIN'; author: string; text: string; at: string };
@@ -292,6 +295,9 @@ const statusTone = (s: string) =>
     ? 'bg-sky-100 text-sky-900 border-sky-400'
     : 'bg-amber-100 text-amber-900 border-amber-400';
 
+// True while a helper of the shop is signed in (server/shopHelpers.ts): buttons that only the owner may use are not shown
+const HelperMode = React.createContext(false);
+
 export const SellerCenterView: React.FC = () => {
   const {
     firebaseUser,
@@ -310,11 +316,14 @@ export const SellerCenterView: React.FC = () => {
   // The signed-in user, or the one remembered from the last visit while Firebase restores the sign-in
   const uid = firebaseUser?.uid || userProfile?.uid;
 
-  type Me = { seller: SellerShop | null; commissionPercent: number | null };
+  type Me = { seller: SellerShop | null; commissionPercent: number | null; helper?: { areas: HelperArea[] } | null };
   const cachedMe = readCache<Me>(ME_CACHE_KEY, uid);
   const [seller, setSeller] = useState<SellerShop | null>(cachedMe?.seller || null);
   const [commissionPercent, setCommissionPercent] = useState<number | null>(cachedMe?.commissionPercent ?? null);
   const [sellerPrivate, setSellerPrivate] = useState<SellerPrivate | null>(null);
+  // Set when this person helps the shop of somebody else, and what they may do there
+  const [helper, setHelper] = useState<{ areas: HelperArea[] } | null>(cachedMe?.helper || null);
+  const [invites, setInvites] = useState<HelperInvite[]>([]);
   const [loadingMe, setLoadingMe] = useState(!cachedMe);
   // The registration form shows only after the store has answered "no shop for this account" (before,
   // it showed while the answer was still on its way, and stayed on a slow or broken connection)
@@ -338,6 +347,7 @@ export const SellerCenterView: React.FC = () => {
     if (saved?.seller) {
       setSeller(saved.seller);
       setCommissionPercent(saved.commissionPercent ?? null);
+      setHelper(saved.helper || null);
       setMeCheckedFor(uid);
     }
     setMeError('');
@@ -347,9 +357,11 @@ export const SellerCenterView: React.FC = () => {
       setSeller(data.seller);
       setSellerPrivate(data.privateData);
       setCommissionPercent(data.commissionPercent);
+      setHelper(data.helper || null);
+      setInvites(data.invites || []);
       setMeCheckedFor(uid);
       meTries.current = 0;
-      writeCache(ME_CACHE_KEY, uid, { seller: data.seller, commissionPercent: data.commissionPercent });
+      writeCache(ME_CACHE_KEY, uid, { seller: data.seller, commissionPercent: data.commissionPercent, helper: data.helper || null });
     } catch (err: any) {
       if (err.code === 'SIGNED_OUT') {
         setSeller(null);
@@ -390,17 +402,24 @@ export const SellerCenterView: React.FC = () => {
 
   // Messages with the store and store notices; checked every minute while the app is open
   const [inbox, setInbox] = useState<SellerInbox | null>(null);
+  const allowed = helper ? helperTabs(helper.areas) : null;
+  const seesOrders = !allowed || allowed.includes('ORDERS');
+  const seesCustomers = !allowed || allowed.includes('QUESTIONS');
+  const isHelper = Boolean(helper);
   const loadInbox = useCallback(async () => {
-    try {
-      setInbox(await api<SellerInbox>('/api/seller/inbox'));
-    } catch {
-      // keep what is shown; the next check will try again
+    if (!isHelper) {
+      try {
+        setInbox(await api<SellerInbox>('/api/seller/inbox'));
+      } catch {
+        // keep what is shown; the next check will try again
+      }
     }
+    if (!seesCustomers) return;
     // New reviews / likes (served from the cached seller record, no extra database read)
     api('/api/seller/activity')
       .then((d) => setActivityUnread(Number(d.activityUnread) || 0))
       .catch(() => {});
-  }, []);
+  }, [isHelper, seesCustomers]);
   const [activityUnread, setActivityUnread] = useState(0);
   const clearActivity = useCallback(() => setActivityUnread(0), []);
   const approved = seller?.status === 'APPROVED';
@@ -445,7 +464,7 @@ export const SellerCenterView: React.FC = () => {
     }
   }, [showToast]);
   useEffect(() => {
-    if (!authReady || !approved) return;
+    if (!authReady || !approved || !seesOrders) return;
     unlockSoundOnFirstTap();
     checkAlerts();
     const t = setInterval(checkAlerts, 45_000);
@@ -457,17 +476,17 @@ export const SellerCenterView: React.FC = () => {
       document.removeEventListener('visibilitychange', back);
       off();
     };
-  }, [authReady, approved, checkAlerts]);
+  }, [authReady, approved, seesOrders, checkAlerts]);
   const ordersBadge = (alerts?.newOrders || 0) + (alerts?.chats || 0);
 
   // Unanswered customer questions (badge on "Questions"); checked once when Seller Center opens
   const [questionsWaiting, setQuestionsWaiting] = useState(0);
   useEffect(() => {
-    if (!authReady || !approved) return;
+    if (!authReady || !approved || !seesCustomers) return;
     sellerWaitingQuestions()
       .then(setQuestionsWaiting)
       .catch(() => {});
-  }, [authReady, approved]);
+  }, [authReady, approved, seesCustomers]);
 
   const handleSignOut = async () => {
     clearSellerCache();
@@ -555,6 +574,8 @@ export const SellerCenterView: React.FC = () => {
 
   if (!seller || seller.status === 'REJECTED') {
     return shell(
+      <>
+      <HelperInvites api={api} invites={invites} onAnswered={loadMe} showToast={showToast} />
       <SellerOnboardingWizard
         uid={uid}
         storeName={storeName}
@@ -571,6 +592,7 @@ export const SellerCenterView: React.FC = () => {
         defaultName={firebaseUser?.displayName || userProfile?.name || ''}
         onSubmitted={loadMe}
       />
+      </>
     );
   }
 
@@ -633,11 +655,20 @@ export const SellerCenterView: React.FC = () => {
     { id: 'QUESTIONS', label: 'Questions', icon: MessageCircleQuestion, badge: questionsWaiting },
     { id: 'MESSAGES', label: 'Messages', icon: MessageSquare, badge: unreadTotal },
     { id: 'PROFILE', label: 'Profile', icon: UserCog },
+    { id: 'HELPERS', label: 'Helpers', icon: Users },
   ];
   const urgentNotice = inbox?.notices.find((n) => n.level === 'URGENT' && String(n.createdAt) > inbox.noticesReadAt);
 
   // Every seller accepts the current Supplier Code of Conduct before using Seller Center
   if ((seller as any).conductVersion !== CONDUCT_VERSION) {
+    if (helper) {
+      return shell(
+        <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-2">
+          <h1 className="text-[22px] font-bold tracking-tight">The owner has to do something first</h1>
+          <p className="text-sm text-[#454441]">{seller.shopName} has not accepted the new seller rules yet. Please tell the owner of the shop.</p>
+        </div>
+      );
+    }
     return shell(
       <ConductGate
         shopName={seller.shopName}
@@ -661,6 +692,7 @@ export const SellerCenterView: React.FC = () => {
     QUESTIONS: { title: 'Questions', description: 'Customers ask about your products; your answers show to everyone.', help: 'seller.tab.QUESTIONS' },
     MESSAGES: { title: 'Messages', description: 'Customers, the store team and the AI coach, each in its own box.', help: 'seller.tab.MESSAGES' },
     EARNINGS: { title: 'Earnings & payouts', description: 'What you earned on each order and what was paid to you.', help: 'seller.tab.EARNINGS' },
+    HELPERS: { title: 'Helpers', description: 'People who work in your shop with their own login.', help: 'seller.tab.HELPERS' },
     CODES: { title: 'Discount codes', description: 'Your own codes for your own products, to bring customers back.', help: 'seller.tab.CODES' },
     AI: { title: 'AI Assistant', description: 'Ask about your shop, get descriptions written and fixes suggested.', help: 'seller.tab.AI' },
     PROFILE: { title: 'Profile & payout', description: '', help: 'seller.tab.PROFILE' },
@@ -674,12 +706,31 @@ export const SellerCenterView: React.FC = () => {
     { label: 'Customers', tabs: [byId.REVIEWS, byId.QUESTIONS, byId.MESSAGES] },
     { label: 'Finance', tabs: [byId.EARNINGS] },
     { label: 'Growth', tabs: [byId.CODES, byId.AI] },
-    { label: 'Account', tabs: [byId.PROFILE, { id: 'RULES', label: 'Seller rules', icon: ShieldCheck }] },
-  ];
+    { label: 'Account', tabs: [byId.PROFILE, byId.HELPERS, { id: 'RULES', label: 'Seller rules', icon: ShieldCheck }] },
+  ]
+    .map((g) => ({ ...g, tabs: g.tabs.filter((t) => !allowed || allowed.includes(t.id)) }))
+    .filter((g) => g.tabs.length);
+  // A helper opens on the first page they may use (the saved page may be the owner's)
+  const page = (!allowed || allowed.includes(tab) ? tab : allowed[0]) as Tab;
+  const leaveShop = async () => {
+    if (!window.confirm(`Stop helping ${seller.shopName}? You need a new invitation to come back.`)) return;
+    try {
+      await api('/api/seller/helper-leave', { method: 'POST' });
+      clearSellerCache();
+      delete memo.orders;
+      setSeller(null);
+      setHelper(null);
+      await loadMe();
+    } catch (err: any) {
+      showToast(err.message);
+    }
+  };
   const followers = Number((seller as any).followers) || 0;
 
   return (
+    <HelperMode.Provider value={isHelper}>
     <SellerShell
+      helper={isHelper}
       storeName={storeName}
       shopName={seller.shopName}
       shopLogo={seller.logoUrl || firebaseUser?.photoURL}
@@ -688,20 +739,20 @@ export const SellerCenterView: React.FC = () => {
       storeUrl={`${storeOrigin()}/`}
       subtitle={
         <>
-          Commission {commissionPercent ?? 0}% · {seller.city}
+          {helper ? 'You help this shop' : `Commission ${commissionPercent ?? 0}%`} · {seller.city}
           {followers > 0 ? ` · ${followers.toLocaleString('en-PK')} ${followers === 1 ? 'follower' : 'followers'}` : ''}
         </>
       }
       groups={groups}
-      mobileTabs={['DASHBOARD', 'ORDERS', 'PRODUCTS', 'MESSAGES']}
-      active={tab}
+      mobileTabs={allowed ? allowed.slice(0, 4) : ['DASHBOARD', 'ORDERS', 'PRODUCTS', 'MESSAGES']}
+      active={page}
       onTab={(id) => setTab(id as Tab)}
-      page={PAGES[tab] || PAGES.DASHBOARD}
+      page={PAGES[page] || PAGES.DASHBOARD}
       unread={unreadTotal}
       topExtra={
         <>
         {/* Help: every way to get help in one place (AI, store team, WhatsApp, e-mail, rules) */}
-        <SellerHelpButton onClick={() => setHelpOpen(true)} unread={inbox?.unread.threads || 0} />
+        {!helper && <SellerHelpButton onClick={() => setHelpOpen(true)} unread={inbox?.unread.threads || 0} />}
         <button
           type="button"
           aria-label={sound ? 'Turn the order bell sound off' : 'Turn the order bell sound on'}
@@ -721,7 +772,16 @@ export const SellerCenterView: React.FC = () => {
       }
       onSignOut={handleSignOut}
       banner={
-        tab !== 'MESSAGES' && unreadTotal > 0 ? (
+        helper ? (
+          <div className="w-full p-3 rounded-xl text-xs border bg-sky-50 border-sky-200 text-sky-950 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              You help <strong>{seller.shopName}</strong>. The owner sees every change you make. <HelpDot id="seller.helper.invite" />
+            </span>
+            <button type="button" onClick={leaveShop} className="font-semibold underline cursor-pointer">
+              Stop helping
+            </button>
+          </div>
+        ) : tab !== 'MESSAGES' && unreadTotal > 0 ? (
           <button
             type="button"
             onClick={() => setTab('MESSAGES')}
@@ -744,27 +804,30 @@ export const SellerCenterView: React.FC = () => {
       }
     >
       {/* Asks shops without their own free AI key to add one (welcome step + when the free uses run out) */}
+      {!helper && (
       <AiKeyNudge
         onAddKey={() => {
           setTab('AI');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
       />
-      {(tab === 'DASHBOARD' || tab === 'ORDERS') && <AlertsSetupCard />}
-      {tab === 'DASHBOARD' && <DashboardTab onGo={setTab} seller={seller} />}
-      {tab === 'ORDERS' && <OrdersTab refreshKey={`${alerts?.newOrders || 0}-${alerts?.chats || 0}`} />}
-      {tab === 'PRODUCTS' && (
+      )}
+      {(page === 'DASHBOARD' || page === 'ORDERS') && <AlertsSetupCard />}
+      {page === 'DASHBOARD' && <DashboardTab onGo={setTab} seller={seller} />}
+      {page === 'HELPERS' && <SellerHelpersTab api={api} shopName={seller.shopName} showToast={showToast} />}
+      {page === 'ORDERS' && <OrdersTab refreshKey={`${alerts?.newOrders || 0}-${alerts?.chats || 0}`} />}
+      {page === 'PRODUCTS' && (
         <ProductsTab
           uid={uid}
           categoryNames={categories.map((c) => c.name)}
           shipsFrom={String(seller?.shipsFromCountry || seller?.warehouseCountry || seller?.countryCode || 'PK').toUpperCase()}
         />
       )}
-      {tab === 'TRAFFIC' && <SellerTrafficTab api={api} shopUrl={shopShareUrl(seller.id || uid)} />}
-      {tab === 'CODES' && <SellerCodesTab api={api} shopName={seller.shopName} shopUrl={shopShareUrl(seller.id || uid)} showToast={showToast} />}
-      {tab === 'EARNINGS' && <EarningsTab />}
-      {tab === 'RETURNS' && <ReturnsTab />}
-      {tab === 'AI' && (
+      {page === 'TRAFFIC' && <SellerTrafficTab api={api} shopUrl={shopShareUrl(seller.id || uid)} />}
+      {page === 'CODES' && <SellerCodesTab api={api} shopName={seller.shopName} shopUrl={shopShareUrl(seller.id || uid)} showToast={showToast} />}
+      {page === 'EARNINGS' && <EarningsTab />}
+      {page === 'RETURNS' && <ReturnsTab />}
+      {page === 'AI' && (
         <div className="space-y-4">
           {/* The seller's own free Gemini keys (shown first): their AI work uses these first */}
           <div className="bg-white">
@@ -783,7 +846,7 @@ export const SellerCenterView: React.FC = () => {
           />
         </div>
       )}
-      {tab === 'RULES' && (
+      {page === 'RULES' && (
         <Panel
           title="Supplier Code of Conduct"
           subtitle={`You accepted these rules on ${
@@ -794,9 +857,9 @@ export const SellerCenterView: React.FC = () => {
           <PolicyDocument intro={SUPPLIER_CODE.intro} sections={SUPPLIER_CODE.sections} />
         </Panel>
       )}
-      {tab === 'REVIEWS' && <ReviewsTab onSeen={clearActivity} />}
-      {tab === 'QUESTIONS' && <QuestionsInbox mode="seller" onWaitingChange={setQuestionsWaiting} />}
-      {tab === 'MESSAGES' && <MessagesTab inbox={inbox} reload={loadInbox} onTab={(t) => setTab(t as Tab)} openStore={openStore} />}
+      {page === 'REVIEWS' && <ReviewsTab onSeen={clearActivity} />}
+      {page === 'QUESTIONS' && <QuestionsInbox mode="seller" onWaitingChange={setQuestionsWaiting} />}
+      {page === 'MESSAGES' && <MessagesTab inbox={inbox} reload={loadInbox} onTab={(t) => setTab(t as Tab)} openStore={openStore} />}
       <SellerHelpPanel
         open={helpOpen}
         onClose={() => setHelpOpen(false)}
@@ -815,14 +878,14 @@ export const SellerCenterView: React.FC = () => {
         }}
         onRules={() => setTab('RULES' as Tab)}
       />
-      {tab === 'PROFILE' &&
+      {page === 'PROFILE' &&
         (sellerPrivate ? (
           <ProfileTab seller={seller} privateData={sellerPrivate} onSaved={loadMe} commissionPercent={commissionPercent ?? 0} followers={followers} />
         ) : (
           <Loading text="Loading your profile..." />
         ))}
-      {tab === 'PROFILE' && sellerPrivate && <SellerCourierChoice />}
-      {tab === 'PROFILE' && (
+      {page === 'PROFILE' && sellerPrivate && <SellerCourierChoice />}
+      {page === 'PROFILE' && (
         // The rules this shop has agreed to follow
         <details className={`group ${ui.card}`}>
           <summary className="list-none cursor-pointer px-5 py-4 flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
@@ -843,6 +906,7 @@ export const SellerCenterView: React.FC = () => {
         </details>
       )}
     </SellerShell>
+    </HelperMode.Provider>
   );
 };
 
@@ -2031,8 +2095,12 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
 
   const pickedLabel = filter === 'ALL' ? 'All orders' : PARCEL_BOXES.find((b) => b.id === filter)?.label;
 
+  const isHelper = React.useContext(HelperMode);
+
   return (
     <div className="space-y-4">
+      {!isHelper && (
+      <>
       <ChatAiSwitch />
       <AlertSwitch
         path="/api/seller/order-emails"
@@ -2042,13 +2110,15 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
       >
         E-mail me about every new order <HelpDot id="seller.alerts" />
       </AlertSwitch>
+      </>
+      )}
       {orders && <ParcelCount orders={orders} value={filter} onPick={setFilter} onRefresh={load} />}
       {orders && orders.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-[13px] font-bold text-[#141413]">
             {pickedLabel} <span className="font-normal text-[#8A8780]">({visible.length})</span>
           </div>
-          {visible.length > 0 && (
+          {visible.length > 0 && !isHelper && (
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -2484,6 +2554,7 @@ const SellerOrderCard: React.FC<{
   onChatRead: () => void;
 }> = ({ order: o, busy, act, chatUnread, onChatRead }) => {
   const { settings, showToast } = useStore();
+  const isHelper = React.useContext(HelperMode);
   const [courier, setCourier] = useState(o.courierName || 'TCS');
   const [tracking, setTracking] = useState(o.trackingNumber || '');
   const [declineReply, setDeclineReply] = useState('');
@@ -2681,6 +2752,8 @@ const SellerOrderCard: React.FC<{
               <span className="text-[#6B6963]">Customer pays</span>
               <strong>{formatPKR(o.total)}</strong>
             </div>
+            {!isHelper && (
+            <>
             <div className="flex justify-between gap-2">
               <span className="text-[#6B6963]">Commission ({o.commissionPercent}%)</span>
               <span>− {formatPKR(o.commissionAmount)}</span>
@@ -2709,6 +2782,8 @@ const SellerOrderCard: React.FC<{
               </div>
             )}
             {o.payoutId && <div className="text-emerald-800 font-semibold">✓ {o.payoutId === 'OWN_SHOP' ? 'Settled' : 'Paid out'}</div>}
+            </>
+            )}
             {(returning || bucketOf(o) === 'RETURNED') && <div className="text-rose-700 font-semibold">Not delivered: no payout for this order</div>}
           </div>
         </div>
@@ -2897,6 +2972,7 @@ type ProductFilter = 'ALL' | 'ACTIVE' | 'DRAFT' | 'OUT' | 'ARCHIVED';
 
 const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: string }> = ({ uid, categoryNames, shipsFrom }) => {
   const { showToast } = useStore();
+  const isHelper = React.useContext(HelperMode);
   const [products, setProducts] = useState<ListProduct[] | null>(() => readCache<ListProduct[]>(PRODUCTS_CACHE_KEY, uid));
   const [refreshing, setRefreshing] = useState(false);
   const [editing, setEditing] = useState<typeof emptyProduct | null>(null);
@@ -3353,14 +3429,14 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               upload={uploadMedia}
               onError={showToast}
               makeWhite={
-                kind.ships
+                kind.ships && !isHelper
                   ? async (url) =>
                       String((await api('/api/seller/media/white-background', { method: 'POST', body: JSON.stringify({ url }) })).url)
                   : undefined
               }
             />
             {/* Shop Coach's video maker: an ad made from the saved pictures (needs the product saved once) */}
-            {!editing.videoUrl && (
+            {!editing.videoUrl && !isHelper && (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px]">
                 {editing.id && editing.images.length ? (
                   <button type="button" onClick={() => setVideoFor(true)} className={ui.primary}>
@@ -3383,7 +3459,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
             )}
           </div>
           <FormSection n={3} title={kind.countsStock ? 'Variants & deals' : 'Deals'} hint={kind.countsStock ? 'Colours / sizes with their own stock, and a short-time deal price' : 'A short-time deal price'} />
-          {editing.id && <FlashDealBox productId={editing.id} price={Number(editing.price) || 0} current={editing.flashPrice ? { price: editing.flashPrice, endsAt: editing.flashEndsAt } : null} />}
+          {editing.id && !isHelper && <FlashDealBox productId={editing.id} price={Number(editing.price) || 0} current={editing.flashPrice ? { price: editing.flashPrice, endsAt: editing.flashEndsAt } : null} />}
           {kind.countsStock && (
             <VariantsEditor
               title={editing.variantTitle}
@@ -3442,6 +3518,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           </div>
           )}
           <FormSection n={4} title="Description" hint="What it is, and its key features as bullet points" />
+          {!isHelper && (
           <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-violet-50/70 border border-violet-200">
             <span className="text-[11.5px] text-violet-950">Let AI write the description and key features from the name and category. <HelpDot id="seller.product.ai" /></span>
             <button
@@ -3453,6 +3530,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               {aiBusy ? 'Writing...' : '✨ Write description with AI'}
             </button>
           </div>
+          )}
           <div className="sm:col-span-2">
             <label className={labelCls}>Description <HelpDot id="seller.product.description" /></label>
             <textarea
@@ -3508,9 +3586,9 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
             upload={uploadMedia}
             onError={showToast}
           />
-          {kind.ships && <FormSection n={7} title="Where you get it (private)" hint="Only you and the store team see this" />}
+          {kind.ships && !isHelper && <FormSection n={7} title="Where you get it (private)" hint="Only you and the store team see this" />}
           {/* Private: customers never see where the product comes from (only for things that ship) */}
-          {kind.ships && (
+          {kind.ships && !isHelper && (
           <div className="sm:col-span-2 p-3 border border-violet-300 bg-violet-50/60 space-y-2">
             <div>
               <div className="text-xs font-bold text-[#141413]">Product source (only you and the store team see this) <HelpDot id="seller.product.source" /></div>
@@ -3600,7 +3678,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           {refreshing && products ? ' · updating…' : ''}
         </span>
         <div className="flex flex-wrap gap-2">
-          {products && products.length > 0 && (
+          {products && products.length > 0 && !isHelper && (
             <button
               type="button"
               disabled={archiving}
@@ -3611,9 +3689,11 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               {archiving ? 'Saving images...' : 'Save images to store'}
             </button>
           )}
+          {!isHelper && (
           <button type="button" onClick={() => setBulkOpen(true)} className={ui.secondary}>
             <Upload className="w-4 h-4" /> CSV / Bulk listing <HelpDot id="seller.bulk" />
           </button>
+          )}
           <button type="button" onClick={() => setEditing({ ...emptyProduct })} className={ui.primary}>
             <Plus className="w-4 h-4" /> New product <HelpDot id="seller.product.new" />
           </button>
@@ -3637,9 +3717,11 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           <p className="text-sm font-semibold">No products yet</p>
           <p className="text-xs text-[#8A8780]">Add your first product, or upload many at once from a CSV file.</p>
           <div className="flex justify-center gap-2 pt-1">
+            {!isHelper && (
             <button type="button" onClick={() => setBulkOpen(true)} className={ui.secondary}>
               <Upload className="w-4 h-4" /> CSV / Bulk listing
             </button>
+            )}
             <button type="button" onClick={() => setEditing({ ...emptyProduct })} className={ui.primary}>
               <Plus className="w-4 h-4" /> New product
             </button>
@@ -3725,7 +3807,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
-                  {p.status !== 'ARCHIVED' && (
+                  {p.status !== 'ARCHIVED' && !isHelper && (
                     <button
                       type="button"
                       onClick={() => archive(p)}

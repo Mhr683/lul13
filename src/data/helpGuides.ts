@@ -24,6 +24,33 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     ],
     tips: ['Roz ek dafa Dashboard zaroor dekhein taa ke koi order late na ho.'],
   },
+  'seller.tab.HELPERS': {
+    title: 'Helpers (dukaan mein madad karne wale)',
+    what: 'Yahan se aap kisi aur ko apni dukaan ka kaam karne ki ijazat dete hain, jaise orders pack karna ya products daalna. Har madadgaar apne login se aata hai: apna password kabhi kisi ko na dein.',
+    steps: [
+      'Madadgaar ka e-mail likhein aur tick karein ke woh kya kar sakta hai: Orders and returns, Products, Questions and reviews.',
+      '"Invite" dabayein, phir "Copy text" se paigham copy kar ke WhatsApp par bhej dein (store khud e-mail nahi bhejta).',
+      'Madadgaar Seller Center kholta hai, usi e-mail se login karta hai aur "Accept" dabata hai. Dawat 14 din khuli rehti hai.',
+      'Ijazat badalni ho to us ke naam ke neeche tick laga ya hata dein. "Remove" se us ka rasta foran band ho jata hai.',
+      '"What your helpers did" mein har kaam likha hota hai: kis ne (naam aur woh e-mail jise aap ne dawat di thi), kab, kaunsa order ya product.',
+    ],
+    tips: [
+      'Madadgaar ko yeh cheezein nazar nahi aatin: kamai, payout, commission, cost price, aap ka profile aur bank, discount codes, AI keys aur store ke saath messages.',
+      '"Orders and returns" wala madadgaar order cancel bhi kar sakta hai aur courier bhi book kar sakta hai, aur returns ka pata dekh sakta hai. Sirf bharose wale ko dein.',
+      '"Products" wala madadgaar qeemat aur stock badal sakta hai, lekin product hata nahi sakta aur CSV nahi daal sakta. Download aur licence key wale products sirf aap kholte hain.',
+      'Aik dukaan mein 5 tak madadgaar. Jis e-mail par apni dukaan ho woh madadgaar nahi ban sakta: doosra e-mail use karein.',
+    ],
+  },
+  'seller.helper.invite': {
+    title: 'Kisi dukaan ki madad karna',
+    what: 'Kisi dukaandar ne aap ko apni dukaan ka kaam karne ki dawat di hai. "Accept" ke baad aap Seller Center mein sirf woh pages dekhte hain jin ki ijazat mili hai.',
+    steps: [
+      'Dawat mein dukaan ka naam aur ijazat parhein. Dukaan ko jaante hon tab hi "Accept" dabayein.',
+      'Apna kaam karein: jo page nazar nahi aata us ki ijazat nahi hai. Zaroorat ho to malik se kahein.',
+      'Kaam chhorna ho to upar "Stop helping" dabayein.',
+    ],
+    tips: ['Aap ki har tabdeeli malik ko nazar aati hai.', 'Aik waqt mein aik hi dukaan ki madad ho sakti hai. Apni dukaan ke liye doosra e-mail use karein.'],
+  },
   'seller.tab.CODES': {
     title: 'Discount codes (aap ke apne code)',
     what: 'Apni dukaan ke products ke liye apna discount code banayein, jaise EID10. Customer cart mein code likhta hai aur sirf aap ke products par discount milta hai.',

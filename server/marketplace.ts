@@ -18,6 +18,7 @@ import { checkPhone } from '../src/services/intlAddress';
 import { cleanReturnAddress } from '../src/services/sellerAddress';
 import { buildProfitReport, orderMoney, pkDayOf } from './sellerProfit';
 import { customerRecord, type CustomerRecord } from './customerRecord';
+import { orderForHelper, ownerOnlyProduct, shopForHelper, type ShopHelpers } from './shopHelpers';
 
 // Marketplace: seller applications, the Seller Center API (own shop, products, orders, earnings)
 // and the admin side (approve/suspend sellers, commission, payouts).
@@ -72,6 +73,8 @@ export interface MarketplaceDeps {
   /** What a seller owes on their commission balance (server/sellerWallet.ts); taken off payouts */
   walletDebt?: (sellerId: string) => Promise<number>;
   walletCreditFromPayout?: (sellerId: string, amount: number, payoutId: string) => Promise<unknown>;
+  /** People who help a seller with the shop (server/shopHelpers.ts) */
+  helpers: ShopHelpers;
 }
 
 const SELLER_ORDER_STATUSES = ['CONFIRMED', 'PROCESSING', 'PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
@@ -123,12 +126,22 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       next();
     });
 
-  // Signed-in user whose seller shop is approved; the shop is attached as req.seller
+  // Signed-in user whose seller shop is approved; the shop is attached as req.seller.
+  // A helper of a shop (no shop of their own) works for that shop: from here on req.user.uid is the shop's id and
+  // req.helper says who is really there. Only the routes listed in server/shopHelpers.ts let a helper in.
   const requireSeller: Handler = (req, res, next) =>
     d.requireAuth(req, res, async () => {
       try {
         const uid = (req as any).user.uid as string;
-        const seller = await getSellerCached(uid);
+        let seller = await getSellerCached(uid);
+        const helper = !seller || seller.status === 'REJECTED' ? await d.helpers.helperOf(uid) : null;
+        if (helper) {
+          if (!d.helpers.helperMay(helper, req)) return res.status(403).json({ error: 'Only the owner of the shop can do this.', code: 'HELPER_NOT_ALLOWED' });
+          seller = await getSellerCached(helper.shopId);
+          (req as any).user = { ...(req as any).user, uid: helper.shopId };
+          (req as any).helper = helper;
+          if (seller?.status === 'APPROVED') d.helpers.noteStep(helper, req, res);
+        }
         if (!seller) return res.status(403).json({ error: 'Please apply for a seller account first.', code: 'NOT_A_SELLER' });
         if (seller.status !== 'APPROVED') {
           return res.status(403).json({ error: 'Your seller account is not approved yet.', code: `SELLER_${seller.status}` });
@@ -331,6 +344,18 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     try {
       const uid = (req as any).user.uid as string;
       const { seller, privateData } = await loadSeller(uid);
+      // No shop of their own: maybe they help one, or are invited to
+      if (!seller || seller.status === 'REJECTED') {
+        const helper = await d.helpers.helperOf(uid);
+        const shop = helper && (await getSellerCached(helper.shopId));
+        if (helper && shop) {
+          res.setHeader('Cache-Control', 'no-store');
+          return res.json({ success: true, seller: shopForHelper(shop), privateData: null, commissionPercent: null, conductVersion: POLICY.CONDUCT_VERSION, helper: { areas: helper.areas } });
+        }
+        const user = (req as any).user;
+        const invites = user.emailVerified ? await d.helpers.invitesFor(user.email) : [];
+        if (invites.length) return res.json({ success: true, seller, privateData, commissionPercent: null, conductVersion: POLICY.CONDUCT_VERSION, invites });
+      }
       let commissionPercent: number | null = null;
       if (seller) commissionPercent = await commissionFor(seller, uid);
       res.json({ success: true, seller, privateData, commissionPercent, conductVersion: POLICY.CONDUCT_VERSION });
@@ -701,6 +726,11 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       ]);
       if (!product || product.sellerId !== uid) return res.status(404).json({ error: 'Product not found.' });
       res.setHeader('Cache-Control', 'no-store');
+      if ((req as any).helper) {
+        if (ownerOnlyProduct(product.productType)) return res.status(403).json({ error: 'Downloads and licence keys can be opened by the owner of the shop only.' });
+        // Without the source, the cost price and the invoice
+        return res.json({ success: true, product, supplier: {}, brandProofUrl: '', delivery: {}, needsBrandProof: needsBrandProof(product) && !p.brandProofUrl });
+      }
       res.json({
         success: true,
         product,
@@ -1125,7 +1155,14 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
   app.post('/api/seller/products', requireSeller, requireConduct, async (req, res) => {
     const uid = (req as any).user.uid as string;
     const seller = (req as any).seller;
-    const b = req.body || {};
+    const helper = Boolean((req as any).helper);
+    let b = req.body || {};
+    if (helper) {
+      if (ownerOnlyProduct(b.productType)) return res.status(403).json({ error: 'Downloads and software can be added by the owner of the shop only.' });
+      // The owner's private fields stay as they are, whatever a helper's form sends
+      const { supplierName, supplierCostPrice, supplierProductUrl, supplierSku, delivery, ...rest } = b;
+      b = rest;
+    }
     const checked = readSellerProduct(b);
     if ('error' in checked) return res.status(400).json({ error: checked.error });
 
@@ -1141,6 +1178,12 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
             .get()
             .then((s) => (s.exists ? s.data() : null)));
         if (!existing || existing.sellerId !== uid) return res.status(403).json({ error: 'This product does not belong to your shop.' });
+        if (helper && ownerOnlyProduct(existing.productType)) return res.status(403).json({ error: 'Downloads and licence keys can be changed by the owner of the shop only.' });
+        // A helper does not see the owner's invoice, so an empty field does not mean "take it away"
+        if (helper && !str(b.brandProofUrl, 980)) {
+          const mirrored = d.supplierOf(id);
+          b.brandProofUrl = (mirrored === undefined ? (await adminDb.collection('product_private').doc(id).get()).data() : mirrored)?.brandProofUrl || '';
+        }
       } else {
         id = `prod-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
       }
@@ -1304,7 +1347,8 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       const uid = (req as any).user.uid as string;
       const orders = await sellerOrdersCached(uid);
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ success: true, orders: orders.map(sellerSafeOrder) });
+      const safe = orders.map(sellerSafeOrder);
+      res.json({ success: true, orders: (req as any).helper ? safe.map(orderForHelper) : safe });
     } catch (err) {
       console.error('[seller/orders] failed:', err);
       res.status(503).json({ error: 'Could not load your orders. Please try again.' });

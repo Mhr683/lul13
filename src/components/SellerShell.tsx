@@ -39,6 +39,8 @@ export const SellerShell: React.FC<{
   /** Small controls shown in the top bar before the bell (e.g. the sound on/off switch) */
   topExtra?: React.ReactNode;
   onSignOut: () => void;
+  /** A helper of the shop: no messages with the store, profile or rules */
+  helper?: boolean;
   banner?: React.ReactNode;
   children: React.ReactNode;
 }> = (p) => {
@@ -150,6 +152,7 @@ export const SellerShell: React.FC<{
               Store <ExternalLink className="w-3.5 h-3.5" />
             </a>
             {p.topExtra}
+            {!p.helper && (
             <button
               type="button"
               aria-label="Messages and notices"
@@ -163,6 +166,7 @@ export const SellerShell: React.FC<{
                 </span>
               )}
             </button>
+            )}
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
@@ -182,12 +186,16 @@ export const SellerShell: React.FC<{
                   <a href={p.shopUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-[#F2F1EC]">
                     <ExternalLink className="w-4 h-4" /> View my shop
                   </a>
+                  {!p.helper && (
+                  <>
                   <button type="button" onClick={() => go('PROFILE')} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-[#F2F1EC] cursor-pointer">
                     <UserCog className="w-4 h-4" /> Profile & payout
                   </button>
                   <button type="button" onClick={() => go('RULES')} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-[#F2F1EC] cursor-pointer">
                     <ShieldCheck className="w-4 h-4" /> Seller rules
                   </button>
+                  </>
+                  )}
                   <button
                     type="button"
                     onClick={p.onSignOut}
@@ -228,7 +236,7 @@ export const SellerShell: React.FC<{
 
       {/* ------------------------------------------------ bottom bar (phones) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E7E5DF] pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-5">
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${p.mobileTabs.length + 1}, minmax(0, 1fr))` }}>
           {p.mobileTabs.map((id) => {
             const t = all.find((x) => x.id === id);
             if (!t) return null;

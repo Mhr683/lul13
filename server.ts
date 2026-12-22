@@ -133,6 +133,7 @@ import {
 import { startSellerEngagement } from './server/sellerEngagement';
 import { createSellerOrderMailer } from './server/newOrderMail';
 import { registerSellerCodeRoutes } from './server/sellerCodes';
+import { createShopHelpers } from './server/shopHelpers';
 import { SELLER_CODE_SHAPE, cleanCode, codeDiscount, codeProblem } from './src/services/discountCodes';
 import { registerCheckoutEmailRoutes, isEmailVerifiedFor, normEmail } from './server/checkoutEmail';
 import { emailCodeSignInOn, registerEmailSignInRoutes } from './server/emailSignIn';
@@ -6322,8 +6323,12 @@ async function readPrivateFile(rel: string): Promise<Buffer | null> {
   }
 }
 
+// People who help a seller with the shop: own login, only the areas the owner gave them (see server/shopHelpers.ts)
+const shopHelpers = createShopHelpers(adminDb);
+
 // Seller Center API and admin seller/payout management
 const marketplace = registerMarketplaceRoutes(app, {
+  helpers: shopHelpers,
   storeMedia,
   storePrivateFile,
   readPrivateFile,
@@ -6664,6 +6669,8 @@ const productExtras = registerProductExtrasRoutes(app, {
   setRestockHook: (fn) => catalogStore.setRestockHook(fn),
   HOUSE_SELLER_ID,
 });
+
+shopHelpers.registerRoutes(app, { requireAuth, requireSeller: marketplace.requireSeller, limitPerIp });
 
 // Sellers' own discount codes for their own products (see server/sellerCodes.ts)
 registerSellerCodeRoutes(app, {
