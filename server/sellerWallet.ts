@@ -1,5 +1,6 @@
 import type express from 'express';
 import crypto from 'crypto';
+import { jobsMustWait } from './dbBudget';
 
 // Seller commission balance (wallet).
 //
@@ -194,6 +195,7 @@ export function registerSellerWallet(app: express.Express, d: WalletDeps) {
   // ---------------------------------------------------------------- automatic: penalties and stuck parcels
 
   const daily = async () => {
+    if (jobsMustWait()) return; // (again in six hours)
     const r = await rules();
     const now = Date.now();
     try {

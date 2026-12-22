@@ -175,6 +175,7 @@ export const AdminDashboardView: React.FC<{
     coupons,
     reviews,
     auditLogs,
+    showAuditLog,
     aiTasks,
     notifications,
     settings,
@@ -222,6 +223,12 @@ export const AdminDashboardView: React.FC<{
   useEffect(() => {
     if (allowedTabs.length && !allowedTabs.includes(activeTab)) setActiveTab(allowedTabs.includes('DASHBOARD') ? 'DASHBOARD' : allowedTabs[0]);
   }, [allowedTabs, activeTab]);
+
+  // The audit log is read only while its section is open
+  useEffect(() => {
+    showAuditLog(activeTab === 'AUDIT_LOGS');
+    return () => showAuditLog(false);
+  }, [activeTab]);
 
   // Unread seller conversations (badge on "Seller Messages"); a count query, checked every 2 minutes
   const [sellerUnread, setSellerUnread] = useState(0);

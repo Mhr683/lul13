@@ -1,0 +1,21 @@
+{
+  "indexes": [
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "orderNumber", "order": "ASCENDING" }] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "userId", "order": "ASCENDING" }] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "sellerId", "order": "ASCENDING" }] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "customerPhone", "order": "ASCENDING" }] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "courierBooking.active", "order": "ASCENDING" }] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "createdAt", "order": "ASCENDING" }] },
+    { "collectionGroup": "products", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "updatedAt", "order": "ASCENDING" }] },
+    { "collectionGroup": "product_private", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "updatedAt", "order": "ASCENDING" }] },
+    { "collectionGroup": "audit_logs", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "createdAt", "order": "ASCENDING" }] },
+    { "collectionGroup": "email_logs", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "createdAt", "order": "ASCENDING" }] },
+    { "collectionGroup": "email_logs", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "orderNumber", "order": "ASCENDING" }] },
+    { "collectionGroup": "notifications", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "userId", "order": "ASCENDING" }] },
+    { "collectionGroup": "notifications", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "createdAt", "order": "ASCENDING" }] },
+    { "collectionGroup": "abandoned_carts", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "emailDueAt", "order": "ASCENDING" }] },
+    { "collectionGroup": "abandoned_carts", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "token", "order": "ASCENDING" }] }
+  ],
+  "fieldOverrides": []
+}

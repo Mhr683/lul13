@@ -6,6 +6,7 @@ import dns from 'dns/promises';
 import { ADAPTERS } from './couriers';
 import { whatsappWebhookReady } from './whatsappWebhook';
 import type { ApiHub } from './apiHub';
+import { databaseUseLine, dbBudget, jobsMustWait, RIGHT_NEEDED } from './dbBudget';
 import { apiPlatformStates, keysOfPlatform } from './apiHubAdmin';
 import { keyLives } from './apiKeys';
 import { EDITABLE_IDS, isOn, publicId, switchSettings, useSwitchSettings, validId } from './integrationSwitches';
@@ -486,7 +487,20 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
       run: async () => {
         await doc('settings').get();
         const x = d.database();
-        return { id: 'firebase', status: x.full ? 'ERROR' : 'LIVE', detail: x.full ? 'Daily free limit reached: the store works from its own copy until it starts again' : 'The database answers', account: x.project ? `Project ${x.project}` : '' };
+        const use = dbBudget.state();
+        const answers = `The database answers${use.at ? `; ${Math.round(use.share * 100)} % of today's free limit is used` : ''}`;
+        return {
+          id: 'firebase',
+          status: x.full ? 'ERROR' : 'LIVE',
+          detail: x.full
+            ? 'Daily free limit reached: the store works from its own copy until it starts again'
+            : dbBudget.saving()
+              ? `${answers}. Jobs that can wait are resting; sign-in, checkout and orders go on`
+              : answers,
+          account: x.project ? `Project ${x.project}` : '',
+          usage: databaseUseLine() || undefined,
+          ownerAction: use.noRight ? RIGHT_NEEDED : undefined,
+        };
       },
     },
     {
@@ -863,6 +877,6 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
   // first check a few minutes after start (the catalog and the Google caches load first), then every 6 hours
   const first = setTimeout(() => runOnce('automatic').catch((e) => console.warn('[integrations]', e?.message)), 5 * 60_000);
   first.unref?.();
-  const every = setInterval(() => runOnce('automatic').catch((e) => console.warn('[integrations]', e?.message)), AUTO_EVERY_MS);
+  const every = setInterval(() => !jobsMustWait() && runOnce('automatic').catch((e) => console.warn('[integrations]', e?.message)), AUTO_EVERY_MS);
   every.unref?.();
 }

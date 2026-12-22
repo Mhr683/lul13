@@ -1,5 +1,6 @@
 import type express from 'express';
 import crypto from 'crypto';
+import { jobsMustWait } from './dbBudget';
 
 // Scheduled SEO reports that run inside the store server itself (no Claude app or PC task needed):
 //   weekly report    every Monday 04:00 Pakistan time
@@ -193,15 +194,20 @@ export function registerSeoJobs(app: express.Express, d: Deps) {
   };
 
   // ---------------------------------------------------------------- running one job
+  // Done for its period (kept here so that every ten minutes does not ask the database the same again)
+  const finished = new Map<string, string>();
   const tryRun = async (job: JobDef, now = Date.now()) => {
     const p = job.current(now);
-    if (!p) return;
+    if (!p || finished.get(job.id) === p.key) return;
     const ref = jobsCol.doc(job.id);
     // lease: only one run of a job at a time (also across a restart in the middle of a run)
     const got = await adminDb
       .runTransaction(async (tx) => {
         const s: any = (await tx.get(ref)).data() || {};
-        if (s.doneKey === p.key) return false;
+        if (s.doneKey === p.key) {
+          finished.set(job.id, p.key);
+          return false;
+        }
         const tries = s.key === p.key ? Number(s.tries) || 0 : 0;
         if (tries >= MAX_TRIES) return false;
         if ((Date.parse(s.leaseUntil || '') || 0) > now) return false;
@@ -228,7 +234,7 @@ export function registerSeoJobs(app: express.Express, d: Deps) {
   };
   let ticking = false;
   const tick = async () => {
-    if (ticking) return;
+    if (ticking || jobsMustWait()) return;
     ticking = true;
     try {
       for (const job of JOBS) await tryRun(job);

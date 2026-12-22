@@ -210,6 +210,8 @@ interface StoreContextValue {
   reviews: Review[];
   orders: Order[];
   auditLogs: AuditLog[];
+  /** The audit log is read only while the page that shows it is open */
+  showAuditLog: (open: boolean) => void;
   aiTasks: AITask[];
   notifications: StoreNotification[];
   settings: StoreSettings;
@@ -397,6 +399,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [orderPrivate, setOrderPrivate] = useState<Record<string, OrderPrivate>>({});
   const [orders, setOrders] = useState<Order[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [auditLogOpen, showAuditLog] = useState(false);
   const [aiTasks, setAiTasks] = useState<AITask[]>([]);
   const [notifications, setNotifications] = useState<StoreNotification[]>([]);
   const [settings, setSettings] = useState<StoreSettings>(() => {
@@ -762,7 +765,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       (err) => handleFirestoreError(err, OperationType.LIST, 'notifications')
     );
 
-    let unsubAudit = () => {};
     let unsubTasks = () => {};
     let unsubProductPrivate = () => {};
     let unsubOrderPrivate = () => {};
@@ -788,17 +790,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         (err) => console.warn('order_private listener error:', err.message)
       );
 
-      // Only the latest entries: the log grows with every product save and would otherwise slow the admin down
-      unsubAudit = onSnapshot(
-        query(collection(db, 'audit_logs'), orderBy('createdAt', 'desc'), limit(50)),
-        (snap) => {
-          const list = snap.docs.map((d) => d.data() as AuditLog);
-          list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-          setAuditLogs(list);
-        },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'audit_logs')
-      );
-
       unsubTasks = onSnapshot(
         query(collection(db, 'ai_tasks'), orderBy('createdAt', 'desc'), limit(50)),
         (snap) => {
@@ -813,7 +804,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => {
       unsubOrders();
       unsubNotifs();
-      unsubAudit();
       unsubTasks();
       unsubProductPrivate();
       unsubOrderPrivate();
@@ -1135,6 +1125,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   // Audit Log Helper
+  // Only the latest entries, and only while they are on the screen: finding them reads the whole log, which grows with every product save
+  useEffect(() => {
+    if (!auditLogOpen || !authReady || !firebaseUser || !isAdmin || SELLER_PORTAL) return;
+    return onSnapshot(
+      query(collection(db, 'audit_logs'), orderBy('createdAt', 'desc'), limit(50)),
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as AuditLog);
+        list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        setAuditLogs(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'audit_logs')
+    );
+  }, [auditLogOpen, authReady, firebaseUser?.uid, isAdmin]);
+
   const recordAuditLog = async (action: string, resource: string, details?: string) => {
     if (!auth.currentUser || !isAdmin) return;
     const logId = sanitizeDocId(`log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
@@ -2538,6 +2542,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         reviews,
         orders: ordersView,
         auditLogs,
+        showAuditLog,
         aiTasks,
         notifications,
         settings,

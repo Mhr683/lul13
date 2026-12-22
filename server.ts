@@ -63,6 +63,7 @@ import { ALL_WORLD_COUNTRIES } from './src/services/addressAndPaymentVerificatio
 import { registerPolicyRoutes } from './server/policy';
 import { registerSeoRoutes, guideProducts, brandIsShop, feedTitleShort } from './server/seo';
 import { registerGoogleDataRoutes } from './server/googleData';
+import { databaseOpensAt, dbBudget, jobsMustWait, watchDatabaseUse } from './server/dbBudget';
 import { registerSeoJobs } from './server/seoJobs';
 import { registerIntegrations } from './server/integrations';
 import { isOn, tagId } from './server/integrationSwitches';
@@ -154,6 +155,17 @@ const firebaseConfigPath = path.join(process.cwd(), 'firebase-applet-config.json
 const firebaseConfig = fs.existsSync(firebaseConfigPath)
   ? JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8'))
   : {};
+
+// A test copy and the live database never meet: the local emulators only with a made-up project ("demo-..."), such a project
+// only with both emulators. Anything else is a mix-up of settings, and the server does not start with it.
+{
+  const project = String(firebaseConfig.projectId || process.env.FIREBASE_PROJECT_ID || '');
+  const emulators = [process.env.FIRESTORE_EMULATOR_HOST, process.env.FIREBASE_AUTH_EMULATOR_HOST].filter(Boolean).length;
+  if (emulators !== (project.startsWith('demo-') ? 2 : 0)) {
+    console.error(`[Firebase] NOT STARTED: ${emulators} of 2 emulators are set, but the project is ${project.startsWith('demo-') ? 'a test project' : 'not a test project'}. Test copies need both emulators and a project named "demo-..."; the store needs neither.`);
+    process.exit(1);
+  }
+}
 
 // Optional: a service account JSON in the FIREBASE_SERVICE_ACCOUNT secret lets the server reach the
 // store's Firebase project from any host (e.g. AI Studio under a different Google account).
@@ -607,8 +619,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use('/api/auth/step-up/email', express.urlencoded({ extended: false, limit: '4kb' }));
 
 // When the free Firestore database has used up its daily reads, say so plainly instead of the
-// generic "could not load". It resets at midnight US Pacific time: 12:00 noon in Pakistan in the US summer, 1:00 pm in winter
-const quotaOpensAt = () => (/PDT$/.test(new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', timeZoneName: 'short' })) ? '12:00 noon' : '1:00 pm');
+// generic "could not load". It resets at midnight US Pacific time (server/dbBudget.ts)
 app.use('/api', (_req, res, next) => {
   const json = res.json.bind(res);
   // While the limit is reached Firestore keeps retrying for a long time; answer within 6 seconds
@@ -625,7 +636,7 @@ app.use('/api', (_req, res, next) => {
     if (res.statusCode === 503 && firestoreQuotaHit() && body && typeof body === 'object') {
       body = {
         ...body,
-        error: `The store database has reached its daily free limit. It resets at ${quotaOpensAt()} (Pakistan time). Saved data is still shown.`,
+        error: `The store database has reached its daily free limit. It resets at ${databaseOpensAt()} (Pakistan time). Saved data is still shown.`,
         code: 'QUOTA_EXCEEDED',
       };
     }
@@ -6166,7 +6177,7 @@ startImportedPictureCopier({
   allProducts: () => catalogStore.allProducts() as any[],
   catalogReady: () => catalogStore.ready,
   storeMedia,
-  isQuotaHit: firestoreQuotaHit,
+  isQuotaHit: jobsMustWait,
 });
 
 // Small WebP copies of product pictures for phones: /img/w480/<source address in base64url>.webp
@@ -6456,6 +6467,13 @@ registerIntegrations(app, {
   apiHub: () => apiHubHealth(apiHub),
   alertOwner: (subject, lines) => alertIntegrationOwner(subject, lines),
 });
+// How much of the database's free day is used: asked every ten minutes, early warning by e-mail
+watchDatabaseUse({
+  credentials: serviceAccount,
+  project: String(firebaseConfig.projectId || process.env.FIREBASE_PROJECT_ID || ''),
+  isFull: () => firestoreQuotaHit(),
+  tellOwner: (subject, lines) => mailIntegrationOwner(subject, lines, 'Store database: early warning'),
+});
 async function alertIntegrationOwner(subject: string, lines: string[]) {
   await mailIntegrationOwner(subject, lines, 'An integration stopped working');
 }
@@ -6567,6 +6585,7 @@ registerEmailSignInRoutes(app, {
 // Order chat between the customer and the seller (open while the order runs; no contact details)
 registerOrderChatRoutes(app, {
   adminDb,
+  ordersChanged: marketplace.ordersChanged,
   requireSeller: marketplace.requireSeller,
   requireAdmin,
   callerUid: callerUidOf,
@@ -6657,7 +6676,7 @@ const topSellers = createTopSellers({
     const p: any = catalogStore.ready ? catalogStore.productsOfSeller(id)[0] : null;
     return p ? { name: String(p.sellerName || 'Shop'), shopId: String(p.vendorId || ''), logo: '' } : null;
   },
-  isQuotaHit: firestoreQuotaHit,
+  isQuotaHit: jobsMustWait,
 });
 topSellers.register(app);
 
@@ -6691,7 +6710,7 @@ registerGrowthRoutes(app, {
   limitPerIp,
   getSettings: () => catalogStore.settings(),
   productById: (id) => (catalogStore.ready ? catalogStore.product(id) : null),
-  isQuotaHit: firestoreQuotaHit,
+  isQuotaHit: jobsMustWait,
 });
 
 // Each seller's own AI assistant (works only on that seller's shop)
@@ -6802,7 +6821,8 @@ try {
     dir: path.join(process.cwd(), '.private'),
     origin: apiOrigin,
     priceOf,
-    isQuotaHit: firestoreQuotaHit,
+    // Other programs wait earlier than the store's own customers
+    isQuotaHit: () => firestoreQuotaHit() || dbBudget.outsideWaits(),
     setOrderStatusAsStore,
     setOrderStatusAsSeller: marketplace.setOrderStatusAsSeller,
     applyProductPatches: marketplace.sellerData.applyProductPatches,
@@ -6854,7 +6874,7 @@ registerPolicyRoutes(app, {
   suspendSeller: marketplace.suspendSeller,
   forgetSeller: marketplace.forgetSeller,
   forgetOrders: marketplace.forgetOrders,
-  isQuotaHit: firestoreQuotaHit,
+  isQuotaHit: jobsMustWait,
   HOUSE_SELLER_ID,
   recordReturn: (reason) => analytics.recordReturn(reason),
 });
@@ -7294,6 +7314,7 @@ app.post('/api/orders/shipments', requireAdmin, async (req, res) => {
     } catch {
       await clientSetDoc(clientDoc(clientDb, 'orders', orderData.id), updates, { merge: true });
     }
+    if (orderData.sellerId) marketplace.forgetOrders(orderData.sellerId);
 
     const mergedOrder: Order = { ...orderData, ...updates };
 

@@ -1,6 +1,7 @@
 import type express from 'express';
 import crypto from 'crypto';
 import { safeFetch } from './safeFetch';
+import { jobsMustWait } from './dbBudget';
 import { Type, type FunctionDeclaration, type GoogleGenAI } from '@google/genai';
 import { brandFixFor, famousBrandIn, hasBrandNameProblem, notOriginalNote } from '../src/services/brandRules';
 import { cleanSupplierRow, matchSupplierPrices, type CostItem, type SupRow } from './supplierPriceMatch';
@@ -847,7 +848,7 @@ Be the seller's coach and partner: when they ask about performance, details or a
   };
   let storeRewriting = false;
   const rewriteEveryShop = async () => {
-    if (storeRewriting) return;
+    if (storeRewriting || jobsMustWait()) return;
     storeRewriting = true;
     try {
       const short = new Map<string, number>();

@@ -298,7 +298,8 @@ export function registerSellerInboxRoutes(app: express.Express, d: SellerInboxDe
   // Badge on the admin's "Seller Messages" tab: a count query costs one read
   app.get('/api/admin/seller-threads/unread-count', d.requireAdmin, async (_req, res) => {
     try {
-      if (!unreadCache || Date.now() - unreadCache.at > 60_000) {
+      // (every message and every reading forgets the number at once)
+    if (!unreadCache || Date.now() - unreadCache.at > 10 * 60_000) {
         const agg = await threads().where('unreadForAdmin', '==', true).count().get();
         unreadCache = { at: Date.now(), count: agg.data().count };
       }

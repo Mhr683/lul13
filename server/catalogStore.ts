@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { stripPaymentSecrets } from '../src/services/paymentSecrets';
+import { jobsMustWait } from './dbBudget';
 
 // In-memory copy of everything customers browse (products, categories, store settings, active
 // coupons, approved reviews) plus the admin-only supplier data. Customers, Seller Center and the
@@ -362,7 +363,8 @@ export function createCatalogStore(
       if (dirty) save(Date.now() - lastRemoteSave > SAVE_REMOTE_EVERY_MS).catch(() => {});
     }, SAVE_LOCAL_EVERY_MS).unref?.();
     setInterval(() => {
-      if (Date.now() - Date.parse(fullSyncAt || '1970') > FULL_SYNC_EVERY_MS) startSync(true);
+      // (the daily full read waits for the new day when most of this one is used; changes go on arriving meanwhile)
+      if (Date.now() - Date.parse(fullSyncAt || '1970') > FULL_SYNC_EVERY_MS && !jobsMustWait()) startSync(true);
     }, 60 * 60 * 1000).unref?.();
 
     // Cloud Run stops idle instances with SIGTERM: keep the latest copy for the next one

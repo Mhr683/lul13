@@ -1,6 +1,7 @@
 // Firestore backup, check and restore (the store's main database: products, orders, sellers, wallet...).
 //
-//   node --import tsx scripts/firestore-backup.ts backup [dir] [--deep]  save every collection (and sub-collection)
+//   node --import tsx scripts/firestore-backup.ts backup [dir] [--deep] [--anyway]
+//                                                                      save every collection (and sub-collection)
 //   node --import tsx scripts/firestore-backup.ts verify <file>        read a backup back, compare it with the live
 //                                                                      database and rebuild every document as it
 //                                                                      would be written on a restore (writes nothing)
@@ -10,6 +11,10 @@
 // Backups hold customers' and sellers' private details: they are written to a private folder outside the
 // repository (default %USERPROFILE%\anokha-runtime\backups\firestore, or /opt/anokha/backups/firestore on the
 // server), never committed. The last 7 are kept. Nothing secret is printed.
+//
+// The free plan has one daily number of reads for the live store and for backups together. On 2026-12-21 five backups used 45,000
+// of the 50,000 and sign-in codes stopped. So a backup asks Google first how much is used, and does not start when it would
+// take the day above 75 %, or after four starts in one day (--anyway starts it all the same).
 import 'dotenv/config';
 import fs from 'fs';
 import os from 'os';
@@ -18,12 +23,16 @@ import zlib from 'zlib';
 import crypto from 'crypto';
 import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getFirestore, Timestamp, GeoPoint, DocumentReference, type Firestore } from 'firebase-admin/firestore';
+import { databaseDay, databaseOpensAt, readDatabaseUse, READ_UNITS_A_DAY, SAVE_AT } from '../server/dbBudget';
 
 const cfg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'firebase-applet-config.json'), 'utf-8'));
-function connect(): Firestore {
+function serviceAccount() {
   let raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
   if (!raw && process.env.FIREBASE_SERVICE_ACCOUNT_FILE) raw = fs.readFileSync(process.env.FIREBASE_SERVICE_ACCOUNT_FILE.trim(), 'utf-8').trim();
-  const sa = raw ? JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf-8')) : null;
+  return raw ? JSON.parse(raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf-8')) : null;
+}
+function connect(): Firestore {
+  const sa = serviceAccount();
   initializeApp({ credential: sa ? cert(sa) : applicationDefault(), projectId: cfg.projectId });
   return getFirestore(cfg.firestoreDatabaseId);
 }
@@ -51,13 +60,47 @@ export function decode(v: any, db?: Firestore): any {
 }
 const hash = (o: unknown) => crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex');
 
-// Sub-collections: the store has none (2026-12-21), but only asking every single document proves it, and each question costs a
-// read, as much as the whole backup again. The free plan has 50,000 reads a day for the live store too. So an ordinary backup
-// asks the first documents of each collection, and all of them as soon as one has something inside; once a week (or with
-// --deep) every document is asked.
-const LOOK = 10;
-const DEEP_EVERY_DAYS = 7;
-let reads = 0;
+// Sub-collections: the store has none and its code makes none (2026-12-21), but only asking every single document proves it,
+// and each question costs a read unit: more than all the rest of the backup. So an ordinary backup asks the first documents of
+// each collection, and all of them as soon as one has something inside; once a month (or with --deep) every document is asked.
+const LOOK = 3;
+const DEEP_EVERY_DAYS = 30;
+/** Read units: 4 KB each, at least one for every question */
+let units = 0;
+
+// ------------------------------------------------------------------ is there room for it today?
+
+const MOST_A_DAY = 4;
+/** The monthly look at every document only on a day with plenty of room */
+const DEEP_BELOW = 0.5;
+type Note = { day: string; runs: { at: number; units: number }[]; ordinary: number; documents: number };
+const noteFile = () => `${defaultDir()}-reads.json`;
+function readNote(day: string): Note {
+  let x: any = {};
+  try {
+    x = JSON.parse(fs.readFileSync(noteFile(), 'utf-8'));
+  } catch {
+    /* the first backup with a note */
+  }
+  return { day, runs: x.day === day && Array.isArray(x.runs) ? x.runs : [], ordinary: Number(x.ordinary) || 3000, documents: Number(x.documents) || 5000 };
+}
+const saveNote = (note: Note) => {
+  fs.mkdirSync(path.dirname(noteFile()), { recursive: true });
+  fs.writeFileSync(noteFile(), JSON.stringify(note));
+};
+const count = (x: number) => Math.round(x).toLocaleString('en-US');
+
+/** Read units used today: Google's number, plus our own of the last minutes that it does not have yet */
+async function usedToday(note: Note) {
+  const own = (since: number) => note.runs.filter((r) => r.at >= since).reduce((s, r) => s + r.units, 0);
+  try {
+    const use = await readDatabaseUse(serviceAccount(), cfg.projectId);
+    return { units: use.reads + own(Date.now() - 15 * 60_000), from: 'Google' };
+  } catch (err: any) {
+    console.log(`(Google did not tell today's use: ${String(err?.message || err).slice(0, 120)}; only this computer's backups are counted)`);
+    return { units: own(0), from: 'the backups of today' };
+  }
+}
 
 type Doc = { path: string; data: any };
 async function dumpCollection(col: FirebaseFirestore.CollectionReference, out: Doc[], deep: boolean) {
@@ -68,7 +111,7 @@ async function dumpCollection(col: FirebaseFirestore.CollectionReference, out: D
     let found = false;
     for (let i = 0; i < docs.length; i += 25) {
       const part = docs.slice(i, i + 25);
-      reads += part.length;
+      units += part.length;
       for (const list of await Promise.all(part.map((d) => d.ref.listCollections()))) {
         for (const sub of list) {
           found = true;
@@ -82,8 +125,13 @@ async function dumpCollection(col: FirebaseFirestore.CollectionReference, out: D
     let q = col.orderBy('__name__').limit(500);
     if (last) q = q.startAfter(last);
     const snap = await q.get();
-    reads += Math.max(1, snap.size);
-    for (const d of snap.docs) out.push({ path: d.ref.path, data: encode(d.data()) });
+    let bytes = 0;
+    for (const d of snap.docs) {
+      const data = encode(d.data());
+      bytes += Buffer.byteLength(JSON.stringify(data));
+      out.push({ path: d.ref.path, data });
+    }
+    units += Math.max(1, Math.ceil(bytes / 4096));
     if (askAll) await inside(snap.docs);
     else if (!last && (await inside(snap.docs.slice(0, LOOK)))) {
       askAll = true;
@@ -97,12 +145,37 @@ async function dumpCollection(col: FirebaseFirestore.CollectionReference, out: D
 const defaultDir = () =>
   fs.existsSync('/opt/anokha') ? '/opt/anokha/backups/firestore' : path.join(os.homedir(), 'anokha-runtime', 'backups', 'firestore');
 
-async function backup(dir = defaultDir(), deep = false) {
-  const db = connect();
-  const docs: Doc[] = [];
+async function backup(dir = defaultDir(), deep = false, anyway = false) {
+  const note = readNote(databaseDay().key);
   const mark = `${defaultDir()}-deep-look.txt`;
   const lastDeep = fs.existsSync(mark) ? fs.statSync(mark).mtimeMs : 0;
-  const askAll = deep || Date.now() - lastDeep > DEEP_EVERY_DAYS * 86_400_000;
+  let askAll = deep || Date.now() - lastDeep > DEEP_EVERY_DAYS * 86_400_000;
+  const used = await usedToday(note);
+  const share = (more: number) => (used.units + more) / READ_UNITS_A_DAY;
+  if (askAll && !deep && share(note.ordinary + note.documents) > DEEP_BELOW) {
+    askAll = false;
+    console.log('(the monthly look for sub-collections waits for a day with more room)');
+  }
+  // Reading it back takes about 300 more
+  const need = note.ordinary + 300 + (askAll ? note.documents : 0);
+  const no =
+    note.runs.length >= MOST_A_DAY
+      ? `${note.runs.length} backups were already started today`
+      : share(need) > SAVE_AT
+        ? `${count(used.units)} of today's ${count(READ_UNITS_A_DAY)} read units are used (${used.from}) and a backup needs about ${count(need)}; the rest is kept for the store`
+        : '';
+  if (no && !anyway) {
+    throw new Error(`NOT STARTED: ${no}. A new day starts at ${databaseOpensAt()} Pakistan time. Nothing was read.`);
+  }
+  if (no) console.log(`(started all the same: ${no})`);
+  // Counted before it starts: a backup that breaks off half way has used reads too
+  const run = { at: Date.now(), units: need };
+  note.runs.push(run);
+  saveNote(note);
+
+  const db = connect();
+  const docs: Doc[] = [];
+  units++;
   for (const col of await db.listCollections()) await dumpCollection(col, docs, askAll);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -113,9 +186,13 @@ async function backup(dir = defaultDir(), deep = false) {
   for (const f of old) fs.unlinkSync(path.join(dir, f));
   const perCol: Record<string, number> = {};
   for (const d of docs) perCol[d.path.split('/')[0]] = (perCol[d.path.split('/')[0]] || 0) + 1;
-  console.log(`backup OK: ${docs.length} documents, ${(fs.statSync(file).size / 1024).toFixed(0)} KB -> ${path.basename(file)}; about ${reads} database reads${askAll ? ' (every document asked for sub-collections, once a week)' : ''}`);
+  console.log(`backup OK: ${docs.length} documents, ${(fs.statSync(file).size / 1024).toFixed(0)} KB -> ${path.basename(file)}; about ${units} read units${askAll ? ' (every document asked for sub-collections, once a month)' : ''}`);
   console.log(JSON.stringify(perCol));
   if (askAll) fs.writeFileSync(mark, new Date().toISOString());
+  run.units = units + 300;
+  if (!askAll) note.ordinary = units;
+  note.documents = docs.length;
+  saveNote(note);
 }
 
 function load(file: string) {
@@ -167,9 +244,9 @@ async function restore(file: string, collection: string, yes: boolean) {
   console.log(`restored ${docs.length} documents of ${collection} from ${path.basename(file)}`);
 }
 
-const deepAsked = process.argv.includes('--deep');
-const [cmd, a, b, c] = process.argv.slice(2).filter((x) => x !== '--deep');
-const run = cmd === 'backup' ? backup(a, deepAsked) : cmd === 'verify' ? verify(a) : cmd === 'restore' ? restore(a, b, c === '--yes') : Promise.reject(new Error('Use: backup | verify <file> | restore <file> <collection> --yes'));
+const flags = ['--deep', '--anyway'];
+const [cmd, a, b, c] = process.argv.slice(2).filter((x) => !flags.includes(x));
+const run = cmd === 'backup' ? backup(a, process.argv.includes('--deep'), process.argv.includes('--anyway')) : cmd === 'verify' ? verify(a) : cmd === 'restore' ? restore(a, b, c === '--yes') : Promise.reject(new Error('Use: backup | verify <file> | restore <file> <collection> --yes'));
 run.then(() => process.exit(process.exitCode || 0), (err) => {
   console.error('FAILED:', err?.message || err);
   process.exit(1);

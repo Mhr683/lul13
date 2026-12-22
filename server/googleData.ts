@@ -7,13 +7,14 @@
 // The service account key stays on the server; only the numbers go to the admin page.
 
 import type express from 'express';
-import crypto from 'node:crypto';
+import { GoogleError, googleCall as call, type ServiceAccount } from './googleAccess';
 import { isOn } from './integrationSwitches';
+import { jobsMustWait } from './dbBudget';
 
 type Deps = {
   adminDb: FirebaseFirestore.Firestore;
   requireAdmin: express.RequestHandler;
-  credentials: { client_email?: string; private_key?: string } | null;
+  credentials: ServiceAccount;
   storeHost: string;
   merchantId: string;
   liveProducts: () => any[];
@@ -24,49 +25,6 @@ type Deps = {
 const GSC_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 const MC_SCOPE = 'https://www.googleapis.com/auth/content';
 const HOUR = 3600_000;
-
-// ------------------------------------------------------------------ access token (service account JWT)
-
-const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
-const tokens = new Map<string, { token: string; exp: number }>();
-async function accessToken(creds: Deps['credentials'], scope: string): Promise<string> {
-  if (!creds?.client_email || !creds.private_key) throw new GoogleError(0, 'No service account on the server (FIREBASE_SERVICE_ACCOUNT).');
-  const hit = tokens.get(scope);
-  if (hit && hit.exp > Date.now() + 60_000) return hit.token;
-  const now = Math.floor(Date.now() / 1000);
-  const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const claims = b64url(JSON.stringify({ iss: creds.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
-  const sig = b64url(crypto.createSign('RSA-SHA256').update(`${head}.${claims}`).sign(creds.private_key));
-  const res = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${claims}.${sig}` }),
-    signal: AbortSignal.timeout(20_000),
-  });
-  const data: any = await res.json().catch(() => ({}));
-  if (!res.ok || !data.access_token) throw new GoogleError(res.status, `Google sign-in failed: ${String(data.error_description || data.error || res.status).slice(0, 160)}`);
-  tokens.set(scope, { token: data.access_token, exp: Date.now() + Number(data.expires_in || 3600) * 1000 });
-  return data.access_token;
-}
-
-class GoogleError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
-}
-
-async function call(creds: Deps['credentials'], scope: string, url: string, body?: unknown): Promise<any> {
-  const token = await accessToken(creds, scope);
-  const res = await fetch(url, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
-  });
-  const data: any = await res.json().catch(() => ({}));
-  if (!res.ok) throw new GoogleError(res.status, String(data?.error?.message || `Google answered ${res.status}`).slice(0, 300));
-  return data;
-}
 
 // what the admin should do for a refusal (shown next to NOT CONNECTED)
 const fixFor = (err: any, kind: 'gsc' | 'mc') => {
@@ -313,6 +271,7 @@ export function registerGoogleDataRoutes(app: express.Express, d: Deps) {
   // light automatic sync: Merchant Center every 6 hours, Search Console once a day (first run 15 minutes
   // after start, so a restart does not hit Google at once)
   const tick = async () => {
+    if (jobsMustWait()) return;
     const mc: any = (await doc('merchant').get().catch(() => null))?.data() || null;
     if (!mc || Date.now() - (Date.parse(mc.fetchedAt || mc.failedAt || 0) || 0) > 6 * HOUR) await fetchMerchant('automatic');
     const g: any = (await doc('gsc').get().catch(() => null))?.data() || null;

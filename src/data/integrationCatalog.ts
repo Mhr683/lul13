@@ -441,9 +441,9 @@ export const PLATFORMS: Platform[] = [
   {
     id: 'firebase', name: 'Firebase (database and customer login)', group: 'Hosting and infrastructure', site: 'https://console.firebase.google.com/', switch: 'none', essential: true,
     switchNote: 'Protected: products, orders and accounts are kept there.',
-    does: ['Keeps products, orders and accounts', 'Customer login with Google or e-mail'], cost: 'Free plan (Spark).', limits: 'Free plan: 50,000 reads, 20,000 writes and 20,000 deletes a day; it starts again between noon and 1 pm Pakistan time.',
-    help: ['Dukaan ka database: products, orders, customers. Login bhi isi se hota hai.', 'Muft plan ki roz ki had hai; khatam ho jaye to dukaan apni copy se chalti rehti hai aur naye orders qataar mein rakhti hai.'],
-    fix: ['"Daily free limit reached": kuch karne ki zaroorat nahi, dopahar 12 se 1 baje ke darmiyan had khud nayi hoti hai. Bar bar ho to Claude ko batayein.'],
+    does: ['Keeps products, orders and accounts', 'Customer login with Google or e-mail'], cost: 'Free plan (Spark).', limits: 'Free plan: 50,000 reads and 40,000 writes a day (counted in parts of 4 KB and 1 KB); it starts again between noon and 1 pm Pakistan time.',
+    help: ['Dukaan ka database: products, orders, customers. Login bhi isi se hota hai.', 'Muft plan ki roz ki had hai; khatam ho jaye to dukaan apni copy se chalti rehti hai aur naye orders qataar mein rakhti hai.', '"Use" mein aaj ka asli kharch likha hota hai (Google ka apna number). 60 % par aap ko e-mail aati hai. 75 % par woh kaam ruk jate hain jin ka koi intezar nahi karta (yaad-dihani ki e-mails, khud wale checks), taake login, checkout aur orders ke liye jagah bachi rahe.'],
+    fix: ['"Daily free limit reached": kuch karne ki zaroorat nahi, dopahar 12 se 1 baje ke darmiyan had khud nayi hoti hai. Bar bar ho to Claude ko batayein.', '"Jobs that can wait are resting": dukaan theek chal rahi hai, sirf be-zaroori kaam naye din tak ruke hain.'],
   },
   {
     id: 'github', name: 'GitHub (code and security checks)', group: 'Hosting and infrastructure', site: 'https://github.com/', switch: 'none',

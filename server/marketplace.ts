@@ -200,8 +200,10 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   };
 
-  // A seller's orders are read once and kept for 30 seconds (every order costs two reads); a new
-  // order, a change of one and payouts drop the copy at once
+  // A seller's orders are read once and kept for 5 minutes (every order costs two reads, and an open orders page asks every
+  // minute); a new order, a change of one and payouts drop the copy at once. The 5 minutes are only for the few order fields
+  // Admin writes from the browser (receipt, freight quote).
+  const ORDERS_KEPT_MS = 5 * 60_000;
   const ordersCache = new Map<string, { at: number; orders: any[] }>();
   const ordersChanges = new Map<string, number>();
   // Sellers with more orders than one reading takes: their report says so instead of showing a total that is too low
@@ -209,7 +211,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
   const moreOrdersThanRead = new Set<string>();
   const sellerOrdersCached = async (sellerId: string) => {
     const hit = ordersCache.get(sellerId);
-    if (hit && Date.now() - hit.at < 30_000) return hit.orders;
+    if (hit && Date.now() - hit.at < ORDERS_KEPT_MS) return hit.orders;
     const changes = ordersChanges.get(sellerId);
     // Unpaid card orders are not the seller's yet: left out of lists, earnings and reports
     const all = await loadSellerOrders(sellerId, ORDERS_READ_MAX);
@@ -2428,15 +2430,9 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
   // seller's products and orders (server/sellerAi.ts uses it; it has no other database access).
 
   // (productsOf is defined above, with the seller report)
-  // The assistant may ask several times in a conversation: a copy up to 5 minutes old is fine
-  // here (orders cost two reads each), and the seller's own updates still drop it at once
   const AI_MAX_AGE = 5 * 60_000;
-  const ordersForAi = async (uid: string) => {
-    const hit = ordersCache.get(uid);
-    return hit && Date.now() - hit.at < AI_MAX_AGE ? hit.orders : sellerOrdersCached(uid);
-  };
   const chargesCache = new Map<string, { at: number; total: number }>();
-  const ordersOf = async (uid: string) => (await ordersForAi(uid)).map(sellerSafeOrder);
+  const ordersOf = async (uid: string) => (await sellerOrdersCached(uid)).map(sellerSafeOrder);
 
   const earningsOf = async (uid: string) => {
     let c = chargesCache.get(uid);
@@ -2445,7 +2441,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       c = { at: Date.now(), total: charges.reduce((s, x) => s + Number(x.amount || 0), 0) };
       chargesCache.set(uid, c);
     }
-    return summarizeEarnings(await ordersForAi(uid), c.total);
+    return summarizeEarnings(await sellerOrdersCached(uid), c.total);
   };
 
   // Shop Coach for one seller (Dashboard card and the AI Assistant's "shop report"). Kept 5 minutes
@@ -2467,7 +2463,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     const hit = coachCache.get(uid);
     if (hit && Date.now() - hit.at < (fresh ? 30_000 : 5 * 60_000)) return hit.coach;
     const [orders, products, returnsSnap, strikesSnap, charges] = await Promise.all([
-      ordersForAi(uid),
+      sellerOrdersCached(uid),
       productsOf(uid),
       adminDb.collection('return_requests').where('sellerId', '==', uid).where('status', '==', 'OPEN').limit(50).get().catch(() => null),
       adminDb.collection('product_strikes').where('sellerId', '==', uid).limit(200).get().catch(() => null),
@@ -2700,6 +2696,8 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     requireSeller,
     forgetSeller,
     forgetOrders,
+    /** Goes up with every change of the seller's orders */
+    ordersChanged: (sellerId: string) => ordersChanges.get(sellerId) || 0,
     setOrderStatusAsSeller,
     suspendSeller,
     sellerData: {

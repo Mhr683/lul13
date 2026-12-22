@@ -22,6 +22,8 @@ type Handler = (req: express.Request, res: express.Response, next: express.NextF
 
 export interface OrderChatDeps {
   adminDb: FirebaseFirestore.Firestore;
+  /** Goes up with every change of the seller's orders (server/marketplace.ts) */
+  ordersChanged: (sellerId: string) => number;
   requireSeller: Handler;
   requireAdmin: Handler;
   callerUid: (req: express.Request) => Promise<string | null>;
@@ -147,15 +149,23 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
   const isOpen = (order: any) => hasSeller(order) && !CLOSED.includes(order.status);
 
   // The seller's chats with unread customer messages (for the badges on their orders)
+  // (kept until a customer writes or the seller reads; ten minutes at most)
   const unreadCache = new Map<string, { at: number; ids: Record<string, number> }>();
+  const chatChanges = new Map<string, number>();
+  const chatChanged = (sellerId: string) => {
+    unreadCache.delete(sellerId);
+    alertsCache.delete(sellerId);
+    chatChanges.set(sellerId, (chatChanges.get(sellerId) || 0) + 1);
+  };
   const unreadOf = async (sellerId: string) => {
     const hit = unreadCache.get(sellerId);
-    if (hit && Date.now() - hit.at < 60_000) return hit.ids;
+    if (hit && Date.now() - hit.at < 10 * 60_000) return hit.ids;
+    const changes = chatChanges.get(sellerId);
     // two equality filters: Firestore merges the single-field indexes, no composite index needed
     const snap = await chats().where('sellerId', '==', sellerId).where('sellerHasUnread', '==', true).limit(100).get();
     const ids: Record<string, number> = {};
     for (const doc of snap.docs) ids[doc.id] = Number(doc.data().unreadForSeller) || 0;
-    unreadCache.set(sellerId, { at: Date.now(), ids });
+    if (chatChanges.get(sellerId) === changes) unreadCache.set(sellerId, { at: Date.now(), ids });
     return ids;
   };
 
@@ -307,8 +317,7 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
       if (!isOpen(fresh)) return res.status(409).json({ error: 'This order is finished, so its chat is closed.' });
       const out = await send(found.id, fresh, 'CUSTOMER', text);
       if (out.blocked) return res.status(400).json({ error: CONTACT_BLOCKED_TEXT, code: 'CONTACT_BLOCKED' });
-      unreadCache.delete(fresh.sellerId);
-      alertsCache.delete(fresh.sellerId);
+      chatChanged(fresh.sellerId);
       let chat = out.chat;
       try {
         chat = await autoReply(found.id, fresh, out.chat, text);
@@ -339,28 +348,31 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
     }
   });
 
-  // What makes Seller Center ring: new customer chat messages and new orders waiting for the seller.
-  // Polled about once a minute; two count queries (1 read each) + the unread-chat list, cached 30 s.
-  const alertsCache = new Map<string, { at: number; data: { chats: number; chatOrders: number; newOrders: number } }>();
+  // What makes Seller Center ring: new customer chat messages and new orders waiting for the seller. Every open Seller Center
+  // asks about once a minute, and counting reads through all orders of the store: so the answer is kept until an order of the
+  // seller changes or a customer writes, and for ten minutes at most.
+  const ALERTS_KEPT_MS = 10 * 60_000;
+  const alertsCache = new Map<string, { at: number; changes: number; data: { chats: number; chatOrders: number; newOrders: number } }>();
   app.get('/api/seller/alerts', d.requireSeller, async (req, res) => {
     const uid = (req as any).user.uid as string;
     try {
       const hit = alertsCache.get(uid);
-      let data = hit && Date.now() - hit.at < 30_000 ? hit.data : null;
+      const changes = d.ordersChanged(uid);
+      let data = hit && hit.changes === changes && Date.now() - hit.at < ALERTS_KEPT_MS ? hit.data : null;
       if (!data) {
-        const orders = adminDb.collection('orders').where('sellerId', '==', uid);
-        const [unread, a, b] = await Promise.all([
+        const messages = chatChanges.get(uid);
+        const [unread, waiting] = await Promise.all([
           unreadOf(uid),
-          orders.where('status', '==', 'PENDING_CONFIRMATION').count().get(),
-          orders.where('status', '==', 'PENDING').count().get(),
+          adminDb.collection('orders').where('sellerId', '==', uid).where('status', 'in', ['PENDING_CONFIRMATION', 'PENDING']).count().get(),
         ]);
         const counts = Object.values(unread);
         data = {
           chats: counts.reduce((s, n) => s + n, 0),
           chatOrders: counts.length,
-          newOrders: a.data().count + b.data().count,
+          newOrders: waiting.data().count,
         };
-        alertsCache.set(uid, { at: Date.now(), data });
+        // A message or an order that came while counting: this answer may be the old one, so it is not kept
+        if (chatChanges.get(uid) === messages) alertsCache.set(uid, { at: Date.now(), changes, data });
       }
       res.setHeader('Cache-Control', 'no-store');
       res.json({ success: true, ...data });
@@ -381,8 +393,7 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
       if (chat && Number(chat.unreadForSeller) > 0) {
         chat.sellerReadAt = new Date().toISOString();
         await chats().doc(orderId).update({ unreadForSeller: 0, sellerHasUnread: false, sellerReadAt: chat.sellerReadAt }).catch(() => {});
-        unreadCache.delete(uid);
-        alertsCache.delete(uid);
+        chatChanged(uid);
       }
       res.setHeader('Cache-Control', 'no-store');
       res.json({ success: true, aiOn: await aiOn(uid), ...view(chat, order, 'SELLER') });
@@ -420,6 +431,8 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
       if (!order) return res.status(404).json({ error: 'Order not found.' });
       if (!isOpen(order)) return res.status(409).json({ error: 'This order is finished, so its chat is closed.' });
       const out = await send(orderId, order, 'SELLER', text);
+      // (writing marks the customer's messages as read)
+      if (!out.blocked) chatChanged(uid);
       if (out.blocked) return res.status(400).json({ error: CONTACT_BLOCKED_TEXT, code: 'CONTACT_BLOCKED' });
       res.json({ success: true, ...view(out.chat, order, 'SELLER') });
       // Tell the customer by e-mail (the store's bell shows it too), not more than once a day

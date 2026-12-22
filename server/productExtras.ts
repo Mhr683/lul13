@@ -2,6 +2,7 @@ import type express from 'express';
 import crypto from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { nextMailDay } from '../src/services/mailBudget';
+import { jobsMustWait } from './dbBudget';
 import { sendBackInStockEmail, sendQuestionAnsweredEmail } from '../src/services/serverEmailService';
 
 // Product page extras:
@@ -131,6 +132,7 @@ export function registerProductExtrasRoutes(app: express.Express, d: ProductExtr
 
   // Once an hour: the lists put back because the day's e-mails were used up (one read when there are none)
   const tellThoseWaiting = async () => {
+    if (jobsMustWait()) return;
     const due = await adminDb.collection('stock_alerts').where('retryAt', '<=', new Date().toISOString()).limit(20).get();
     for (const doc of due.docs) {
       const p = d.productById(doc.id);
