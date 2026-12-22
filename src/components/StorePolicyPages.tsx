@@ -26,6 +26,7 @@ import { OrderTrackingPage } from './OrderTrackingPage';
 import { PolicyDocument } from './PolicyDocument';
 import { CUSTOMER_PROTECTION } from '../data/policies';
 import { ACCOUNT_DELETION } from '../data/accountDeletion';
+import { PUSH_PRIVACY } from '../data/pushPrivacy';
 import { DeleteAccountPanel } from './DeleteAccount';
 
 export type PolicyPageType =
@@ -229,7 +230,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
   return (
     <div className="min-h-screen bg-[#FBFBF9] text-[#141413]">
       {/* Top Breadcrumb Navigation Bar */}
-      <div className="border-b border-black/[0.08] bg-white sticky top-0 z-30">
+      <div className="border-b border-black/[0.08] bg-white sticky top-0 z-20">
         <div className="max-w-[1240px] mx-auto px-6 py-3.5 flex items-center justify-between text-xs">
           <nav className="flex items-center gap-2 text-[#787774]">
             <button
@@ -342,6 +343,9 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
               <div className="space-y-4">
                 {renderFormattedContent(settings.privacyPolicy)}
                 <p className="pt-6 mt-6 border-t border-black/10 text-sm text-[#444340] leading-relaxed">
+                  <strong className="text-[#141413]">{PUSH_PRIVACY.title}</strong> {PUSH_PRIVACY.text}
+                </p>
+                <p className="text-sm text-[#444340] leading-relaxed">
                   <strong className="text-[#141413]">Delete your account.</strong> You can delete your account and the personal details saved with it at any time.{' '}
                   <button type="button" onClick={() => onNavigate('DELETE_ACCOUNT')} className="underline underline-offset-2 font-medium text-[#141413] cursor-pointer py-1">
                     See how it works and what we must keep

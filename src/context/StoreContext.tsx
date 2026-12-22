@@ -175,6 +175,7 @@ import { track, getAttribution } from '../services/analytics';
 import { metaPixel, startMetaPixel } from '../services/metaPixel';
 import { tiktokPixel, startTikTokPixel } from '../services/tiktokPixel';
 import { startClarity } from '../services/clarity';
+import { turnPushOff } from '../services/pushAlerts';
 import { ga4, startGa4, ga4Disabled, type GaItem } from '../services/ga4';
 
 // A cart line as a GA4 item (product id, name, category, price, quantity; no customer data)
@@ -963,6 +964,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   const signOut = async () => {
+    // First, while the account can still say so: this device gets no more notifications for it
+    await turnPushOff();
     // This device's checked sign-in stops counting (the next login asks for the checks again)
     try {
       const token = await auth.currentUser?.getIdToken();

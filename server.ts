@@ -57,6 +57,7 @@ import { registerOrderChatRoutes } from './server/orderChat';
 import { registerCustomerProfileRoutes, rememberOrderAddress } from './server/customerProfile';
 import { registerAccountDeletion } from './server/accountDeletion';
 import { ACCOUNT_DELETION } from './src/data/accountDeletion';
+import { PUSH_PRIVACY } from './src/data/pushPrivacy';
 import { registerProductExtrasRoutes } from './server/productExtras';
 import { cleanProductInfo } from './src/services/productInfo';
 import { registerFollowRoutes } from './server/follows';
@@ -135,6 +136,7 @@ import {
 } from './src/services/serverEmailService';
 import { startSellerEngagement } from './server/sellerEngagement';
 import { createSellerOrderMailer } from './server/newOrderMail';
+import { createPushMessages } from './server/pushMessages';
 import { registerSellerCodeRoutes } from './server/sellerCodes';
 import { createShopHelpers } from './server/shopHelpers';
 import { createBundles } from './server/bundles';
@@ -2621,6 +2623,7 @@ app.get([...Object.keys(POLICY_PAGES), ...Object.keys(POLICY_ALIASES)].map((k) =
     body = `<p>${escAttr(store)} is an online shopping store in Pakistan. For questions about an order, delivery, a return or a refund, or about selling on the store, contact customer support below. Please keep your order number ready.</p>`;
   } else if (page.field) {
     body = String(s[page.field] || '').trim() ? policyHtml(s[page.field]) : `<p>The full ${escAttr(page.title.toLowerCase())} is shown in the store.</p>`;
+    if (key === 'privacy-policy') body += `\n<p><strong>${escAttr(PUSH_PRIVACY.title)}</strong> ${escAttr(PUSH_PRIVACY.text)}</p>`;
     if (key === 'privacy-policy') body += '\n<p><strong>Delete your account.</strong> You can delete your account and the personal details saved with it at any time: <a href="/delete-account">how it works and what we must keep</a>.</p>';
   }
   const { title, description } = policyHead(key);
@@ -4391,6 +4394,18 @@ const mailSellerNewOrder = createSellerOrderMailer({
     });
   },
 });
+// Notifications on the phone while the store is closed, for people who switched them on (server/pushMessages.ts)
+const pushMessages = createPushMessages({
+  adminDb,
+  requireAuth,
+  limitPerIp,
+  houseSellerId: () => HOUSE_SELLER_ID,
+  hasOwnShop: async (uid) => (await adminDb.collection('sellers').doc(uid).get()).exists,
+  siteUrl: () => (/^https:/.test(process.env.APP_URL || '') ? new URL(process.env.APP_URL!).origin : 'https://example.com'),
+  keyFile: path.join(process.cwd(), '.private', 'push-keys.json'),
+  mustWait: jobsMustWait,
+});
+pushMessages.register(app);
 const cardPayments = setupCardPayments(app, {
   adminDb,
   usdToPkr: () => exchangeRates.usdToPkr() || Number(catalogStore.settings()?.usdToPkrRate) || 0,
@@ -4435,6 +4450,7 @@ const cardPayments = setupCardPayments(app, {
         await sendOrderPlacedOwnerEmail(adminDb, { ...order, items: ownerItems }, settings).catch((err) =>
           console.error('[card] owner email failed:', err?.message)
         );
+        pushMessages.newOrder(order);
         await mailSellerNewOrder(order);
       } catch (err: any) {
         console.error(`[card] marking order ${id} paid failed:`, err?.message);
@@ -5524,7 +5540,10 @@ app.post('/api/orders/create', async (req, res) => {
           }
         }
         // Then each seller, about their own order only
-        for (const c of result.created) await mailSellerNewOrder(c.order);
+        for (const c of result.created) {
+          pushMessages.newOrder(c.order);
+          await mailSellerNewOrder(c.order);
+        }
       })().catch((err) => console.error('[Order Placed Email Async Exception]:', err));
     }
 
@@ -6197,6 +6216,7 @@ async function applyOrderStatusWithStock(
   if (before) {
     if ((before as any).sellerId) marketplace.forgetOrders(String((before as any).sellerId));
     apiHub?.orderChanged(before, { ...(before as Order), ...updates });
+    pushMessages.orderStatus(before, fromStatus, updates.status);
   }
   if (hadCourierBooking && courierCancelBooking) {
     courierCancelBooking(orderRef.id).catch((err) => console.error('[couriers] cancel after order cancel failed:', err?.message || err));
@@ -6655,6 +6675,7 @@ registerAccountDeletion(app, {
   forgetSeller: marketplace.forgetSeller,
   forgetShop: marketplace.forgetShop,
   forgetHelpers: shopHelpers.forget,
+  forgetPush: pushMessages.forget,
   forgetTicket: (id) => ticketChanged(id, null),
   sendMail: (to, mail) => {
     const s = catalogStore.settings() || {};
@@ -6709,6 +6730,7 @@ registerOrderChatRoutes(app, {
   callerUid: callerUidOf,
   limitPerIp,
   HOUSE_SELLER_ID,
+  onMessage: pushMessages.chatMessage,
   emailCustomer: async (order, text) => {
     let storeCfg: any = DEFAULT_SETTINGS;
     try {

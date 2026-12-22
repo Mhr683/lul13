@@ -24,7 +24,7 @@ export const ACCOUNT_DELETION: { intro: string; sections: PolicySection[] } = {
       title: 'What is deleted',
       points: [
         'Your login, name, mobile number, profile photo and saved delivery addresses.',
-        'Your notifications, shops you follow, back-in-stock alerts, saved carts, likes, and your access to a shop you help.',
+        'Your notifications and the devices that get them, shops you follow, back-in-stock alerts, saved carts, likes, and your access to a shop you help.',
         'Your referral link and any referral credit you have not used.',
         'Help chats sent with your e-mail address that are not about an order.',
       ],

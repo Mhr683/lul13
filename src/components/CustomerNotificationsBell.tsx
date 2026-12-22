@@ -4,6 +4,8 @@ import { useStore } from '../context/StoreContext';
 import type { OrderTrackingEvent } from '../types/store';
 import { getSavedOrders, getUpdatesSeenAt, markUpdatesSeen } from '../services/myOrders';
 import { auth } from '../lib/firebase';
+import { alertsQuiet, keepPushAlive, pushSupported } from '../services/pushAlerts';
+import { PushSwitch } from './PushSwitch';
 
 // Customer notification bell: every status change, location update and store message on the
 // customer's orders (orders saved on this device and, when signed in, the account's orders).
@@ -48,7 +50,7 @@ const readClearedAt = () => {
 // Phone / computer notification for a new order update (once the customer allowed it). Shown by the
 // app's own service worker (sw.js); never register a second one.
 const NOTIFIED_KEY = 'order_updates_notified_at_v1';
-const alertsAllowed = () => typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted';
+const alertsAllowed = () => typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted' && !alertsQuiet('CUSTOMER');
 async function showUpdateNotification(n: Notice) {
   const options = {
     body: `${n.location ? `${n.location} · ` : ''}${n.text}`,
@@ -108,6 +110,7 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
 
   // Only the signed-in account's own orders; signed out the bell shows nothing (server/orderAccess.ts)
   const uid = firebaseUser?.uid || '';
+  useEffect(() => void (uid && keepPushAlive(uid, 'CUSTOMER')), [uid]);
   const refresh = useCallback(async () => {
     if (!uid) {
       setDeviceOrders([]);
@@ -264,7 +267,8 @@ export const CustomerNotificationsBell: React.FC<{ onOpenOrder: (orderNumber: st
               </button>
             </div>
           </div>
-          {!alerts && typeof window !== 'undefined' && 'Notification' in window && Notification.permission !== 'denied' && (
+          <PushSwitch kind="CUSTOMER" className="px-4 py-2.5 bg-[#F6F5F1] border-b border-black/10" onChange={setAlerts} />
+          {!pushSupported() && !alerts && typeof window !== 'undefined' && 'Notification' in window && Notification.permission !== 'denied' && (
             <button
               type="button"
               onClick={turnOnAlerts}

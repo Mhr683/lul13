@@ -2,6 +2,8 @@
 // it, a phone / computer notification for new orders and new customer chat messages.
 // The seller can switch the sound off; the choice is kept on this device.
 
+import { alertsQuiet, shopPushIsOn } from './pushAlerts';
+
 const SOUND_KEY = 'anokha.seller.sound';
 
 export const soundOn = () => {
@@ -95,7 +97,8 @@ export async function askForNotifications(): Promise<boolean> {
 
 /** Notifies when the seller is not looking at Seller Center (tab hidden or the app in the background) */
 export async function notify(title: string, body: string, tab: string) {
-  if (!notificationsAllowed() || document.visibilityState === 'visible') return;
+  // With notifications for this device on, the store sends them itself (src/services/pushAlerts.ts)
+  if (!notificationsAllowed() || document.visibilityState === 'visible' || shopPushIsOn() || alertsQuiet('SELLER')) return;
   const options: NotificationOptions = {
     body,
     icon: '/seller-192x192.png',

@@ -32,6 +32,8 @@ export interface OrderChatDeps {
   /** The AI used for replies on the seller's behalf (their own key first); absent = fixed replies only */
   generateReply?: GenerateReply;
   hasOwnAiKey?: (sellerId: string) => boolean;
+  /** A message was saved: the other side may want a notification (server/pushMessages.ts) */
+  onMessage?: (order: any, from: 'CUSTOMER' | 'SELLER') => void;
   /** E-mails the customer that the seller wrote (at most once per EMAIL_GAP_MS per chat) */
   emailCustomer?: (order: any, text: string) => Promise<void>;
 }
@@ -318,6 +320,7 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
       const out = await send(found.id, fresh, 'CUSTOMER', text);
       if (out.blocked) return res.status(400).json({ error: CONTACT_BLOCKED_TEXT, code: 'CONTACT_BLOCKED' });
       chatChanged(fresh.sellerId);
+      d.onMessage?.(fresh, 'CUSTOMER');
       let chat = out.chat;
       try {
         chat = await autoReply(found.id, fresh, out.chat, text);
@@ -435,6 +438,7 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
       if (!out.blocked) chatChanged(uid);
       if (out.blocked) return res.status(400).json({ error: CONTACT_BLOCKED_TEXT, code: 'CONTACT_BLOCKED' });
       res.json({ success: true, ...view(out.chat, order, 'SELLER') });
+      d.onMessage?.(order, 'SELLER');
       // Tell the customer by e-mail (the store's bell shows it too), not more than once a day
       const lastMail = Date.parse(out.chat.lastCustomerEmailAt || '');
       if (d.emailCustomer && order.customerEmail && (isNaN(lastMail) || Date.now() - lastMail > EMAIL_GAP_MS)) {

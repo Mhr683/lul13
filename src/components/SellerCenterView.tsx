@@ -98,6 +98,8 @@ import { SellerCodesTab } from './SellerCodesTab';
 import { SellerBundlesTab } from './SellerBundlesTab';
 import { bundleOfOrder } from '../services/bundles';
 import { HelperInvites, SellerHelpersTab } from './SellerHelpersTab';
+import { PushSwitch } from './PushSwitch';
+import { PUSH_CHANGED, keepPushAlive, pushIsOn, pushSupported, turnPushOn } from '../services/pushAlerts';
 import { helperTabs, type HelperArea, type HelperInvite } from '../services/shopHelpers';
 
 // Seller Center (/seller): marketplace sellers apply, then manage their own products, orders,
@@ -1851,7 +1853,11 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
 // background. Hidden once allowed, blocked (they must change it in the browser) or closed.
 const ALERTS_CARD_KEY = 'anokha.seller.alertsCard';
 const AlertsSetupCard: React.FC = () => {
-  const { showToast } = useStore();
+  const { showToast, firebaseUser } = useStore();
+  // Notifications while Seller Center is closed are for the owner of the shop (server/pushMessages.ts)
+  const push = pushSupported() && !React.useContext(HelperMode);
+  const uid = firebaseUser?.uid;
+  useEffect(() => void (push && uid && keepPushAlive(uid, 'SELLER')), [push, uid]);
   const [hidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem(ALERTS_CARD_KEY) === 'closed';
@@ -1860,7 +1866,12 @@ const AlertsSetupCard: React.FC = () => {
     }
   });
   const [, redraw] = useState(0);
-  if (hidden || !notificationsSupported() || notificationsAllowed()) return null;
+  useEffect(() => {
+    const look = () => redraw((n) => n + 1);
+    window.addEventListener(PUSH_CHANGED, look);
+    return () => window.removeEventListener(PUSH_CHANGED, look);
+  }, []);
+  if (hidden || !notificationsSupported() || (push ? pushIsOn(uid, 'SELLER') : notificationsAllowed())) return null;
   const close = () => {
     try {
       localStorage.setItem(ALERTS_CARD_KEY, 'closed');
@@ -1876,15 +1887,22 @@ const AlertsSetupCard: React.FC = () => {
         <strong>Never miss an order.</strong>{' '}
         {notificationsBlocked()
           ? 'Notifications are blocked for this site. Allow them in your browser settings (the lock icon next to the address) to get the bell on your phone.'
-          : 'Allow notifications: a new order or customer message will ring and show on your phone, even when Seller Center is in the background.'}{' '}
+          : push
+            ? 'Turn on notifications: a new order or customer message shows on this device, also when Seller Center is closed.'
+            : 'Allow notifications: a new order or customer message will ring and show on your phone, even when Seller Center is in the background.'}{' '}
         <HelpDot id="seller.alerts" />
       </div>
       {!notificationsBlocked() && (
         <button
           type="button"
           onClick={async () => {
-            const ok = await askForNotifications();
-            showToast(ok ? '🔔 Alerts are on. Keep Seller Center open in the background.' : 'Notifications were not allowed.');
+            if (push) {
+              const r = await turnPushOn('SELLER');
+              showToast(r.on ? '🔔 Notifications are on for this device.' : r.error || 'Notifications were not allowed.');
+            } else {
+              const ok = await askForNotifications();
+              showToast(ok ? '🔔 Alerts are on. Keep Seller Center open in the background.' : 'Notifications were not allowed.');
+            }
             playChime('order');
             redraw((n) => n + 1);
           }}
@@ -2116,6 +2134,9 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
       >
         E-mail me about every new order <HelpDot id="seller.alerts" />
       </AlertSwitch>
+      <PushSwitch kind="SELLER" className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E5E3DD]">
+        <HelpDot id="seller.alerts" />
+      </PushSwitch>
       </>
       )}
       {orders && <ParcelCount orders={orders} value={filter} onPick={setFilter} onRefresh={load} />}

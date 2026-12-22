@@ -46,6 +46,7 @@ export interface AccountDeletionDeps {
   forgetSeller: (uid: string) => void;
   forgetShop: (sellerId: string) => void;
   forgetHelpers: () => void;
+  forgetPush: (uid: string) => void;
   forgetTicket: (id: string) => void;
   sendMail: (to: string, mail: DeletionMail) => Promise<MailResult>;
   audit: (uid: string, action: string, details: string) => void;
@@ -340,6 +341,8 @@ export function registerAccountDeletion(app: express.Express, d: AccountDeletion
     // Deleted
     const gone = (x: FirebaseFirestore.QueryDocumentSnapshot, b: FirebaseFirestore.WriteBatch) => void b.delete(x.ref);
     await each(c('notifications').where('userId', '==', uid), gone);
+    await each(c('push_subscriptions').where('uid', '==', uid), gone);
+    d.forgetPush(uid);
     await each(c('product_reactions').where('voter', '==', `u_${uid}`), gone);
     await each(c('referral_codes').where('uid', '==', uid), gone);
     await each(c('shop_helpers').where('helperUid', '==', uid), gone);
