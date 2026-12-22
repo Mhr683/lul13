@@ -40,7 +40,7 @@ export const AdminOrdersOverview: React.FC = () => {
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // Orders that came in while the database was full: placed by themselves later (server/orderQueue.ts)
-  const [queue, setQueue] = useState<{ pending: any[]; problems: any[] }>({ pending: [], problems: [] });
+  const [queue, setQueue] = useState<{ pending: any[]; problems: any[]; asking?: any[] }>({ pending: [], problems: [] });
   const loadQueue = () => courierApi<any>('/api/admin/order-queue').then(setQueue).catch(() => {});
   useEffect(() => {
     loadQueue();
@@ -129,6 +129,20 @@ export const AdminOrdersOverview: React.FC = () => {
           >
             Try now
           </button>
+        </div>
+      )}
+      {!!queue.asking?.length && (
+        <div className="p-3 bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-1">
+          <p className="font-semibold">
+            {queue.asking.length} waiting order(s) would cost more than the customer agreed to. The customer was asked by e-mail; nothing is
+            placed without their yes. <HelpDot id="admin.orderQueue" />
+          </p>
+          {queue.asking.map((q) => (
+            <p key={q.id}>
+              {q.orderNumbers.join(', ')} · {q.customerName} · <span className="font-mono">{q.customerPhone}</span> — now PKR {Math.round(q.ask?.total || 0).toLocaleString('en-US')}
+              {q.ask?.agreed != null && <>, agreed PKR {Math.round(q.ask.agreed).toLocaleString('en-US')}</>}. {q.ask?.why}
+            </p>
+          ))}
         </div>
       )}
       {queue.problems.length > 0 && (

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState, useRef } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -1184,6 +1184,29 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Place Order Flow (Revalidating prices & stock against trusted catalog records)
   // Place Order Flow (Server-Side Atomic Order Placement & Stock Revalidation)
+  // The same order sent again (no answer, a second tap) keeps its key for half an hour: the server then returns the order
+  // that was already saved instead of making a second one (server/checkoutOnce.ts)
+  const checkoutKeyRef = useRef<{ what: string; key: string; at: number } | null>(null);
+  const checkoutKeyFor = (what: string) => {
+    let k = checkoutKeyRef.current;
+    try {
+      k = k || JSON.parse(sessionStorage.getItem('checkout_key') || 'null');
+    } catch {}
+    if (!k || k.what !== what || Date.now() - k.at > 30 * 60_000) {
+      k = { what, key: Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''), at: Date.now() };
+      try {
+        sessionStorage.setItem('checkout_key', JSON.stringify(k));
+      } catch {}
+    }
+    checkoutKeyRef.current = k;
+    return k.key;
+  };
+  const forgetCheckoutKey = () => {
+    checkoutKeyRef.current = null;
+    try {
+      sessionStorage.removeItem('checkout_key');
+    } catch {}
+  };
   const placeOrder: StoreContextValue['placeOrder'] = async (payload) => {
     const destCountryIso = (payload.destCountryIso || 'PK').toUpperCase();
     const isDomestic = destCountryIso === 'PK';
@@ -1195,14 +1218,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // Call server-side /api/orders/create endpoint with optional auth token
     const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
-    const orderRes = await fetch('/api/orders/create', {
+    const items = cart.map((i) => ({ productId: i.productId, quantity: i.quantity, variant: i.variantLabel, ...(i.options ? { options: i.options } : {}) }));
+    const what = JSON.stringify([auth.currentUser?.uid || '', items, payload.customerPhone, payload.shippingAddressSummary, payload.city, payload.paymentMethod, payload.paymentReference || '']);
+    const send = () => fetch('/api/orders/create', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({
-        items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity, variant: i.variantLabel, ...(i.options ? { options: i.options } : {}) })),
+        items,
+        checkoutKey: checkoutKeyFor(what),
+        // The total on the page: the server never makes the order for more without asking
+        agreedTotal: (payload as any).agreedTotal,
         // Only a code whose discount is in the total the customer sees
         couponCode: appliedCoupon && !couponProblem ? appliedCoupon.code : undefined,
         referralCode: getReferralCode() || undefined,
@@ -1235,8 +1263,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }),
     });
 
-    const resData = await orderRes.json();
+    let orderRes = await send();
+    let resData = await orderRes.json();
+    if (resData.code === 'ORDER_KEY_USED') {
+      // This key belongs to an order that was cancelled meanwhile: this is a new order
+      forgetCheckoutKey();
+      orderRes = await send();
+      resData = await orderRes.json();
+    }
     if (!orderRes.ok) {
+      if (resData.code === 'PRICE_HIGHER') throw Object.assign(new Error(resData.error), { newTotal: Number(resData.total) || 0 });
       if (resData.codeRefused) {
         // The code stopped working meanwhile: it is taken off, so the page shows the real total before the next try
         setAppliedCoupon(null);
@@ -1245,6 +1281,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       throw new Error(resData.error || 'Failed to place order.');
     }
 
+    forgetCheckoutKey();
     // The store database was busy: the order is saved on the store's server and confirmed shortly
     if (resData.queued && resData.message) showToast(resData.message);
     const createdOrder: Order = resData.order;

@@ -230,6 +230,8 @@ type DoneSummary = {
   discount: number;
   shipping: number;
   tax: number;
+  /** A price or the delivery charge rose while the checkout was open, and the customer agreed */
+  changed?: number;
   total: number;
   paymentMethod: string;
   address: string;
@@ -1601,9 +1603,13 @@ export const StorefrontView: React.FC = () => {
     return Number(((taxable * (settings.taxRate || 0)) / 100).toFixed(2));
   }, [isNationalPakistan, cartSubtotal, discountAmount, settings.taxRate]);
 
-  const grandTotal = Number(
+  const pageTotal = Number(
     (Math.max(0, cartSubtotal - discountAmount) + taxAmount + shippingFee).toFixed(2)
   );
+  // The server said the order costs more now (a price or delivery charge changed while the page was open): that total is
+  // shown, and counts as agreed when the customer orders again. Anything changed on the page brings back its own total
+  const [newTotal, setNewTotal] = useState<{ of: number; total: number } | null>(null);
+  const grandTotal = newTotal && newTotal.of === pageTotal ? newTotal.total : pageTotal;
 
   const handleSelectProduct = (product: Product) => {
     setSelectedProduct(product);
@@ -1900,7 +1906,7 @@ export const StorefrontView: React.FC = () => {
         notes: customerNote || undefined,
         isQuoteRequest: isQuoteFlow,
         directAutoDebit: false,
-        ...({ useReferralCredit: creditAmount > 0 } as any),
+        ...({ useReferralCredit: creditAmount > 0, agreedTotal: isQuoteFlow ? undefined : grandTotal } as any),
       });
       // Remember this address on the device for the next checkout (guests too)
       try {
@@ -1936,6 +1942,7 @@ export const StorefrontView: React.FC = () => {
           discount: discountAmount,
           shipping: shippingFee,
           tax: taxAmount,
+          changed: grandTotal - pageTotal,
           total: serverTotal > 0 ? serverTotal : grandTotal,
           paymentMethod: String(order.paymentMethod || paymentMethod),
           address: digitalCart
@@ -1946,6 +1953,7 @@ export const StorefrontView: React.FC = () => {
           quote: isQuoteFlow,
         };
         setDoneSummary(summary);
+        setNewTotal(null);
         orderDoneRef.current = true;
         try {
           sessionStorage.setItem(DONE_KEY, JSON.stringify(summary));
@@ -1970,7 +1978,10 @@ export const StorefrontView: React.FC = () => {
       const rawMessage = submitErr?.message || '';
       let friendlyMsg = 'We were unable to complete your order right now. Please verify your details and tap Submit Order again.';
 
-      if (submitErr?.codeRefused) {
+      if (submitErr?.newTotal) {
+        setNewTotal({ of: pageTotal, total: submitErr.newTotal });
+        friendlyMsg = `${rawMessage} If you still want it, press the button again: it now shows the new total.`;
+      } else if (submitErr?.codeRefused) {
         friendlyMsg = rawMessage;
       } else if (
         rawMessage.toLowerCase().includes('insufficient stock') ||
@@ -3776,6 +3787,12 @@ export const StorefrontView: React.FC = () => {
                           <span className="font-mono tabular-nums">{formatMoney(s.tax)}</span>
                         </div>
                       )}
+                      {(s.changed || 0) > 0 && (
+                        <div className="flex justify-between text-[#575653]">
+                          <span>Price or delivery change</span>
+                          <span className="font-mono tabular-nums">{formatMoney(s.changed!)}</span>
+                        </div>
+                      )}
                       <div className="flex justify-between text-base font-semibold text-[#141413] pt-2 border-t border-black/[0.07]">
                         <span>Total</span>
                         <span className="font-mono tabular-nums">{formatMoney(s.total)}</span>
@@ -5283,6 +5300,12 @@ export const StorefrontView: React.FC = () => {
                       <strong>Customs Term:</strong> {liveShippingCalc.customsNotice}
                     </div>
 
+                    {grandTotal !== pageTotal && (
+                      <div className="flex justify-between font-medium text-amber-900">
+                        <span>Changed since you opened this page</span>
+                        <span className="font-mono tabular-nums whitespace-nowrap">+ {formatMoney(grandTotal - pageTotal)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-base font-semibold text-[#141413] pt-3 border-t border-black/[0.07]">
                       <span>Total Due</span>
                       <span className="font-mono tabular-nums text-right">

@@ -8,6 +8,7 @@ export interface EmailLogEntry {
   orderNumber?: string;
   type:
     | 'ORDER_PLACED_CUSTOMER'
+  | 'ORDER_PRICE_QUESTION'
     | 'ORDER_PLACED_OWNER'
     | 'ORDER_PLACED_SELLER'
     | 'PAYMENT_VERIFIED'
@@ -1061,7 +1062,42 @@ ${settings.supportEmail ? `Support: ${settings.supportEmail}` : ''}
     text,
     type: 'ORDER_PLACED_CUSTOMER',
     order,
+    // The same order never mails twice, also when it was sent again after a lost answer
+    idempotencyKey: `order-placed/${order.id}/customer`,
     metadata: { orderTotal: order.total, currency },
+  });
+}
+
+/** A waiting order would cost more than the customer agreed to: they are asked, nothing is ordered yet (server/orderQueue.ts) */
+export async function sendOrderPriceQuestionEmail(
+  adminDb: FirebaseFirestore.Firestore | null | undefined,
+  p: { to: string; name: string; orderNumbers: string[]; token: string; queueId: string; total: number; agreed: number | null; why: string; storeName?: string; supportEmail?: string }
+): Promise<SendEmailResult> {
+  const storeName = p.storeName || 'Store';
+  const site = (process.env.APP_URL || '').replace(/\/$/, '');
+  const url = site ? `${site}/track?order=${encodeURIComponent(p.orderNumbers[0])}&token=${encodeURIComponent(p.token)}` : '';
+  const money = (n: number) => `PKR ${Math.round(n).toLocaleString('en-US')}`;
+  const numbers = p.orderNumbers.map((n) => `#${n}`).join(', ');
+  const was = p.agreed !== null ? ` You ordered for ${money(p.agreed)}.` : '';
+  return sendViaResend(adminDb, {
+    to: p.to,
+    subject: `Please answer: the total of your order ${numbers} changed | ${storeName}`,
+    html: wrapEmailHtml({
+      storeName,
+      bannerTitle: 'Do you still want this order?',
+      bannerSubtitle: `Order ${numbers} is not placed yet.`,
+      bannerColor: 'amber',
+      contentHtml: `
+        <p style="margin:0 0 14px 0;font-size:14px;color:#111827;">Assalam-o-Alaikum <strong>${escapeHtml(p.name || 'Customer')}</strong>,</p>
+        <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#374151;">${escapeHtml(p.why)}${escapeHtml(was)} The total would now be <strong>${money(p.total)}</strong>.</p>
+        <p style="margin:0 0 18px 0;font-size:14px;line-height:1.6;color:#374151;">We do not place the order at another total without your yes. You have 3 days to answer.</p>
+        ${url ? `<p style="margin:0 0 18px 0;"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 22px;background-color:#111827;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;border-radius:8px;">Answer yes or no</a></p>` : ''}`,
+      supportEmail: p.supportEmail,
+    }),
+    text: `Assalam-o-Alaikum ${p.name || 'Customer'},\n\nYour order ${numbers} is not placed yet. ${p.why}${was} The total would now be ${money(p.total)}.\n\nWe do not place the order at another total without your yes. You have 3 days to answer.\n${url ? `\nAnswer yes or no: ${url}\n` : ''}\n${storeName}`,
+    type: 'ORDER_PRICE_QUESTION',
+    metadata: { orderNumbers: p.orderNumbers, total: p.total, agreed: p.agreed },
+    idempotencyKey: `price-question/${p.queueId}/${Math.round(p.total)}`,
   });
 }
 
@@ -1174,6 +1210,7 @@ ${(order.items || []).map((i) => `- ${i.name} (Qty: ${i.quantity}, ${currency} $
     text,
     type: 'ORDER_PLACED_OWNER',
     order,
+    idempotencyKey: `order-placed/${order.id}/owner`,
     metadata: { orderTotal: order.total, ownerRecipient: ownerEmail },
   });
 }

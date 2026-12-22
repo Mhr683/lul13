@@ -45,6 +45,7 @@ import { registerSellerWallet } from './server/sellerWallet';
 import { courierInfo } from './src/services/courierCatalog';
 import { offlineSupportReply, offlineProductContent } from './server/offlineAnswers';
 import { createOrderQueue } from './server/orderQueue';
+import { PRICE_CHANGED, checkoutKeyOf, isHigher, orderNames, rupees, totalOf } from './server/checkoutOnce';
 import { adminStepUpRequired, hasLiveSession, hasLiveStepUp, registerStepUpRoutes } from './server/stepUp';
 import { safeFetch } from './server/safeFetch';
 import { createCatalogStore, type PackedAnswer } from './server/catalogStore';
@@ -94,6 +95,7 @@ import {
   mergeProductPrivate,
   orderItemsHavePrivateFields,
   splitOrderItemsPrivate,
+  mergeOrderPrivate,
 } from './src/services/privateData';
 
 // Removes admin-only supplier/cost fields from a public product document.
@@ -111,6 +113,7 @@ const DEFAULT_SETTINGS = {
 };
 import {
   sendOrderPlacedCustomerEmail,
+  sendOrderPriceQuestionEmail,
   sendOrderPlacedOwnerEmail,
   sendPaymentVerifiedEmail,
   sendOrderShippedEmail,
@@ -971,6 +974,7 @@ app.use('/api/orders/cancel', limitPerIp('cancel', 20));
 app.use(/^\/api\/orders\/(?:[^/]+\/)?respond-quote$/, limitPerIp('respond-quote', 20));
 // The same cart sent twice within 30 seconds (double tap, a retried request) makes one order, not two.
 // A failed attempt frees the slot at once, so the customer can correct it and try again.
+// (The same checkout key gets its own order back from the checkout: server/checkoutOnce.ts)
 const recentOrderKeys = new Map<string, number>();
 app.post('/api/orders/create', (req, res, next) => {
   const b = req.body || {};
@@ -983,11 +987,13 @@ app.post('/api/orders/create', (req, res, next) => {
     .join(',');
   const key = `${who}|${String(b.paymentMethod || '')}|${String(b.tid || '')}|${cart}`;
   const now = Date.now();
-  if (now - (recentOrderKeys.get(key) || 0) < 30_000) {
+  const again = typeof b.checkoutKey === 'string' && b.checkoutKey ? `${key}|${b.checkoutKey}` : '';
+  if (now - (recentOrderKeys.get(key) || 0) < 30_000 && !(again && recentOrderKeys.has(again))) {
     return res.status(409).json({ error: 'This order was just placed. Please check "My orders" before ordering again.', code: 'DUPLICATE_ORDER' });
   }
   if (recentOrderKeys.size > 5_000) for (const [k, t] of recentOrderKeys) if (now - t > 30_000) recentOrderKeys.delete(k);
   recentOrderKeys.set(key, now);
+  if (again) recentOrderKeys.set(again, now);
   res.on('finish', () => {
     if (res.statusCode >= 400) recentOrderKeys.delete(key);
   });
@@ -1683,9 +1689,23 @@ const orderQueue = createOrderQueue({
     const r = await fetch(`http://127.0.0.1:${PORT}/api/orders/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-anokha-replay': ORDER_REPLAY_SECRET },
-      body: JSON.stringify({ ...q.body, _replay: { userId: q.userId, token: q.token, numbers: q.numbers } }),
+      body: JSON.stringify({ ...q.body, _replay: { userId: q.userId, token: q.token, numbers: q.numbers, key: q.id, agreed: q.agreed } }),
     });
     return { status: r.status, body: await r.json().catch(() => ({})) };
+  },
+  // It would cost more than the customer agreed to: they get an e-mail and answer on the order page
+  onAsk: (q, ask) => {
+    const cfg: any = catalogStore.settings() || DEFAULT_SETTINGS;
+    sendOrderPriceQuestionEmail(adminDb, {
+      to: String(q.body?.customerEmail || ''),
+      name: String(q.body?.customerName || ''),
+      orderNumbers: Object.values(q.numbers),
+      token: q.token,
+      queueId: q.id,
+      ...ask,
+      storeName: cfg?.storeName,
+      supportEmail: cfg?.supportEmail,
+    }).catch((err) => console.error('[order-queue] question e-mail failed:', err?.message));
   },
   // An order that can no longer be placed (sold out meanwhile) goes to Admin → Support for a call
   onProblem: (q, error) => {
@@ -4407,6 +4427,27 @@ const cardPayments = setupCardPayments(app, {
 // A problem the customer can fix (pay in advance, wholesale minimum, missing details): answered with
 // the message instead of being treated as a database failure
 const orderUserError = (message: string) => Object.assign(new Error(message), { orderUserError: true });
+// Orders of a checkout that was already saved, with the supplier details the owner's e-mail shows
+const ordersMadeBefore = async (ids: string[]): Promise<Array<{ order: Order; ownerOrder: Order }> | null> => {
+  try {
+    const docs = await adminDb.getAll(...ids.flatMap((id) => [adminDb.collection('orders').doc(id), adminDb.collection('order_private').doc(id)]));
+    return ids.flatMap((_, i) => {
+      const order = docs[i * 2].data() as Order | undefined;
+      return order ? [{ order, ownerOrder: mergeOrderPrivate(order, docs[i * 2 + 1].data() as any) }] : [];
+    });
+  } catch (err: any) {
+    console.error('[orders/create] the order of this checkout could not be read:', err?.message);
+    return null;
+  }
+};
+// Order ids this server has counted and mailed (after a restart the e-mail service itself drops the second e-mail)
+const toldOrders = new Set<string>();
+const firstTimeTold = (id: string) => {
+  if (toldOrders.has(id)) return false;
+  toldOrders.add(id);
+  if (toldOrders.size > 3000) toldOrders.delete(toldOrders.values().next().value as string);
+  return true;
+};
 
 app.post('/api/orders/create', async (req, res) => {
   try {
@@ -4425,7 +4466,7 @@ app.post('/api/orders/create', async (req, res) => {
 
     // An order from the waiting queue (server/orderQueue.ts), sent again by this server itself: it
     // keeps the customer, order numbers and tracking key it was given when it was queued
-    const replay: { userId: string | null; token: string; numbers: Record<string, string> } | null =
+    const replay: { userId: string | null; token: string; numbers: Record<string, string>; key?: string; agreed?: number } | null =
       req.headers['x-anokha-replay'] === ORDER_REPLAY_SECRET && req.body?._replay ? req.body._replay : null;
 
     // Optional Firebase ID token for logged-in users; guest if missing
@@ -4642,6 +4683,11 @@ app.post('/api/orders/create', async (req, res) => {
     // (server/orderQueue.ts). Checked against the saved catalog copy; card payments and quotes still
     // need the database, so they are not queued.
     const canQueue = !replay && paymentMethod !== 'CARD' && paymentMethod !== 'MANUAL_QUOTE' && catalogStore.ready;
+    // The same checkout always gets the same order ids and numbers, whichever way it is saved (server/checkoutOnce.ts)
+    const checkoutKey = checkoutKeyOf(req.body.checkoutKey, replay?.key);
+    const namesFor = (sid: string) => orderNames(userId || `phone:${cleanPhone}`, checkoutKey, sid);
+    // What the customer saw on the page (or said yes to later): the order is never made for more without asking
+    const agreedTotal = replay ? totalOf(replay.agreed) : totalOf(req.body.agreedTotal);
     const queueInstead = () => {
       const qty = new Map<string, number>();
       for (const it of items) qty.set(String(it.productId), (qty.get(String(it.productId)) || 0) + Number(it.quantity || 0));
@@ -4662,10 +4708,10 @@ app.post('/api/orders/create', async (req, res) => {
       }
       const sellersInCart = Array.from(new Set(lines.map((l) => String(l.p.sellerId || HOUSE_SELLER_ID))));
       const numbers: Record<string, string> = {};
-      for (const sid of sellersInCart) numbers[sid] = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+      for (const sid of sellersInCart) numbers[sid] = namesFor(sid).number;
       const token = crypto.randomBytes(24).toString('hex');
       const { _replay, ...body } = req.body || {};
-      const q = orderQueue.add({ body, userId, token, numbers });
+      const q = orderQueue.add({ body: { ...body, checkoutKey }, userId, token, numbers, ...(agreedTotal !== undefined ? { agreed: agreedTotal } : {}) });
       const now = new Date().toISOString();
       // What the customer sees now; the real order (coupon, delivery charge) is confirmed by email
       const orders = sellersInCart.map((sid) => {
@@ -4701,10 +4747,23 @@ app.post('/api/orders/create', async (req, res) => {
           createdAt: now,
         };
       });
+      // The totals add up to what the customer agreed to (a code or offer in it is confirmed when the order is made)
+      if (agreedTotal !== undefined) {
+        const sum = orders.reduce((s, o) => s + o.total, 0);
+        let left = Number((agreedTotal - sum).toFixed(2));
+        const all = orders.reduce((s, o) => s + o.subtotal, 0);
+        orders.forEach((o: any, i) => {
+          const part = i === orders.length - 1 ? left : Number((((agreedTotal - sum) * o.subtotal) / (all || 1)).toFixed(2));
+          left = Number((left - part).toFixed(2));
+          if (part < 0) o.discount = -part;
+          else o.shippingFee = Number((o.shippingFee + part).toFixed(2));
+          o.total = Number((o.total + part).toFixed(2));
+        });
+      }
       return res.status(201).json({
         success: true,
         queued: true,
-        message: 'Your order is received. Confirmation (with the final total) will reach you shortly.',
+        message: agreedTotal !== undefined ? 'Your order is received. The confirmation comes by e-mail. If the total would be higher, we ask you first.' : 'Your order is received. Confirmation (with the final total) will reach you shortly.',
         orderNumber: orders[0].orderNumber,
         orderAccessToken: token,
         orderId: orders[0].id,
@@ -4744,6 +4803,9 @@ app.post('/api/orders/create', async (req, res) => {
       ownerOrder?: Order;
       created: Array<{ order: Order; ownerOrder: Order }>;
     };
+    // The ids this checkout's orders get (by the catalog copy; exact inside the transaction)
+    let triedIds = Array.from(new Set((items as any[]).map((it) => String((catalogStore.product(String(it.productId)) as any)?.sellerId || HOUSE_SELLER_ID)))).map((sid) => namesFor(sid).id);
+    let hadOrder = false;
     try {
       result = await adminDb.runTransaction(async (transaction) => {
         // Step A: Read each product (and its admin-only supplier data) and verify stock & active status.
@@ -4878,9 +4940,8 @@ app.post('/api/orders/create', async (req, res) => {
           ]);
           firstOrder = byPhone.empty && (!byUser || byUser.empty);
         }
-        if (isWelcomeCode && !firstOrder) {
-          throw new Error(`The code ${welcome.code} is only for a customer's first order.`);
-        }
+        const notFirst = isWelcomeCode && !firstOrder ? `The code ${welcome.code} is only for a customer's first order.` : '';
+        if (notFirst && !replay) throw new Error(notFirst);
         let referredBy = '';
         if (referralCode && firstOrder && referralOf(storeSettings).enabled) {
           const codeDoc = await transaction.get(adminDb.collection('referral_codes').doc(referralCode));
@@ -4939,7 +5000,7 @@ app.post('/api/orders/create', async (req, res) => {
           couponData = null;
           couponRef = null;
           // The cart showed a price with this code, so no order is made at another price without asking. (An order from
-          // the waiting queue was already accepted: it is made without the code, and the e-mail has the exact total.)
+          // the waiting queue: the customer is asked below when the total is higher without the code.)
           if (!isWelcomeCode && !replay && paymentMethod !== 'MANUAL_QUOTE') {
             throw Object.assign(orderUserError(`${codeWrong} No order was placed. Please remove the code in your cart, look at the new total and order again.`), { codeRefused: codeWrong });
           }
@@ -5038,6 +5099,14 @@ app.post('/api/orders/create', async (req, res) => {
           throw new Error('There is no shipping rate for your country yet, so card payment is not possible. Please request a shipping quote.');
         }
 
+        // Step F2: Never more than the customer agreed to. Nothing is written yet; the customer is asked first
+        // (an order from an older page has no agreed total: then a code that ended is the reason to ask)
+        if (paymentMethod !== 'MANUAL_QUOTE') {
+          const total = Number(groups.reduce((s, g) => s + g.total, 0).toFixed(2));
+          const higher = agreedTotal !== undefined ? isHigher(total, agreedTotal) : Boolean(replay && (codeWrong || notFirst));
+          if (higher) throw Object.assign(new Error('PRICE_HIGHER'), { priceHigher: { total, agreed: agreedTotal ?? null, why: codeWrong || notFirst || PRICE_CHANGED } });
+        }
+
         // Step G: Decrement stock for each product
         const now = new Date().toISOString();
         for (const p of productDocs) {
@@ -5119,9 +5188,11 @@ app.post('/api/orders/create', async (req, res) => {
         };
 
         const created: Array<{ order: Order; ownerOrder: Order }> = [];
+        triedIds = [];
         for (const g of groups) {
-          const orderNumber = replay?.numbers?.[g.sellerId] || `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
-          const orderId = `ord-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+          const { id: orderId, number } = namesFor(g.sellerId);
+          const orderNumber = replay?.numbers?.[g.sellerId] || number;
+          triedIds.push(orderId);
           // Supplier name/cost per item is admin-only and goes to order_private
           const { publicItems, privateItems } = splitOrderItemsPrivate(g.items);
           const deliveries = deliveriesFor(g.items);
@@ -5172,8 +5243,9 @@ app.post('/api/orders/create', async (req, res) => {
           };
 
           const orderRef = adminDb.collection('orders').doc(orderId);
-          // Stock was just taken for this order's items; the tracking history starts here
-          transaction.set(orderRef, {
+          // Stock was just taken for this order's items; the tracking history starts here. "create": when this checkout
+          // already has its order, nothing of this try is saved (no second order, stock or use of the code)
+          transaction.create(orderRef, {
             ...orderData,
             stockReleased: false,
             trackingEvents: [
@@ -5215,7 +5287,6 @@ app.post('/api/orders/create', async (req, res) => {
         };
       });
     } catch (txnError: any) {
-      console.error('Order creation transaction failed in Firestore:', txnError);
       const isValidationError =
         txnError?.message?.includes('not found in catalog') ||
         txnError?.message?.includes('not active') ||
@@ -5225,23 +5296,43 @@ app.post('/api/orders/create', async (req, res) => {
         txnError?.message?.includes('card payment is not possible') ||
         txnError?.message?.includes("only for a customer's first order") ||
         txnError?.orderUserError === true;
-
-      if (isValidationError) {
+      const higher = txnError?.priceHigher;
+      // Was this checkout saved before (its answer was lost, or it was sent twice)? Then the customer gets that order back.
+      // Asked for refusals too: the last piece or the last use of a code may have gone to this very order
+      const before = triedIds.length && (txnError?.code === 6 || ((isValidationError || higher) && (replay || req.body.checkoutKey === checkoutKey))) ? await ordersMadeBefore(triedIds) : null;
+      if (!before?.length) console.error('Order creation transaction failed in Firestore:', higher ? `the total would be ${higher.total}, agreed ${higher.agreed}` : txnError);
+      if (before?.length) {
+        if (!replay && before.every((c) => c.order.status === 'CANCELLED')) {
+          return res.status(409).json({ error: 'This order was cancelled. Please order again.', code: 'ORDER_KEY_USED' });
+        }
+        hadOrder = true;
+        result = { orderId: before[0].order.id, orderNumber: before[0].order.orderNumber, orderAccessToken: String(before[0].order.orderAccessToken || ''), order: before[0].order, ownerOrder: before[0].ownerOrder, created: before };
+      } else if (higher) {
+        const { total, agreed, why } = higher;
+        return res.status(409).json({
+          error: `${why === PRICE_CHANGED ? 'A price or the delivery charge has just changed.' : why} The total is now ${rupees(total)}${agreed !== null ? `, not ${rupees(agreed)}` : ''}. No order was placed.`,
+          code: 'PRICE_HIGHER',
+          total,
+          agreed,
+          why,
+        });
+      } else if (isValidationError) {
         return res.status(400).json({ error: txnError.message, ...(txnError.codeRefused ? { codeRefused: txnError.codeRefused } : {}) });
       }
       // The database did not answer: the order waits on this computer instead of being lost
-      if (canQueue) return queueInstead();
-
-      return res.status(503).json({
-        error: 'Service temporarily unavailable: unable to process order in database. Please try again shortly.',
-      });
+      else if (canQueue) return queueInstead();
+      else
+        return res.status(503).json({
+          error: 'Service temporarily unavailable: unable to process order in database. Please try again shortly.',
+        });
     }
 
     // Card: open the gateway's payment page for the whole checkout (USD). If it cannot be opened,
     // the orders are cancelled at once (stock back) so nothing waits for a payment that cannot come.
     const isCard = paymentMethod === 'CARD';
     let paymentUrl: string | null = null;
-    if (result && isCard) {
+    // (an order that was there before is paid from its own page)
+    if (result && isCard && !hadOrder) {
       const totalPkr = Number(result.created.reduce((s, c) => s + (Number(c.order.total) || 0), 0).toFixed(2));
       try {
         const opened = await cardPayments.startCheckout({
@@ -5294,7 +5385,8 @@ app.post('/api/orders/create', async (req, res) => {
     // 2. To Store Owner
     // If sending fails, it is logged in email_logs collection and never breaks the order.
     // Card orders get theirs once the payment arrives (cardPayments onPaid below).
-    if (result && result.order) {
+    // Counted and mailed once per order, also when the same checkout came twice
+    if (result && result.order && firstTimeTold(result.orderId)) {
       const attribution = req.body?.attribution && typeof req.body.attribution === 'object' ? req.body.attribution : undefined;
       for (const c of result.created) analytics.recordOrder(c.order as any, attribution);
       for (const c of result.created) {
@@ -5372,7 +5464,7 @@ const relatedOrdersCache = new Map<string, { at: number; list: RelatedOrder[] }>
 
 // Admin: orders waiting for the database, and the ones that could not be placed
 app.get('/api/admin/order-queue', requireAdmin, (_req, res) => {
-  const { pending, problems } = orderQueue.list();
+  const { pending, problems, asking } = orderQueue.list();
   const view = (q: any) => ({
     id: q.id,
     at: q.at,
@@ -5381,8 +5473,9 @@ app.get('/api/admin/order-queue', requireAdmin, (_req, res) => {
     customerPhone: q.body?.customerPhone,
     tries: q.tries,
     lastError: q.lastError || '',
+    ...(q.ask ? { ask: q.ask } : {}),
   });
-  res.json({ pending: pending.map(view), problems: problems.map(view) });
+  res.json({ pending: pending.map(view), problems: problems.map(view), asking: asking.map(view) });
 });
 app.post('/api/admin/order-queue/retry', requireAdmin, async (_req, res) => {
   void orderQueue.flush();
@@ -5390,6 +5483,24 @@ app.post('/api/admin/order-queue/retry', requireAdmin, async (_req, res) => {
 });
 app.post('/api/admin/order-queue/dismiss', requireAdmin, (req, res) => {
   res.json({ success: orderQueue.dismissProblem(String(req.body?.id || '')) });
+});
+
+// The customer's answer when a waiting order would cost more than they agreed to (server/orderQueue.ts). Only the account
+// that ordered can say yes, and only to the total it saw
+app.post('/api/orders/waiting/answer', limitPerIp('waiting-answer', 20), requireAuth, async (req, res) => {
+  const waiting = orderQueue.find(String(req.body?.order || '').trim().toUpperCase());
+  const uid = String((req as any).user.uid);
+  const theirs = waiting && (waiting.userId ? waiting.userId === uid : Boolean(req.body?.token) && req.body.token === waiting.token);
+  if (!waiting || !theirs) return res.status(404).json({ error: 'This order is not in your account. Log in with the account that placed it.', code: 'NOT_YOUR_ORDER' });
+  if (typeof req.body?.accept !== 'boolean') return res.status(400).json({ error: 'Please choose yes or no.' });
+  try {
+    const r = await orderQueue.answer(waiting, req.body.accept, totalOf(req.body.total) ?? -1);
+    if (r.state === 'NONE') return res.status(409).json({ error: 'There is no open question about this order.' });
+    res.json({ success: true, ...r });
+  } catch (err: any) {
+    console.error('[orders/waiting/answer] failed:', err?.message);
+    res.status(503).json({ error: 'Your answer could not be saved. Please try again.' });
+  }
 });
 
 // 6.2. GET /api/orders/track: only the signed-in account that placed the order sees it
@@ -5418,7 +5529,7 @@ app.get('/api/orders/track', async (req, res) => {
   // An order still waiting on this computer for the database (server/orderQueue.ts): no read needed
   const waiting = orderQueue.find(order.trim().toUpperCase());
   if (waiting) {
-    const ok = callerIsAdmin || (token && token === waiting.token);
+    const ok = callerIsAdmin || (token && token === waiting.token) || (waiting.userId && waiting.userId === callerUid);
     if (!ok) return notYours();
     return res.json({
       success: true,
@@ -5432,8 +5543,10 @@ app.get('/api/orders/track', async (req, res) => {
         customerName: waiting.body?.customerName,
         items: [],
         shipments: [],
+        total: waiting.agreed,
         createdAt: waiting.at,
-        trackingEvents: [{ at: waiting.at, status: 'PENDING_CONFIRMATION', note: 'Order received. It will be confirmed shortly.' }],
+        trackingEvents: [{ at: waiting.at, status: 'PENDING_CONFIRMATION', note: waiting.ask ? 'Order received. We need your answer about the new total.' : 'Order received. It will be confirmed shortly.' }],
+        ...(waiting.ask ? { priceQuestion: { ...waiting.ask, orderNumbers: Object.values(waiting.numbers) } } : {}),
       },
     });
   }

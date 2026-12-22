@@ -24,6 +24,7 @@ import { RateSellerCard } from './RateSellerCard';
 import { ReturnRequestCard } from './ReturnRequestCard';
 import { OrderCancelBox } from './OrderCancelBox';
 import { CardPaymentStatus } from './CardPaymentStatus';
+import { OrderPriceQuestion } from './OrderPriceQuestion';
 import { tokenForOrder } from '../services/myOrders';
 import { linkOrderToken } from '../services/linkSecrets';
 import { useStore } from '../context/StoreContext';
@@ -369,6 +370,9 @@ export const OrderTrackingPage: React.FC<{
         ) : (
           /* ---------- One order open ---------- */
           <div className="space-y-4">
+            {(order as any).priceQuestion && (
+              <OrderPriceQuestion key={(order as any).priceQuestion.at} orderNumber={order.orderNumber} token={lastRef.current?.token || ''} question={(order as any).priceQuestion} onAnswered={refresh} />
+            )}
             {/* Order header */}
             <section className="bg-white border border-black/[0.08] rounded-2xl p-4 sm:p-6">
               <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-6">

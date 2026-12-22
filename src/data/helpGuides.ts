@@ -939,8 +939,10 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Database ki rozana had khatam ho to orders laptop par mehfooz ho jate hain.',
       'Har 5 minute baad khud database mein chale jate hain (wahi order number).',
       'Foran koshish ke liye "Try now".',
-      'Laal list wale (stock khatam ho gaya) customer ko call karein, phir "Done".',
+      'Peeli list: order ab us total se mehnga parta hai jo customer ne dekha tha (code khatam ho gaya, qeemat ya delivery charge barh gaya). Customer se e-mail par pooch liya gaya hai. Us ki "Yes" ke baghair order nahi banta.',
+      'Laal list wale (stock khatam ho gaya, ya customer ne 3 din tak jawab nahi diya) customer ko call karein, phir "Done".',
     ],
+    tips: ['Customer order wale page (Track order) par "Yes" ya "No" dabata hai. Total kam ho jaye to poochne ki zaroorat nahi: order kam qeemat par ban jata hai.'],
   },
   'admin.team': {
     title: 'Admins & Owner Login',
