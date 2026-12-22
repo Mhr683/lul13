@@ -23,7 +23,6 @@ interface Deps {
 
 const MAX_WORKING = 20;
 const MAX_ALL = 60;
-const SAFE_ID = /^b-[a-f0-9]{12}$/;
 
 export function createBundles(d: Deps) {
   const col = () => d.adminDb.collection('seller_bundles');
@@ -126,7 +125,7 @@ export function createBundles(d: Deps) {
       }
     };
     const mine = (req: express.Request, uid: string) => {
-      const b = SAFE_ID.test(String(req.params.id)) ? all.get(String(req.params.id)) : undefined;
+      const b = all.get(String(req.params.id)); // only bundles that exist are in this list
       return b && b.sellerId === uid ? b : null;
     };
     const workingOf = (uid: string) => ofShop(uid).filter((b) => b.active !== false && !b.stoppedByStore).length;
@@ -196,7 +195,7 @@ export function createBundles(d: Deps) {
     app.post('/api/admin/seller-bundles/:id/stop', d.requireAdmin, async (req, res) => {
       if (!(await load())) return notNow(res);
       const id = String(req.params.id);
-      const b = SAFE_ID.test(id) ? all.get(id) : undefined;
+      const b = all.get(id);
       if (!b) return res.status(404).json({ error: 'Bundle not found.' });
       try {
         await col().doc(id).update({ active: false, stoppedByStore: true, updatedAt: new Date().toISOString() });
