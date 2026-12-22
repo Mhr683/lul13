@@ -55,6 +55,8 @@ import { registerSellerInboxRoutes } from './server/sellerInbox';
 import { registerFeedbackRoutes } from './server/feedback';
 import { registerOrderChatRoutes } from './server/orderChat';
 import { registerCustomerProfileRoutes, rememberOrderAddress } from './server/customerProfile';
+import { registerAccountDeletion } from './server/accountDeletion';
+import { ACCOUNT_DELETION } from './src/data/accountDeletion';
 import { registerProductExtrasRoutes } from './server/productExtras';
 import { cleanProductInfo } from './src/services/productInfo';
 import { registerFollowRoutes } from './server/follows';
@@ -123,6 +125,7 @@ import {
   sendSupportReplyEmail,
   sendOrderChatMessageEmail,
   sendCheckoutEmailCode,
+  sendAccountDeletionEmail,
   sendSignInCodeEmail,
   sendUsePasswordEmail,
   sendLoginCheckEmail,
@@ -329,6 +332,8 @@ async function resolveUserFresh(decoded: DecodedAuthUser): Promise<{ role: strin
 
   const now = new Date().toISOString();
   if (!snap.exists) {
+    // A page still open after the account was deleted never brings its profile back
+    if ((await adminAuth.getUser(decoded.uid)).disabled) throw new Error('This account is closed.');
     const profile = {
       uid: decoded.uid,
       email: email.slice(0, 250),
@@ -2548,6 +2553,8 @@ const POLICY_PAGES: Record<string, { hash: string; title: string; field?: string
   'refund-policy': { hash: '#refund-policy', title: 'Refund & Return Policy', field: 'refundPolicy' },
   'shipping-policy': { hash: '#shipping-policy', title: 'Shipping & Delivery Policy', field: 'shippingPolicy' },
   contact: { hash: '#contact', title: 'Contact Us' },
+  // Asked for by the app stores: how to delete the account, readable without signing in
+  'delete-account': { hash: '#delete-account', title: 'Delete Your Account' },
 };
 const POLICY_ALIASES: Record<string, string> = {
   privacy: 'privacy-policy', 'terms-and-conditions': 'terms', 'terms-of-service': 'terms', returns: 'refund-policy',
@@ -2560,7 +2567,12 @@ const policyHead = (key: string): PageHead => {
   return {
     path: `/${key}`,
     title: `${page.title} | ${store}`,
-    description: key === 'contact' ? `Contact ${store}: customer support by WhatsApp, phone and e-mail.` : `${page.title} of ${store}, the online shopping store in Pakistan.`,
+    description:
+      key === 'contact'
+        ? `Contact ${store}: customer support by WhatsApp, phone and e-mail.`
+        : key === 'delete-account'
+          ? `How to delete your ${store} account, what is deleted and what is kept.`
+          : `${page.title} of ${store}, the online shopping store in Pakistan.`,
   };
 };
 app.get([...Object.keys(POLICY_PAGES), ...Object.keys(POLICY_ALIASES)].map((k) => `/${k}`), (req, res) => {
@@ -2595,14 +2607,19 @@ app.get([...Object.keys(POLICY_PAGES), ...Object.keys(POLICY_ALIASES)].map((k) =
     '</ul>',
   ].join('\n');
   let body = '';
-  if (key === 'refund-policy') {
-    body = `<p>${escAttr(CUSTOMER_PROTECTION.intro)}</p>\n${CUSTOMER_PROTECTION.sections
+  const documentHtml = (doc: { intro: string; sections: { title: string; points: string[] }[] }) =>
+    `<p>${escAttr(doc.intro)}</p>\n${doc.sections
       .map((sec) => `<h2>${escAttr(sec.title)}</h2>\n<ul>\n${sec.points.map((p) => `<li>${escAttr(p)}</li>`).join('\n')}\n</ul>`)
-      .join('\n')}${String(s.refundPolicy || '').trim() ? `\n<h2>More details</h2>\n${policyHtml(s.refundPolicy)}` : ''}`;
+      .join('\n')}`;
+  if (key === 'delete-account') {
+    body = `<p>This page is about your account at <strong>${escAttr(store)}</strong>.</p>\n${documentHtml(ACCOUNT_DELETION)}`;
+  } else if (key === 'refund-policy') {
+    body = `${documentHtml(CUSTOMER_PROTECTION)}${String(s.refundPolicy || '').trim() ? `\n<h2>More details</h2>\n${policyHtml(s.refundPolicy)}` : ''}`;
   } else if (key === 'contact') {
     body = `<p>${escAttr(store)} is an online shopping store in Pakistan. For questions about an order, delivery, a return or a refund, or about selling on the store, contact customer support below. Please keep your order number ready.</p>`;
   } else if (page.field) {
     body = String(s[page.field] || '').trim() ? policyHtml(s[page.field]) : `<p>The full ${escAttr(page.title.toLowerCase())} is shown in the store.</p>`;
+    if (key === 'privacy-policy') body += '\n<p><strong>Delete your account.</strong> You can delete your account and the personal details saved with it at any time: <a href="/delete-account">how it works and what we must keep</a>.</p>';
   }
   const { title, description } = policyHead(key);
   res.setHeader('Cache-Control', 'public, max-age=600');
@@ -6332,6 +6349,10 @@ async function readPrivateFile(rel: string): Promise<Buffer | null> {
   }
 }
 
+async function deletePrivateDir(rel: string) {
+  await fs.promises.rm(privatePath(rel), { recursive: true, force: true });
+}
+
 // People who help a seller with the shop: own login, only the areas the owner gave them (see server/shopHelpers.ts)
 const shopHelpers = createShopHelpers(adminDb);
 
@@ -6588,6 +6609,38 @@ registerFeedbackRoutes(app, {
 
 // Customer's My Account: name / phone, profile photo and saved delivery addresses
 registerCustomerProfileRoutes(app, { adminDb, requireAuth });
+
+// A customer deletes the own account: code by e-mail, 7 days to change their mind, orders and payments stay
+registerAccountDeletion(app, {
+  adminDb,
+  adminAuth,
+  requireAuth,
+  limitPerIp,
+  isOwnerEmail,
+  productsOf: (uid) => catalogStore.allProducts().filter((p) => p.sellerId === uid).length,
+  waitingOrdersOf: (uid) => {
+    const { pending, problems, asking } = orderQueue.list();
+    return [...pending, ...problems, ...asking].filter((q) => q.userId === uid).flatMap((q) => Object.values(q.numbers));
+  },
+  creditOf: async (uid) => (await referralCreditOf(adminDb, uid, catalogStore.settings())).available,
+  deletePrivateDir,
+  forgetSeller: marketplace.forgetSeller,
+  forgetShop: marketplace.forgetShop,
+  forgetHelpers: shopHelpers.forget,
+  forgetTicket: (id) => ticketChanged(id, null),
+  sendMail: (to, mail) => {
+    const s = catalogStore.settings() || {};
+    return sendAccountDeletionEmail(adminDb, {
+      to,
+      mail,
+      pageUrl: `${String(process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '')}/delete-account`,
+      storeName: s.storeName,
+      supportEmail: s.supportEmail,
+    });
+  },
+  audit: (uid, action, details) => writeAudit(uid, 'Customer', action, 'Accounts', details),
+  mustWait: jobsMustWait,
+});
 
 // E-mail check at checkout (6-digit code); orders need a proved e-mail (server/checkoutEmail.ts)
 registerCheckoutEmailRoutes(app, {

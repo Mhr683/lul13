@@ -19,11 +19,14 @@ import {
   ExternalLink,
   ChevronRight,
   Send,
+  UserX,
 } from 'lucide-react';
 import { StoreSettings, Order } from '../types/store';
 import { OrderTrackingPage } from './OrderTrackingPage';
 import { PolicyDocument } from './PolicyDocument';
 import { CUSTOMER_PROTECTION } from '../data/policies';
+import { ACCOUNT_DELETION } from '../data/accountDeletion';
+import { DeleteAccountPanel } from './DeleteAccount';
 
 export type PolicyPageType =
   | 'REFUND_POLICY'
@@ -31,6 +34,7 @@ export type PolicyPageType =
   | 'PRIVACY_POLICY'
   | 'SHIPPING_POLICY'
   | 'CONTACT_US'
+  | 'DELETE_ACCOUNT'
   | 'ORDER_TRACKING';
 
 interface StorePolicyPagesProps {
@@ -41,6 +45,8 @@ interface StorePolicyPagesProps {
   initialPhone?: string;
   /** Private access token of the order (saved on this device when it was placed) */
   initialToken?: string;
+  /** Opens the sign-in window */
+  onSignIn: () => void;
   /** Opens another of the customer's orders on the tracking page */
   onOpenOrder?: (orderNumber: string) => void;
 }
@@ -52,6 +58,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
   initialOrderNumber = '',
   initialPhone = '',
   initialToken = '',
+  onSignIn,
   onOpenOrder,
 }) => {
   // The store's WhatsApp number in digits; empty until the settings are loaded (the links then do nothing)
@@ -188,6 +195,12 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
           title: 'Contact Us & Customer Support',
           subtitle: 'Reach our team directly via WhatsApp, phone, or message form',
           icon: <Phone className="w-6 h-6 text-[#141413]" />,
+        };
+      case 'DELETE_ACCOUNT':
+        return {
+          title: 'Delete Your Account',
+          subtitle: 'What is deleted, what we must keep, and how to change your mind',
+          icon: <UserX className="w-6 h-6 text-[#141413]" />,
         };
       case 'ORDER_TRACKING':
         return {
@@ -328,6 +341,20 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
             {page === 'PRIVACY_POLICY' && (
               <div className="space-y-4">
                 {renderFormattedContent(settings.privacyPolicy)}
+                <p className="pt-6 mt-6 border-t border-black/10 text-sm text-[#444340] leading-relaxed">
+                  <strong className="text-[#141413]">Delete your account.</strong> You can delete your account and the personal details saved with it at any time.{' '}
+                  <button type="button" onClick={() => onNavigate('DELETE_ACCOUNT')} className="underline underline-offset-2 font-medium text-[#141413] cursor-pointer py-1">
+                    See how it works and what we must keep
+                  </button>
+                </p>
+              </div>
+            )}
+
+            {/* 3b. DELETE THE OWN ACCOUNT */}
+            {page === 'DELETE_ACCOUNT' && (
+              <div className="space-y-8">
+                <PolicyDocument intro={ACCOUNT_DELETION.intro} sections={ACCOUNT_DELETION.sections} />
+                <DeleteAccountPanel onSignIn={onSignIn} />
               </div>
             )}
 

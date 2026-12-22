@@ -145,6 +145,7 @@ import { AuthModal } from './AuthPanel';
 import { CheckoutEmailVerify, loadVerifiedEmails } from './CheckoutEmailVerify';
 import { FieldHint, FieldStatus, fieldBorder, fieldLook } from './CheckoutField';
 import { MyProfilePanel, useCustomerBook } from './MyProfilePanel';
+import { AccountDeletionRow } from './DeleteAccount';
 import type { SavedAddress } from '../services/customerProfile';
 import type { ShippingAddress } from '../services/intlAddress';
 
@@ -171,6 +172,7 @@ type StoreSubView =
   | 'PRIVACY_POLICY'
   | 'SHIPPING_POLICY'
   | 'CONTACT_US'
+  | 'DELETE_ACCOUNT'
   | 'ORDER_TRACKING'
   | 'SHOP'
   | 'CAMPAIGN';
@@ -218,6 +220,7 @@ function parseStoreRoute(): { view: StoreSubView; arg: string } {
   if (is('privacy-policy')) return { view: 'PRIVACY_POLICY', arg: '' };
   if (is('shipping-policy')) return { view: 'SHIPPING_POLICY', arg: '' };
   if (is('contact', 'contact-us')) return { view: 'CONTACT_US', arg: '' };
+  if (is('delete-account')) return { view: 'DELETE_ACCOUNT', arg: '' };
   if (is('track', 'track-order', 'order-tracking')) return { view: 'ORDER_TRACKING', arg: '' };
   return { view: 'HOME', arg: '' };
 }
@@ -270,6 +273,7 @@ function storeRouteUrl(view: StoreSubView, arg: string): string {
     PRIVACY_POLICY: '/privacy-policy',
     SHIPPING_POLICY: '/shipping-policy',
     CONTACT_US: '/contact',
+    DELETE_ACCOUNT: '/delete-account',
     ORDER_TRACKING: '/#track',
   };
   if (view === 'CHECKOUT' && (arg === 'address' || arg === 'payment')) return `/#checkout/${arg}`;
@@ -1746,6 +1750,7 @@ export const StorefrontView: React.FC = () => {
       PRIVACY_POLICY: 'Privacy Policy',
       SHIPPING_POLICY: 'Shipping & Delivery Policy',
       CONTACT_US: 'Contact Us',
+      DELETE_ACCOUNT: 'Delete Your Account',
     };
     const local: Partial<Record<StoreSubView, string>> = { CHECKOUT: 'Checkout', ACCOUNT: 'My Account', WISHLIST: 'Wishlist', ORDER_TRACKING: 'Track Your Order' };
     if (subView === 'HOME') {
@@ -5659,6 +5664,16 @@ export const StorefrontView: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {firebaseUser && (
+              <AccountDeletionRow
+                onOpen={() => {
+                  setSubView('DELETE_ACCOUNT');
+                  window.history.pushState({ inSite: true, y: 0 }, '', '/delete-account');
+                  window.scrollTo({ top: 0 });
+                }}
+              />
+            )}
           </div>
         )}
 
@@ -5920,7 +5935,7 @@ export const StorefrontView: React.FC = () => {
       )}
 
       {/* 8. Dedicated Store Policy & Order Tracking Pages */}
-      {['REFUND_POLICY', 'TERMS', 'PRIVACY_POLICY', 'SHIPPING_POLICY', 'CONTACT_US', 'ORDER_TRACKING'].includes(subView) && (
+      {['REFUND_POLICY', 'TERMS', 'PRIVACY_POLICY', 'SHIPPING_POLICY', 'CONTACT_US', 'DELETE_ACCOUNT', 'ORDER_TRACKING'].includes(subView) && (
         <Suspense fallback={<div className="min-h-[50vh]" />}>
         <StorePolicyPages
           page={subView as PolicyPageType}
@@ -5929,6 +5944,7 @@ export const StorefrontView: React.FC = () => {
           initialPhone={customerPhone || ''}
           initialToken={trackingTokenInput || (trackingOrderInput ? '' : confirmedOrderAccessToken || '')}
           onOpenOrder={openOrderTracking}
+          onSignIn={() => setAuthModalOpen(true)}
           onNavigate={(dest) => {
             if (dest === 'HOME' || dest === 'CATALOG') {
               setSubView(dest);

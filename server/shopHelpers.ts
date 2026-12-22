@@ -301,7 +301,7 @@ export function createShopHelpers(adminDb: FirebaseFirestore.Firestore) {
     });
   };
 
-  return { helperOf, helperMay, noteStep, invitesFor, registerRoutes };
+  return { helperOf, helperMay, noteStep, invitesFor, registerRoutes, forget };
 }
 export type ShopHelpers = ReturnType<typeof createShopHelpers>;
 

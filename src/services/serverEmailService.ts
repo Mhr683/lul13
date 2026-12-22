@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { Resend } from 'resend';
 import { Order, OrderStatus, PaymentStatus } from '../types/store';
 import { isCode, mailBudget } from './mailBudget';
+import type { DeletionMail } from '../../server/accountDeletion';
 
 export interface EmailLogEntry {
   orderId?: string;
@@ -25,6 +26,7 @@ export interface EmailLogEntry {
     | 'QUESTION_ANSWERED'
     | 'FOLLOWED_SHOP_NEW_PRODUCTS'
     | 'LOGIN_CHECK'
+    | 'ACCOUNT_DELETION'
     | 'SELLER_STATUS'
     | 'SELLER_ENGAGEMENT'
     | 'HELPLINE_ALERT';
@@ -405,6 +407,48 @@ export async function sendCheckoutEmailCode(
   });
   const text = `Your ${storeName} e-mail verification code: ${params.code} (valid for 10 minutes).\n\nIf you did not ask for this, ignore this e-mail.`;
   return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'CHECKOUT_EMAIL_CODE', metadata: {} });
+}
+
+// ============================================================================
+// DELETING THE OWN ACCOUNT (server/accountDeletion.ts)
+// ============================================================================
+export async function sendAccountDeletionEmail(
+  adminDb: FirebaseFirestore.Firestore | null | undefined,
+  params: { to: string; mail: DeletionMail; pageUrl: string; storeName?: string; supportEmail?: string }
+): Promise<SendEmailResult> {
+  const storeName = params.storeName || 'Store';
+  const m = params.mail;
+  const day = (iso: string) => new Date(iso).toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'long', year: 'numeric' });
+  const notYou = 'If this was not you, sign in, press "Keep my account" and change your password.';
+  // The subject is saved in email_logs, so it never contains the code
+  const [title, subtitle, color, lines]: [string, string, 'dark' | 'amber' | 'emerald', string[]] =
+    m.kind === 'CODE'
+      ? ['Code to delete your account', 'Works once, for 10 minutes', 'dark', ['Type this code on the page you have open. Your account is not deleted before you type it.']]
+      : m.kind === 'WAITING'
+        ? ['Your account will be deleted', `On ${day(m.dueAt)}`, 'amber', [`You asked us to delete your account. This happens on ${day(m.dueAt)}. Until then you can keep it: sign in on the page below and press "Keep my account".`, notYou]]
+        : m.kind === 'KEPT'
+          ? ['Your account stays', 'The deletion was stopped', 'emerald', ['Your account is not deleted. You can go on using it as before.']]
+          : m.kind === 'STOPPED'
+            ? ['Your account was not deleted', 'Something is still open', 'amber', ['We stopped the deletion of your account to protect your orders and your money:', ...m.reasons.slice(0, 10), 'You can ask again when this is finished.']]
+            : ['Your account is deleted', 'As you asked', 'dark', ['Your login and the personal details saved with it are deleted. Orders and payments stay in our business records as the law asks. You are welcome to open a new account at any time.']];
+  const subject = `${title} | ${storeName}`;
+  const withLink = m.kind !== 'DELETED' && m.kind !== 'CODE';
+  const p = (s: string) => `<p style="margin: 0 0 14px 0; font-size: 14px;">${escapeHtml(s)}</p>`;
+  const html = wrapEmailHtml({
+    storeName,
+    bannerTitle: title,
+    bannerSubtitle: subtitle,
+    bannerColor: color,
+    contentHtml: `${lines.map(p).join('')}${
+      m.kind === 'CODE'
+        ? `<p style="margin: 0 0 20px 0; font-size: 30px; letter-spacing: 6px; font-family: monospace; font-weight: 700; color: #111827;">${escapeHtml(m.code)}</p>
+      <p style="margin: 0; font-size: 12px; color: #6B7280;">If you did not ask for this, somebody may be signed in to your account: change your password. Never share this code; we never ask for it by phone or WhatsApp.</p>`
+        : ''
+    }${withLink ? `<p style="margin: 6px 0 0 0;"><a href="${escapeHtml(params.pageUrl)}" style="display: inline-block; background: #111827; color: #FFFFFF; padding: 11px 18px; font-size: 13px; font-weight: 600; text-decoration: none; border-radius: 6px;">Open the page</a></p>` : ''}`,
+    supportEmail: params.supportEmail,
+  });
+  const text = [...lines, ...(m.kind === 'CODE' ? [`Code: ${m.code}`, 'If you did not ask for this, change your password. Never share this code with anyone.'] : []), ...(withLink ? [params.pageUrl] : [])].join('\n\n');
+  return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'ACCOUNT_DELETION', metadata: { step: m.kind } });
 }
 
 // ============================================================================
