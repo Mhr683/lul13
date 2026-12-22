@@ -3286,6 +3286,15 @@ app.post('/api/catalog/products/save', requireAdmin, async (req, res) => {
   }
 });
 
+// The admin panel deletes many products at once by itself; the shop's copy then looks at them again. Only what the
+// database says counts: a product that is still there stays.
+app.post('/api/catalog/products/refresh', requireAdmin, async (req, res) => {
+  const ids: string[] = Array.isArray(req.body?.ids) ? req.body.ids.filter((x: unknown) => typeof x === 'string' && x.length > 0 && x.length <= 128 && !x.includes('/')) : [];
+  if (!ids.length || ids.length > 200) return res.status(400).json({ error: 'Send 1 to 200 product ids.' });
+  await catalogStore.lookAgain([...new Set(ids)]);
+  return res.json({ success: true });
+});
+
 app.delete('/api/catalog/products/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;

@@ -16,10 +16,14 @@ import { jobsMustWait } from './dbBudget';
 //   product again, and serves at once.
 // - After that only products / supplier records changed since the snapshot are read (every write
 //   sets updatedAt). Once a day the full collections are read again to catch anything missed.
+//   "Since" starts a little early and is never later than this server's clock, so a product saved with a
+//   wrong clock hides no other change; one that leaves the list of changes is looked at again (deleted, or
+//   only an older time on it?) before it leaves the shop.
 // - If Firestore stops answering (quota, outage) the last copy keeps being served and the listeners
 //   retry later; nothing is cleared.
 
 type Doc = Record<string, any>;
+type Mirrored = 'products' | 'product_private';
 
 interface Snapshot {
   v: 1;
@@ -41,6 +45,8 @@ const CACHE_COLLECTION = '_cache';
 const CHUNK_CHARS = 700_000; // well below Firestore's 1 MB document limit
 const FULL_SYNC_EVERY_MS = 24 * 60 * 60 * 1000;
 const RETRY_MS = 5 * 60 * 1000;
+// Two changes made at the same moment do not always arrive in the order of their times
+const OVERLAP_MS = 10 * 60 * 1000;
 const SAVE_LOCAL_EVERY_MS = 2 * 60 * 1000;
 // The copy in Firestore is for a server that lost its disk (about 570 write units each time, 2026-12-21)
 const SAVE_REMOTE_EVERY_MS = 15 * 60 * 1000;
@@ -112,7 +118,12 @@ export function createCatalogStore(
     packTimer.unref?.();
   };
 
-  const maxIso = (a: string, b: unknown) => (typeof b === 'string' && b > a ? b : a);
+  const maxIso = (a: string, b: string) => (b > a ? b : a);
+  /** The time of a change, never later than `limit`; '' when it cannot be read */
+  const timeOf = (v: unknown, limit = Date.now()) => {
+    const t = typeof v === 'string' ? Date.parse(v) : NaN;
+    return Number.isFinite(t) ? new Date(Math.min(t, limit)).toISOString() : '';
+  };
 
   // ------------------------------------------------------------------ snapshot load / save
 
@@ -126,8 +137,10 @@ export function createCatalogStore(
     coupons = s.coupons || [];
     reviews = s.reviews || [];
     fullSyncAt = s.fullSyncAt || '';
-    productsSyncedAt = s.productsSyncedAt || '';
-    privateSyncedAt = s.privateSyncedAt || '';
+    // (a copy cannot know changes made after it was saved, whatever a product's own time says)
+    const saved = Date.parse(s.savedAt) || 0;
+    productsSyncedAt = timeOf(s.productsSyncedAt, saved);
+    privateSyncedAt = timeOf(s.privateSyncedAt, saved);
     productsReady = true;
     privateReady = true;
     changed();
@@ -223,9 +236,62 @@ export function createCatalogStore(
     setTimeout(start, RETRY_MS);
   };
 
+  /** One document as the database has it now (null = deleted). Says whether anything is different from `before` */
+  const take = (name: Mirrored, id: string, raw: Doc | null, before: Doc | undefined, tell: boolean): boolean => {
+    const map = name === 'products' ? products : privates;
+    if (!raw) {
+      if (tell && before) tellChange(before, null);
+      return map.delete(id);
+    }
+    const data: Doc = name === 'products' ? { ...raw, id } : raw;
+    const was = map.get(id);
+    map.set(id, data);
+    // The overlap brings back what is known already
+    if (before && JSON.stringify(before) === JSON.stringify(data)) return false;
+    if (name === 'products' && restockHook && was && Number(was.stock) <= 0 && Number(data.stock) > 0 && data.status === 'ACTIVE') {
+      try {
+        restockHook(data);
+      } catch (err: any) {
+        console.warn('[Catalog] restock hook failed:', err?.message);
+      }
+    }
+    if (tell) tellChange(before || null, data);
+    return true;
+  };
+
+  // Documents being looked at again, with the number of the last look: an answer counts only when nothing
+  // newer came in for that document meanwhile
+  const looking = { products: new Map<string, number>(), product_private: new Map<string, number>() };
+  let looks = 0;
+  const lookAgain = async (name: Mirrored, ids: string[]): Promise<void> => {
+    if (!ids.length) return;
+    const look = ++looks;
+    const map = name === 'products' ? products : privates;
+    const open = looking[name];
+    for (const id of ids) open.set(id, look);
+    const mine = () => ids.filter((id) => open.get(id) === look);
+    try {
+      const col = adminDb.collection(name);
+      const found = await adminDb.getAll(...ids.map((id) => col.doc(id)));
+      let different = false;
+      for (const snap of found) {
+        if (open.get(snap.id) !== look) continue;
+        open.delete(snap.id);
+        const tell = name === 'products' && Boolean(changeHook);
+        if (take(name, snap.id, snap.exists ? (snap.data() as Doc) : null, map.get(snap.id), tell)) different = true;
+      }
+      if (different) changed();
+    } catch (err: any) {
+      // Not known is not the same as deleted: the last copy stays until the database answers
+      opts.onListenerError?.(err);
+      console.warn(`[Catalog] ${name}: ${ids.length} could not be looked at again (${err?.code || ''} ${err?.message || err}); trying again in 5 min`);
+      setTimeout(() => void lookAgain(name, mine()), RETRY_MS).unref?.();
+    }
+  };
+
   // Products and supplier records: everything (full) or only what changed since the snapshot
   const listenCollection = (
-    name: 'products' | 'product_private',
+    name: Mirrored,
     target: Map<string, Doc>,
     full: boolean,
     since: () => string,
@@ -234,48 +300,42 @@ export function createCatalogStore(
   ) => {
     const start = () => {
       const col = adminDb.collection(name);
-      const q = full || !since() ? col : col.where('updatedAt', '>', since());
+      const whole = full || !since();
+      const q = whole ? col : col.where('updatedAt', '>', new Date(Date.parse(since()) - OVERLAP_MS).toISOString());
       let first = true;
       unsubs[name] = q.onSnapshot(
         (snap) => {
           // What was known before this answer. On a first start (no saved copy) nothing is "new"
-          const known = name === 'products' && changeHook ? (first && (full || !since()) ? new Map(target) : target) : null;
+          const replaces = first && whole;
+          const known = name === 'products' && changeHook ? (replaces ? new Map(target) : target) : null;
           const tell = Boolean(known?.size);
-          if (first && (full || !since())) {
-            // A full read replaces the copy, so products deleted meanwhile disappear too
-            target.clear();
-          }
+          // A full read replaces the copy, so products deleted meanwhile disappear too
+          if (replaces) target.clear();
           let latest = since();
+          let different = replaces;
+          const left: string[] = [];
           for (const ch of snap.docChanges()) {
-            if (ch.type === 'removed') {
-              if (tell && known!.has(ch.doc.id)) tellChange(known!.get(ch.doc.id)!, null);
-              target.delete(ch.doc.id);
-            } else {
-              const data: Doc = { ...(ch.doc.data() as Doc), id: ch.doc.id };
-              if (name === 'products' && restockHook) {
-                const before = target.get(ch.doc.id);
-                if (before && Number(before.stock) <= 0 && Number(data.stock) > 0 && data.status === 'ACTIVE') {
-                  try {
-                    restockHook(data);
-                  } catch (err: any) {
-                    console.warn('[Catalog] restock hook failed:', err?.message);
-                  }
-                }
-              }
-              if (tell) tellChange(known!.get(ch.doc.id) || null, data);
-              target.set(ch.doc.id, name === 'products' ? data : (ch.doc.data() as Doc));
-              latest = maxIso(latest, data.updatedAt);
+            const id = ch.doc.id;
+            // Out of the list of changes: deleted, or saved with an older time (a slow clock)
+            if (ch.type === 'removed' && !whole) {
+              left.push(id);
+              continue;
             }
+            looking[name].delete(id);
+            const raw = ch.type === 'removed' ? null : (ch.doc.data() as Doc);
+            if (take(name, id, raw, (known || target).get(id), tell)) different = true;
+            if (raw) latest = maxIso(latest, timeOf(raw.updatedAt));
           }
+          void lookAgain(name, left);
           // Deleted while this server was off: in the saved copy, but not in the full read
           if (tell && known !== target) for (const [id, p] of known!) if (!target.has(id)) tellChange(p, null);
           onSynced(latest);
           if (first) {
             first = false;
             onReady();
-            console.log(`[Catalog] ${name}: ${full || !since() ? 'full read' : 'changes only'}, ${snap.size} documents read, ${target.size} in memory`);
+            console.log(`[Catalog] ${name}: ${whole ? 'full read' : 'changes only'}, ${snap.size} documents read, ${target.size} in memory`);
           }
-          if (snap.docChanges().length) changed();
+          if (different) changed();
         },
         (err) => retryLater(name, start, err)
       );
@@ -478,6 +538,10 @@ export function createCatalogStore(
     /** Runs for every product that was added, changed or deleted (seen by the live listener) */
     setChangeHook: (fn: (before: Doc | null, after: Doc | null) => void) => {
       changeHook = fn;
+    },
+    /** Reads these products again: the admin panel deletes many at once by itself, and the changes-only sync does not see that */
+    lookAgain: async (ids: string[]) => {
+      await Promise.all([lookAgain('products', ids), lookAgain('product_private', ids)]);
     },
     /** Called after the server deletes a product (deletions are not seen by the changes-only sync) */
     removeProduct: (id: string) => {

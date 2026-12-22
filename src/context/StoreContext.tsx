@@ -1950,6 +1950,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       await batch.commit();
       deleted += chunk.length;
+      // The shop's own copy does not see a deletion by itself until its next full read
+      try {
+        const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+        await fetch('/api/catalog/products/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ ids: chunk }),
+        });
+      } catch {}
       const removed = new Set(chunk);
       setProducts((prev) => {
         const next = prev.filter((p) => !removed.has(p.id));
