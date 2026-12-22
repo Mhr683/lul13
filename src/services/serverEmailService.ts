@@ -1,5 +1,7 @@
+import { randomUUID } from 'crypto';
 import { Resend } from 'resend';
 import { Order, OrderStatus, PaymentStatus } from '../types/store';
+import { isCode, mailBudget } from './mailBudget';
 
 export interface EmailLogEntry {
   orderId?: string;
@@ -7,6 +9,7 @@ export interface EmailLogEntry {
   type:
     | 'ORDER_PLACED_CUSTOMER'
     | 'ORDER_PLACED_OWNER'
+    | 'ORDER_PLACED_SELLER'
     | 'PAYMENT_VERIFIED'
     | 'ORDER_SHIPPED'
     | 'ORDER_CANCELLED'
@@ -27,7 +30,10 @@ export interface EmailLogEntry {
   recipient: string;
   sender: string;
   subject: string;
-  status: 'SENT' | 'FAILED';
+  /** SKIPPED = never given to the e-mail service (the reason is in errorMessage); SENDING = the claim of a seller's order e-mail */
+  status: 'SENT' | 'FAILED' | 'SKIPPED' | 'SENDING';
+  /** SKIPPED because the free plan's quota is nearly used up (src/services/mailBudget.ts) */
+  limitReached?: boolean;
   resendId?: string | null;
   errorMessage?: string | null;
   metadata?: Record<string, any>;
@@ -38,6 +44,8 @@ export interface SendEmailResult {
   success: boolean;
   id?: string;
   error?: string;
+  /** Not sent because of the day's or month's limit */
+  limitReached?: boolean;
 }
 
 function escapeHtml(str: string): string {
@@ -56,12 +64,13 @@ function maskEmail(email: string): string {
 }
 
 /**
- * Persists an email transmission attempt to the Firestore `email_logs` collection.
+ * Persists an email transmission attempt to the Firestore `email_logs` collection (under `logId` if given).
  * Does not throw if logging fails.
  */
 export async function logEmailAttempt(
   adminDb: FirebaseFirestore.Firestore | null | undefined,
-  logData: EmailLogEntry
+  logData: EmailLogEntry,
+  logId?: string
 ): Promise<void> {
   if (!adminDb) {
     console.warn('[EmailService] Firestore DB not provided; skipped writing to email_logs collection.');
@@ -70,14 +79,33 @@ export async function logEmailAttempt(
   try {
     // Firestore refuses undefined values (e.g. no orderId on login emails): leave those fields out
     const entry = Object.fromEntries(Object.entries(logData).filter(([, v]) => v !== undefined));
-    await adminDb.collection('email_logs').add({
-      ...entry,
-      timestamp: new Date().toISOString(),
-    });
+    const row = { ...entry, timestamp: new Date().toISOString() };
+    if (logId) await adminDb.collection('email_logs').doc(logId).set(row);
+    else await adminDb.collection('email_logs').add(row);
   } catch (err: any) {
     console.error('[EmailService] Failed to record log into email_logs collection:', err?.message || err);
   }
 }
+
+// After a restart the e-mails of the day are counted once from email_logs (Resend's own number follows with the first answer)
+let dayCounted: Promise<void> | null = null;
+function countDay(adminDb: FirebaseFirestore.Firestore | null | undefined): Promise<void> {
+  if (!adminDb) return Promise.resolve();
+  dayCounted ||= adminDb
+    .collection('email_logs')
+    .where('createdAt', '>=', new Date().toISOString().slice(0, 10))
+    .select('status', 'type', 'limitReached')
+    .limit(500)
+    .get()
+    .then((s) => mailBudget.startWith(s.docs.map((x) => x.data())))
+    .catch((err) => console.warn('[EmailService] the e-mails of today could not be counted:', err?.message));
+  return dayCounted;
+}
+
+/** Waits before the next try: only when no connection was made, the e-mail service is down or asks to slow down */
+const TRY_AGAIN_MS = [1000, 3000];
+const worthAnotherTry = (e: { name?: string; statusCode?: number | null }) =>
+  !e.statusCode || e.statusCode >= 500 || e.name === 'rate_limit_exceeded' || e.name === 'concurrent_idempotent_requests';
 
 /**
  * Base dispatcher using the official Resend API.
@@ -93,110 +121,81 @@ async function sendViaResend(
     type: EmailLogEntry['type'];
     order?: Partial<Order>;
     metadata?: Record<string, any>;
+    /** Fixed id in email_logs, instead of a new entry */
+    logId?: string;
+    /** The same key within 24 hours = the same e-mail: Resend sends it once */
+    idempotencyKey?: string;
   }
 ): Promise<SendEmailResult> {
-  const { to, subject, html, text, type, order, metadata } = payload;
+  const { to, subject, html, text, type, order, metadata, logId } = payload;
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const sender = process.env.EMAIL_FROM?.trim() || 'Store Orders <onboarding@resend.dev>';
-  const maskedTo = maskEmail(to);
+  const log = (status: EmailLogEntry['status'], recipient: string, more: Partial<EmailLogEntry> = {}) =>
+    logEmailAttempt(
+      adminDb,
+      { orderId: order?.id, orderNumber: order?.orderNumber, type, recipient, sender, subject, status, metadata, createdAt: new Date().toISOString(), ...more },
+      logId
+    );
 
   if (!to || !to.includes('@')) {
     const errorMsg = 'Invalid recipient email address provided.';
     console.warn(`[EmailService] ${errorMsg}`);
-    await logEmailAttempt(adminDb, {
-      orderId: order?.id,
-      orderNumber: order?.orderNumber,
-      type,
-      recipient: to || 'missing@address',
-      sender,
-      subject,
-      status: 'FAILED',
-      errorMessage: errorMsg,
-      metadata,
-      createdAt: new Date().toISOString(),
-    });
+    await log('FAILED', to || 'missing@address', { errorMessage: errorMsg });
     return { success: false, error: errorMsg };
   }
 
   if (!apiKey) {
     const errorMsg = 'RESEND_API_KEY is not configured in environment variables.';
     console.warn(`[EmailService] ${errorMsg} Skipped sending real email for Order #${order?.orderNumber || 'N/A'}.`);
-    await logEmailAttempt(adminDb, {
-      orderId: order?.id,
-      orderNumber: order?.orderNumber,
-      type,
-      recipient: to,
-      sender,
-      subject,
-      status: 'FAILED',
-      errorMessage: errorMsg,
-      metadata,
-      createdAt: new Date().toISOString(),
-    });
+    await log('FAILED', to, { errorMessage: errorMsg });
     return { success: false, error: errorMsg };
+  }
+
+  // Sign-in codes never wait and are never stopped here; everything else leaves the last part of the quota to them
+  const counting = countDay(adminDb);
+  if (!isCode(type)) await counting;
+  const stop = mailBudget.take(type);
+  if (stop) {
+    console.warn(`[EmailService] ${type} not sent: ${stop}`);
+    await log('SKIPPED', to, { errorMessage: stop, limitReached: true });
+    return { success: false, error: stop, limitReached: true };
   }
 
   try {
     const resend = new Resend(apiKey);
     // Emails come from no-reply@<domain>; a customer's reply goes to the store's own inbox
     const replyTo = process.env.EMAIL_REPLY_TO?.trim();
-    const result = await resend.emails.send({
-      from: sender,
-      to: [to],
-      subject,
-      html,
-      text,
-      ...(replyTo && replyTo.includes('@') ? { replyTo } : {}),
-    });
+    // One key for all tries of this e-mail, so a second try can never become a second e-mail
+    const idempotencyKey = payload.idempotencyKey || randomUUID();
+    const once = () =>
+      resend.emails.send(
+        { from: sender, to: [to], subject, html, text, ...(replyTo && replyTo.includes('@') ? { replyTo } : {}) },
+        { idempotencyKey }
+      );
+    let result = await once();
+    for (const wait of TRY_AGAIN_MS) {
+      if (!result.error || !worthAnotherTry(result.error)) break;
+      await new Promise((ok) => setTimeout(ok, wait));
+      result = await once();
+    }
+    mailBudget.answered(type, !result.error, result.headers, result.error?.name);
 
     if (result.error) {
       const errorMsg = result.error.message || JSON.stringify(result.error);
       console.error(`[EmailService] Resend API error sending email for Order #${order?.orderNumber || 'N/A'}:`, errorMsg);
-      await logEmailAttempt(adminDb, {
-        orderId: order?.id,
-        orderNumber: order?.orderNumber,
-        type,
-        recipient: to,
-        sender,
-        subject,
-        status: 'FAILED',
-        errorMessage: errorMsg,
-        metadata,
-        createdAt: new Date().toISOString(),
-      });
+      await log('FAILED', to, { errorMessage: errorMsg });
       return { success: false, error: errorMsg };
     }
 
     const resendId = result.data?.id || null;
     console.log(`[EmailService] ✓ Email dispatched via Resend for Order #${order?.orderNumber || 'N/A'} (ID: ${resendId}) | Subject: "${subject}"`);
-    await logEmailAttempt(adminDb, {
-      orderId: order?.id,
-      orderNumber: order?.orderNumber,
-      type,
-      recipient: to,
-      sender,
-      subject,
-      status: 'SENT',
-      resendId,
-      metadata,
-      createdAt: new Date().toISOString(),
-    });
+    await log('SENT', to, { resendId });
     return { success: true, id: resendId || undefined };
   } catch (err: any) {
     const errorMsg = err?.message || String(err);
+    mailBudget.answered(type, false, null);
     console.error(`[EmailService] Exception while dispatching via Resend for Order #${order?.orderNumber || 'N/A'}:`, errorMsg);
-    await logEmailAttempt(adminDb, {
-      orderId: order?.id,
-      orderNumber: order?.orderNumber,
-      type,
-      recipient: to,
-      sender,
-      subject,
-      status: 'FAILED',
-      errorMessage: errorMsg,
-      metadata,
-      createdAt: new Date().toISOString(),
-    });
+    await log('FAILED', to, { errorMessage: errorMsg });
     return { success: false, error: errorMsg };
   }
 }
@@ -542,6 +541,8 @@ export async function sendSellerEngagementEmail(
     sellerCenterUrl: string;
     storeName?: string;
     supportEmail?: string;
+    /** The e-mail about a new order (server/newOrderMail.ts): its order and its entry in email_logs */
+    newOrder?: { id: string; orderNumber: string; logId: string };
   }
 ): Promise<SendEmailResult> {
   const storeName = params.storeName || 'Store';
@@ -564,8 +565,11 @@ export async function sendSellerEngagementEmail(
     subject: params.subject,
     html,
     text,
-    type: 'SELLER_ENGAGEMENT',
-    metadata: { shopName: params.shopName, title: params.title },
+    type: params.newOrder ? 'ORDER_PLACED_SELLER' : 'SELLER_ENGAGEMENT',
+    ...(params.newOrder
+      ? { order: { id: params.newOrder.id }, logId: params.newOrder.logId, idempotencyKey: `seller-order/${params.newOrder.id}` }
+      : {}),
+    metadata: { shopName: params.shopName, title: params.title, ...(params.newOrder ? { orderNumber: params.newOrder.orderNumber } : {}) },
   });
 }
 

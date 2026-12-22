@@ -10,6 +10,7 @@ import { apiPlatformStates, keysOfPlatform } from './apiHubAdmin';
 import { keyLives } from './apiKeys';
 import { EDITABLE_IDS, isOn, publicId, switchSettings, useSwitchSettings, validId } from './integrationSwitches';
 import { PLATFORMS, platformById, type Platform, type PlatformStatus } from '../src/data/integrationCatalog';
+import { MAILS_A_DAY, MAILS_A_MONTH, mailBudget } from '../src/services/mailBudget';
 import type { CourierId } from '../src/services/courierCatalog';
 
 // Admin → Integrations: one place for every outside service (the list is src/data/integrationCatalog.ts):
@@ -356,11 +357,13 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
         const domain = (from.match(/@([a-z0-9.-]+)/i) || [])[1] || d.storeHost;
         const has = async (name: string, start: string) => (await dns.resolveTxt(name).catch(() => [] as string[][])).some((r) => r.join('').startsWith(start));
         const [dkim, spf] = await Promise.all([has(`resend._domainkey.${domain}`, 'p='), has(`send.${domain}`, 'v=spf1')]);
+        const m = mailBudget.state();
         return {
           id: 'resend',
           status: dkim && spf ? 'LIVE' : 'ERROR',
           detail: `DKIM ${dkim ? 'found' : 'missing'}, SPF ${spf ? 'found' : 'missing'} (the key can only send, by design)`,
           account: `Sends from ${short(from.match(/<([^>]+)>/)?.[1] || from, 80)}`,
+          usage: `Today ${m.used}${m.paid ? '' : ` of ${MAILS_A_DAY}`} e-mails${m.month ? `, this month ${m.month}${m.paid ? '' : ` of ${MAILS_A_MONTH}`}` : ''}; held back for sign-in codes: ${m.skipped}, failed: ${m.failed}`,
         };
       },
     },

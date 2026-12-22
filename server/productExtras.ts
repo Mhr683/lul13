@@ -1,6 +1,7 @@
 import type express from 'express';
 import crypto from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
+import { nextMailDay } from '../src/services/mailBudget';
 import { sendBackInStockEmail, sendQuestionAnsweredEmail } from '../src/services/serverEmailService';
 
 // Product page extras:
@@ -89,11 +90,11 @@ export function registerProductExtrasRoutes(app: express.Express, d: ProductExtr
 
   // One instance claims the list (read + delete in a transaction), so nobody is emailed twice
   const sendingRestock = new Set<string>();
-  d.setRestockHook((product) => {
+  const tellBackInStock = (product: Doc): Promise<void> => {
     const id = String(product.id || '');
-    if (!id || sendingRestock.has(id)) return;
+    if (!id || sendingRestock.has(id)) return Promise.resolve();
     sendingRestock.add(id);
-    (async () => {
+    return (async () => {
       const ref = adminDb.collection('stock_alerts').doc(id);
       const emails: string[] = await adminDb.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
@@ -104,7 +105,7 @@ export function registerProductExtrasRoutes(app: express.Express, d: ProductExtr
       if (!emails.length) return;
       const s = emailSettings();
       let sent = 0;
-      for (const to of emails) {
+      for (const [i, to] of emails.entries()) {
         const r = await sendBackInStockEmail(adminDb, {
           to,
           productName: String(product.name || 'Your product'),
@@ -113,6 +114,11 @@ export function registerProductExtrasRoutes(app: express.Express, d: ProductExtr
           ...s,
         });
         if (r.success) sent++;
+        if (r.limitReached) {
+          // The rest of today's e-mails is kept for codes and orders: whoever was not told yet goes back on the list for tomorrow
+          await ref.set({ productId: id, emails: FieldValue.arrayUnion(...emails.slice(i)), retryAt: nextMailDay(), updatedAt: new Date().toISOString() }, { merge: true });
+          break;
+        }
         // Resend's free plan allows about 2 emails a second
         await new Promise((r2) => setTimeout(r2, 600));
       }
@@ -120,7 +126,21 @@ export function registerProductExtrasRoutes(app: express.Express, d: ProductExtr
     })()
       .catch((err) => console.warn('[stock-alert] sending failed:', err?.message))
       .finally(() => sendingRestock.delete(id));
-  });
+  };
+  d.setRestockHook((product) => void tellBackInStock(product));
+
+  // Once an hour: the lists put back because the day's e-mails were used up (one read when there are none)
+  const tellThoseWaiting = async () => {
+    const due = await adminDb.collection('stock_alerts').where('retryAt', '<=', new Date().toISOString()).limit(20).get();
+    for (const doc of due.docs) {
+      const p = d.productById(doc.id);
+      if (!p) continue;
+      if (p.status === 'ACTIVE' && Number(p.stock) > 0) await tellBackInStock({ ...p, id: doc.id });
+      // Sold out again in the meantime: the next restock tells them
+      else await doc.ref.set({ retryAt: FieldValue.delete() }, { merge: true });
+    }
+  };
+  setInterval(() => tellThoseWaiting().catch((err) => console.warn('[stock-alert] waiting lists:', err?.message)), 60 * 60_000).unref?.();
 
   // ================================================================ questions & answers
 

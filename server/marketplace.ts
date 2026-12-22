@@ -1571,23 +1571,28 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     }
   });
 
-  // The seller's switch for the low-stock message (server/sellerEngagement.ts, at most one a day)
-  app.get('/api/seller/stock-alerts', requireSeller, (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({ success: true, on: (req as any).seller?.stockAlertsOff !== true });
-  });
-  app.post('/api/seller/stock-alerts', requireSeller, async (req, res) => {
-    const uid = (req as any).user.uid as string;
-    if (typeof req.body?.on !== 'boolean') return res.status(400).json({ error: 'Choose on or off.' });
-    try {
-      await sellersCol().doc(uid).set({ stockAlertsOff: !req.body.on }, { merge: true });
-      forgetSeller(uid);
-      res.json({ success: true, on: req.body.on });
-    } catch (err) {
-      console.error('[seller/stock-alerts] failed:', err);
-      res.status(503).json({ error: 'Could not save. Please try again.' });
-    }
-  });
+  // The seller's on / off switches for messages; on until the seller switches them off
+  const alertSwitch = (path: string, offField: 'stockAlertsOff' | 'orderEmailsOff') => {
+    app.get(path, requireSeller, (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ success: true, on: (req as any).seller?.[offField] !== true });
+    });
+    app.post(path, requireSeller, async (req, res) => {
+      const uid = (req as any).user.uid as string;
+      if (typeof req.body?.on !== 'boolean') return res.status(400).json({ error: 'Choose on or off.' });
+      try {
+        await sellersCol().doc(uid).set({ [offField]: !req.body.on }, { merge: true });
+        forgetSeller(uid);
+        res.json({ success: true, on: req.body.on });
+      } catch (err) {
+        console.error('[seller alert switch] not saved:', offField, err);
+        res.status(503).json({ error: 'Could not save. Please try again.' });
+      }
+    });
+  };
+  // The low-stock message (server/sellerEngagement.ts, at most one a day) and the e-mail for a new order (server/newOrderMail.ts)
+  alertSwitch('/api/seller/stock-alerts', 'stockAlertsOff');
+  alertSwitch('/api/seller/order-emails', 'orderEmailsOff');
 
   // ---------------------------------------------------------------- seller: profit report
 

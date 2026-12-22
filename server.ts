@@ -126,6 +126,7 @@ import {
   sendHelplineAlertEmail,
 } from './src/services/serverEmailService';
 import { startSellerEngagement } from './server/sellerEngagement';
+import { createSellerOrderMailer } from './server/newOrderMail';
 import { registerCheckoutEmailRoutes, isEmailVerifiedFor, normEmail } from './server/checkoutEmail';
 import { emailCodeSignInOn, registerEmailSignInRoutes } from './server/emailSignIn';
 import { buyerOwns } from './server/orderAccess';
@@ -601,7 +602,8 @@ app.use(express.json({ limit: '10mb' }));
 app.use('/api/auth/step-up/email', express.urlencoded({ extended: false, limit: '4kb' }));
 
 // When the free Firestore database has used up its daily reads, say so plainly instead of the
-// generic "could not load" (it resets at midnight US Pacific time, 12:00 noon in Pakistan)
+// generic "could not load". It resets at midnight US Pacific time: 12:00 noon in Pakistan in the US summer, 1:00 pm in winter
+const quotaOpensAt = () => (/PDT$/.test(new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles', timeZoneName: 'short' })) ? '12:00 noon' : '1:00 pm');
 app.use('/api', (_req, res, next) => {
   const json = res.json.bind(res);
   // While the limit is reached Firestore keeps retrying for a long time; answer within 6 seconds
@@ -618,7 +620,7 @@ app.use('/api', (_req, res, next) => {
     if (res.statusCode === 503 && firestoreQuotaHit() && body && typeof body === 'object') {
       body = {
         ...body,
-        error: 'The store database has reached its daily free limit. It resets at 12:00 noon (Pakistan time). Saved data is still shown.',
+        error: `The store database has reached its daily free limit. It resets at ${quotaOpensAt()} (Pakistan time). Saved data is still shown.`,
         code: 'QUOTA_EXCEEDED',
       };
     }
@@ -4278,6 +4280,31 @@ const cardEmailSettings = () => {
   const cfg: any = catalogStore.settings() || DEFAULT_SETTINGS;
   return { storeName: cfg?.storeName || 'Store', supportEmail: cfg?.supportEmail, contactEmail: cfg?.contactEmail, currency: 'PKR' };
 };
+// The seller hears about a new order by e-mail too (the seller can switch it off)
+const orderMailStoreName = () => (catalogStore.settings() as any)?.storeName || DEFAULT_SETTINGS.storeName || 'Store';
+const mailSellerNewOrder = createSellerOrderMailer({
+  adminDb,
+  houseSellerId: () => HOUSE_SELLER_ID,
+  sellerOf: (uid) => marketplace.sellerData.sellerOf(uid),
+  storeName: orderMailStoreName,
+  storeOwnerEmail: () => {
+    const s: any = catalogStore.settings() || DEFAULT_SETTINGS;
+    return process.env.STORE_OWNER_EMAIL?.trim() || process.env.ADMIN_EMAIL?.trim() || s.supportEmail || s.contactEmail || '';
+  },
+  send: (to, seller, mail, order, logId) => {
+    const s: any = catalogStore.settings() || DEFAULT_SETTINGS;
+    return sendSellerEngagementEmail(adminDb, {
+      ...mail,
+      to,
+      ownerName: seller.ownerName,
+      shopName: String(seller.shopName || order.sellerName || 'Your shop'),
+      sellerCenterUrl: SELLER_CENTER_URL,
+      storeName: orderMailStoreName(),
+      supportEmail: s.supportEmail || s.contactEmail || undefined,
+      newOrder: { id: String(order.id), orderNumber: String(order.orderNumber), logId },
+    });
+  },
+});
 const cardPayments = setupCardPayments(app, {
   adminDb,
   usdToPkr: () => exchangeRates.usdToPkr() || Number(catalogStore.settings()?.usdToPkrRate) || 0,
@@ -4322,6 +4349,7 @@ const cardPayments = setupCardPayments(app, {
         await sendOrderPlacedOwnerEmail(adminDb, { ...order, items: ownerItems }, settings).catch((err) =>
           console.error('[card] owner email failed:', err?.message)
         );
+        await mailSellerNewOrder(order);
       } catch (err: any) {
         console.error(`[card] marking order ${id} paid failed:`, err?.message);
       }
@@ -5314,6 +5342,8 @@ app.post('/api/orders/create', async (req, res) => {
             console.error('[Order Placed Owner Email Error]:', ownerErr);
           }
         }
+        // Then each seller, about their own order only
+        for (const c of result.created) await mailSellerNewOrder(c.order);
       })().catch((err) => console.error('[Order Placed Email Async Exception]:', err));
     }
 

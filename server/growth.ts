@@ -2,6 +2,7 @@ import type express from 'express';
 import crypto from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { MAX_FLASH_DAYS, referralOf } from '../src/services/promotions';
+import { nextMailDay } from '../src/services/mailBudget';
 import { sendAbandonedCartEmail } from '../src/services/serverEmailService';
 
 // Growth features:
@@ -231,6 +232,11 @@ export function registerGrowthRoutes(app: express.Express, d: GrowthDeps) {
           storeName: String(s.storeName || 'Store'),
           supportEmail: s.supportEmail || s.contactEmail || undefined,
         });
+        if (r.limitReached) {
+          // The rest of today's e-mails is kept for codes and orders: this cart gets its reminder tomorrow
+          await doc.ref.set({ emailDueAt: nextMailDay() }, { merge: true });
+          continue;
+        }
         await done(r.success ? { emailedAt: new Date().toISOString() } : { emailError: String(r.error || 'failed').slice(0, 200) });
         cartsCache = null;
         // Resend's free plan allows about 2 e-mails a second

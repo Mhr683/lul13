@@ -144,6 +144,8 @@ export function registerFollowRoutes(app: express.Express, d: FollowDeps) {
         supportEmail: s.supportEmail || s.contactEmail || undefined,
       });
       if (r.success) sent++;
+      // The rest of today's e-mails is kept for codes and orders
+      if (r.limitReached) break;
       // Resend's free plan allows about 2 emails a second
       await new Promise((r2) => setTimeout(r2, 600));
     }

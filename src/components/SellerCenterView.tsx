@@ -1678,7 +1678,14 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
             </ul>
           )}
         </button>
-        <StockAlertSwitch />
+        <AlertSwitch
+          path="/api/seller/stock-alerts"
+          onText="You get a message and an e-mail when stock runs low (one a day at most)."
+          offText="Low-stock messages are off."
+          className="px-4 py-2.5 border-t border-[#EFEDE8]"
+        >
+          Tell me by message and e-mail when stock runs low (one a day at most)
+        </AlertSwitch>
         </div>
       </div>
 
@@ -1856,18 +1863,24 @@ const ChatAiSwitch: React.FC = () => {
   );
 };
 
-// Under "Running low" on the Dashboard: the daily low-stock message on / off
-const StockAlertSwitch: React.FC = () => {
+// One message on / off: the daily low-stock message (Dashboard, under "Running low") and the e-mail for a new order (Orders)
+const AlertSwitch: React.FC<{ path: string; onText: string; offText: string; className: string; children: React.ReactNode }> = ({
+  path,
+  onText,
+  offText,
+  className,
+  children,
+}) => {
   const { showToast } = useStore();
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
-    api('/api/seller/stock-alerts')
+    api(path)
       .then((d) => setOn(d.on !== false))
       .catch(() => setOn(null));
-  }, []);
+  }, [path]);
   if (on === null) return null;
   return (
-    <label className="px-4 py-2.5 border-t border-[#EFEDE8] flex items-center gap-2.5 text-[12px] text-[#3A3936] cursor-pointer">
+    <label className={`flex items-center gap-2.5 text-[12px] text-[#3A3936] cursor-pointer ${className}`}>
       <input
         type="checkbox"
         checked={on}
@@ -1875,8 +1888,8 @@ const StockAlertSwitch: React.FC = () => {
           const next = e.target.checked;
           setOn(next);
           try {
-            await api('/api/seller/stock-alerts', { method: 'POST', body: JSON.stringify({ on: next }) });
-            showToast(next ? 'You get a message and an e-mail when stock runs low (one a day at most).' : 'Low-stock messages are off.');
+            await api(path, { method: 'POST', body: JSON.stringify({ on: next }) });
+            showToast(next ? onText : offText);
           } catch (err: any) {
             setOn(!next);
             showToast(err.message);
@@ -1884,7 +1897,7 @@ const StockAlertSwitch: React.FC = () => {
         }}
         className="w-4 h-4 accent-[#0E7A43] shrink-0"
       />
-      Tell me by message and e-mail when stock runs low (one a day at most)
+      <span className="flex-1 min-w-0">{children}</span>
     </label>
   );
 };
@@ -2016,6 +2029,14 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
   return (
     <div className="space-y-4">
       <ChatAiSwitch />
+      <AlertSwitch
+        path="/api/seller/order-emails"
+        onText="You get an e-mail for every new order."
+        offText="No e-mails for new orders. The bell in Seller Center still rings."
+        className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E5E3DD]"
+      >
+        E-mail me about every new order <HelpDot id="seller.alerts" />
+      </AlertSwitch>
       {orders && <ParcelCount orders={orders} value={filter} onPick={setFilter} onRefresh={load} />}
       {orders && orders.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">

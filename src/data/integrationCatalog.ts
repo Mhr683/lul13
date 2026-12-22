@@ -357,7 +357,7 @@ export const PLATFORMS: Platform[] = [
     does: ['Sends order e-mails, login codes and your alerts'],
     run: [{ label: 'Send me a test e-mail', path: '/api/admin/integrations/run', body: { id: 'resend' } }],
     cost: 'Free plan.', limits: 'Free plan: 3,000 e-mails a month and 100 a day.',
-    help: ['Order ki e-mail, login code aur aap ke alerts isi se jate hain.', '"Send me a test e-mail" sirf aap ko (dukaan ke malik ko) ek e-mail bhejta hai.', 'Is ko yahan se band nahi kar sakte, warna admin ka login code bhi nahi aayega.'],
+    help: ['Order ki e-mail, login code aur aap ke alerts isi se jate hain.', '"Send me a test e-mail" sirf aap ko (dukaan ke malik ko) ek e-mail bhejta hai.', 'Free plan mein roz 100 e-mail hain (din Pakistan ke waqt subah 5 baje badalta hai). Pehle login codes: yaad-dehani aur sellers ki order e-mails 60 par, baqi e-mails 85 par ruk jati hain, codes kabhi nahi rokay jate.', '"Use" mein aaj ki ginti hai. "held back" = had ki wajah se nahi bheji gayin, "failed" = bhejne par bhi nahi gayin.', 'Is ko yahan se band nahi kar sakte, warna admin ka login code bhi nahi aayega.'],
     fix: ['"DKIM missing" ya "SPF missing": Cloudflare → DNS se Resend wali line hat gayi hai. Resend → Domains mein sahi line likhi hoti hai, wahi dobara lagayein.', 'E-mail na aaye to pehle Spam dekhein, phir Resend → Emails mein us ka haal.'],
   },
   {
