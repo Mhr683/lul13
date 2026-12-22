@@ -75,7 +75,7 @@ export function readUnits(method: string, request: any, sizes: Sizes): number {
     if (!t || t.resumeToken?.length) return 0;
     return t.documents ? each(t.documents.documents || [], sizes) : search(t.query?.structuredQuery, sizes);
   }
-  return /^(list|partition)/.test(method) ? 1 : 0;
+  return method.startsWith('list') || method.startsWith('partition') ? 1 : 0;
 }
 
 const bytes = (v: any): number => {
