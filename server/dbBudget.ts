@@ -86,9 +86,13 @@ const bytes = (v: any): number => {
   if (v && typeof v === 'object') return Object.entries(v).reduce((sum, [k, x]) => sum + k.length + bytes(x), 0);
   return 8;
 };
-/** Write units (1 KB) of one request */
-export const writeUnits = (request: any): number =>
-  (request?.writes || []).reduce((sum: number, w: unknown) => sum + Math.max(1, Math.ceil(bytes(w) / 1024)), 0);
+/** Write units (1 KB) of one request. A change of a few fields costs as much as the whole document (seen on Google's pages,
+ *  2026-12-22): at least the usual size of a document in that collection */
+export const writeUnits = (request: any, sizes: Sizes = new Map()): number =>
+  (request?.writes || []).reduce((sum: number, w: any) => {
+    const [documents, units] = (w?.updateMask && sizes.get(String(w.update?.name || '').split('/').at(-2) || '')) || [1, 0];
+    return sum + Math.max(1, Math.ceil(bytes(w) / 1024), Math.ceil((units * 4) / documents));
+  }, 0);
 
 // ------------------------------------------------------------------ the two notes on this computer
 
@@ -135,7 +139,7 @@ export function createDbBudget(now: () => number = Date.now) {
     count: (method: string, request: any) => {
       roll();
       reads += readUnits(method, request, sizes);
-      if (method === 'commit' || method === 'batchWrite') writes += writeUnits(request);
+      if (method === 'commit' || method === 'batchWrite') writes += writeUnits(request, sizes);
     },
     /** Somebody signed in opened the store or the Admin */
     pageOpened: (staff: boolean) => {
