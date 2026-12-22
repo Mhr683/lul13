@@ -63,6 +63,7 @@ const API_AREAS: Array<[RegExp, AdminTab]> = [
   [/^\/api\/admin\/(order-queue|order-chat)(\/|$)/, 'ORDERS'],
   [/^\/api\/orders\/(shipments|tracking-event)(\/|$)/, 'ORDERS'],
   [/^\/api\/admin\/(seller-threads|seller-notices)(\/|$)/, 'SELLER_INBOX'],
+  [/^\/api\/admin\/seller-codes(\/|$)/, 'COUPONS'],
   [/^\/api\/admin\/(ads|analytics)(\/|$)/, 'TRAFFIC'],
   [/^\/api\/admin\/seo(\/|$)/, 'SEO'],
   [/^\/api\/admin\/(carts|flash-deal)(\/|$)/, 'GROWTH'],

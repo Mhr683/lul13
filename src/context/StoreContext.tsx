@@ -167,6 +167,7 @@ import {
 } from '../services/abstractions';
 import { ShippingCalculationService } from '../services/shippingService';
 import { welcomeOf } from '../services/promotions';
+import { cleanCode, codeDiscount, codeProblem } from '../services/discountCodes';
 import { stripPaymentSecrets } from '../services/paymentSecrets';
 import { getReferralCode } from '../services/referral';
 import { track, getAttribution } from '../services/analytics';
@@ -223,7 +224,10 @@ interface StoreContextValue {
   removeFromCart: (productId: string, variantLabel?: string, options?: LineOptions) => void;
   updateCartQuantity: (productId: string, quantity: number, variantLabel?: string, options?: LineOptions) => void;
   clearCart: () => void;
-  applyCouponCode: (code: string) => { success: boolean; message: string };
+  /** What the applied code takes off the cart as it is now, and why it takes nothing ('' = it counts) */
+  couponAmount: number;
+  couponProblem: string;
+  applyCouponCode: (code: string) => Promise<{ success: boolean; message: string }>;
   removeCoupon: () => void;
   toggleWishlist: (productId: string) => void;
 
@@ -1078,8 +1082,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setAppliedCoupon(null);
   };
 
-  const applyCouponCode = (rawCode: string): { success: boolean; message: string } => {
-    const clean = rawCode.trim().toUpperCase();
+  const codeLines = cart.map((i) => ({ sellerId: products.find((p) => p.id === i.productId)?.sellerId || 'house', amount: i.price * i.quantity }));
+  const couponProblem = appliedCoupon ? codeProblem(appliedCoupon, codeLines) : '';
+  const couponAmount = appliedCoupon ? codeDiscount(appliedCoupon, codeLines) : 0;
+
+  const applyCouponCode: StoreContextValue['applyCouponCode'] = async (rawCode) => {
+    const clean = cleanCode(rawCode);
+    if (!clean) return { success: false, message: 'Please type your code first.' };
     // The welcome offer (first order only; the server checks that) works like a percentage coupon
     const welcome = welcomeOf(settings);
     const welcomeCoupon: Coupon | null =
@@ -1094,23 +1103,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             createdAt: '',
           }
         : null;
-    const found = welcomeCoupon || coupons.find((c) => c.code.toUpperCase() === clean && c.active);
+    let found = welcomeCoupon || coupons.find((c) => c.code.toUpperCase() === clean && c.active) || null;
     if (!found) {
-      return { success: false, message: 'Invalid or expired promotional code.' };
+      // Not a store code: perhaps a seller's own code
+      try {
+        const res = await fetch('/api/codes/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: clean }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.code) return { success: false, message: data.error || 'Invalid or expired promotional code.' };
+        found = { ...data.code, id: `seller-${data.code.code}`, createdAt: '' } as Coupon;
+      } catch {
+        return { success: false, message: 'No internet connection. Please try the code again.' };
+      }
     }
-    const subtotal = cart.reduce((sum, item) => {
-      const liveProd = products.find((p) => p.id === item.productId);
-      const trustedUnitPrice = liveProd ? liveProd.price : item.price;
-      return sum + trustedUnitPrice * item.quantity;
-    }, 0);
-    if (found.minCartAmount && subtotal < found.minCartAmount) {
-      return {
-        success: false,
-        message: `Coupon ${found.code} requires a minimum order of $${found.minCartAmount}.`,
-      };
-    }
+    const problem = codeProblem(found, codeLines);
+    if (problem) return { success: false, message: problem };
     setAppliedCoupon(found);
-    return { success: true, message: `Coupon ${found.code} applied.` };
+    return { success: true, message: `Code ${found.code} applied${found.sellerId && found.shopName ? ` to products from "${found.shopName}"` : ''}.` };
   };
 
   const removeCoupon = () => setAppliedCoupon(null);
@@ -1195,7 +1203,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       },
       body: JSON.stringify({
         items: cart.map((i) => ({ productId: i.productId, quantity: i.quantity, variant: i.variantLabel, ...(i.options ? { options: i.options } : {}) })),
-        couponCode: appliedCoupon?.code,
+        // Only a code whose discount is in the total the customer sees
+        couponCode: appliedCoupon && !couponProblem ? appliedCoupon.code : undefined,
         referralCode: getReferralCode() || undefined,
         // which ad / channel brought this customer (Traffic & Conversion → ads and ROAS)
         attribution: getAttribution(),
@@ -1228,6 +1237,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const resData = await orderRes.json();
     if (!orderRes.ok) {
+      if (resData.codeRefused) {
+        // The code stopped working meanwhile: it is taken off, so the page shows the real total before the next try
+        setAppliedCoupon(null);
+        throw Object.assign(new Error(`${resData.codeRefused} It was taken off and no order was placed. Please look at the new total and order again.`), { codeRefused: true });
+      }
       throw new Error(resData.error || 'Failed to place order.');
     }
 
@@ -2493,6 +2507,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         cart,
         wishlist,
         appliedCoupon,
+        couponAmount,
+        couponProblem,
         addToCart,
         removeFromCart,
         updateCartQuantity,

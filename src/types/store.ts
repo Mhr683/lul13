@@ -440,6 +440,9 @@ export interface Coupon {
   active: boolean;
   expiresAt?: string;
   createdAt: string;
+  /** A seller's own code, for that seller's products only (server/sellerCodes.ts) */
+  sellerId?: string;
+  shopName?: string;
 }
 
 export interface Review {

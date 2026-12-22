@@ -335,6 +335,8 @@ export const StorefrontView: React.FC = () => {
     cart,
     wishlist,
     appliedCoupon,
+    couponAmount,
+    couponProblem,
     settings,
     firebaseUser,
     codeSignIn,
@@ -669,6 +671,10 @@ export const StorefrontView: React.FC = () => {
   // Coupon Input in Cart
   const [couponInput, setCouponInput] = useState('');
   const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
+  const [checkingCode, setCheckingCode] = useState(false);
+  useEffect(() => {
+    if (!appliedCoupon) setCouponFeedback((text) => (text && / applied/.test(text) ? null : text));
+  }, [appliedCoupon]);
 
   // Multi-Step Checkout & Anti-Fraud Verification State (All 250+ World Countries, 5,000+ States, 150,000+ Cities)
   // 0 order summary · 1 address · 2 payment · 3 confirmation (0–2 are kept in the address, so a refresh stays on the step)
@@ -1439,18 +1445,6 @@ export const StorefrontView: React.FC = () => {
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-  const couponAmount = useMemo(() => {
-    if (!appliedCoupon) return 0;
-    if (appliedCoupon.type === 'PERCENTAGE') {
-      const raw = (cartSubtotal * appliedCoupon.value) / 100;
-      return appliedCoupon.maxDiscount ? Math.min(raw, appliedCoupon.maxDiscount) : raw;
-    }
-    if (appliedCoupon.type === 'FIXED') {
-      return Math.min(cartSubtotal, appliedCoupon.value);
-    }
-    return 0;
-  }, [cartSubtotal, appliedCoupon]);
-
   // Abandoned checkout: with the customer's consent, the cart, phone and e-mail are saved (at most once
   // a minute) so the store can send one reminder (e-mail by itself, WhatsApp by the admin) if the
   // order is not finished (server/growth.ts)
@@ -1518,7 +1512,7 @@ export const StorefrontView: React.FC = () => {
   const creditAmount = useMemo(() => {
     if (!useCredit || !referral?.enabled || !(referral.available > 0)) return 0;
     const cap = (cartSubtotal * Math.min(100, referral.maxPercentOfOrder ?? referralOf(settings).maxPercentOfOrder)) / 100;
-    return Math.floor(Math.min(referral.available, Math.max(0, cap - (appliedCoupon?.id === 'welcome-offer' ? couponAmount : 0))));
+    return Math.floor(Math.min(referral.available, Math.max(0, cap - (appliedCoupon?.id === 'welcome-offer' ? couponAmount : 0)), Math.max(0, cartSubtotal - couponAmount)));
   }, [useCredit, referral, cartSubtotal, settings, appliedCoupon, couponAmount]);
   const discountAmount = couponAmount + creditAmount;
 
@@ -1531,10 +1525,12 @@ export const StorefrontView: React.FC = () => {
       catalogProducts: products,
       settings,
       selectedCourier: shippingMethodId,
-      hasFreeShippingCoupon: appliedCoupon?.type === 'FREE_SHIPPING',
-      discountPkr: discountAmount,
+      hasFreeShippingCoupon: appliedCoupon?.type === 'FREE_SHIPPING' && !couponProblem,
+      ...(appliedCoupon?.sellerId
+        ? { discountPkr: creditAmount, sellerDiscount: { sellerId: appliedCoupon.sellerId, amount: couponAmount } }
+        : { discountPkr: discountAmount }),
     });
-  }, [countryIso, cart, products, settings, shippingMethodId, appliedCoupon, discountAmount]);
+  }, [countryIso, cart, products, settings, shippingMethodId, appliedCoupon, couponProblem, couponAmount, creditAmount, discountAmount]);
 
   // Pakistan: every connected courier's real delivery charge (+ store margin) for this cart and city,
   // for the customer to compare; the charge paid is that of the courier each seller ships with (plan).
@@ -1974,7 +1970,9 @@ export const StorefrontView: React.FC = () => {
       const rawMessage = submitErr?.message || '';
       let friendlyMsg = 'We were unable to complete your order right now. Please verify your details and tap Submit Order again.';
 
-      if (
+      if (submitErr?.codeRefused) {
+        friendlyMsg = rawMessage;
+      } else if (
         rawMessage.toLowerCase().includes('insufficient stock') ||
         rawMessage.toLowerCase().includes('out of stock') ||
         rawMessage.toLowerCase().includes('stock')
@@ -5697,8 +5695,8 @@ export const StorefrontView: React.FC = () => {
       {/* Welcome offer for first-time visitors, and real recent purchases */}
       <WelcomeOfferPopup
         settings={settings}
-        onApply={(code) => {
-          const r = applyCouponCode(code);
+        onApply={async (code) => {
+          const r = await applyCouponCode(code);
           showToast(r.success ? `Code ${code} will be used on your first order.` : `Use code ${code} at checkout.`);
         }}
       />
@@ -5829,18 +5827,21 @@ export const StorefrontView: React.FC = () => {
                     />
                     <button
                       type="button"
-                      onClick={() => {
-                        const res = applyCouponCode(couponInput);
+                      disabled={checkingCode}
+                      onClick={async () => {
+                        setCheckingCode(true);
+                        const res = await applyCouponCode(couponInput);
                         setCouponFeedback(res.message);
+                        setCheckingCode(false);
                       }}
-                      className="px-4 py-2 bg-[#141413] text-[#FBFBF9] text-xs font-medium cursor-pointer"
+                      className="px-4 py-2 bg-[#141413] text-[#FBFBF9] text-xs font-medium cursor-pointer disabled:opacity-60"
                     >
-                      Apply
+                      {checkingCode ? 'Checking...' : 'Apply'}
                     </button>
                   </div>
-                  {couponFeedback && (
-                    <div className="text-[11px] text-[#575653] mt-1 flex items-center justify-between">
-                      <span>{couponFeedback}</span>
+                  {(couponProblem || couponFeedback) && (
+                    <div className="text-[11px] text-[#575653] mt-1 flex items-center justify-between gap-3" role="status">
+                      <span className={couponProblem ? 'text-[#92400E]' : ''}>{couponProblem ? `${couponProblem} There is no discount now.` : couponFeedback}</span>
                       {appliedCoupon && (
                         <button
                           onClick={() => {
@@ -5863,7 +5864,7 @@ export const StorefrontView: React.FC = () => {
                   </div>
                   {discountAmount > 0 && (
                     <div className="flex justify-between text-[#166534]">
-                      <span>Discount{appliedCoupon ? ` (${appliedCoupon.code})` : ''}{creditAmount > 0 ? ' + referral credit' : ''}</span>
+                      <span>Discount{appliedCoupon && couponAmount > 0 ? ` (${appliedCoupon.code})` : ''}{creditAmount > 0 ? ' + referral credit' : ''}</span>
                       <span className="font-mono tabular-nums">-{formatMoney(discountAmount)}</span>
                     </div>
                   )}

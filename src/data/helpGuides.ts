@@ -24,6 +24,25 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     ],
     tips: ['Roz ek dafa Dashboard zaroor dekhein taa ke koi order late na ho.'],
   },
+  'seller.tab.CODES': {
+    title: 'Discount codes (aap ke apne code)',
+    what: 'Apni dukaan ke products ke liye apna discount code banayein, jaise EID10. Customer cart mein code likhta hai aur sirf aap ke products par discount milta hai.',
+    steps: [
+      '"Code" mein 4 se 20 huroof ya number likhein (bina space), jaise EID10.',
+      '"Discount in" mein Percent ya Rupees chunein, phir kitna discount dena hai likhein (percent zyada se zyada 50).',
+      '"Smallest order" = itne ke aap ke products cart mein hon tab code chale. Rupees wale code mein yeh discount se kam se kam do guna hona zaroori hai.',
+      '"Discount at most" = percent wale code mein zyada se zyada itne rupees kam honge. "For how many orders" = itne orders ke baad code khud band.',
+      '"Works for" mein din chunein (Pakistan ke waqt ke mutabiq aakhri din raat 12 baje tak), phir "Make the code".',
+      '"Copy text" dabayein aur WhatsApp ya social page par paste karein. "Switch off" se code foran band ho jata hai.',
+    ],
+    tips: [
+      'Discount aap ki taraf se hota hai: customer kam deta hai, aur store ka commission bhi kam ki hui qeemat par lagta hai.',
+      'Order card par "Discount with ..." mein nazar aata hai ke kis code se kitna kam hua.',
+      'Ek order mein ek hi code chalta hai. Aik waqt mein 10 code chalu reh sakte hain.',
+      'Jo naam store ya kisi aur dukaan ne le rakha ho woh nahi milta: doosra naam likhein.',
+      '"Stopped by the store" ho to store ko message karein; woh code aap khud chalu nahi kar sakte.',
+    ],
+  },
   'seller.tab.AI': {
     title: 'AI Assistant (aap ka madadgar)',
     what: 'Apni dukaan ke baare mein AI se baat karein: orders, sales, descriptions, stock.',
@@ -791,6 +810,12 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Type chunein: % discount, fixed raqam, ya free delivery.',
       'Value aur kam se kam cart ki raqam likhein.',
       '"Save Coupon". Hatane ke liye "Delete".',
+      'Neeche "Codes made by sellers" mein "Show codes" dabayein: sellers ke apne code, dukaan ka naam aur kitne orders mein chale.',
+      'Kisi seller ka code rokna ho to "Stop" dabayein. Seller usay dobara chalu nahi kar sakta.',
+    ],
+    tips: [
+      'Store ke code ka discount poore cart par lagta hai; seller ka code sirf us ke apne products par, aur us ka kharcha seller ka hota hai.',
+      'Kam se kam raqam aur fixed discount PKR mein hain.',
     ],
   },
   'admin.tab.REVIEWS': {

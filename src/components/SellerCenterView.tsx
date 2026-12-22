@@ -43,6 +43,7 @@ import {
   Trash2,
   TrendingUp,
   CheckCircle2,
+  Tag,
 } from 'lucide-react';
 import { SellerAiAssistant } from './SellerAiAssistant';
 import { SellerHelpButton, SellerHelpPanel } from './SellerHelpPanel';
@@ -91,6 +92,7 @@ import { AdminAiKeysPanel } from './AdminAiKeysPanel';
 import { VideoFixActions, VideoMakerModal } from './AiVideoMaker';
 import { AiKeyNudge, askForAiKey } from './AiKeyNudge';
 import { SellerTrafficTab } from './SellerTrafficTab';
+import { SellerCodesTab } from './SellerCodesTab';
 
 // Seller Center (/seller): marketplace sellers apply, then manage their own products, orders,
 // shipping/tracking and earnings. Everything goes through the /api/seller/* server routes.
@@ -98,7 +100,7 @@ import { SellerTrafficTab } from './SellerTrafficTab';
 // It opens instantly: the shop and product list from the last visit are shown at once (Firebase can
 // take many seconds to restore a sign-in) and refreshed in the background.
 
-const SELLER_TABS = ['DASHBOARD', 'TRAFFIC', 'AI', 'PRODUCTS', 'ORDERS', 'RETURNS', 'EARNINGS', 'REVIEWS', 'QUESTIONS', 'MESSAGES', 'PROFILE', 'RULES'] as const;
+const SELLER_TABS = ['DASHBOARD', 'TRAFFIC', 'CODES', 'AI', 'PRODUCTS', 'ORDERS', 'RETURNS', 'EARNINGS', 'REVIEWS', 'QUESTIONS', 'MESSAGES', 'PROFILE', 'RULES'] as const;
 type Tab = (typeof SELLER_TABS)[number];
 
 type ThreadMessage = { id: string; from: 'SELLER' | 'ADMIN'; author: string; text: string; at: string };
@@ -621,6 +623,7 @@ export const SellerCenterView: React.FC = () => {
   const tabs: { id: Tab; label: string; icon: any; badge?: number }[] = [
     { id: 'DASHBOARD', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'TRAFFIC', label: 'Traffic', icon: TrendingUp },
+    { id: 'CODES', label: 'Discount codes', icon: Tag },
     { id: 'AI', label: 'AI Assistant', icon: Bot },
     { id: 'ORDERS', label: 'Orders', icon: ShoppingCart, badge: ordersBadge },
     { id: 'PRODUCTS', label: 'Products', icon: Package },
@@ -658,6 +661,7 @@ export const SellerCenterView: React.FC = () => {
     QUESTIONS: { title: 'Questions', description: 'Customers ask about your products; your answers show to everyone.', help: 'seller.tab.QUESTIONS' },
     MESSAGES: { title: 'Messages', description: 'Customers, the store team and the AI coach, each in its own box.', help: 'seller.tab.MESSAGES' },
     EARNINGS: { title: 'Earnings & payouts', description: 'What you earned on each order and what was paid to you.', help: 'seller.tab.EARNINGS' },
+    CODES: { title: 'Discount codes', description: 'Your own codes for your own products, to bring customers back.', help: 'seller.tab.CODES' },
     AI: { title: 'AI Assistant', description: 'Ask about your shop, get descriptions written and fixes suggested.', help: 'seller.tab.AI' },
     PROFILE: { title: 'Profile & payout', description: '', help: 'seller.tab.PROFILE' },
     RULES: { title: 'Seller rules', description: 'The rules every shop on the marketplace follows.', help: 'seller.tab.RULES' },
@@ -669,7 +673,7 @@ export const SellerCenterView: React.FC = () => {
     { label: 'Catalog', tabs: [byId.PRODUCTS] },
     { label: 'Customers', tabs: [byId.REVIEWS, byId.QUESTIONS, byId.MESSAGES] },
     { label: 'Finance', tabs: [byId.EARNINGS] },
-    { label: 'Growth', tabs: [byId.AI] },
+    { label: 'Growth', tabs: [byId.CODES, byId.AI] },
     { label: 'Account', tabs: [byId.PROFILE, { id: 'RULES', label: 'Seller rules', icon: ShieldCheck }] },
   ];
   const followers = Number((seller as any).followers) || 0;
@@ -757,6 +761,7 @@ export const SellerCenterView: React.FC = () => {
         />
       )}
       {tab === 'TRAFFIC' && <SellerTrafficTab api={api} shopUrl={shopShareUrl(seller.id || uid)} />}
+      {tab === 'CODES' && <SellerCodesTab api={api} shopName={seller.shopName} shopUrl={shopShareUrl(seller.id || uid)} showToast={showToast} />}
       {tab === 'EARNINGS' && <EarningsTab />}
       {tab === 'RETURNS' && <ReturnsTab />}
       {tab === 'AI' && (
@@ -2666,6 +2671,12 @@ const SellerOrderCard: React.FC<{
           </div>
           <div className="space-y-1 md:pl-4 md:border-l md:border-[#EFEDE8]">
             <div className={ui.label}>Money</div>
+            {o.couponCode && Number(o.discount) > (Number((o as any).promoDiscount) || 0) && (
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6B6963] break-all">Discount with {o.couponCode}</span>
+                <span className="whitespace-nowrap">− {formatPKR(Number(o.discount) - (Number((o as any).promoDiscount) || 0))}</span>
+              </div>
+            )}
             <div className="flex justify-between gap-2">
               <span className="text-[#6B6963]">Customer pays</span>
               <strong>{formatPKR(o.total)}</strong>

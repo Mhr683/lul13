@@ -18,6 +18,8 @@ export interface ShippingCalculationRequest {
   hasFreeShippingCoupon?: boolean;
   merchandiseSubtotalPkr?: number;
   discountPkr?: number;
+  /** A seller's own code: it comes off that seller's parcel only (src/services/discountCodes.ts) */
+  sellerDiscount?: { sellerId: string; amount: number };
   billableWeightKg?: number;
   actualWeightKg?: number;
   volumetricWeightKg?: number;
@@ -209,16 +211,19 @@ export class ShippingCalculationService {
       const sid = sellerOf(item.productId);
       groups.set(sid, [...(groups.get(sid) || []), item]);
     }
-    if (groups.size <= 1) return this.calculate(req);
+    const own = req.sellerDiscount;
+    if (groups.size <= 1) return this.calculate(own ? { ...req, discountPkr: (req.discountPkr || 0) + own.amount } : req);
     const subtotal = (req.items || []).reduce((s, it) => s + (catalog.find((p) => p.id === it.productId)?.price ?? it.price) * it.quantity, 0);
-    const parts = [...groups.values()].map((groupItems) => {
+    const left = subtotal - (own?.amount || 0);
+    const parts = [...groups.entries()].map(([sid, groupItems]) => {
       const groupSubtotal = groupItems.reduce((s, it) => s + (catalog.find((p) => p.id === it.productId)?.price ?? it.price) * it.quantity, 0);
-      const share = subtotal > 0 ? groupSubtotal / subtotal : 0;
+      const ownOff = own?.sellerId === sid ? own.amount : 0;
+      const share = left > 0 ? (groupSubtotal - ownOff) / left : 0;
       return this.calculate({
         ...req,
         items: groupItems,
         merchandiseSubtotalPkr: groupSubtotal,
-        discountPkr: Number(((req.discountPkr || 0) * share).toFixed(2)),
+        discountPkr: Number(((req.discountPkr || 0) * share + ownOff).toFixed(2)),
       });
     });
     const sum = (k: 'actualWeightKg' | 'volumetricWeightKg' | 'billableWeightKg' | 'baseFee' | 'additionalWeightFee' | 'finalShippingFee') =>

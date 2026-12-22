@@ -127,6 +127,8 @@ import {
 } from './src/services/serverEmailService';
 import { startSellerEngagement } from './server/sellerEngagement';
 import { createSellerOrderMailer } from './server/newOrderMail';
+import { registerSellerCodeRoutes } from './server/sellerCodes';
+import { SELLER_CODE_SHAPE, cleanCode, codeDiscount, codeProblem } from './src/services/discountCodes';
 import { registerCheckoutEmailRoutes, isEmailVerifiedFor, normEmail } from './server/checkoutEmail';
 import { emailCodeSignInOn, registerEmailSignInRoutes } from './server/emailSignIn';
 import { buyerOwns } from './server/orderAccess';
@@ -4821,20 +4823,20 @@ app.post('/api/orders/create', async (req, res) => {
         const settingsDoc = await transaction.get(settingsRef);
         const storeSettings = settingsDoc.exists ? settingsDoc.data() : DEFAULT_SETTINGS;
 
-        // Step C: Read coupon if provided
+        // Step C: Read the code, if there is one: a store code, else a seller's own code (server/sellerCodes.ts).
+        // Whether it counts for this cart is decided in step E
+        const wantedCode = typeof couponCode === 'string' ? cleanCode(couponCode) : '';
+        const welcome = welcomeOf(storeSettings);
+        const isWelcomeCode = Boolean(welcome.enabled && wantedCode && wantedCode === String(welcome.code).toUpperCase());
         let couponData: any = null;
         let couponRef: FirebaseFirestore.DocumentReference | null = null;
-        if (couponCode && typeof couponCode === 'string' && couponCode.trim()) {
-          const cQuery = adminDb.collection('coupons').where('code', '==', couponCode.trim().toUpperCase()).limit(1);
-          const cSnap = await transaction.get(cQuery);
-          if (!cSnap.empty) {
-            const cd = cSnap.docs[0].data();
-            const notExpired = !cd.expiresAt || new Date(cd.expiresAt).getTime() > Date.now();
-            const underLimit = !cd.usageLimit || Number(cd.usedCount || 0) < Number(cd.usageLimit);
-            if (cd.active !== false && notExpired && underLimit) {
-              couponData = cd;
-              couponRef = cSnap.docs[0].ref;
-            }
+        if (wantedCode) {
+          const cSnap = await transaction.get(adminDb.collection('coupons').where('code', '==', wantedCode).limit(1));
+          let found: FirebaseFirestore.DocumentSnapshot | undefined = cSnap.docs[0];
+          if (!found && !isWelcomeCode && SELLER_CODE_SHAPE.test(wantedCode)) found = await transaction.get(adminDb.collection('seller_codes').doc(wantedCode));
+          if (found?.exists) {
+            couponData = found.data();
+            couponRef = found.ref;
           }
         }
 
@@ -4868,10 +4870,6 @@ app.post('/api/orders/create', async (req, res) => {
         }
 
         // Step C3: Welcome offer (first order only) and referral (friend's first order)
-        const welcome = welcomeOf(storeSettings);
-        const isWelcomeCode = Boolean(
-          welcome.enabled && typeof couponCode === 'string' && couponCode.trim().toUpperCase() === String(welcome.code).toUpperCase()
-        );
         let firstOrder = false;
         if (isWelcomeCode || referralCode) {
           const [byPhone, byUser] = await Promise.all([
@@ -4934,25 +4932,23 @@ app.post('/api/orders/create', async (req, res) => {
         }
         merchandiseSubtotal = Number(merchandiseSubtotal.toFixed(2));
 
-        // Step E: Recalculate coupon discount
-        let discount = 0;
-        let hasFreeShippingCoupon = false;
-        if (couponData && paymentMethod !== 'MANUAL_QUOTE') {
-          const minAmount = Number(couponData.minCartAmount ?? couponData.minOrderAmount ?? 0);
-          if (!minAmount || merchandiseSubtotal >= minAmount) {
-            if (couponData.type === 'PERCENTAGE') {
-              discount = (merchandiseSubtotal * (Number(couponData.value) || 0)) / 100;
-              if (couponData.maxDiscount) {
-                discount = Math.min(discount, Number(couponData.maxDiscount));
-              }
-            } else if (couponData.type === 'FIXED') {
-              discount = Math.min(merchandiseSubtotal, Number(couponData.value) || 0);
-            } else if (couponData.type === 'FREE_SHIPPING') {
-              hasFreeShippingCoupon = true;
-            }
+        // Step E: What the code takes off, by the same rules the cart shows (src/services/discountCodes.ts)
+        const codeLines = orderItems.map((it) => ({ sellerId: itemSeller.get(it) || HOUSE_SELLER_ID, amount: it.price * it.quantity }));
+        const codeWrong = couponData ? codeProblem(couponData, codeLines) : wantedCode && !isWelcomeCode ? `The code ${wantedCode} is not valid.` : '';
+        if (codeWrong) {
+          couponData = null;
+          couponRef = null;
+          // The cart showed a price with this code, so no order is made at another price without asking. (An order from
+          // the waiting queue was already accepted: it is made without the code, and the e-mail has the exact total.)
+          if (!isWelcomeCode && !replay && paymentMethod !== 'MANUAL_QUOTE') {
+            throw Object.assign(orderUserError(`${codeWrong} No order was placed. Please remove the code in your cart, look at the new total and order again.`), { codeRefused: codeWrong });
           }
         }
-        discount = Number(discount.toFixed(2));
+        const codeCounts = Boolean(couponData) && paymentMethod !== 'MANUAL_QUOTE';
+        const discount = codeCounts ? codeDiscount(couponData, codeLines) : 0;
+        const hasFreeShippingCoupon = codeCounts && couponData.type === 'FREE_SHIPPING';
+        // A seller's own code comes off that seller's parcel only, and that seller pays for it
+        const codeSeller = String(couponData?.sellerId || '');
 
         // Step E2: Store-funded promotions (the seller's earning is not reduced by these):
         // welcome offer on the first order, and the customer's referral credit
@@ -4984,8 +4980,11 @@ app.post('/api/orders/create', async (req, res) => {
           const groupItems = orderItems.filter((it) => itemSeller.get(it) === sid);
           const groupSubtotal = Number(groupItems.reduce((s, it) => s + it.price * it.quantity, 0).toFixed(2));
           const share = merchandiseSubtotal > 0 ? groupSubtotal / merchandiseSubtotal : 0;
-          const groupCoupon = Number((discount * share).toFixed(2));
-          const groupPromo = Number((promoDiscount * share).toFixed(2));
+          const groupCoupon = codeSeller ? (codeSeller === sid ? discount : 0) : Number((discount * share).toFixed(2));
+          // Shared by what is left to pay: a parcel never gets more off than it costs
+          const leftToPay = merchandiseSubtotal - discount;
+          const promoShare = codeSeller ? (leftToPay > 0 ? (groupSubtotal - groupCoupon) / leftToPay : 0) : share;
+          const groupPromo = Number((promoDiscount * promoShare).toFixed(2));
           // What the customer saves on this parcel (coupon + store promotions)
           const groupDiscount = Number((groupCoupon + groupPromo).toFixed(2));
           const groupProducts = productDocs.filter((p) => String(p.data.sellerId || HOUSE_SELLER_ID) === sid).map((p) => p.data);
@@ -5156,7 +5155,7 @@ app.post('/api/orders/create', async (req, res) => {
             ...(deliveryCourierOf[g.sellerId] && courierFees?.[g.sellerId] !== undefined ? { deliveryCourier: deliveryCourierOf[g.sellerId] } : {}),
             // Live USD→PKR of the day (the admin's manual rate only if no live rate is known)
             exchangeRateSnapshot: Math.round(exchangeRates.usdToPkr() * 100) / 100 || Number(storeSettings?.usdToPkrRate) || 278.5,
-            ...(couponData ? { couponCode: couponData.code } : welcomeUsed ? { couponCode: String(welcome.code).toUpperCase() } : {}),
+            ...(couponData && (!codeSeller || codeSeller === g.sellerId) ? { couponCode: couponData.code } : welcomeUsed ? { couponCode: String(welcome.code).toUpperCase() } : {}),
             ...(g.promoDiscount > 0 ? { promoDiscount: g.promoDiscount } : {}),
             ...(welcomeUsed ? { welcomeOfferUsed: true } : {}),
             // The friend who shared the link earns credit once this (first) order is delivered
@@ -5228,7 +5227,7 @@ app.post('/api/orders/create', async (req, res) => {
         txnError?.orderUserError === true;
 
       if (isValidationError) {
-        return res.status(400).json({ error: txnError.message });
+        return res.status(400).json({ error: txnError.message, ...(txnError.codeRefused ? { codeRefused: txnError.codeRefused } : {}) });
       }
       // The database did not answer: the order waits on this computer instead of being lost
       if (canQueue) return queueInstead();
@@ -6510,6 +6509,16 @@ const productExtras = registerProductExtrasRoutes(app, {
   getSettings: () => catalogStore.settings(),
   setRestockHook: (fn) => catalogStore.setRestockHook(fn),
   HOUSE_SELLER_ID,
+});
+
+// Sellers' own discount codes for their own products (see server/sellerCodes.ts)
+registerSellerCodeRoutes(app, {
+  adminDb,
+  requireAdmin,
+  requireSeller: marketplace.requireSeller,
+  limitPerIp,
+  isStoreCode: (code) =>
+    catalogStore.coupons().some((c: any) => cleanCode(c.code) === code) || cleanCode(welcomeOf(catalogStore.settings()).code) === code,
 });
 
 // "Follow store": followers get one email when a shop adds new products (see server/follows.ts)

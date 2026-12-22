@@ -97,6 +97,7 @@ import { SAMPLE_CSV_TEMPLATE } from '../data/seedData';
 import { formatDualPrice, formatPKR, USD_TO_PKR_RATE, EmailNotificationService, sanitizeDocId, sanitizeSku, sanitizeSlug } from '../services/abstractions';
 import { canExecuteAITool } from '../ai/permissions';
 import { HelpDot } from './HelpDot';
+import { AdminSellerCodes } from './AdminSellerCodes';
 import {
   validateCsvFileUpload,
   validateProductPayload,
@@ -3143,7 +3144,7 @@ export const AdminDashboardView: React.FC<{
                       className="w-full px-3 py-2 bg-[#FBFBF9] border border-black/[0.12] text-[#141413]"
                     >
                       <option value="PERCENTAGE">Percentage (%)</option>
-                      <option value="FIXED">Fixed Amount ($)</option>
+                      <option value="FIXED">Fixed Amount (PKR)</option>
                       <option value="FREE_SHIPPING">Complimentary Shipping</option>
                     </select>
                   </div>
@@ -3157,7 +3158,7 @@ export const AdminDashboardView: React.FC<{
                     />
                   </div>
                   <div>
-                    <label className="block text-[#575653] mb-1">Minimum Cart Subtotal ($)</label>
+                    <label className="block text-[#575653] mb-1">Minimum Cart Subtotal (PKR)</label>
                     <input
                       type="number"
                       value={newCouponMinAmount}
@@ -3204,6 +3205,7 @@ export const AdminDashboardView: React.FC<{
                   ))}
                 </div>
               </div>
+              <AdminSellerCodes showToast={showToast} />
             </div>
           )}
 
