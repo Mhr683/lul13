@@ -28,8 +28,9 @@ type Mirrored = 'products' | 'product_private';
 interface Snapshot {
   v: 1;
   savedAt: string;
-  /** When the copy in Firestore was written last */
+  /** When the copy in Firestore was written (or found to be the same) last, and the mark of what is in it */
   remoteSavedAt?: string;
+  remoteMark?: string;
   fullSyncAt: string;
   productsSyncedAt: string;
   privateSyncedAt: string;
@@ -48,7 +49,8 @@ const RETRY_MS = 5 * 60 * 1000;
 // Two changes made at the same moment do not always arrive in the order of their times
 const OVERLAP_MS = 10 * 60 * 1000;
 const SAVE_LOCAL_EVERY_MS = 2 * 60 * 1000;
-// The copy in Firestore is for a server that lost its disk (about 570 write units each time, 2026-12-21)
+// The copy in Firestore is for a server that lost its disk (about 650 write units each time, 2026-12-22). It is written
+// again only when something in it is different; otherwise only its note (catalog_meta, 1 unit) gets the new times.
 const SAVE_REMOTE_EVERY_MS = 15 * 60 * 1000;
 const SAVE_REMOTE_WITH_DISK_MS = 12 * 60 * 60 * 1000;
 
@@ -64,6 +66,13 @@ export interface PackedAnswer {
   gzip: Buffer;
   br: Buffer | null;
 }
+
+/** The same content gives the same mark, in whatever order the fields of a document come */
+const markOf = (parts: unknown) =>
+  crypto
+    .createHash('sha256')
+    .update(JSON.stringify(parts, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v)))
+    .digest('base64url');
 
 export function createCatalogStore(
   adminDb: FirebaseFirestore.Firestore,
@@ -82,6 +91,7 @@ export function createCatalogStore(
   let privateReady = false;
   let dirty = false;
   let lastRemoteSave = 0;
+  let remoteMark = '';
   // This start found its copy on the disk, so the disk outlives a restart
   let diskKeeps = false;
   let publicJson: string | null = null;
@@ -147,9 +157,21 @@ export function createCatalogStore(
     dirty = false;
   };
 
-  const buildSnapshot = (remote: boolean): Snapshot => ({
+  const byId = (a: Doc, b: Doc) => (String(a.id) < String(b.id) ? -1 : 1);
+  const contentMark = () =>
+    markOf([
+      Array.from(products.values()).sort(byId),
+      Array.from(privates.entries()).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+      [...categories].sort(byId),
+      settings,
+      [...coupons].sort(byId),
+      [...reviews].sort(byId),
+    ]);
+
+  const buildSnapshot = (): Snapshot => ({
     v: 1,
-    remoteSavedAt: new Date(remote ? Date.now() : lastRemoteSave).toISOString(),
+    remoteSavedAt: new Date(lastRemoteSave).toISOString(),
+    remoteMark,
     savedAt: new Date().toISOString(),
     fullSyncAt,
     productsSyncedAt,
@@ -182,7 +204,10 @@ export function createCatalogStore(
       const docs = await adminDb.getAll(...refs);
       const b64 = docs.map((d) => String(d.data()?.data || '')).join('');
       const s = JSON.parse(zlib.gunzipSync(Buffer.from(b64, 'base64')).toString('utf8'));
-      return s?.v === 1 ? s : null;
+      if (s?.v !== 1) return null;
+      // Nothing was different at a later look: the copy is as good as one made then
+      const { same, mark } = meta.data() as Doc;
+      return { ...s, ...(same || {}), remoteMark: String(mark || '') };
     } catch (err: any) {
       console.warn('[Catalog] Saved snapshot could not be loaded:', err?.message);
       return null;
@@ -199,30 +224,40 @@ export function createCatalogStore(
     }
   };
 
-  const saveRemote = async (packed: Buffer) => {
+  const metaRef = adminDb.collection(CACHE_COLLECTION).doc('catalog_meta');
+  const saveRemote = async (packed: Buffer, mark: string) => {
     const b64 = packed.toString('base64');
     const chunks = Math.ceil(b64.length / CHUNK_CHARS);
     const batch = adminDb.batch();
     for (let i = 0; i < chunks; i++) {
       batch.set(adminDb.collection(CACHE_COLLECTION).doc(`catalog_${i}`), { data: b64.slice(i * CHUNK_CHARS, (i + 1) * CHUNK_CHARS) });
     }
-    batch.set(adminDb.collection(CACHE_COLLECTION).doc('catalog_meta'), { chunks, savedAt: new Date().toISOString() });
+    batch.set(metaRef, { chunks, savedAt: new Date().toISOString(), mark });
     await batch.commit();
-    lastRemoteSave = Date.now();
   };
 
   const save = async (remote: boolean) => {
     if (!productsReady || !privateReady) return;
-    const packed = zlib.gzipSync(JSON.stringify(buildSnapshot(remote)));
-    saveLocal(packed);
+    const pack = () => zlib.gzipSync(JSON.stringify(buildSnapshot()));
     if (remote) {
+      const mark = contentMark();
+      const now = Date.now();
       try {
-        await saveRemote(packed);
+        if (mark === remoteMark) {
+          await metaRef.update({ same: { savedAt: new Date(now).toISOString(), fullSyncAt, productsSyncedAt, privateSyncedAt } });
+        } else {
+          await saveRemote(pack(), mark);
+        }
+        remoteMark = mark;
+        lastRemoteSave = now;
       } catch (err: any) {
+        if (err?.code === 5) remoteMark = ''; // its note is gone: written whole the next time
         console.warn('[Catalog] Snapshot not saved to Firestore:', err?.message);
+        saveLocal(pack());
         return;
       }
     }
+    saveLocal(pack());
     dirty = false;
   };
 
@@ -422,6 +457,7 @@ export function createCatalogStore(
       applySnapshot(snap);
       diskKeeps = Boolean(local);
       lastRemoteSave = Date.parse(String(local ? snap.remoteSavedAt : snap.savedAt)) || 0;
+      remoteMark = snap.remoteMark || '';
       console.log(`[Catalog] Loaded saved copy from ${local ? 'disk' : 'Firestore'}: ${products.size} products (saved ${snap.savedAt})`);
     }
     const needFull = !snap || !fullSyncAt || Date.now() - Date.parse(fullSyncAt) > FULL_SYNC_EVERY_MS;
