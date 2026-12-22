@@ -577,6 +577,21 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Customer ka email seller ko kabhi nahi dikhta.',
     ],
   },
+  'seller.order.record': {
+    title: 'Customer ke pichle orders (Cash on Delivery)',
+    what: 'Parcel bhejne se pehle dekhein ke is customer ke pehle wale orders ka kya hua: kitne mile, kitne customer ne cancel kiye, kitne parcel wapas aaye.',
+    steps: [
+      'COD order par customer ke pate ke neeche "Check earlier orders" dabayein.',
+      '"delivered" = customer ne parcel liya. "cancelled" = customer ne khud cancel kiya. "came back" = parcel bina liye wapas aaya.',
+      'Peela rang = cancel aur wapsi mile hue parcels se zyada hain. Bhejne se pehle order ki chat mein customer se pooch lein ke order pakka hai.',
+      '"No finished orders before this one" = is se pehle koi order mukammal nahi hua. Yeh koi buri baat nahi.',
+    ],
+    tips: [
+      'Ginti poore store ki hai. Kis dukaan se kya liya, customer ka number ya e-mail nahi dikhta.',
+      'Seller, store ya card payment ki wajah se cancel hue orders customer ke khilaf nahi gine jate.',
+      'Yeh sirf maloomat hai: order khud se nahi rukta, faisla aap ka hai.',
+    ],
+  },
   'seller.order.cancel': {
     title: 'Order cancel karna (seller)',
     what: 'Jab tak parcel courier ke rider ko na diya jaye (Hand over to courier), aap order cancel kar sakte hain.',

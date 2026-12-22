@@ -2439,6 +2439,38 @@ const ParcelHistory: React.FC<{ order: SellerOrder }> = ({ order: o }) => {
   );
 };
 
+/** Cash on delivery, not sent yet: what became of this customer's earlier orders on the store (three numbers, nothing else) */
+const CustomerRecordCheck: React.FC<{ orderId: string }> = ({ orderId }) => {
+  const { showToast } = useStore();
+  const [record, setRecord] = useState<{ delivered: number; cancelled: number; cameBack: number } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const ask = async () => {
+    setAsking(true);
+    try {
+      setRecord((await api(`/api/seller/orders/${encodeURIComponent(orderId)}/customer-record`)).record);
+    } catch (err: any) {
+      showToast(err.message);
+    } finally {
+      setAsking(false);
+    }
+  };
+  const lost = record ? record.cancelled + record.cameBack : 0;
+  return (
+    <div className="flex items-center gap-1 pt-1">
+      {!record ? (
+        <button type="button" disabled={asking} onClick={ask} className="font-semibold text-[#0E7A43] underline underline-offset-2 cursor-pointer disabled:opacity-50">
+          {asking ? 'Checking...' : 'Check earlier orders'}
+        </button>
+      ) : (
+        <span role="status" className={`px-2 py-1 rounded-lg border ${lost > record.delivered ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-[#FBFBF9] border-[#E7E5DF] text-[#3A3936]'}`}>
+          {lost + record.delivered ? `Earlier orders: ${record.delivered} delivered, ${record.cancelled} cancelled, ${record.cameBack} came back` : 'No finished orders before this one'}
+        </span>
+      )}
+      <HelpDot id="seller.order.record" />
+    </div>
+  );
+};
+
 const SellerOrderCard: React.FC<{
   order: SellerOrder;
   busy: boolean;
@@ -2594,6 +2626,7 @@ const SellerOrderCard: React.FC<{
               </div>
             )}
             <div className="text-[#6B6963] leading-relaxed">{o.shippingAddressSummary}</div>
+            {o.paymentMethod === 'COD' && !closed && !shipped && !returning && <CustomerRecordCheck orderId={o.id} />}
           </div>
           <div className="space-y-2">
             <div className={ui.label}>Items</div>

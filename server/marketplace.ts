@@ -17,6 +17,7 @@ import { checkVendorApplication } from '../src/services/vendorRules';
 import { checkPhone } from '../src/services/intlAddress';
 import { cleanReturnAddress } from '../src/services/sellerAddress';
 import { buildProfitReport, orderMoney, pkDayOf } from './sellerProfit';
+import { customerRecord, type CustomerRecord } from './customerRecord';
 
 // Marketplace: seller applications, the Seller Center API (own shop, products, orders, earnings)
 // and the admin side (approve/suspend sellers, commission, payouts).
@@ -1305,6 +1306,35 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     } catch (err) {
       console.error('[seller/orders] failed:', err);
       res.status(503).json({ error: 'Could not load your orders. Please try again.' });
+    }
+  });
+
+  // Before a cash-on-delivery parcel is sent: what became of this customer's earlier orders, as three numbers (server/customerRecord.ts).
+  // Asked by a button, not for the whole list: every earlier order costs a database read
+  const customerRecords = new Map<string, { at: number; record: CustomerRecord }>();
+  app.get('/api/seller/orders/:id/customer-record', requireSeller, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const id = str(req.params.id, 128);
+      const order = (await sellerOrdersCached((req as any).user.uid as string)).find((o: any) => o.id === id);
+      if (!order) return res.status(404).json({ error: 'Order not found.' });
+      if (order.paymentMethod !== 'COD' || !['PENDING_CONFIRMATION', 'PENDING', 'CONFIRMED', 'PROCESSING', 'PACKED'].includes(order.status)) {
+        return res.status(409).json({ error: 'Only for cash-on-delivery orders that are not sent yet.' });
+      }
+      const hit = customerRecords.get(id);
+      if (hit && Date.now() - hit.at < 10 * 60_000) return res.json({ success: true, record: hit.record });
+      const same = (field: string, value: unknown) =>
+        value
+          ? adminDb.collection('orders').where(field, '==', value).select('status', 'createdAt', 'cancellationReason', 'customerName', 'notes', 'trackingEvents', 'delivery').limit(100).get()
+          : null;
+      const found = await Promise.all([same('customerPhone', order.customerPhone), same('userId', order.userId)]);
+      const record = customerRecord(found.flatMap((s) => s?.docs.map((x) => ({ ...x.data(), id: x.id })) || []), order);
+      if (customerRecords.size > 500) customerRecords.clear();
+      customerRecords.set(id, { at: Date.now(), record });
+      res.json({ success: true, record });
+    } catch (err) {
+      console.error('[seller/orders customer-record] failed:', err);
+      res.status(503).json({ error: 'Could not check. Please try again.' });
     }
   });
 
