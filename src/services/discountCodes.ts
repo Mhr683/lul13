@@ -31,7 +31,9 @@ export const SELLER_CODE_MAX_PERCENT = 50;
 /** Letters and numbers only, so it can be read out, typed on a phone and used as a document id */
 export const SELLER_CODE_SHAPE = /^[A-Z0-9]{4,20}$/;
 
-export const cleanCode = (v: unknown) => String(v ?? '').trim().toUpperCase().slice(0, 40);
+export const cleanCode = (v: unknown) => String(v ?? '').slice(0, 200).trim().toUpperCase().slice(0, 40);
+/** Whether this can be the name of a seller's code (a short text and a pattern without repeats inside repeats) */
+export const isSellerCode = (code: string) => code.length <= 20 && SELLER_CODE_SHAPE.test(code);
 
 const rupees = (n: number) => `PKR ${Math.round(n).toLocaleString('en-US')}`;
 const paisa = (n: number) => Math.round(n * 100) / 100;
@@ -80,7 +82,7 @@ export const codeWords = (c: DiscountCode) =>
 /** Reads the form of a seller's code. The last day counts until midnight in Pakistan. */
 export function readSellerCode(body: any, now = Date.now()): { error: string } | { code: Omit<DiscountCode, 'sellerId' | 'shopName'> & { expiresAt: string } } {
   const code = cleanCode(body?.code);
-  if (!SELLER_CODE_SHAPE.test(code)) return { error: 'The code needs 4 to 20 letters or numbers, without spaces (for example EID10).' };
+  if (!isSellerCode(code)) return { error: 'The code needs 4 to 20 letters or numbers, without spaces (for example EID10).' };
   if (/\d{7,}/.test(code)) return { error: 'A code cannot contain a phone number.' };
   const whole = (v: unknown) => (v === undefined || v === null || v === '' ? 0 : Number(v));
   const value = whole(body?.value);

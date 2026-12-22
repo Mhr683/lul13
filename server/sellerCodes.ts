@@ -1,5 +1,5 @@
 import type express from 'express';
-import { cleanCode, codeEnded, readSellerCode, SELLER_CODE_SHAPE, type DiscountCode } from '../src/services/discountCodes';
+import { cleanCode, codeEnded, isSellerCode, readSellerCode, type DiscountCode } from '../src/services/discountCodes';
 
 // A seller's own discount codes (Seller Center → Discount codes). The seller pays for them: the discount comes off
 // that seller's products only, before commission (server.ts, /api/orders/create).
@@ -43,7 +43,7 @@ export function registerSellerCodeRoutes(app: express.Express, d: Deps) {
     res.setHeader('Cache-Control', 'no-store');
     const code = cleanCode(req.body?.code);
     try {
-      const c = SELLER_CODE_SHAPE.test(code) ? ((await lookUp(code)) as DiscountCode | null) : null;
+      const c = isSellerCode(code) ? ((await lookUp(code)) as DiscountCode | null) : null;
       if (!c) return res.status(404).json({ error: 'Invalid or expired promotional code.' });
       const ended = codeEnded(c);
       if (ended) return res.status(404).json({ error: ended });
@@ -94,7 +94,7 @@ export function registerSellerCodeRoutes(app: express.Express, d: Deps) {
 
   // On / off. A code the store has stopped stays off
   const change = async (code: string, allowed: (c: any) => string, updates: Record<string, any>) => {
-    if (!SELLER_CODE_SHAPE.test(code)) return { status: 404, error: 'Code not found.' };
+    if (!isSellerCode(code)) return { status: 404, error: 'Code not found.' };
     const out = await d.adminDb.runTransaction(async (tx) => {
       const ref = col().doc(code);
       const snap = await tx.get(ref);
