@@ -61,12 +61,14 @@ export function decode(v: any, db?: Firestore): any {
 const hash = (o: unknown) => crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex');
 
 // Sub-collections: the store has none and its code makes none (2026-12-21), but only asking every single document proves it,
-// and each question costs a read unit: more than all the rest of the backup. So an ordinary backup asks the first documents of
-// each collection, and all of them as soon as one has something inside; once a month (or with --deep) every document is asked.
+// and each question costs two read units: more than all the rest of the backup. So an ordinary backup asks the first documents
+// of each collection, and all of them as soon as one has something inside; once a month (or with --deep) every document is asked.
 const LOOK = 3;
 const DEEP_EVERY_DAYS = 30;
 /** Read units: 4 KB each, at least one for every question */
 let units = 0;
+/** "What is inside this document?": two units (Google's Query insights page, 2026-12-22) */
+const ASK_UNITS = 2;
 
 // ------------------------------------------------------------------ is there room for it today?
 
@@ -104,15 +106,16 @@ function usedToday(note: Note) {
 }
 
 type Doc = { path: string; data: any };
+/** What Google counts for a document: beside its text its name and a fixed part (together with this it agrees with the units on
+ *  Google's Query insights page, 2026-12-22; the text alone was 6 % too little, for small documents a third) */
+const bytesOf = (d: Doc) => Buffer.byteLength(JSON.stringify(d.data)) + Buffer.byteLength(d.path) + 48;
 async function dumpCollection(col: FirebaseFirestore.CollectionReference, out: Doc[], deep: boolean) {
-  let last: FirebaseFirestore.QueryDocumentSnapshot | undefined;
-  let askAll = deep;
   // asked for 25 documents at a time (one request each); true = something was inside
   const inside = async (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => {
     let found = false;
     for (let i = 0; i < docs.length; i += 25) {
       const part = docs.slice(i, i + 25);
-      units += part.length;
+      units += ASK_UNITS * part.length;
       for (const list of await Promise.all(part.map((d) => d.ref.listCollections()))) {
         for (const sub of list) {
           found = true;
@@ -122,25 +125,19 @@ async function dumpCollection(col: FirebaseFirestore.CollectionReference, out: D
     }
     return found;
   };
-  for (;;) {
-    let q = col.orderBy('__name__').limit(500);
-    if (last) q = q.startAfter(last);
-    const snap = await q.get();
-    let bytes = 0;
-    for (const d of snap.docs) {
-      const data = encode(d.data());
-      bytes += Buffer.byteLength(JSON.stringify(data));
-      out.push({ path: d.ref.path, data });
-    }
-    units += Math.max(1, Math.ceil(bytes / 4096));
-    if (askAll) await inside(snap.docs);
-    else if (!last && (await inside(snap.docs.slice(0, LOOK)))) {
-      askAll = true;
-      await inside(snap.docs.slice(LOOK));
-    }
-    if (snap.size < 500) break;
-    last = snap.docs[snap.docs.length - 1];
+  // The whole collection in one question. Asked for 500 at a time, as before 2026-12-22, the database read all of it again for
+  // every 500: products twice, the change log three times. The order stays: when the connection breaks half way, the library
+  // goes on after the last document it got, and that is only right in the order of the names
+  const { docs } = await col.orderBy('__name__').get();
+  let bytes = 0;
+  for (const d of docs) {
+    const saved = { path: d.ref.path, data: encode(d.data()) };
+    bytes += bytesOf(saved);
+    out.push(saved);
   }
+  units += Math.max(1, Math.ceil(bytes / 4096));
+  if (deep) await inside(docs);
+  else if (await inside(docs.slice(0, LOOK))) await inside(docs.slice(LOOK));
 }
 
 const defaultDir = () =>
@@ -152,7 +149,7 @@ function sizesOf(docs: Doc[]) {
   for (const d of docs) {
     const s = (sizes[d.path.split('/').at(-2) || ''] ||= [0, 0]);
     s[0]++;
-    s[1] += Buffer.byteLength(JSON.stringify(d.data)) / 4096;
+    s[1] += bytesOf(d) / 4096;
   }
   for (const s of Object.values(sizes)) s[1] = Math.round(s[1] * 100) / 100;
   return sizes;
@@ -165,12 +162,12 @@ async function backup(dir = defaultDir(), deep = false, anyway = false) {
   let askAll = deep || Date.now() - lastDeep > DEEP_EVERY_DAYS * 86_400_000;
   const used = usedToday(note);
   const share = (more: number) => (used.units + more) / READ_UNITS_A_DAY;
-  if (askAll && !deep && share(note.ordinary + note.documents) > DEEP_BELOW) {
+  if (askAll && !deep && share(note.ordinary + ASK_UNITS * note.documents) > DEEP_BELOW) {
     askAll = false;
     console.log('(the monthly look for sub-collections waits for a day with more room)');
   }
   // Comparing it with the live database takes about 300 more
-  const need = note.ordinary + 300 + (askAll ? note.documents : 0);
+  const need = note.ordinary + 300 + (askAll ? ASK_UNITS * note.documents : 0);
   const no =
     note.runs.length >= MOST_A_DAY
       ? `${note.runs.length} backups were already started today`
@@ -188,7 +185,7 @@ async function backup(dir = defaultDir(), deep = false, anyway = false) {
 
   const db = connect();
   const docs: Doc[] = [];
-  units++;
+  units += ASK_UNITS;
   for (const col of await db.listCollections()) await dumpCollection(col, docs, askAll);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');

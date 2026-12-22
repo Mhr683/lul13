@@ -54,13 +54,14 @@ function oneDocument(name: unknown, sizes: Sizes) {
   const [documents, units] = sizes.get(String(name || '').split('/').at(-2) || '') || [1, 1];
   return Math.max(1, Math.ceil(units / documents));
 }
-/** A question with a filter or an order goes through the whole collection (there is no index), whatever comes back */
+/** A question with a filter or an order goes through the whole collection, whatever comes back: also in the order of the names
+ *  (seen on Google's Query insights page, 2026-12-22). The one index there is (products by their last change) is not looked at
+ *  here: a start of the store is counted with some 500 units more than it needs */
 function search(q: any, sizes: Sizes) {
   const [documents, units] = sizes.get(String(q?.from?.[0]?.collectionId || '')) || [1, 1];
   const whole = Math.max(1, Math.ceil(units));
   const most = Number(q?.limit?.value) || 0;
-  const sorted = (q?.orderBy || []).some((o: any) => o?.field?.fieldPath !== '__name__');
-  return q?.where || sorted || !most ? whole : Math.min(whole, Math.max(1, Math.ceil((most * units) / documents)));
+  return q?.where || q?.orderBy?.length || !most ? whole : Math.min(whole, Math.max(1, Math.ceil((most * units) / documents)));
 }
 const each = (names: unknown[], sizes: Sizes) => names.reduce<number>((sum, name) => sum + oneDocument(name, sizes), 0);
 
@@ -75,7 +76,7 @@ export function readUnits(method: string, request: any, sizes: Sizes): number {
     if (!t || t.resumeToken?.length) return 0;
     return t.documents ? each(t.documents.documents || [], sizes) : search(t.query?.structuredQuery, sizes);
   }
-  return method.startsWith('list') || method.startsWith('partition') ? 1 : 0;
+  return method.startsWith('list') || method.startsWith('partition') ? 2 : 0;
 }
 
 const bytes = (v: any): number => {
