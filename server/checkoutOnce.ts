@@ -8,9 +8,12 @@ import crypto from 'crypto';
 
 const hash = (text: string) => crypto.createHash('sha256').update(text).digest('hex');
 
+const KEY_CHARS = new Set('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-');
+const isKey = (v: unknown): v is string => typeof v === 'string' && v.length >= 16 && v.length <= 64 && [...v].every((c) => KEY_CHARS.has(c));
+
 /** The key of the page, else the key of the waiting order, else a new one (pages opened before this existed) */
 export const checkoutKeyOf = (fromPage: unknown, fromQueue?: string) =>
-  typeof fromPage === 'string' && /^[A-Za-z0-9-]{16,64}$/.test(fromPage) ? fromPage : fromQueue || crypto.randomBytes(16).toString('hex');
+  isKey(fromPage) ? fromPage : fromQueue || crypto.randomBytes(16).toString('hex');
 
 /** Always the same names for the same customer, key and shop; another customer's key leads to other names */
 export const orderNames = (who: string, key: string, sellerId: string) => {
