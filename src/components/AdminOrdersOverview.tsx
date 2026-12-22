@@ -258,6 +258,7 @@ export const AdminOrdersOverview: React.FC = () => {
                             {it.variant ? ` (${it.variant})` : ''}{' '}
                             {it.productType && it.productType !== 'PHYSICAL' ? <span className="text-[10px] font-bold text-sky-800">[{it.productType}] </span> : null}
                             {it.optionsText ? <span className="text-[11px] text-amber-900">· {it.optionsText} </span> : null}
+                            {it.bundles?.length ? <span className="text-[11px] text-emerald-900">· Bundle: {it.bundles.join(', ')} (−PKR {Number(it.bundleOff || 0).toLocaleString('en-PK')}) </span> : null}
                             {/* Source of the product (admin-only data merged from order_private) */}
                             <span
                               className={`inline-block px-1.5 py-0.5 border text-[10px] font-bold ${

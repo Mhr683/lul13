@@ -120,7 +120,7 @@ export const SellerHelpersTab: React.FC<{ api: Api; shopName: string; showToast:
             <legend className={ui.fieldLabel}>What this person may do</legend>
             <AreaBoxes name="new" value={areas} onChange={(v) => (setProblem(''), setAreas(v))} long />
           </fieldset>
-          <p className="text-[11.5px] text-[#6B6963] leading-snug">Only you see earnings, payouts, cost prices, your profile, discount codes and messages with the store.</p>
+          <p className="text-[11.5px] text-[#6B6963] leading-snug">Only you see earnings, payouts, cost prices, your profile, bundles, discount codes and messages with the store.</p>
           {problem && (
             <p role="alert" className="px-3 py-2 rounded-lg border bg-amber-50 border-amber-300 text-amber-950 text-[12px]">
               {problem}

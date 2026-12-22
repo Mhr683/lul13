@@ -27,6 +27,7 @@ import { CardPaymentStatus } from './CardPaymentStatus';
 import { OrderPriceQuestion } from './OrderPriceQuestion';
 import { tokenForOrder } from '../services/myOrders';
 import { linkOrderToken } from '../services/linkSecrets';
+import { discountFrom } from '../services/bundles';
 import { useStore } from '../context/StoreContext';
 import { auth } from '../lib/firebase';
 import { AuthModal } from './AuthPanel';
@@ -541,7 +542,7 @@ export const OrderTrackingPage: React.FC<{
                     )}
                     {Number(order.discount) > 0 && (
                       <div className="flex justify-between gap-3 text-emerald-700">
-                        <dt>Discount</dt>
+                        <dt className="min-w-0 break-words">Discount{discountFrom(order as any) ? ` (${discountFrom(order as any)})` : ''}</dt>
                         <dd className="tabular-nums">-{money(order.discount)}</dd>
                       </div>
                     )}

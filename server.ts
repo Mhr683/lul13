@@ -137,6 +137,8 @@ import { startSellerEngagement } from './server/sellerEngagement';
 import { createSellerOrderMailer } from './server/newOrderMail';
 import { registerSellerCodeRoutes } from './server/sellerCodes';
 import { createShopHelpers } from './server/shopHelpers';
+import { createBundles } from './server/bundles';
+import { bundleSavings, type BundleUse } from './src/services/bundles';
 import { SELLER_CODE_SHAPE, cleanCode, codeDiscount, codeProblem } from './src/services/discountCodes';
 import { registerCheckoutEmailRoutes, isEmailVerifiedFor, normEmail } from './server/checkoutEmail';
 import { emailCodeSignInOn, registerEmailSignInRoutes } from './server/emailSignIn';
@@ -4866,6 +4868,9 @@ app.post('/api/orders/create', async (req, res) => {
       created: Array<{ order: Order; ownerOrder: Order }>;
     };
     // The ids this checkout's orders get (by the catalog copy; exact inside the transaction)
+    // Bundles whose products are all in this cart (server/bundles.ts)
+    const cartBundles = await bundles.forProducts((items as any[]).map((it) => String(it.productId)));
+    let bundleUses: BundleUse[] = [];
     let triedIds = Array.from(new Set((items as any[]).map((it) => String((catalogStore.product(String(it.productId)) as any)?.sellerId || HOUSE_SELLER_ID)))).map((sid) => namesFor(sid).id);
     let hadOrder = false;
     try {
@@ -5055,8 +5060,27 @@ app.post('/api/orders/create', async (req, res) => {
         }
         merchandiseSubtotal = Number(merchandiseSubtotal.toFixed(2));
 
+        // Step D2: Products of one shop bought together at one price, by the same rules the cart shows
+        // (src/services/bundles.ts). The shop pays for it. Codes and offers count on what is left
+        const inBundles = bundleSavings(
+          orderItems.map((it) => ({
+            productId: it.productId,
+            sellerId: itemSeller.get(it) || HOUSE_SELLER_ID,
+            variant: it.variant,
+            quantity: it.quantity,
+            price: it.price,
+            productType: it.productType,
+          })),
+          cartBundles
+        );
+        bundleUses = inBundles.uses;
+        orderItems.forEach((it, i) => {
+          if (inBundles.offs[i] > 0) Object.assign(it, { bundles: inBundles.names[i], bundleOff: inBundles.offs[i] });
+        });
+        const netSubtotal = Number((merchandiseSubtotal - inBundles.total).toFixed(2));
+
         // Step E: What the code takes off, by the same rules the cart shows (src/services/discountCodes.ts)
-        const codeLines = orderItems.map((it) => ({ sellerId: itemSeller.get(it) || HOUSE_SELLER_ID, amount: it.price * it.quantity }));
+        const codeLines = orderItems.map((it) => ({ sellerId: itemSeller.get(it) || HOUSE_SELLER_ID, amount: it.price * it.quantity - (it.bundleOff || 0) }));
         const codeWrong = couponData ? codeProblem(couponData, codeLines) : wantedCode && !isWelcomeCode ? `The code ${wantedCode} is not valid.` : '';
         if (codeWrong) {
           couponData = null;
@@ -5081,14 +5105,14 @@ app.post('/api/orders/create', async (req, res) => {
         if (paymentMethod !== 'MANUAL_QUOTE') {
           // (a coupon document with the same code as the welcome offer is not counted twice)
           if (isWelcomeCode && firstOrder && !couponData) {
-            const w = (merchandiseSubtotal * Math.min(50, Math.max(0, Number(welcome.percent) || 0))) / 100;
+            const w = (netSubtotal * Math.min(50, Math.max(0, Number(welcome.percent) || 0))) / 100;
             promoDiscount += welcome.maxDiscount ? Math.min(w, Number(welcome.maxDiscount)) : w;
             welcomeUsed = true;
           }
-          const room = Math.max(0, merchandiseSubtotal - discount);
+          const room = Math.max(0, netSubtotal - discount);
           promoDiscount = Math.min(promoDiscount, room);
           if (creditAvailable > 0) {
-            const cap = (merchandiseSubtotal * Math.min(100, referralOf(storeSettings).maxPercentOfOrder)) / 100;
+            const cap = (netSubtotal * Math.min(100, referralOf(storeSettings).maxPercentOfOrder)) / 100;
             creditApplied = Math.floor(Math.min(creditAvailable, Math.max(0, cap - promoDiscount), Math.max(0, room - promoDiscount)));
             promoDiscount += creditApplied;
           }
@@ -5102,14 +5126,17 @@ app.post('/api/orders/create', async (req, res) => {
         const groups = sellerIds.map((sid) => {
           const groupItems = orderItems.filter((it) => itemSeller.get(it) === sid);
           const groupSubtotal = Number(groupItems.reduce((s, it) => s + it.price * it.quantity, 0).toFixed(2));
-          const share = merchandiseSubtotal > 0 ? groupSubtotal / merchandiseSubtotal : 0;
+          const groupBundle = Number(inBundles.uses.reduce((s, u) => s + (u.sellerId === sid ? u.off : 0), 0).toFixed(2));
+          // The parcel's products after the bundle price
+          const groupNet = Number((groupSubtotal - groupBundle).toFixed(2));
+          const share = netSubtotal > 0 ? groupNet / netSubtotal : 0;
           const groupCoupon = codeSeller ? (codeSeller === sid ? discount : 0) : Number((discount * share).toFixed(2));
           // Shared by what is left to pay: a parcel never gets more off than it costs
-          const leftToPay = merchandiseSubtotal - discount;
-          const promoShare = codeSeller ? (leftToPay > 0 ? (groupSubtotal - groupCoupon) / leftToPay : 0) : share;
+          const leftToPay = netSubtotal - discount;
+          const promoShare = codeSeller ? (leftToPay > 0 ? (groupNet - groupCoupon) / leftToPay : 0) : share;
           const groupPromo = Number((promoDiscount * promoShare).toFixed(2));
-          // What the customer saves on this parcel (coupon + store promotions)
-          const groupDiscount = Number((groupCoupon + groupPromo).toFixed(2));
+          // What the customer saves on this parcel (bundle price + coupon + store promotions)
+          const groupDiscount = Number((groupBundle + groupCoupon + groupPromo).toFixed(2));
           const groupProducts = productDocs.filter((p) => String(p.data.sellerId || HOUSE_SELLER_ID) === sid).map((p) => p.data);
           // Only things that go by courier count for the delivery charge; a parcel of downloads /
           // services / subscriptions only has no delivery charge at all
@@ -5135,7 +5162,7 @@ app.post('/api/orders/create', async (req, res) => {
           const groupTotal = Number((groupTaxable + groupTax + groupShipping).toFixed(2));
           const info = sellerInfo.get(sid)!;
           // Store promotions are paid by the store: commission and the seller's earning ignore them
-          const sellerBase = Math.max(0, groupSubtotal - groupCoupon);
+          const sellerBase = Math.max(0, groupNet - groupCoupon);
           const commissionAmount = Number(((sellerBase * info.commissionPercent) / 100).toFixed(2));
           return {
             sellerId: sid,
@@ -5458,6 +5485,7 @@ app.post('/api/orders/create', async (req, res) => {
       }
       // "Bought together" suggestions learn from every checkout with 2+ different products
       productExtras.recordPurchase(items.map((it: any) => String(it.productId)));
+      if (!hadOrder) bundles.sold(bundleUses);
       // An unpaid card order is not a purchase yet (ad platforms would count money never received)
       if (!isCard) ads.onPurchase(result.created.map((c) => c.order as any), attribution, req);
       // The checkout is done: drop the saved "abandoned cart" of this phone (no reminder needed)
@@ -6734,6 +6762,16 @@ const productExtras = registerProductExtrasRoutes(app, {
 });
 
 shopHelpers.registerRoutes(app, { requireAuth, requireSeller: marketplace.requireSeller, limitPerIp });
+
+// Products of one shop together at one price (see server/bundles.ts)
+const bundles = createBundles({
+  adminDb,
+  requireAdmin,
+  requireSeller: marketplace.requireSeller,
+  limitPerIp,
+  productOf: (id) => catalogStore.product(id) as any,
+});
+bundles.register(app);
 
 // Sellers' own discount codes for their own products (see server/sellerCodes.ts)
 registerSellerCodeRoutes(app, {

@@ -657,6 +657,8 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     status: p.status,
     productType: p.productType || 'PHYSICAL',
     primaryImage: p.primaryImage || '',
+    // For choosing an option in a bundle
+    ...(Array.isArray(p.variants) && p.variants.length ? { variants: p.variants.map((v: any) => ({ id: v.id, name: v.name, stock: v.stock, ...(v.price ? { price: v.price } : {}) })) } : {}),
     likes: Number(p.likes) || 0,
     dislikes: Number(p.dislikes) || 0,
     adminHidden: p.adminHidden === true,

@@ -1,3 +1,4 @@
+import { discountFrom } from './bundles';
 import { randomUUID } from 'crypto';
 import { Resend } from 'resend';
 import { Order, OrderStatus, PaymentStatus } from '../types/store';
@@ -1051,7 +1052,7 @@ export async function sendOrderPlacedCustomerEmail(
       ${
         order.discount && order.discount > 0
           ? `<tr>
-              <td style="padding: 4px 0; color: #047857;">Discount (${escapeHtml(order.couponCode || 'Promo')}):</td>
+              <td style="padding: 4px 0; color: #047857;">Discount (${escapeHtml(discountFrom(order) || 'Promo')}):</td>
               <td style="padding: 4px 0; text-align: right; font-family: monospace; color: #047857;">-${currency} ${Number(order.discount).toLocaleString()}</td>
             </tr>`
           : ''

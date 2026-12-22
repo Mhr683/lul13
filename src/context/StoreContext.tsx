@@ -168,6 +168,7 @@ import {
 import { ShippingCalculationService } from '../services/shippingService';
 import { welcomeOf } from '../services/promotions';
 import { cleanCode, codeDiscount, codeProblem } from '../services/discountCodes';
+import { bundleSavings, type Bundle, type BundleUse } from '../services/bundles';
 import { stripPaymentSecrets } from '../services/paymentSecrets';
 import { getReferralCode } from '../services/referral';
 import { track, getAttribution } from '../services/analytics';
@@ -226,6 +227,11 @@ interface StoreContextValue {
   removeFromCart: (productId: string, variantLabel?: string, options?: LineOptions) => void;
   updateCartQuantity: (productId: string, quantity: number, variantLabel?: string, options?: LineOptions) => void;
   clearCart: () => void;
+  /** Products of one shop at one price together (src/services/bundles.ts): all of them, and those in the cart now */
+  bundles: Bundle[];
+  loadBundles: () => void;
+  bundleUses: BundleUse[];
+  bundleAmount: number;
   /** What the applied code takes off the cart as it is now, and why it takes nothing ('' = it counts) */
   couponAmount: number;
   couponProblem: string;
@@ -1072,7 +1078,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setAppliedCoupon(null);
   };
 
-  const codeLines = cart.map((i) => ({ sellerId: products.find((p) => p.id === i.productId)?.sellerId || 'house', amount: i.price * i.quantity }));
+  // Bundles: asked for when a product page or the cart needs them, at most once a minute
+  const [bundles, setBundles] = useState<Bundle[]>([]);
+  const bundlesAskedAt = useRef(0);
+  const loadBundles = useCallback(() => {
+    if (Date.now() - bundlesAskedAt.current < 60_000) return;
+    bundlesAskedAt.current = Date.now();
+    fetch('/api/bundles')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('not loaded'))))
+      .then((d) => setBundles(Array.isArray(d?.bundles) ? d.bundles : []))
+      .catch(() => {
+        bundlesAskedAt.current = 0;
+      });
+  }, []);
+  const cartFilled = cart.length > 1 || cart.some((i) => i.quantity > 1);
+  useEffect(() => {
+    if (cartFilled) loadBundles();
+  }, [cartFilled, loadBundles]);
+  const cartSellers = cart.map((i) => products.find((p) => p.id === i.productId)?.sellerId || 'house');
+  const inBundles = bundleSavings(
+    cart.map((i, n) => ({ productId: i.productId, sellerId: cartSellers[n], variant: i.variantLabel, quantity: i.quantity, price: i.price, productType: i.productType })),
+    bundles
+  );
+
+  const codeLines = cart.map((i, n) => ({ sellerId: cartSellers[n], amount: i.price * i.quantity - inBundles.offs[n] }));
   const couponProblem = appliedCoupon ? codeProblem(appliedCoupon, codeLines) : '';
   const couponAmount = appliedCoupon ? codeDiscount(appliedCoupon, codeLines) : 0;
 
@@ -1480,7 +1509,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const target = orders.find((o) => o.id === orderId || o.orderNumber === orderId);
     if (!target) return;
 
-    const updatedTotal = Number(((target.subtotal || 0) + payload.quoteAmount).toFixed(2));
+    const updatedTotal = Number(((target.subtotal || 0) - (target.discount || 0) + payload.quoteAmount).toFixed(2));
     const nowIso = new Date().toISOString();
     const expiryIso = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -2558,6 +2587,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         cart,
         wishlist,
         appliedCoupon,
+        bundles,
+        loadBundles,
+        bundleUses: inBundles.uses,
+        bundleAmount: inBundles.total,
         couponAmount,
         couponProblem,
         addToCart,

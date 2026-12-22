@@ -98,6 +98,7 @@ import { formatDualPrice, formatPKR, USD_TO_PKR_RATE, EmailNotificationService, 
 import { canExecuteAITool } from '../ai/permissions';
 import { HelpDot } from './HelpDot';
 import { AdminSellerCodes } from './AdminSellerCodes';
+import { AdminSellerBundles } from './AdminSellerBundles';
 import {
   validateCsvFileUpload,
   validateProductPayload,
@@ -3213,6 +3214,7 @@ export const AdminDashboardView: React.FC<{
                 </div>
               </div>
               <AdminSellerCodes showToast={showToast} />
+              <AdminSellerBundles showToast={showToast} />
             </div>
           )}
 

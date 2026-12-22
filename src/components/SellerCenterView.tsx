@@ -45,6 +45,7 @@ import {
   CheckCircle2,
   Tag,
   Users,
+  Gift,
 } from 'lucide-react';
 import { SellerAiAssistant } from './SellerAiAssistant';
 import { SellerHelpButton, SellerHelpPanel } from './SellerHelpPanel';
@@ -94,6 +95,8 @@ import { VideoFixActions, VideoMakerModal } from './AiVideoMaker';
 import { AiKeyNudge, askForAiKey } from './AiKeyNudge';
 import { SellerTrafficTab } from './SellerTrafficTab';
 import { SellerCodesTab } from './SellerCodesTab';
+import { SellerBundlesTab } from './SellerBundlesTab';
+import { bundleOfOrder } from '../services/bundles';
 import { HelperInvites, SellerHelpersTab } from './SellerHelpersTab';
 import { helperTabs, type HelperArea, type HelperInvite } from '../services/shopHelpers';
 
@@ -103,7 +106,7 @@ import { helperTabs, type HelperArea, type HelperInvite } from '../services/shop
 // It opens instantly: the shop and product list from the last visit are shown at once (Firebase can
 // take many seconds to restore a sign-in) and refreshed in the background.
 
-const SELLER_TABS = ['DASHBOARD', 'TRAFFIC', 'CODES', 'AI', 'PRODUCTS', 'ORDERS', 'RETURNS', 'EARNINGS', 'REVIEWS', 'QUESTIONS', 'MESSAGES', 'PROFILE', 'HELPERS', 'RULES'] as const;
+const SELLER_TABS = ['DASHBOARD', 'TRAFFIC', 'BUNDLES', 'CODES', 'AI', 'PRODUCTS', 'ORDERS', 'RETURNS', 'EARNINGS', 'REVIEWS', 'QUESTIONS', 'MESSAGES', 'PROFILE', 'HELPERS', 'RULES'] as const;
 type Tab = (typeof SELLER_TABS)[number];
 
 type ThreadMessage = { id: string; from: 'SELLER' | 'ADMIN'; author: string; text: string; at: string };
@@ -645,6 +648,7 @@ export const SellerCenterView: React.FC = () => {
   const tabs: { id: Tab; label: string; icon: any; badge?: number }[] = [
     { id: 'DASHBOARD', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'TRAFFIC', label: 'Traffic', icon: TrendingUp },
+    { id: 'BUNDLES', label: 'Bundles', icon: Gift },
     { id: 'CODES', label: 'Discount codes', icon: Tag },
     { id: 'AI', label: 'AI Assistant', icon: Bot },
     { id: 'ORDERS', label: 'Orders', icon: ShoppingCart, badge: ordersBadge },
@@ -693,6 +697,7 @@ export const SellerCenterView: React.FC = () => {
     MESSAGES: { title: 'Messages', description: 'Customers, the store team and the AI coach, each in its own box.', help: 'seller.tab.MESSAGES' },
     EARNINGS: { title: 'Earnings & payouts', description: 'What you earned on each order and what was paid to you.', help: 'seller.tab.EARNINGS' },
     HELPERS: { title: 'Helpers', description: 'People who work in your shop with their own login.', help: 'seller.tab.HELPERS' },
+    BUNDLES: { title: 'Bundles', description: 'Your own products together at one lower price, so customers buy more at once.', help: 'seller.tab.BUNDLES' },
     CODES: { title: 'Discount codes', description: 'Your own codes for your own products, to bring customers back.', help: 'seller.tab.CODES' },
     AI: { title: 'AI Assistant', description: 'Ask about your shop, get descriptions written and fixes suggested.', help: 'seller.tab.AI' },
     PROFILE: { title: 'Profile & payout', description: '', help: 'seller.tab.PROFILE' },
@@ -705,7 +710,7 @@ export const SellerCenterView: React.FC = () => {
     { label: 'Catalog', tabs: [byId.PRODUCTS] },
     { label: 'Customers', tabs: [byId.REVIEWS, byId.QUESTIONS, byId.MESSAGES] },
     { label: 'Finance', tabs: [byId.EARNINGS] },
-    { label: 'Growth', tabs: [byId.CODES, byId.AI] },
+    { label: 'Growth', tabs: [byId.BUNDLES, byId.CODES, byId.AI] },
     { label: 'Account', tabs: [byId.PROFILE, byId.HELPERS, { id: 'RULES', label: 'Seller rules', icon: ShieldCheck }] },
   ]
     .map((g) => ({ ...g, tabs: g.tabs.filter((t) => !allowed || allowed.includes(t.id)) }))
@@ -824,6 +829,7 @@ export const SellerCenterView: React.FC = () => {
         />
       )}
       {page === 'TRAFFIC' && <SellerTrafficTab api={api} shopUrl={shopShareUrl(seller.id || uid)} />}
+      {page === 'BUNDLES' && <SellerBundlesTab api={api} showToast={showToast} />}
       {page === 'CODES' && <SellerCodesTab api={api} shopName={seller.shopName} shopUrl={shopShareUrl(seller.id || uid)} showToast={showToast} />}
       {page === 'EARNINGS' && <EarningsTab />}
       {page === 'RETURNS' && <ReturnsTab />}
@@ -2596,6 +2602,9 @@ const SellerOrderCard: React.FC<{
 
   const isNew = ['PENDING_CONFIRMATION', 'PENDING'].includes(o.status);
   const returning = isReturning(o);
+  // What the shop itself takes off: its bundle price, then a code
+  const bundleOff = bundleOfOrder(o).off;
+  const codeOff = Number((Number(o.discount || 0) - (Number((o as any).promoDiscount) || 0) - bundleOff).toFixed(2));
   const attempts = o.delivery?.attempts || [];
   const nextStep = closed || returning ? undefined : FULFIL_STEPS[stepsDone(o)];
   // Tracking number form: at the "Hand over to courier" step (supplier orders: any time after
@@ -2742,10 +2751,16 @@ const SellerOrderCard: React.FC<{
           </div>
           <div className="space-y-1 md:pl-4 md:border-l md:border-[#EFEDE8]">
             <div className={ui.label}>Money</div>
-            {o.couponCode && Number(o.discount) > (Number((o as any).promoDiscount) || 0) && (
+            {bundleOff > 0 && (
+              <div className="flex justify-between gap-2">
+                <span className="text-[#6B6963] break-words min-w-0">Bundle: {bundleOfOrder(o).names.join(', ')}</span>
+                <span className="whitespace-nowrap">− {formatPKR(bundleOff)}</span>
+              </div>
+            )}
+            {o.couponCode && codeOff > 0 && (
               <div className="flex justify-between gap-2">
                 <span className="text-[#6B6963] break-all">Discount with {o.couponCode}</span>
-                <span className="whitespace-nowrap">− {formatPKR(Number(o.discount) - (Number((o as any).promoDiscount) || 0))}</span>
+                <span className="whitespace-nowrap">− {formatPKR(codeOff)}</span>
               </div>
             )}
             <div className="flex justify-between gap-2">

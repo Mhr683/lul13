@@ -303,6 +303,9 @@ export interface OrderItem {
   productType?: import('../services/productTypes').ProductType;
   options?: import('../services/productTypes').LineOptions;
   optionsText?: string;
+  /** Bundles this line was bought in, and the rupees they took off the line (src/services/bundles.ts) */
+  bundles?: string[];
+  bundleOff?: number;
   // Dropshipping fields
   supplierName?: SupplierName | string;
   supplierSku?: string;

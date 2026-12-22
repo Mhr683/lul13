@@ -100,7 +100,8 @@ export function buildProfitReport(input: {
     else money.onHold += toCome;
 
     const items = (Array.isArray(o.items) ? o.items : []).filter((it: any) => it);
-    const weights = items.map((it: any) => paisa(it.price) * (Number(it.quantity) || 0));
+    // (a product sold in a bundle brought in what the bundle left of its price)
+    const weights = items.map((it: any) => Math.max(0, paisa(it.price) * (Number(it.quantity) || 0) - paisa(it.bundleOff)));
     const salesOf = splitPaisa(m.sales, weights);
     const commissionOf = splitPaisa(m.commission, weights);
     const costs = Array.isArray(o.supplierItems) ? o.supplierItems : [];

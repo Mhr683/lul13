@@ -69,6 +69,7 @@ import { ProductReactions } from './ProductReactions';
 import { ProductRatingBadge, SellerRatingBadge, SellerScoreCards, useShopInfo, rankScore } from './SellerRating';
 import { ProductGallery } from './ProductGallery';
 import { ProductInfoTabs } from './ProductInfoTabs';
+import { BundleOffers } from './BundleOffers';
 import { BackInStockForm, BoughtTogether, RecentlyViewedStrip, useRecentlyViewed } from './ProductExtras';
 import { FollowStoreButton } from './FollowStoreButton';
 import { NO_BRAND_LABEL } from '../services/brandRules';
@@ -344,6 +345,10 @@ export const StorefrontView: React.FC = () => {
     appliedCoupon,
     couponAmount,
     couponProblem,
+    bundles,
+    loadBundles,
+    bundleUses,
+    bundleAmount,
     settings,
     firebaseUser,
     codeSignIn,
@@ -1451,6 +1456,11 @@ export const StorefrontView: React.FC = () => {
   // Cart Calculations
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartSubtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  // After the shops' bundle prices: codes and referral credit count on this
+  const netSubtotal = Number((cartSubtotal - bundleAmount).toFixed(2));
+  useEffect(() => {
+    if (selectedProduct || (subView === 'CHECKOUT' && cart.length)) loadBundles();
+  }, [selectedProduct?.id, subView, cart.length > 0, loadBundles]);
 
   // Abandoned checkout: with the customer's consent, the cart, phone and e-mail are saved (at most once
   // a minute) so the store can send one reminder (e-mail by itself, WhatsApp by the admin) if the
@@ -1518,14 +1528,18 @@ export const StorefrontView: React.FC = () => {
   }, [firebaseUser, subView]);
   const creditAmount = useMemo(() => {
     if (!useCredit || !referral?.enabled || !(referral.available > 0)) return 0;
-    const cap = (cartSubtotal * Math.min(100, referral.maxPercentOfOrder ?? referralOf(settings).maxPercentOfOrder)) / 100;
-    return Math.floor(Math.min(referral.available, Math.max(0, cap - (appliedCoupon?.id === 'welcome-offer' ? couponAmount : 0)), Math.max(0, cartSubtotal - couponAmount)));
-  }, [useCredit, referral, cartSubtotal, settings, appliedCoupon, couponAmount]);
-  const discountAmount = couponAmount + creditAmount;
+    const cap = (netSubtotal * Math.min(100, referral.maxPercentOfOrder ?? referralOf(settings).maxPercentOfOrder)) / 100;
+    return Math.floor(Math.min(referral.available, Math.max(0, cap - (appliedCoupon?.id === 'welcome-offer' ? couponAmount : 0)), Math.max(0, netSubtotal - couponAmount)));
+  }, [useCredit, referral, netSubtotal, settings, appliedCoupon, couponAmount]);
+  const discountAmount = Number((bundleAmount + couponAmount + creditAmount).toFixed(2));
 
   // Live Country & Courier Shipping Calculation
   const liveShippingCalc = useMemo<ShippingCalculationResponse>(() => {
-    // One parcel per seller, priced the way the server prices the order
+    // One parcel per seller, priced the way the server prices the order. Bundles and a seller's own code come off
+    // that seller's parcel only
+    const own: Record<string, number> = {};
+    for (const u of bundleUses) own[u.sellerId] = (own[u.sellerId] || 0) + u.off;
+    if (appliedCoupon?.sellerId) own[appliedCoupon.sellerId] = (own[appliedCoupon.sellerId] || 0) + couponAmount;
     return ShippingCalculationService.calculateBySeller({
       destinationCountryIso: countryIso,
       items: cart,
@@ -1533,11 +1547,10 @@ export const StorefrontView: React.FC = () => {
       settings,
       selectedCourier: shippingMethodId,
       hasFreeShippingCoupon: appliedCoupon?.type === 'FREE_SHIPPING' && !couponProblem,
-      ...(appliedCoupon?.sellerId
-        ? { discountPkr: creditAmount, sellerDiscount: { sellerId: appliedCoupon.sellerId, amount: couponAmount } }
-        : { discountPkr: discountAmount }),
+      discountPkr: appliedCoupon?.sellerId ? creditAmount : couponAmount + creditAmount,
+      sellerDiscounts: own,
     });
-  }, [countryIso, cart, products, settings, shippingMethodId, appliedCoupon, couponProblem, couponAmount, creditAmount, discountAmount]);
+  }, [countryIso, cart, products, settings, shippingMethodId, appliedCoupon, couponProblem, couponAmount, creditAmount, bundleAmount]);
 
   // Pakistan: every connected courier's real delivery charge (+ store margin) for this cart and city,
   // for the customer to compare; the charge paid is that of the courier each seller ships with (plan).
@@ -3670,6 +3683,16 @@ export const StorefrontView: React.FC = () => {
               </div>
             </div>
 
+            {/* The shop's bundles with this product: all parts at one price */}
+            <BundleOffers
+              product={selectedProduct}
+              products={products}
+              bundles={bundles}
+              onSelect={handleSelectProduct}
+              onAdd={(p, qty, variant) => addToCart(p, qty, variant)}
+              onAdded={() => setCartDrawerOpen(true)}
+            />
+
             {/* Description and verified-buyer reviews */}
             <ProductInfoTabs
               productId={selectedProduct.id}
@@ -5191,6 +5214,15 @@ export const StorefrontView: React.FC = () => {
                       <span>Subtotal</span>
                       <span className="font-mono tabular-nums">{formatMoney(cartSubtotal)}</span>
                     </div>
+                    {bundleUses.map((u) => (
+                      <div key={u.id} className="flex justify-between gap-3 text-[#166534]">
+                        <span className="min-w-0 break-words">
+                          Bundle: {u.name}
+                          {u.times > 1 ? ` × ${u.times}` : ''}
+                        </span>
+                        <span className="font-mono tabular-nums whitespace-nowrap">-{formatMoney(u.off)}</span>
+                      </div>
+                    ))}
                     {couponAmount > 0 && (
                       <div className="flex justify-between text-[#166534]">
                         <span>Discount ({appliedCoupon?.code})</span>
@@ -5901,10 +5933,19 @@ export const StorefrontView: React.FC = () => {
                     <span>Subtotal</span>
                     <span className="font-mono tabular-nums">{formatMoney(cartSubtotal)}</span>
                   </div>
-                  {discountAmount > 0 && (
+                  {bundleUses.map((u) => (
+                    <div key={u.id} className="flex justify-between gap-3 text-[#166534]">
+                      <span className="min-w-0 break-words">
+                        Bundle: {u.name}
+                        {u.times > 1 ? ` × ${u.times}` : ''}
+                      </span>
+                      <span className="font-mono tabular-nums whitespace-nowrap">-{formatMoney(u.off)}</span>
+                    </div>
+                  ))}
+                  {couponAmount + creditAmount > 0 && (
                     <div className="flex justify-between text-[#166534]">
                       <span>Discount{appliedCoupon && couponAmount > 0 ? ` (${appliedCoupon.code})` : ''}{creditAmount > 0 ? ' + referral credit' : ''}</span>
-                      <span className="font-mono tabular-nums">-{formatMoney(discountAmount)}</span>
+                      <span className="font-mono tabular-nums">-{formatMoney(couponAmount + creditAmount)}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-sm font-semibold text-[#141413] pt-2 border-t border-black/[0.06]">
