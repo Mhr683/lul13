@@ -181,14 +181,19 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
   const captchaPassed = async (token: string, ip: string) => {
     if (!captchaSiteKey()) return true;
     if (!token) return false;
-    try {
-      const form = new URLSearchParams({ secret: env('TURNSTILE_SECRET_KEY'), response: token, remoteip: ip });
-      const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
-      const data: any = await res.json();
-      return Boolean(data?.success);
-    } catch {
-      return false;
+    // No answer (the connection broke): asked once more. With the same key Cloudflare takes it for the same question
+    const form = new URLSearchParams({ secret: env('TURNSTILE_SECRET_KEY'), response: token, remoteip: ip, idempotency_key: crypto.randomUUID() });
+    for (let go = 1; go <= 2; go++) {
+      try {
+        const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form, signal: AbortSignal.timeout(8000) });
+        const data: any = await res.json();
+        if (data?.success !== true) console.warn('[step-up] captcha refused:', [].concat(data?.['error-codes'] || []).join(', ') || `HTTP ${res.status}`);
+        return data?.success === true;
+      } catch (err: any) {
+        console.warn(`[step-up] no answer from the captcha service (${go} of 2):`, err?.cause?.code || err?.name || 'unknown');
+      }
     }
+    return false;
   };
 
   // ---------- Claim ----------
