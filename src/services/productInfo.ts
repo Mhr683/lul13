@@ -75,6 +75,18 @@ export function cleanProductInfo(raw: unknown): { info: ProductInfo } | { error:
   return { info };
 }
 
+// Forms and imports fill in a size and a weight nobody measured (the delivery charge needs a number). On 2026-12-21 all 751
+// products had such a size: these are not facts about the product and are never shown as one.
+const FILLED_IN_SIZES = ['20cm x 15cm x 10cm', '30cm x 20cm x 10cm'];
+const FILLED_IN_WEIGHTS = [0.5, 0.8];
+/** The size the seller wrote, or '' when the form filled it in */
+export const statedSize = (size?: string) => {
+  const v = String(size || '').trim();
+  return FILLED_IN_SIZES.includes(v) ? '' : v;
+};
+/** The packed weight the seller wrote ("1.2 kg"), or '' when the form filled it in */
+export const statedWeight = (kg?: number) => (Number(kg) > 0 && !FILLED_IN_WEIGHTS.includes(Number(kg)) ? `${Number(kg)} kg` : '');
+
 /** Lines of a multi-line field, without empty lines or leading "1." / "-" markers */
 export const infoLines = (text?: string) =>
   String(text || '')

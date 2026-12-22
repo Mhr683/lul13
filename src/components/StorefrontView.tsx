@@ -72,6 +72,7 @@ import { ProductInfoTabs } from './ProductInfoTabs';
 import { BackInStockForm, BoughtTogether, RecentlyViewedStrip, useRecentlyViewed } from './ProductExtras';
 import { FollowStoreButton } from './FollowStoreButton';
 import { NO_BRAND_LABEL } from '../services/brandRules';
+import { statedSize, statedWeight } from '../services/productInfo';
 import { CardShareButton, ShareProductButton } from './ShareProductButton';
 import { callingCodeOf, postalRuleFor } from '../services/intlAddress';
 import { CurrencyNote, CurrencySelector, LocalPrice } from './CurrencyDisplay';
@@ -3678,8 +3679,8 @@ export const StorefrontView: React.FC = () => {
                 },
                 { label: 'Model number', value: selectedProduct.info?.modelNumber },
                 { label: 'Material', value: selectedProduct.info?.material },
-                { label: 'Dimensions', value: selectedProduct.dimensions },
-                { label: 'Weight', value: selectedProduct.weightKg ? `${selectedProduct.weightKg} kg` : '' },
+                { label: 'Dimensions', value: statedSize(selectedProduct.dimensions) },
+                { label: 'Weight with packing', value: statedWeight(selectedProduct.weightKg) },
                 { label: 'Country of origin', value: selectedProduct.info?.countryOfOrigin },
                 { label: 'Warranty', value: selectedProduct.info?.warranty },
               ].filter((d) => d.value)}

@@ -53,7 +53,7 @@ import { SellerSocialLinks } from './SellerSocialLinks';
 import { ProductInfoEditor } from './ProductInfoEditor';
 import { SellerOnboardingWizard } from './SellerOnboardingWizard';
 import { ProductShippingEditor, emptyShipping, shippingFormOf, type ShippingForm } from './ProductShippingEditor';
-import type { ProductInfo } from '../services/productInfo';
+import { statedSize, type ProductInfo } from '../services/productInfo';
 import { famousBrandIn } from '../services/brandRules';
 import { CategoryPicker, VariantsEditor, type VariantRow } from './SellerListingFields';
 import { groupOfCategory, suggestCategories } from '../data/productCategories';
@@ -2991,7 +2991,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
         shortDescription: full.shortDescription || '',
         description: full.description || '',
         weightKg: String(full.weightKg || 0.5),
-        dimensions: full.dimensions || '',
+        dimensions: statedSize(full.dimensions),
         // Older products have no choice saved: their brand is the shop name unless a real one was set
         info: {
           ...(full.info || {}),

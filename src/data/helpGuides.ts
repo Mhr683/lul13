@@ -354,6 +354,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     title: 'Specifications, istemal aur dekh bhaal (optional)',
     steps: [
       'Barcode, model, material, size, mulk, warranty jo maloom ho likhein; baqi khali chhor dein.',
+      'Dimensions product ka apna naap hai: naap kar likhein. Khali ho to product page par naap nahi dikhta, andaze wala naap customer ko kabhi nahi dikhaya jata.',
       '"How to use" mein har qadam alag line par.',
       'Unboxing video aur user manual (PDF) zaroori nahi; ho to laga dein.',
     ],
@@ -372,6 +373,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     title: 'Wazan aur Status',
     steps: [
       'Dabbe aur packing ke saath asal wazan (kg) likhein; customer ka delivery charge isi se banta hai.',
+      'Product page par yeh "Weight with packing" ke naam se dikhta hai. 0.5 kg form mein pehle se likha hota hai, is liye woh nahi dikhaya jata.',
       'Wazan bahut kam (0.1 kg se kam) ya bahut zyada (30 kg se zyada) ho to laal / peeli warning aati hai: number dobara check karein.',
       'Courier parcel tol kar likhe hue wazan se bhari paye to us ka extra charge aap ke commission balance se katta hai (Earnings mein order aur wajah dikhti hai).',
       '"Live" = store mein nazar aata hai. "Draft" = chhupa hua (baad mein live kar sakte hain).',
