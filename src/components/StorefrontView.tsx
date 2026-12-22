@@ -3524,12 +3524,12 @@ export const StorefrontView: React.FC = () => {
                       <span className="text-[38px] leading-none font-bold text-ink">
                         {formatMoney(detailPrice)}
                       </span>
-                      {selectedProduct.compareAtPrice &&
-                        selectedProduct.compareAtPrice > detailPrice && (
-                          <span className="text-lg text-mute line-through">
-                            {formatMoney(selectedProduct.compareAtPrice)}
-                          </span>
-                        )}
+                      {/* A Number() check: compareAtPrice 0 would otherwise print a stray "0" */}
+                      {Number(selectedProduct.compareAtPrice) > detailPrice && (
+                        <span className="text-lg text-mute line-through">
+                          {formatMoney(Number(selectedProduct.compareAtPrice))}
+                        </span>
+                      )}
                     </div>
                     <LocalPrice pkr={detailPrice} className="!text-sm" />
                     {detailType === 'RENTAL' && <div className="text-2xs text-soft font-sans">per day</div>}
