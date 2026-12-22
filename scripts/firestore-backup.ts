@@ -13,8 +13,8 @@
 // server), never committed. The last 7 are kept. Nothing secret is printed.
 //
 // The free plan has one daily number of reads for the live store and for backups together. On 2026-12-21 five backups used 45,000
-// of the 50,000 and sign-in codes stopped. So a backup asks Google first how much is used, and does not start when it would
-// take the day above 75 %, or after four starts in one day (--anyway starts it all the same).
+// of the 50,000 and sign-in codes stopped. So a backup looks first how much the store has counted (server/dbBudget.ts), and does
+// not start when it would take the day above 75 %, or after four starts in one day (--anyway starts it all the same).
 import 'dotenv/config';
 import fs from 'fs';
 import os from 'os';
@@ -23,7 +23,7 @@ import zlib from 'zlib';
 import crypto from 'crypto';
 import { initializeApp, cert, applicationDefault } from 'firebase-admin/app';
 import { getFirestore, Timestamp, GeoPoint, DocumentReference, type Firestore } from 'firebase-admin/firestore';
-import { databaseDay, databaseOpensAt, readDatabaseUse, READ_UNITS_A_DAY, SAVE_AT } from '../server/dbBudget';
+import { backupNoteFile, databaseDay, databaseOpensAt, databaseUseFile, READ_UNITS_A_DAY, SAVE_AT } from '../server/dbBudget';
 
 const cfg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'firebase-applet-config.json'), 'utf-8'));
 function serviceAccount() {
@@ -73,33 +73,34 @@ let units = 0;
 const MOST_A_DAY = 4;
 /** The monthly look at every document only on a day with plenty of room */
 const DEEP_BELOW = 0.5;
-type Note = { day: string; runs: { at: number; units: number }[]; ordinary: number; documents: number };
-const noteFile = () => `${defaultDir()}-reads.json`;
+/** Also read by the store: today's runs, and how many documents and read units each collection has */
+type Note = { day: string; runs: { at: number; units: number }[]; ordinary: number; documents: number; sizes: Record<string, [number, number]> };
 function readNote(day: string): Note {
   let x: any = {};
   try {
-    x = JSON.parse(fs.readFileSync(noteFile(), 'utf-8'));
+    x = JSON.parse(fs.readFileSync(backupNoteFile(), 'utf-8'));
   } catch {
     /* the first backup with a note */
   }
-  return { day, runs: x.day === day && Array.isArray(x.runs) ? x.runs : [], ordinary: Number(x.ordinary) || 3000, documents: Number(x.documents) || 5000 };
+  return { day, runs: x.day === day && Array.isArray(x.runs) ? x.runs : [], ordinary: Number(x.ordinary) || 3000, documents: Number(x.documents) || 5000, sizes: x.sizes || {} };
 }
 const saveNote = (note: Note) => {
-  fs.mkdirSync(path.dirname(noteFile()), { recursive: true });
-  fs.writeFileSync(noteFile(), JSON.stringify(note));
+  fs.mkdirSync(path.dirname(backupNoteFile()), { recursive: true });
+  fs.writeFileSync(backupNoteFile(), JSON.stringify(note));
 };
 const count = (x: number) => Math.round(x).toLocaleString('en-US');
 
-/** Read units used today: Google's number, plus our own of the last minutes that it does not have yet */
-async function usedToday(note: Note) {
-  const own = (since: number) => note.runs.filter((r) => r.at >= since).reduce((s, r) => s + r.units, 0);
+/** Read units used today: what the store counted, and the backups */
+function usedToday(note: Note) {
+  const own = note.runs.reduce((s, r) => s + r.units, 0);
   try {
-    const use = await readDatabaseUse(serviceAccount(), cfg.projectId);
-    return { units: use.reads + own(Date.now() - 15 * 60_000), from: 'Google' };
-  } catch (err: any) {
-    console.log(`(Google did not tell today's use: ${String(err?.message || err).slice(0, 120)}; only this computer's backups are counted)`);
-    return { units: own(0), from: 'the backups of today' };
+    const store = JSON.parse(fs.readFileSync(databaseUseFile(), 'utf-8'));
+    if (store.day === note.day && Number(store.reads) >= 0) return { units: own + Number(store.reads), from: 'counted by the store' };
+  } catch {
+    /* the store has no count yet */
   }
+  console.log('(the store has not counted its own use today: only the backups are known)');
+  return { units: own, from: 'the backups of today alone' };
 }
 
 type Doc = { path: string; data: any };
@@ -145,12 +146,24 @@ async function dumpCollection(col: FirebaseFirestore.CollectionReference, out: D
 const defaultDir = () =>
   fs.existsSync('/opt/anokha') ? '/opt/anokha/backups/firestore' : path.join(os.homedir(), 'anokha-runtime', 'backups', 'firestore');
 
+/** How many documents each collection has, and how many read units of 4 KB they are together */
+function sizesOf(docs: Doc[]) {
+  const sizes: Note['sizes'] = {};
+  for (const d of docs) {
+    const s = (sizes[d.path.split('/').at(-2) || ''] ||= [0, 0]);
+    s[0]++;
+    s[1] += Buffer.byteLength(JSON.stringify(d.data)) / 4096;
+  }
+  for (const s of Object.values(sizes)) s[1] = Math.round(s[1] * 100) / 100;
+  return sizes;
+}
+
 async function backup(dir = defaultDir(), deep = false, anyway = false) {
   const note = readNote(databaseDay().key);
   const mark = `${defaultDir()}-deep-look.txt`;
   const lastDeep = fs.existsSync(mark) ? fs.statSync(mark).mtimeMs : 0;
   let askAll = deep || Date.now() - lastDeep > DEEP_EVERY_DAYS * 86_400_000;
-  const used = await usedToday(note);
+  const used = usedToday(note);
   const share = (more: number) => (used.units + more) / READ_UNITS_A_DAY;
   if (askAll && !deep && share(note.ordinary + note.documents) > DEEP_BELOW) {
     askAll = false;
@@ -192,6 +205,7 @@ async function backup(dir = defaultDir(), deep = false, anyway = false) {
   run.units = units + 300;
   if (!askAll) note.ordinary = units;
   note.documents = docs.length;
+  note.sizes = sizesOf(docs);
   saveNote(note);
 }
 

@@ -1006,6 +1006,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   'admin.policies': {
     title: 'Policies (Refund, Shipping, Terms, Privacy)',
     steps: ['Har policy ke khane mein text likhein (### se heading, - se bullet).', '"Save Policies & Legal Content" dabayein; footer ke pages par lag jata hai.'],
+    tips: ['Privacy Policy mein "Cash on delivery" wali line rehne dein: seller COD order bhejne se pehle customer ke purane orders ki ginti dekh sakta hai, aur customer ko yeh bata na zaroori hai.'],
   },
   'admin.backup': {
     title: 'Backup & Restore',

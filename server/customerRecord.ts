@@ -4,6 +4,22 @@ import { isTestOrder } from './policyRules';
 // numbers over the whole store and nothing else: no phone, no e-mail, no shop, no product, no date.
 export type CustomerRecord = { delivered: number; cancelled: number; cameBack: number };
 
+/** The same, told to customers in the store's Privacy Policy. Whoever changes what sellers see changes this line too */
+export const COD_HISTORY_LINE =
+  '- **Cash on delivery:** before sending a cash-on-delivery order, the seller can see how many of your earlier orders in our store were delivered, cancelled by you or came back. Only these numbers are shown.';
+
+/** The policy with the line under "How We Use Your Data" (or at its end, if an admin has written another text) */
+export function withCodHistoryLine(policy: string): string {
+  if (!policy.trim() || policy.includes(COD_HISTORY_LINE)) return policy;
+  const lines = policy.trimEnd().split('\n');
+  const head = lines.findIndex((l) => /^#+ .*how we use your data/i.test(l.trim()));
+  if (head < 0) return [...lines, '', COD_HISTORY_LINE].join('\n');
+  let last = head;
+  for (let i = head + 1; i < lines.length && !lines[i].trim().startsWith('#'); i++) if (lines[i].trim()) last = i;
+  lines.splice(last + 1, 0, COD_HISTORY_LINE);
+  return lines.join('\n');
+}
+
 /** Only cancellations by the customer count: not those of a seller, the store or an unpaid card payment (server.ts, marketplace.ts) */
 const BY_CUSTOMER = /^Cancelled (by customer|at the customer's request)/;
 

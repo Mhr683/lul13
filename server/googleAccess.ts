@@ -1,5 +1,5 @@
 // One question to a Google service with the store's own service account: Search Console and Merchant Center
-// (server/googleData.ts), and how much of the database's free day is used (server/dbBudget.ts). The key stays on the server.
+// (server/googleData.ts), and the database's indexes (scripts/firestore-indexes.ts). The key stays on the server.
 import crypto from 'node:crypto';
 
 export type ServiceAccount = { client_email?: string; private_key?: string } | null;

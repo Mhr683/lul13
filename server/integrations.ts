@@ -6,7 +6,7 @@ import dns from 'dns/promises';
 import { ADAPTERS } from './couriers';
 import { whatsappWebhookReady } from './whatsappWebhook';
 import type { ApiHub } from './apiHub';
-import { databaseUseLine, dbBudget, jobsMustWait, RIGHT_NEEDED } from './dbBudget';
+import { databaseUseLine, dbBudget, jobsMustWait } from './dbBudget';
 import { apiPlatformStates, keysOfPlatform } from './apiHubAdmin';
 import { keyLives } from './apiKeys';
 import { EDITABLE_IDS, isOn, publicId, switchSettings, useSwitchSettings, validId } from './integrationSwitches';
@@ -488,7 +488,7 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
         await doc('settings').get();
         const x = d.database();
         const use = dbBudget.state();
-        const answers = `The database answers${use.at ? `; ${Math.round(use.share * 100)} % of today's free limit is used` : ''}`;
+        const answers = `The database answers${use.measured ? `; about ${Math.round(use.share * 100)} % of today's free limit is used` : ''}`;
         return {
           id: 'firebase',
           status: x.full ? 'ERROR' : 'LIVE',
@@ -498,8 +498,7 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
               ? `${answers}. Jobs that can wait are resting; sign-in, checkout and orders go on`
               : answers,
           account: x.project ? `Project ${x.project}` : '',
-          usage: databaseUseLine() || undefined,
-          ownerAction: use.noRight ? RIGHT_NEEDED : undefined,
+          usage: databaseUseLine(),
         };
       },
     },

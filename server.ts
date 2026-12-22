@@ -63,7 +63,8 @@ import { ALL_WORLD_COUNTRIES } from './src/services/addressAndPaymentVerificatio
 import { registerPolicyRoutes } from './server/policy';
 import { registerSeoRoutes, guideProducts, brandIsShop, feedTitleShort } from './server/seo';
 import { registerGoogleDataRoutes } from './server/googleData';
-import { databaseOpensAt, dbBudget, jobsMustWait, watchDatabaseUse } from './server/dbBudget';
+import { withCodHistoryLine } from './server/customerRecord';
+import { countDatabase, databaseOpensAt, dbBudget, jobsMustWait, watchDatabaseUse } from './server/dbBudget';
 import { registerSeoJobs } from './server/seoJobs';
 import { registerIntegrations } from './server/integrations';
 import { isOn, tagId } from './server/integrationSwitches';
@@ -204,6 +205,7 @@ const adminApp = getAdminApps().length > 0
 
 const adminAuth = getAdminAuth(adminApp);
 const adminDb = getAdminFirestore(adminApp, firebaseConfig.firestoreDatabaseId || '(default)');
+countDatabase(adminDb);
 const adminStorage = getAdminStorage(adminApp);
 const storageBucketName = firebaseConfig.storageBucket || `${firebaseConfig.projectId}.appspot.com`;
 const adminBucket = adminStorage.bucket(storageBucketName);
@@ -790,6 +792,7 @@ app.post('/api/auth/sync', requireAuth, async (req, res) => {
     const decoded = await admin.auth().verifyIdToken(authHeader.slice(7).trim());
     // Sign-in: always the fresh role (this is where admin invites are applied); one profile read
     const { role, profile } = await resolveUserFresh(decoded);
+    dbBudget.pageOpened(ALLOWED_ADMIN_ROLES.includes(role));
     res.json({ success: true, role, profile, emailVerified: Boolean(decoded.email_verified) });
   } catch (err) {
     console.error('[auth/sync] failed:', err);
@@ -847,6 +850,24 @@ setTimeout(async () => {
     console.error('Refund policy update failed:', err?.message || err);
   }
 }, 20000);
+
+// One-time policy update (2026-12-21, approved by the owner): the Privacy Policy says what a seller can see about earlier
+// orders before sending a cash-on-delivery parcel (server/customerRecord.ts). An admin's later edits stay as they are.
+const tellCodHistory = async () => {
+  try {
+    const ref = adminDb.collection('settings').doc('store_config');
+    const now = (await ref.get()).data();
+    if (now?.codHistoryLineAdded) return;
+    const privacyPolicy = withCodHistoryLine(String(now?.privacyPolicy || ''));
+    if (!privacyPolicy) return; // no policy of its own: the built-in text has the line
+    await ref.set({ privacyPolicy, codHistoryLineAdded: true }, { merge: true });
+    console.log('Privacy policy: the line about earlier cash-on-delivery orders added');
+  } catch (err: any) {
+    console.error('Privacy policy update failed, again in an hour:', err?.message || err);
+    setTimeout(tellCodHistory, 60 * 60_000).unref?.();
+  }
+};
+setTimeout(tellCodHistory, 25_000);
 
 // Owner, current admins and pending admin invites
 app.get('/api/admin/team', requireSuperAdmin, async (_req, res) => {
@@ -6470,10 +6491,8 @@ registerIntegrations(app, {
   apiHub: () => apiHubHealth(apiHub),
   alertOwner: (subject, lines) => alertIntegrationOwner(subject, lines),
 });
-// How much of the database's free day is used: asked every ten minutes, early warning by e-mail
+// How much of the database's free day is used: counted here, early warning by e-mail
 watchDatabaseUse({
-  credentials: serviceAccount,
-  project: String(firebaseConfig.projectId || process.env.FIREBASE_PROJECT_ID || ''),
   isFull: () => firestoreQuotaHit(),
   tellOwner: (subject, lines) => mailIntegrationOwner(subject, lines, 'Store database: early warning'),
 });
