@@ -53,7 +53,7 @@ import { createCatalogStore, type PackedAnswer } from './server/catalogStore';
 import { searchProducts, productFacts, plainIntent, speakFemale, transcribeVoice, findWhatsAppNumber, waLink, detectLanguage, closingLines, languageName, INTENT_JSON_FIELDS, intentFromJson, parseJsonReply, type HelplineProduct, type ReplyLanguage, type ProductIntent } from './server/helplineProducts';
 import { registerSellerInboxRoutes } from './server/sellerInbox';
 import { registerFeedbackRoutes } from './server/feedback';
-import { registerOrderChatRoutes } from './server/orderChat';
+import { registerOrderChatRoutes, listingContactReason } from './server/orderChat';
 import { registerCustomerProfileRoutes, rememberOrderAddress } from './server/customerProfile';
 import { registerAccountDeletion } from './server/accountDeletion';
 import { ACCOUNT_DELETION } from './src/data/accountDeletion';
@@ -140,6 +140,8 @@ import { createPushMessages } from './server/pushMessages';
 import { registerSellerCodeRoutes } from './server/sellerCodes';
 import { createShopHelpers } from './server/shopHelpers';
 import { createBundles } from './server/bundles';
+import { createShopDesigns } from './server/shopDesign';
+import { textBlocks } from './src/services/shopDesign';
 import { bundleSavings, type BundleUse } from './src/services/bundles';
 import { SELLER_CODE_SHAPE, cleanCode, codeDiscount, codeProblem } from './src/services/discountCodes';
 import { registerCheckoutEmailRoutes, isEmailVerifiedFor, normEmail } from './server/checkoutEmail';
@@ -3106,6 +3108,15 @@ app.get('/s/:id', (req, res) => {
     if (id !== asked) return res.redirect(302, `/s/${encodeURIComponent(id)}`);
     if (sendStorePage(res, head, firstScreen)) return;
   }
+  // What the seller wrote about the shop: the same words a customer sees on the shop page
+  const look = shopDesigns.known(id);
+  const ownWords = [
+    look?.headline ? `<h2>${escAttr(look.headline)}</h2>` : '',
+    look?.intro ? `<p>${escAttr(look.intro)}</p>` : '',
+    ...(look?.pages || []).map((p) => `<h2>${escAttr(p.title)}</h2>\n${textBlocks(p.text).map((b) => ('list' in b ? `<ul>${b.list.map((x) => `<li>${escAttr(x)}</li>`).join('')}</ul>` : `<p>${escAttr(b.p)}</p>`)).join('\n')}`),
+  ]
+    .filter(Boolean)
+    .join('\n');
   res.setHeader('Vary', 'User-Agent');
   res.setHeader('Cache-Control', 'public, max-age=300');
   res.type('html').send(`<!doctype html>
@@ -3129,6 +3140,7 @@ ${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n${
 <p><a href="/">${escAttr(store)}</a></p>
 <h1>${escAttr(shopName)}</h1>
 <p>${escAttr(description)}${(items[0] as any)?.vendorId ? ` Shop ID: ${escAttr((items[0] as any).vendorId)}.` : ''}</p>
+${ownWords}
 <ul>
 ${items
   .slice(0, 500)
@@ -6421,6 +6433,7 @@ const marketplace = registerMarketplaceRoutes(app, {
   isOrderChangedError: (err) => err instanceof OrderStateChangedError,
   archiveImageUrls,
   aiKeyState: sellerAiState,
+  shopDesign: (uid) => shopDesigns.of(uid),
   activeProductsOfSeller: (sellerId) => (catalogStore.ready ? catalogStore.productsOfSeller(sellerId, true) : null),
   allProductsOfSeller: (sellerId) => (catalogStore.ready ? catalogStore.productsOfSeller(sellerId) : null),
   supplierOf: (productId) => (catalogStore.privateReady ? catalogStore.supplierOf(productId) : undefined),
@@ -6794,6 +6807,17 @@ const bundles = createBundles({
   productOf: (id) => catalogStore.product(id) as any,
 });
 bundles.register(app);
+
+// The look a seller gives the own shop page (see server/shopDesign.ts)
+const shopDesigns = createShopDesigns({
+  adminDb,
+  requireAdmin,
+  requireSeller: marketplace.requireSeller,
+  limitPerIp,
+  sellerOfProduct: (id) => (catalogStore.product(id) as any)?.sellerId,
+  contactReason: listingContactReason,
+});
+shopDesigns.register(app);
 
 // Sellers' own discount codes for their own products (see server/sellerCodes.ts)
 registerSellerCodeRoutes(app, {

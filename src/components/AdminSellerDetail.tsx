@@ -73,6 +73,35 @@ const KycDocButton: React.FC<{ sellerId: string; kind: string }> = ({ sellerId, 
   );
 };
 
+/** Only for a shop with a look of its own (Seller Center → Shop look): back to the normal look */
+const ShopLookButton: React.FC<{ sellerId: string }> = ({ sellerId }) => {
+  const { showToast } = useStore();
+  const [own, setOwn] = useState(false);
+  useEffect(() => {
+    setOwn(false);
+    api<{ own: boolean }>(`/api/admin/shop-designs/${encodeURIComponent(sellerId)}`)
+      .then((d) => setOwn(d.own))
+      .catch(() => {});
+  }, [sellerId]);
+  if (!own) return null;
+  const remove = async () => {
+    const why = window.prompt("Give this shop the normal look again? The seller sees your reason and can publish a corrected look.\n\nReason:", '');
+    if (why === null) return;
+    try {
+      await api(`/api/admin/shop-designs/${encodeURIComponent(sellerId)}/remove`, { method: 'POST', body: JSON.stringify({ why }) });
+      setOwn(false);
+      showToast('The shop has the normal look again.');
+    } catch (err: any) {
+      showToast(err.message);
+    }
+  };
+  return (
+    <button type="button" onClick={remove} className="px-3 py-1.5 border border-rose-300 text-rose-700 bg-white font-semibold cursor-pointer">
+      Take the shop's own look off
+    </button>
+  );
+};
+
 export const HEALTH_STYLE: Record<string, { box: string; badge: string; label: string; Icon: any }> = {
   GREEN: { box: 'bg-emerald-50 border-emerald-400 text-emerald-950', badge: 'bg-emerald-600 text-white', label: 'Good', Icon: ShieldCheck },
   YELLOW: { box: 'bg-amber-50 border-amber-400 text-amber-950', badge: 'bg-amber-500 text-black', label: 'Watch', Icon: ShieldQuestion },
@@ -181,7 +210,9 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
         <button type="button" onClick={onBack} className="font-semibold flex items-center gap-1 cursor-pointer hover:underline">
           <ArrowLeft className="w-4 h-4" /> All sellers
         </button>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ShopLookButton sellerId={s.id} />
+          <HelpDot id="admin.shopLook" />
           <a
             href={`${storeOrigin()}/#shop/${encodeURIComponent(s.id)}`}
             target="_blank"

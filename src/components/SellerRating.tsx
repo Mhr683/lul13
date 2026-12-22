@@ -20,6 +20,8 @@ export type ShopInfo = {
   aiPowered?: boolean;
   /** Wide banner on top of the shop page (Seller Center → Profile) */
   coverUrl?: string;
+  /** The look the seller gave the shop page (src/services/shopDesign.ts) */
+  design?: import('../services/shopDesign').ShopDesign;
   /** The shop's social media pages (src/services/socialLinks.ts) */
   socialLinks?: import('../services/socialLinks').SocialLink[];
   ratingAvg: number;

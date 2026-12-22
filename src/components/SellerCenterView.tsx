@@ -46,6 +46,7 @@ import {
   Tag,
   Users,
   Gift,
+  Paintbrush,
 } from 'lucide-react';
 import { SellerAiAssistant } from './SellerAiAssistant';
 import { SellerHelpButton, SellerHelpPanel } from './SellerHelpPanel';
@@ -96,6 +97,7 @@ import { AiKeyNudge, askForAiKey } from './AiKeyNudge';
 import { SellerTrafficTab } from './SellerTrafficTab';
 import { SellerCodesTab } from './SellerCodesTab';
 import { SellerBundlesTab } from './SellerBundlesTab';
+import { SellerDesignTab } from './SellerDesignTab';
 import { bundleOfOrder } from '../services/bundles';
 import { HelperInvites, SellerHelpersTab } from './SellerHelpersTab';
 import { PushSwitch } from './PushSwitch';
@@ -108,7 +110,7 @@ import { helperTabs, type HelperArea, type HelperInvite } from '../services/shop
 // It opens instantly: the shop and product list from the last visit are shown at once (Firebase can
 // take many seconds to restore a sign-in) and refreshed in the background.
 
-const SELLER_TABS = ['DASHBOARD', 'TRAFFIC', 'BUNDLES', 'CODES', 'AI', 'PRODUCTS', 'ORDERS', 'RETURNS', 'EARNINGS', 'REVIEWS', 'QUESTIONS', 'MESSAGES', 'PROFILE', 'HELPERS', 'RULES'] as const;
+const SELLER_TABS = ['DASHBOARD', 'TRAFFIC', 'BUNDLES', 'CODES', 'DESIGN', 'AI', 'PRODUCTS', 'ORDERS', 'RETURNS', 'EARNINGS', 'REVIEWS', 'QUESTIONS', 'MESSAGES', 'PROFILE', 'HELPERS', 'RULES'] as const;
 type Tab = (typeof SELLER_TABS)[number];
 
 type ThreadMessage = { id: string; from: 'SELLER' | 'ADMIN'; author: string; text: string; at: string };
@@ -652,6 +654,7 @@ export const SellerCenterView: React.FC = () => {
     { id: 'TRAFFIC', label: 'Traffic', icon: TrendingUp },
     { id: 'BUNDLES', label: 'Bundles', icon: Gift },
     { id: 'CODES', label: 'Discount codes', icon: Tag },
+    { id: 'DESIGN', label: 'Shop look', icon: Paintbrush },
     { id: 'AI', label: 'AI Assistant', icon: Bot },
     { id: 'ORDERS', label: 'Orders', icon: ShoppingCart, badge: ordersBadge },
     { id: 'PRODUCTS', label: 'Products', icon: Package },
@@ -700,6 +703,7 @@ export const SellerCenterView: React.FC = () => {
     EARNINGS: { title: 'Earnings & payouts', description: 'What you earned on each order and what was paid to you.', help: 'seller.tab.EARNINGS' },
     HELPERS: { title: 'Helpers', description: 'People who work in your shop with their own login.', help: 'seller.tab.HELPERS' },
     BUNDLES: { title: 'Bundles', description: 'Your own products together at one lower price, so customers buy more at once.', help: 'seller.tab.BUNDLES' },
+    DESIGN: { title: 'Shop look', description: 'Your colour, a welcome text, your best products first and your own pages.', help: 'seller.tab.DESIGN' },
     CODES: { title: 'Discount codes', description: 'Your own codes for your own products, to bring customers back.', help: 'seller.tab.CODES' },
     AI: { title: 'AI Assistant', description: 'Ask about your shop, get descriptions written and fixes suggested.', help: 'seller.tab.AI' },
     PROFILE: { title: 'Profile & payout', description: '', help: 'seller.tab.PROFILE' },
@@ -712,7 +716,7 @@ export const SellerCenterView: React.FC = () => {
     { label: 'Catalog', tabs: [byId.PRODUCTS] },
     { label: 'Customers', tabs: [byId.REVIEWS, byId.QUESTIONS, byId.MESSAGES] },
     { label: 'Finance', tabs: [byId.EARNINGS] },
-    { label: 'Growth', tabs: [byId.BUNDLES, byId.CODES, byId.AI] },
+    { label: 'Growth', tabs: [byId.BUNDLES, byId.CODES, byId.DESIGN, byId.AI] },
     { label: 'Account', tabs: [byId.PROFILE, byId.HELPERS, { id: 'RULES', label: 'Seller rules', icon: ShieldCheck }] },
   ]
     .map((g) => ({ ...g, tabs: g.tabs.filter((t) => !allowed || allowed.includes(t.id)) }))
@@ -832,6 +836,7 @@ export const SellerCenterView: React.FC = () => {
       )}
       {page === 'TRAFFIC' && <SellerTrafficTab api={api} shopUrl={shopShareUrl(seller.id || uid)} />}
       {page === 'BUNDLES' && <SellerBundlesTab api={api} showToast={showToast} />}
+      {page === 'DESIGN' && uid && <SellerDesignTab api={api} sellerId={uid} showToast={showToast} />}
       {page === 'CODES' && <SellerCodesTab api={api} shopName={seller.shopName} shopUrl={shopShareUrl(seller.id || uid)} showToast={showToast} />}
       {page === 'EARNINGS' && <EarningsTab />}
       {page === 'RETURNS' && <ReturnsTab />}

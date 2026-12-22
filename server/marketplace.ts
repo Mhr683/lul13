@@ -65,6 +65,8 @@ export interface MarketplaceDeps {
   HOUSE_SELLER_ID: string;
   /** Whether a seller added their own AI key, and how many free AI uses on the store's keys are left today */
   aiKeyState?: (uid: string) => { hasKey: boolean; freeLeft: number; freePerDay: number };
+  /** The look the seller gave the shop page (server/shopDesign.ts) */
+  shopDesign?: (uid: string) => Promise<object | undefined>;
   DEFAULT_COMMISSION_PERCENT: number;
   /** Commission points taken off for last month's Top Sellers (server/topSellers.ts) */
   commissionDiscount?: (sellerId: string) => number;
@@ -2463,7 +2465,8 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       if (!hit.shop) return res.status(404).json({ error: 'Shop not found.' });
       res.setHeader('Cache-Control', 'public, max-age=300');
       // "AI Powered Shop" badge: the seller added their own AI key (known in memory, no reads)
-      res.json({ success: true, shop: { ...hit.shop, aiPowered: Boolean(d.aiKeyState?.(id).hasKey) } });
+      const design = await d.shopDesign?.(id);
+      res.json({ success: true, shop: { ...hit.shop, aiPowered: Boolean(d.aiKeyState?.(id).hasKey), ...(design ? { design } : {}) } });
     } catch (err) {
       console.error('[shops] failed:', err);
       res.status(503).json({ error: 'Could not load this shop.' });

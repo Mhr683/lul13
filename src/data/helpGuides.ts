@@ -74,6 +74,40 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Order card par "Bundle: ..." mein nazar aata hai ke bundle se kitna kam hua.',
     ],
   },
+  'seller.tab.DESIGN': {
+    title: 'Shop look (dukaan ki shakal)',
+    what: 'Apni dukaan ke page ko apna rang, khush-aamdeed ka text, sab se achi products aur apne pages dein. Sab kuch optional hai: kuch na karein to dukaan pehle jaisi hi rehti hai.',
+    steps: [
+      '"Colour of the buttons and lines" mein aik rang chunein. "Normal" se store ka apna rang wapas aa jata hai.',
+      '"Welcome line" mein aik choti line likhein (jaise aap kya banate hain) aur "Welcome text" mein thori tafseel.',
+      '"Products shown first" mein product ka naam ya SKU likh kar dabayein. Yeh products sab se upar nazar aate hain. Teer (upar / neeche) se tarteeb badlein.',
+      '"Your own pages" mein page banayein, jaise "About us", "Delivery and returns" ya "Size guide". Har page ka naam aur text likhein.',
+      'Neeche "Preview" mein dekhein ke customer ko kaisa lagega. Jab theek lage to "Publish" dabayein.',
+      'Purani shakal wapas chahiye? "Earlier looks" mein "Open" dabayein, preview dekhein, phir "Publish".',
+    ],
+    tips: [
+      '"Publish" dabane se pehle customer ko kuch nazar nahi aata. "Undo my changes" se sab badla hua wapas ho jata hai.',
+      'Aakhri 10 purani shaklein mehfooz rehti hain.',
+      'Phone number, e-mail, link aur WhatsApp likhna mana hai. Customer store ke andar hi aap se baat karta hai.',
+      'Sirf sach likhein: delivery ka waqt, wapsi aur material wahi likhein jo aap waqai karte hain.',
+      'List banani ho to har line "- " se shuru karein. Naya paragraph banana ho to beech mein aik khali line chhorein.',
+      'Jo product band ya khatam ho jaye wo customer ko upar wali jagah par nazar nahi aata.',
+      'Cover picture, logo aur social media links "Profile & payout" mein hain.',
+      'Google bhi aap ke pages ka text parh sakta hai, is liye saaf aur apne alfaaz mein likhein.',
+    ],
+  },
+  'admin.shopLook': {
+    title: 'Seller ki dukaan ki apni shakal',
+    what: 'Seller apni dukaan ko rang, khush-aamdeed text, chuni hui products aur apne pages de sakta hai (Seller Center, "Shop look").',
+    steps: [
+      '"Open shop page" se dekhein ke dukaan kaisi lag rahi hai.',
+      'Agar likhai ghalat ya dhoke wali ho to "Take the shop\'s own look off" dabayein aur wajah likhein. Yeh button sirf us dukaan par aata hai jis ne apni shakal banayi ho.',
+    ],
+    tips: [
+      'Dukaan foran store ki normal shakal par aa jati hai. Products, orders aur paise par koi asar nahi.',
+      'Seller ko wajah nazar aati hai. Wo theek kar ke dobara publish kar sakta hai.',
+    ],
+  },
   'seller.tab.CODES': {
     title: 'Discount codes (aap ke apne code)',
     what: 'Apni dukaan ke products ke liye apna discount code banayein, jaise EID10. Customer cart mein code likhta hai aur sirf aap ke products par discount milta hai.',
