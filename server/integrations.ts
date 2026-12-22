@@ -7,6 +7,7 @@ import { ADAPTERS } from './couriers';
 import { whatsappWebhookReady } from './whatsappWebhook';
 import type { ApiHub } from './apiHub';
 import { databaseUseLine, dbBudget, jobsMustWait } from './dbBudget';
+import { lastBackupLine } from './dailyBackup';
 import { apiPlatformStates, keysOfPlatform } from './apiHubAdmin';
 import { keyLives } from './apiKeys';
 import { EDITABLE_IDS, isOn, publicId, switchSettings, useSwitchSettings, validId } from './integrationSwitches';
@@ -498,7 +499,7 @@ export function registerIntegrations(app: express.Express, d: IntegrationDeps) {
               ? `${answers}. Jobs that can wait are resting; sign-in, checkout and orders go on`
               : answers,
           account: x.project ? `Project ${x.project}` : '',
-          usage: databaseUseLine(),
+          usage: `${databaseUseLine()}. ${lastBackupLine()}`,
         };
       },
     },

@@ -73,8 +73,8 @@ let units = 0;
 const MOST_A_DAY = 4;
 /** The monthly look at every document only on a day with plenty of room */
 const DEEP_BELOW = 0.5;
-/** Also read by the store: today's runs, and how many documents and read units each collection has */
-type Note = { day: string; runs: { at: number; units: number }[]; ordinary: number; documents: number; sizes: Record<string, [number, number]> };
+/** Also read by the store: today's runs, how many documents and read units each collection has, and the last good backup */
+type Note = { day: string; runs: { at: number; units: number }[]; ordinary: number; documents: number; sizes: Record<string, [number, number]>; last?: { at: number; documents: number } };
 function readNote(day: string): Note {
   let x: any = {};
   try {
@@ -82,7 +82,7 @@ function readNote(day: string): Note {
   } catch {
     /* the first backup with a note */
   }
-  return { day, runs: x.day === day && Array.isArray(x.runs) ? x.runs : [], ordinary: Number(x.ordinary) || 3000, documents: Number(x.documents) || 5000, sizes: x.sizes || {} };
+  return { day, runs: x.day === day && Array.isArray(x.runs) ? x.runs : [], ordinary: Number(x.ordinary) || 3000, documents: Number(x.documents) || 5000, sizes: x.sizes || {}, last: x.last };
 }
 const saveNote = (note: Note) => {
   fs.mkdirSync(path.dirname(backupNoteFile()), { recursive: true });
@@ -160,7 +160,7 @@ function sizesOf(docs: Doc[]) {
 
 async function backup(dir = defaultDir(), deep = false, anyway = false) {
   const note = readNote(databaseDay().key);
-  const mark = `${defaultDir()}-deep-look.txt`;
+  const mark = path.join(path.dirname(backupNoteFile()), 'firestore-deep-look.txt'); // (its folder is there: the note was written)
   const lastDeep = fs.existsSync(mark) ? fs.statSync(mark).mtimeMs : 0;
   let askAll = deep || Date.now() - lastDeep > DEEP_EVERY_DAYS * 86_400_000;
   const used = usedToday(note);
@@ -169,7 +169,7 @@ async function backup(dir = defaultDir(), deep = false, anyway = false) {
     askAll = false;
     console.log('(the monthly look for sub-collections waits for a day with more room)');
   }
-  // Reading it back takes about 300 more
+  // Comparing it with the live database takes about 300 more
   const need = note.ordinary + 300 + (askAll ? note.documents : 0);
   const no =
     note.runs.length >= MOST_A_DAY
@@ -195,6 +195,8 @@ async function backup(dir = defaultDir(), deep = false, anyway = false) {
   const file = path.join(dir, `firestore-${stamp}.json.gz`);
   const body = { project: cfg.projectId, database: cfg.firestoreDatabaseId, createdAt: new Date().toISOString(), count: docs.length, sha256: hash(docs), docs };
   fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(body)), { mode: 0o600 });
+  // Read back from the disk: a damaged file is reported now, not when it is needed
+  if (load(file).docs.length !== docs.length) throw new Error('The backup file is not complete.');
   const old = fs.readdirSync(dir).filter((f) => /^firestore-.*\.json\.gz$/.test(f)).sort().slice(0, -7);
   for (const f of old) fs.unlinkSync(path.join(dir, f));
   const perCol: Record<string, number> = {};
@@ -206,6 +208,7 @@ async function backup(dir = defaultDir(), deep = false, anyway = false) {
   if (!askAll) note.ordinary = units;
   note.documents = docs.length;
   note.sizes = sizesOf(docs);
+  note.last = { at: Date.now(), documents: docs.length };
   saveNote(note);
 }
 
@@ -222,17 +225,9 @@ async function verify(file: string) {
   let roundTrip = 0;
   for (const d of body.docs) if (hash(encode(decode(d.data))) === hash(d.data)) roundTrip++;
   console.log(`restore rebuild: ${roundTrip}/${body.docs.length} documents rebuild exactly`);
-  // 2) compare with the live database (documents made after the backup are expected to differ)
+  // 2) a sample of documents read live must match the backup unless changed since. (Counting the collections too, as before
+  // 2026-12-21, read the whole database a second time and proved nothing more)
   const db = connect();
-  const perCol: Record<string, { backup: number; live: number }> = {};
-  for (const d of body.docs) {
-    if (d.path.split('/').length !== 2) continue;
-    const c = d.path.split('/')[0];
-    (perCol[c] ||= { backup: 0, live: 0 }).backup++;
-  }
-  for (const c of Object.keys(perCol)) perCol[c].live = (await db.collection(c).count().get()).data().count;
-  console.log('top-level documents (backup / live):', JSON.stringify(perCol));
-  // 3) a sample of documents read live must match the backup unless changed since
   const sample = body.docs.filter((_, i) => i % Math.max(1, Math.floor(body.docs.length / 200)) === 0).slice(0, 200);
   let same = 0, changed = 0, gone = 0;
   for (const d of sample) {

@@ -1040,7 +1040,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   'admin.backup': {
     title: 'Backup & Restore',
     steps: ['"Backup" se store ka data file mein download karein.', 'Mushkil waqt mein "Restore" se wapis laayein (sirf zaroorat par).'],
-    tips: ['Har hafte ek backup rakhein.'],
+    tips: ['Yeh file aap ki apni copy hai; har hafte ek rakhein.', 'Database ka poora backup roz khud bhi banta hai: Integrations → Firebase mein "Last backup" dekhein.'],
   },
   'admin.sellerDetail': {
     title: 'Seller ki poori report',

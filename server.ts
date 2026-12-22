@@ -65,6 +65,7 @@ import { registerSeoRoutes, guideProducts, brandIsShop, feedTitleShort } from '.
 import { registerGoogleDataRoutes } from './server/googleData';
 import { withCodHistoryLine } from './server/customerRecord';
 import { countDatabase, databaseOpensAt, dbBudget, jobsMustWait, watchDatabaseUse } from './server/dbBudget';
+import { watchBackups } from './server/dailyBackup';
 import { registerSeoJobs } from './server/seoJobs';
 import { registerIntegrations } from './server/integrations';
 import { isOn, tagId } from './server/integrationSwitches';
@@ -6501,6 +6502,7 @@ watchDatabaseUse({
   isFull: () => firestoreQuotaHit(),
   tellOwner: (subject, lines) => mailIntegrationOwner(subject, lines, 'Store database: early warning'),
 });
+watchBackups({ tellOwner: (subject, lines) => mailIntegrationOwner(subject, lines, 'Store database: backup') });
 async function alertIntegrationOwner(subject: string, lines: string[]) {
   await mailIntegrationOwner(subject, lines, 'An integration stopped working');
 }
