@@ -80,6 +80,8 @@ import { CurrencyNote, CurrencySelector, LocalPrice } from './CurrencyDisplay';
 import { setVisitorCountry, useCurrency, useVisitorCountry } from '../services/currency';
 import { routingScore } from '../services/productShipping';
 import { ShipsBadge } from './ShipsBadge';
+import { CheckoutClosed, StoreClosedNotice } from './StoreClosedNotice';
+import { ORDERS_CLOSED, useCheckOpen, useStoreClosed } from '../services/storeOpen';
 import { CardPaymentStatus } from './CardPaymentStatus';
 import { OrderCancelBox } from './OrderCancelBox';
 import { HeroSlider, TrendingTicker } from './HeroSlider';
@@ -795,6 +797,9 @@ export const StorefrontView: React.FC = () => {
   // Signed-in customer's saved addresses (My Account): the default one fills the checkout, and the
   // customer can switch with one tap (read only while the checkout is open)
   const addressBook = useCustomerBook(!!firebaseUser && subView === 'CHECKOUT');
+  // The server is off: saved pages only, no orders (src/services/storeOpen.ts)
+  const { closed: storeClosed } = useStoreClosed();
+  useCheckOpen(subView === 'CHECKOUT' || cartDrawerOpen);
   const [chosenAddressId, setChosenAddressId] = useState('');
   const chooseSavedAddress = (a: SavedAddress) => {
     setChosenAddressId(a.id);
@@ -2087,6 +2092,7 @@ export const StorefrontView: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-page text-ink overflow-x-clip">
+      <StoreClosedNotice />
       {/* Slim Announcement Bar with 24/7 Helpline */}
       <div className="bg-brand-night text-white/90 text-2xs sm:text-xs py-1.5 sm:py-2 px-3 sm:px-6 flex flex-wrap items-center justify-center sm:justify-between gap-x-2 gap-y-1 tracking-wide">
         <span className="truncate max-w-full text-center sm:text-left">
@@ -3666,10 +3672,10 @@ export const StorefrontView: React.FC = () => {
                         setCheckoutStep(0);
                         setSubView('CHECKOUT');
                       }}
-                      disabled={!!selectedProduct.downloadPending}
+                      disabled={!!selectedProduct.downloadPending || storeClosed}
                       className="w-full py-3.5 rounded-btn bg-ink text-white text-sm font-bold hover:bg-ink-2 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                     >
-                      Buy Now
+                      {storeClosed ? ORDERS_CLOSED : 'Buy Now'}
                     </button>
                   </div>
 
@@ -3806,7 +3812,8 @@ export const StorefrontView: React.FC = () => {
         )}
 
         {/* ======================== 4. MULTI-STEP CHECKOUT VIEW ======================== */}
-        {subView === 'CHECKOUT' && (
+        {subView === 'CHECKOUT' && storeClosed && checkoutStep !== 3 && <CheckoutClosed onBack={() => setSubView('HOME')} />}
+        {subView === 'CHECKOUT' && !(storeClosed && checkoutStep !== 3) && (
           <div data-clarity-mask="true" className="max-w-[1120px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
             {checkoutStep === 3 && doneSummary ? (() => {
               const s = doneSummary;
@@ -6078,9 +6085,10 @@ export const StorefrontView: React.FC = () => {
                     setCheckoutStep(0);
                     setSubView('CHECKOUT');
                   }}
-                  className="w-full py-4 bg-brand text-white text-sm font-bold hover:bg-brand-2 cursor-pointer rounded-btn"
+                  disabled={storeClosed}
+                  className="w-full py-4 bg-brand text-white text-sm font-bold hover:bg-brand-2 cursor-pointer rounded-btn disabled:opacity-40 disabled:pointer-events-none"
                 >
-                  Proceed to Checkout
+                  {storeClosed ? ORDERS_CLOSED : 'Proceed to Checkout'}
                 </button>
               </div>
             )}

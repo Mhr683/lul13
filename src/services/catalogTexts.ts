@@ -1,4 +1,5 @@
 import type { Product } from '../types/store';
+import { isClosedAnswer } from './storeOpen';
 
 // The shop downloads its product list without the descriptions: they were half of that download, and most visits
 // need one of them or none. The product page asks for its own, the search asks for all of them the first time it
@@ -49,6 +50,8 @@ export async function loadDescription(p: Product): Promise<string> {
   const known = texts.get(p.id);
   if (known && known.at === p.updatedAt) return known.text;
   const res = await fetch(`/api/catalog/texts/${encodeURIComponent(p.id)}`);
+  // While the server is off only the file with all descriptions is there (saved copy)
+  if (isClosedAnswer(res) && (await loadDescriptions([p]))) return texts.get(p.id)?.text || '';
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const text = String((await res.json()).description || '');
   texts.set(p.id, { at: p.updatedAt, text });

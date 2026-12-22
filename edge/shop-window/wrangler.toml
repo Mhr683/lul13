@@ -1,0 +1,19 @@
+# Cloudflare Worker "shop window" (free plan). Not deployed by CI or by the store's release: see README.md.
+name = "anokha-shop-window"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[vars]
+ORIGIN = "https://anokhashopinghub.shop"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[kv_namespaces]]
+binding = "COPIES"
+id = "FILLED-IN-WHEN-IT-IS-DEPLOYED"
+
+# Only the shop's own domain. Never seller., admin. or any other host name. Set the route to "fail open"
+# in the dashboard, so that the store is reached directly when the free daily limit is used up.
+# routes = [{ pattern = "anokhashopinghub.shop/*", zone_name = "anokhashopinghub.shop" }]

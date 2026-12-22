@@ -16,6 +16,7 @@ import {
 } from 'firebase/auth';
 import { portalFromLocation } from '../portalBranding';
 import { findVariant, hasVariants, variantPrice } from '../services/productVariants';
+import { noteAnswer, ORDER_INTERRUPTED, STORE_OPENED } from '../services/storeOpen';
 import { cleanLineOptions, linePrice, optionsKey, productTypeOf, typeInfo, type LineOptions } from '../services/productTypes';
 
 // Set just before this tab goes to Google's sign-in page, so the sign-in is finished on return
@@ -498,6 +499,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         // not download the same catalog a second time
         lastCatalogLoad = Date.now();
         const prodRes = await fetch(ADMIN_PORTAL ? '/api/catalog/products' : '/api/catalog/list');
+        noteAnswer(prodRes);
         if (prodRes.ok) {
           const prodData = await prodRes.json();
           if (Array.isArray(prodData.products) && !adminListShown) {
@@ -633,6 +635,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const loadBootstrap = async () => {
       try {
         const res = await fetch('/api/catalog/bootstrap');
+        noteAnswer(res);
         if (!res.ok || cancelled) return;
         const data = await res.json();
         if (cancelled) return;
@@ -670,6 +673,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
         // customers: "no-cache" asks the server whether the list changed, and downloads it only then
         const res = await (isAdmin ? fetch('/api/catalog/products', { headers, cache: 'no-store' }) : fetch('/api/catalog/list', { cache: 'no-cache' }));
+        noteAnswer(res);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!cancelled && Array.isArray(data.products)) {
@@ -698,6 +702,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!SELLER_PORTAL && Date.now() - lastCatalogLoad > 60_000) loadProducts();
     };
     document.addEventListener('visibilitychange', onVisible);
+    // The server was off and is back (src/services/storeOpen.ts): the saved prices and stock are replaced at once
+    const onOpened = () => {
+      if (!SELLER_PORTAL) loadProducts();
+      loadBootstrap();
+    };
+    window.addEventListener(STORE_OPENED, onOpened);
 
     if (isAdmin && !SELLER_PORTAL) {
       unsubs.push(
@@ -730,6 +740,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       cancelled = true;
       timers.forEach(clearInterval);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener(STORE_OPENED, onOpened);
       unsubs.forEach((u) => u());
     };
   }, [authReady, isAdmin]);
@@ -1243,6 +1254,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       sessionStorage.removeItem('checkout_key');
     } catch {}
   };
+  /** The server went off while the order was on its way: a try hours later must still carry the same key,
+   *  because the order's number comes from it (server/checkoutOnce.ts), so one order can never become two */
+  const holdCheckoutKey = () => {
+    const k = checkoutKeyRef.current;
+    if (!k) return;
+    k.at = Date.now() + 24 * 3600_000;
+    try {
+      sessionStorage.setItem('checkout_key', JSON.stringify(k));
+    } catch {}
+  };
   const placeOrder: StoreContextValue['placeOrder'] = async (payload) => {
     const destCountryIso = (payload.destCountryIso || 'PK').toUpperCase();
     const isDomestic = destCountryIso === 'PK';
@@ -1300,6 +1321,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
 
     let orderRes = await send();
+    // The server is off (the answer may not even be JSON). The order may have reached it in its last second.
+    if (noteAnswer(orderRes, true)) {
+      holdCheckoutKey();
+      throw new Error(ORDER_INTERRUPTED);
+    }
     let resData = await orderRes.json();
     if (resData.code === 'ORDER_KEY_USED') {
       // This key belongs to an order that was cancelled meanwhile: this is a new order
