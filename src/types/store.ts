@@ -1,3 +1,4 @@
+import type { Campaign } from '../services/promotions';
 export type UserRole =
   | 'SUPER_ADMIN'
   | 'ADMIN'
@@ -622,7 +623,7 @@ export interface StoreSettings {
   abandonedCartEmailEnabled?: boolean;
   /** Minutes after the last checkout activity before that e-mail (30 to 1440, default 60) */
   abandonedCartEmailDelayMin?: number;
-  campaigns?: import('../services/promotions').Campaign[];
+  campaigns?: Campaign[];
   googleMapsApiKey?: string;
   aiTone?: 'Professional' | 'Premium' | 'Friendly' | 'Minimal' | 'Luxury' | 'Persuasive';
   // 24/7 Client Helpline & Concierge Configuration

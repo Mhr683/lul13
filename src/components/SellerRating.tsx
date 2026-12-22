@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Star, Clock3, RotateCcw, Award } from 'lucide-react';
+import type { ShopDesign } from '../services/shopDesign';
+import type { SocialLink } from '../services/socialLinks';
 
 // Seller rating shown to customers: stars, average, number of ratings and % positive.
 // Shop details come from /api/shops/:id (cached on the server); one request per shop per page load.
@@ -21,9 +23,9 @@ export type ShopInfo = {
   /** Wide banner on top of the shop page (Seller Center → Profile) */
   coverUrl?: string;
   /** The look the seller gave the shop page (src/services/shopDesign.ts) */
-  design?: import('../services/shopDesign').ShopDesign;
+  design?: ShopDesign;
   /** The shop's social media pages (src/services/socialLinks.ts) */
-  socialLinks?: import('../services/socialLinks').SocialLink[];
+  socialLinks?: SocialLink[];
   ratingAvg: number;
   ratingCount: number;
   positivePercent: number;
