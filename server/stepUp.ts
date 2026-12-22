@@ -266,8 +266,18 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
     const authTime = Number(decoded.auth_time);
     const email = String(decoded.email || '').toLowerCase();
     if (!email) return res.status(403).json({ error: 'This account has no email address.' });
+    // The mark a passed check leaves on the sign-in is the same for both pages, and the admin routes accept it.
+    // So the super admin gets the super admin's check on the seller page too, never the lighter one of a seller.
+    let superAdmin: boolean;
+    try {
+      superAdmin = String((await deps.roleOf(decoded)) || '').toUpperCase() === 'SUPER_ADMIN';
+    } catch (err: any) {
+      console.error('[step-up/start] role check failed:', err?.message || err);
+      return res.status(503).json({ error: 'Could not check your access right now. Please try again in a minute.', code: 'ACCESS_CHECK_UNAVAILABLE' });
+    }
+    const strict = portal === 'ADMIN' || superAdmin;
     // (a seller's emailed code itself proves the address, so new sellers can verify later)
-    if (portal === 'ADMIN' && !decoded.email_verified) {
+    if (strict && !decoded.email_verified) {
       return res.status(403).json({ error: 'Verify your email address first (open the link we emailed you).' });
     }
 
@@ -283,9 +293,8 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
     }
 
     let steps: Step[] = [];
-    if (portal === 'ADMIN') {
-      const role = await deps.roleOf(decoded);
-      if (role !== 'SUPER_ADMIN') return res.status(403).json({ error: 'This account is not the super admin.' });
+    if (strict) {
+      if (!superAdmin) return res.status(403).json({ error: 'This account is not the super admin.' });
       // A Gmail owner must sign in with Google, so Google's own checks (2-Step Verification,
       // "Yes, it's me" on the phone) protect the login
       if (/@gmail\.com$/.test(email) && decoded.firebase?.sign_in_provider !== 'google.com') {
