@@ -2159,7 +2159,7 @@ export const StorefrontView: React.FC = () => {
               aria-label={firebaseUser ? 'My account' : 'Login / Sign up'}
             >
               <User className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline max-w-[90px] truncate">
+              <span data-clarity-mask="true" className="hidden sm:inline max-w-[90px] truncate">
                 {firebaseUser ? (userProfile?.name || 'Account').split(' ')[0] : 'Login'}
               </span>
             </button>
@@ -3709,7 +3709,7 @@ export const StorefrontView: React.FC = () => {
 
         {/* ======================== 4. MULTI-STEP CHECKOUT VIEW ======================== */}
         {subView === 'CHECKOUT' && (
-          <div className="max-w-[1120px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
+          <div data-clarity-mask="true" className="max-w-[1120px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
             {checkoutStep === 3 && doneSummary ? (() => {
               const s = doneSummary;
               const confirmedOrder = orders.find((o) => o.orderNumber === s.orderNumbers[0]);
@@ -5350,7 +5350,7 @@ export const StorefrontView: React.FC = () => {
 
         {/* ======================== 5. CLIENT ACCOUNT & ORDER TIMELINE ======================== */}
         {subView === 'ACCOUNT' && (
-          <div className="max-w-[1200px] mx-auto px-6 py-12 space-y-10">
+          <div data-clarity-mask="true" className="max-w-[1200px] mx-auto px-6 py-12 space-y-10">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-black/[0.07] gap-4">
               <div>
                 <div className="text-xs uppercase tracking-widest text-[#8C6D46]">

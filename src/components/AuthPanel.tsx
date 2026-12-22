@@ -179,7 +179,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
     'w-full px-3 py-2.5 bg-white border border-black/20 text-sm text-[#141413] focus:border-black focus:outline-none';
 
   return (
-    <div className="w-full max-w-sm space-y-5">
+    <div data-clarity-mask="true" className="w-full max-w-sm space-y-5">
       <div className="space-y-1">
         <h2 className="text-xl font-display text-[#141413]">
           {title ||

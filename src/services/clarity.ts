@@ -4,15 +4,18 @@
 //
 // Privacy: it counts as "analytics" on the store's cookie notice (src/services/consent.ts), like GA4.
 // Before the shopper chooses "Analytics only" or "Accept all", Clarity's file is not loaded at all.
-// Choosing "No thanks" later tells Clarity the consent is withdrawn (it stops recording and drops
-// its cookies) and removes the _clck / _clsk cookies. Ad storage is always reported as denied.
-// Text the shopper types (name, phone, address) is masked by Clarity in its default and Strict
-// masking modes; the store's Clarity project should use Strict (set in clarity.microsoft.com).
+// Choosing "No thanks" later tells Clarity the consent is withdrawn and stops it: without "stop" it only
+// drops its cookies and goes on sending what happens on the page (measured 2026-12-22). The _clck / _clsk
+// cookies are removed. Ad storage is always reported as denied.
+// Text the shopper types is masked by Clarity itself. The pages that show the customer's own name, phone,
+// address and orders carry data-clarity-mask="true" (StorefrontView, OrderTrackingPage, AuthPanel, CustomerHelplineDrawer), so
+// they are masked in every masking mode of the Clarity project.
 
 import { consent, dropCookies } from './consent';
 
 let projectId = '';
 let loaded = false;
+let stopped = false;
 const isStore = () => typeof window !== 'undefined' && !/^\/(seller|admin)(\/|$)/i.test(window.location.pathname) && !/^(seller|admin)\./i.test(window.location.hostname);
 const allowed = () => consent.analytics() === 'granted';
 
@@ -40,9 +43,15 @@ const applyChoice = () => {
       s.src = `https://www.clarity.ms/tag/${encodeURIComponent(projectId)}`;
       document.head.appendChild(s);
     }
+    if (stopped) clarity('start');
+    stopped = false;
     clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'granted' });
   } else if (loaded || consent.analytics() === 'denied') {
-    if (loaded) clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' });
+    if (loaded && !stopped) {
+      clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' });
+      clarity('stop');
+      stopped = true;
+    }
     if (consent.analytics() === 'denied') dropCookies(/^_cl(ck|sk)$/);
   }
 };

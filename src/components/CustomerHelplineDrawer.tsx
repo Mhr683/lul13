@@ -471,6 +471,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`${storeName} Customer Helpline & Support`}
+      data-clarity-mask="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
     >
       <div className="bg-[#FBFBF9] text-[#141413] w-full max-w-2xl h-[92vh] max-h-[760px] flex flex-col shadow-2xl border border-black/15 rounded-xl overflow-hidden animate-in zoom-in-95 duration-150">

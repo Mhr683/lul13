@@ -296,7 +296,7 @@ export const OrderTrackingPage: React.FC<{
       : undefined;
 
   return (
-    <div className="min-h-screen bg-[#F5F4F0] text-[#141413]">
+    <div data-clarity-mask="true" className="min-h-screen bg-[#F5F4F0] text-[#141413]">
       {/* Slim page bar */}
       <div className="bg-white border-b border-black/[0.08]">
         <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-3 flex items-center gap-3 text-xs">
