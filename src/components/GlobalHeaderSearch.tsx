@@ -46,6 +46,10 @@ function matches({ cat, sub, text }: Entry, q: string, tokens: string[]) {
   return tokens.every((t) => text.includes(t));
 }
 
+/** Phones: true while the search page lies over the store. Leaving it is a step back in the browser, but the page behind has not
+ *  changed: the store must not open that page again (it came after the choice made in the search and undid it). */
+export const searchPage = { open: false };
+
 export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products, categories, onSelectProduct, onViewAllResults, onSelectShop, fullWidth = false }) => {
   const [isOpen, setIsOpen] = useState(false);
   // The words of the descriptions are searched too: they are fetched when the search is opened
@@ -139,7 +143,9 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
     history.replaceState({ ...(history.state || {}), y: window.scrollY }, '');
     const { exitMarker, ...here } = history.state || {};
     history.pushState({ ...here, inSite: true, anokhaSearch: true }, '');
+    searchPage.open = true;
     const onPop = () => {
+      searchPage.open = false;
       setIsOpen(false);
       const next = afterClose.current;
       afterClose.current = null;
@@ -147,6 +153,7 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
     };
     window.addEventListener('popstate', onPop);
     return () => {
+      searchPage.open = false;
       document.body.style.overflow = prev;
       window.removeEventListener('popstate', onPop);
     };
