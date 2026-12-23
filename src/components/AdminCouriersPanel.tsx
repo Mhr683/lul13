@@ -108,11 +108,11 @@ export const AdminCouriersPanel: React.FC = () => {
 
   return (
     <div className="bg-white border border-line rounded-card">
-      <button type="button" onClick={() => setOpen(!open)} className="w-full px-4 py-3 flex items-center justify-between text-left cursor-pointer">
+      <button type="button" onClick={() => setOpen(!open)} className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer">
         <span className="font-semibold text-sm inline-flex items-center gap-2">
-          <Truck className="w-4 h-4" /> Courier accounts (PostEx, Leopards, Trax) <HelpDot id="admin.couriers" />
+          <Truck className="w-4 h-4 shrink-0" /> Courier accounts (PostEx, Leopards, Trax) <HelpDot id="admin.couriers" />
         </span>
-        <span className="text-xs text-soft">{open ? 'Close' : 'Open'}</span>
+        <span className="text-xs text-soft shrink-0">{open ? 'Close' : 'Open'}</span>
       </button>
       {open && (
         <div className="px-4 pb-4 space-y-4 text-xs">
