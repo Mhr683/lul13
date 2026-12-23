@@ -212,7 +212,7 @@ async function refresh(env) {
     try {
       const res = await fetchWithin(origin + path, { headers, redirect: 'manual' }, 15_000);
       if (res.status === 304) return res;
-      const keep = res.status === 200 && !res.headers.has('set-cookie') && !/private/i.test(res.headers.get('cache-control') || '');
+      const keep = res.status === 200 && !res.headers.has('set-cookie') && !(res.headers.get('cache-control') || '').toLowerCase().includes('private');
       if (keep) return res;
       await res.body?.cancel();
     } catch {}
@@ -309,10 +309,10 @@ async function keepPagesOrPictures(env, state, ask, put, typeOf) {
     // the store went off in the middle: the older copy is better than half a new one
     if (failed && !(await isOpen(env.ORIGIN))) return;
     const text = JSON.stringify(Object.fromEntries(paths.filter((p) => pages[p]).sort().map((p) => [p, pages[p]])));
-    const hash = shortHash(text);
-    if (state.buckets[next] !== hash) {
+    const fingerprint = shortHash(text); // of the public pages in this bundle: saved again only when they changed
+    if (state.buckets[next] !== fingerprint) {
       if (!(await put(`pages:${next}`, text, 'application/json', 60))) return;
-      state.buckets[next] = hash;
+      state.buckets[next] = fingerprint;
     }
     state.bucket = next;
   }
