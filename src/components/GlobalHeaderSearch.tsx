@@ -149,7 +149,8 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
       setIsOpen(false);
       const next = afterClose.current;
       afterClose.current = null;
-      next?.();
+      // once this page is gone and the page behind can scroll again: the product or list chosen opens from its top
+      if (next) setTimeout(next, 0);
     };
     window.addEventListener('popstate', onPop);
     return () => {
@@ -317,7 +318,9 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
                 <button
                   type="button"
                   onClick={() => pick(p)}
-                  onMouseEnter={() => setActive(i)}
+                  // moved, not only "entered": the list often opens under a mouse that rests there, and Enter would then
+                  // open that product instead of showing all results
+                  onMouseMove={() => i !== active && setActive(i)}
                   className={`w-full px-4 py-2.5 flex items-center gap-3 text-left cursor-pointer ${i === active ? 'bg-mist' : 'hover:bg-mist'}`}
                 >
                   <span className="w-12 h-12 rounded-lg bg-mist shrink-0 overflow-hidden border border-line">
