@@ -9587,6 +9587,14 @@ ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
     });
   }
 
+  // The Cloudflare tunnel keeps a connection that is not in use for 90 seconds and then uses it again. Node closes
+  // such a connection after 5 seconds: a request sent at that moment was lost (502). So the store keeps it longer.
+  const keepOpen = (s: http.Server) => {
+    s.keepAliveTimeout = 100_000;
+    s.headersTimeout = 105_000;
+    return s;
+  };
+  keepOpen(httpServer);
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
@@ -9596,8 +9604,7 @@ ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
   // Same server and data; Firebase sign-in allows "localhost" on any port.
   if (process.env.K_SERVICE === undefined) {
     for (const [port, portal] of Object.entries(PORTAL_PORTS)) {
-      http
-        .createServer(app)
+      keepOpen(http.createServer(app))
         .on('error', (err: any) => console.warn(`[portal ports] ${portal} port ${port} not available:`, err?.code || err?.message))
         .listen(Number(port), '0.0.0.0', () => console.log(`${portal} app on http://localhost:${port}/${portal}`));
     }

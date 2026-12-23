@@ -50,7 +50,8 @@ export async function checkOpen(): Promise<void> {
   } catch {}
 }
 
-// While closed: every 30 seconds for the first five minutes, then every two minutes, only in a tab somebody looks at
+// While closed: after 4 seconds (a single lost answer is not a closed store), every 30 seconds for the first five
+// minutes, then every two minutes, only in a tab somebody looks at
 let timer: ReturnType<typeof setTimeout> | null = null;
 let asked = 0;
 function watch() {
@@ -66,7 +67,7 @@ function watch() {
     if (document.visibilityState === 'visible') await checkOpen();
     timer = null;
     watch();
-  }, asked < 10 ? 30_000 : 120_000);
+  }, asked === 0 ? 4_000 : asked < 11 ? 30_000 : 120_000);
 }
 
 const subscribe = (f: () => void) => {

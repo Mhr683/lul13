@@ -11,6 +11,9 @@ While it does not, the Worker shows the last saved copy of the **public** pages.
 | Admin, Seller Center, accounts | from the server | 503 "closed"; never saved, never shown |
 | Back to normal | | by itself, within about 15 seconds of the server answering |
 
+One lost request is not a closed store: before a copy is shown the server is asked for `/api/health`. If it answers,
+a page is asked for once more; an order or any other change is never sent twice.
+
 - `worker.js`: the whole Worker. No secret in it; it never uses a visitor's cookie or sign-in for a copy.
 - The app side is `src/services/storeOpen.ts` and `src/components/StoreClosedNotice.tsx` (notice, checkout shut).
 - Copies: made every 5 minutes, a few files at a time. The product list, prices and the home page are looked at
@@ -26,6 +29,8 @@ It is **not** deployed by CI or by the store's release. It needs the owner's own
 1. Release the store version that contains the app side.
 2. Create the KV namespace, put its id into `wrangler.toml`, deploy without a route, let the copies fill (one day).
 3. Add the route `anokhashopinghub.shop/*` (only this host name) with "fail open".
+   The server must keep unused connections longer than the tunnel does (`keepOpen` in `server.ts`), or single
+   requests get lost while the store is open.
 4. Look at the Worker's CPU time in the dashboard: the free plan allows 10 ms per request and per cron run.
 
 Undo: delete the route. The store is then reached directly again, at once.

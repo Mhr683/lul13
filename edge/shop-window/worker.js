@@ -49,6 +49,7 @@ const hasCopy = (path) =>
   path === '/' || API_COPIES.includes(path) || TEXT_COPIES.includes(path) || PAGE.test(path) || FILE.test(path) || PICTURE.test(path) || ORIGINAL_PICTURE.test(path);
 
 const CLOSED_TEXT = 'The store is closed for the moment, so this could not be done. Please try again when the store is open.';
+const LOST_TEXT = 'The connection was lost for a moment, so we do not know if this was done. Please look before you try again.';
 /** Used when no answer of the store has been seen yet; otherwise the store's own values are repeated */
 const SAFE_HEADERS = {
   'content-security-policy': "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
@@ -74,13 +75,17 @@ async function fetchWithin(input, init, ms) {
     clearTimeout(timer);
   }
 }
+/** Asked a second time after an error answer, because this question can get lost too; not after no answer at all */
 const isOpen = async (origin) => {
-  try {
-    const res = await fetchWithin(`${origin}/api/health`, {}, HEALTH_MS);
-    return res.ok;
-  } catch {
-    return false;
+  for (let turn = 0; turn < 2; turn++) {
+    try {
+      const res = await fetchWithin(`${origin}/api/health`, {}, HEALTH_MS);
+      if (res.ok) return true;
+    } catch {
+      return false;
+    }
   }
+  return false;
 };
 
 let closedUntil = 0;
@@ -100,25 +105,27 @@ export default {
     const url = new URL(request.url);
     const plainGet = request.method === 'GET' || request.method === 'HEAD';
     const wantsPage = plainGet && (request.headers.get('accept') || '').includes('text/html');
-    // Orders, sign-in, admin and every other request: always to the store, never timed, repeated or held back
+    // A single request can get lost between Cloudflare and the store while the store is open (a connection that is
+    // closed at that very moment). The store is closed only when it does not answer the question for it either.
+    // Orders, sign-in, admin and every other request: always to the store, never timed or held back
     if (!plainGet || !(hasCopy(url.pathname) || wantsPage)) {
-      let res;
+      let res = null;
       try {
         res = await fetch(request);
-      } catch {
-        return closedAnswer(request, url, env);
-      }
-      return isClosed(res) ? closedAnswer(request, url, env) : res;
+      } catch {}
+      if (res && !isClosed(res)) return res;
+      if (!(await isOpen(url.origin))) return closedAnswer(request, url, env);
+      // Reading is asked once more. An order or any other change is never sent twice: it may have arrived
+      return plainGet ? fetch(request) : res || new Response(JSON.stringify({ error: LOST_TEXT }), { status: 502, headers: { ...SAFE_HEADERS, 'cache-control': 'no-store', 'content-type': 'application/json; charset=utf-8' } });
     }
     if (Date.now() < closedUntil) return closedAnswer(request, url, env);
     let res = null;
     try {
       res = await fetchWithin(request, {}, FIRST_ANSWER_MS);
-    } catch {
-      // no answer yet: only slow, or gone? (a computer that went to sleep leaves requests hanging)
-      if (await isOpen(url.origin)) return fetch(request);
-    }
+    } catch {}
     if (res && !isClosed(res)) return res;
+    // no answer yet, or a lost one: only slow, or gone? (a computer that went to sleep leaves requests hanging)
+    if (await isOpen(url.origin)) return fetch(request);
     closedUntil = Date.now() + REMEMBER_CLOSED_MS;
     return closedAnswer(request, url, env);
   },
