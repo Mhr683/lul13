@@ -31,7 +31,7 @@ export const BecomeSellerBanner: React.FC<{ settings: StoreSettings }> = ({ sett
   ];
 
   return (
-    <section className="max-w-[1400px] mx-auto px-3 sm:px-6 pt-7 sm:pt-9">
+    <section className="max-w-[1400px] mx-auto px-3 sm:px-6 py-7 sm:py-9">
       <a
         href={sellerCenterUrl()}
         className="group block relative overflow-hidden rounded-card bg-brand-night text-white"

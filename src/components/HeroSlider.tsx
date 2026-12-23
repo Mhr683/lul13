@@ -293,7 +293,7 @@ export const HeroSlider: React.FC<{
                   <div className="absolute inset-x-0 bottom-0 h-[62%] sm:h-full sm:inset-y-0 sm:right-auto sm:w-[55%] bg-gradient-to-t sm:bg-gradient-to-r from-black/90 via-black/55 to-transparent pointer-events-none" />
                   <div
                     key={isActive ? `on-${s.key}` : s.key}
-                    className="absolute inset-x-0 bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-0 sm:right-auto sm:w-[38%] px-4 sm:pl-14 pb-8 sm:pb-0 text-white space-y-1.5 sm:space-y-3"
+                    className="absolute inset-x-0 bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-0 sm:right-auto sm:w-[38%] 2xl:w-[46%] px-4 sm:pl-14 2xl:pl-[calc(50vw-676px)] pb-8 sm:pb-0 text-white space-y-1.5 sm:space-y-3"
                   >
                     <div className={`${isActive ? 'hs-pop' : ''} flex flex-wrap items-center gap-1.5`} style={{ animationDelay: '450ms' }}>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white/15 backdrop-blur border border-white/25 text-3xs sm:text-2xs font-bold rounded-full">
@@ -333,7 +333,7 @@ export const HeroSlider: React.FC<{
               <>
               <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-black/75 via-black/35 to-black/5 pointer-events-none" />
 
-              <div className="relative h-full max-w-[1360px] mx-auto px-4 sm:px-10 grid grid-cols-1 sm:grid-cols-2 items-center gap-4">
+              <div className="relative h-full max-w-[1400px] mx-auto px-4 sm:px-14 2xl:px-6 grid grid-cols-1 sm:grid-cols-2 items-center gap-4">
                 {/* The product / banner, gently zooming while it is shown */}
                 <div className="absolute inset-x-0 top-0 h-[47%] sm:static sm:h-full sm:order-2 flex items-center justify-center overflow-hidden">
                   {s.video && isActive ? (
@@ -401,7 +401,7 @@ export const HeroSlider: React.FC<{
             type="button"
             onClick={() => go(active - 1)}
             aria-label="Previous slide"
-            className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 items-center justify-center rounded-full bg-white/20 hover:bg-white/40 backdrop-blur text-white cursor-pointer"
+            className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 items-center justify-center rounded-full bg-ink/45 hover:bg-ink/70 backdrop-blur text-white cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -409,7 +409,7 @@ export const HeroSlider: React.FC<{
             type="button"
             onClick={() => go(active + 1)}
             aria-label="Next slide"
-            className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 items-center justify-center rounded-full bg-white/20 hover:bg-white/40 backdrop-blur text-white cursor-pointer"
+            className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 items-center justify-center rounded-full bg-ink/45 hover:bg-ink/70 backdrop-blur text-white cursor-pointer"
           >
             <ChevronRight className="w-5 h-5" />
           </button>

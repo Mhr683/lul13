@@ -175,7 +175,7 @@ export const SellerShopPage: React.FC<{
   );
 
   return (
-    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 space-y-6">
       {!inPreview && (
         <button type="button" onClick={onBack} className="text-xs font-semibold text-ink flex items-center gap-1 cursor-pointer hover:underline">
           <ArrowLeft className="w-4 h-4" /> Back
@@ -203,7 +203,7 @@ export const SellerShopPage: React.FC<{
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink truncate">{name}</h1>
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink line-clamp-2">{name}</h1>
           <p className="text-xs text-soft">
             {/* How many products a shop has is not shown to customers */}
             {[shop?.city, joined ? `selling since ${joined}` : ''].filter(Boolean).join(' · ')}
@@ -260,7 +260,7 @@ export const SellerShopPage: React.FC<{
           <SellerRatingBadge shop={shop} className="mt-1" />
           <SellerScoreCards shop={shop} className="mt-3 max-w-md" />
         </div>
-        <div className={inPreview ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
+        <div className={inPreview ? 'hidden' : 'flex flex-wrap items-center gap-2 w-full lg:w-auto'}>
           {shop && <FollowStoreButton sellerId={sellerId} shopName={name} followers={shop.followers} showToast={showToast} />}
           <button
             type="button"

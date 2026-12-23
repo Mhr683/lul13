@@ -131,7 +131,7 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
             <h2 className="text-2xl font-bold tracking-tight">Running right now</h2>
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3">
           {offers.map((o, i) => {
             const Icon = o.icon;
             return (
@@ -155,7 +155,7 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
       {/* ---------------------------------------------------------- real numbers */}
       {(liveProducts > 0 || categoryCount > 0) && (
         <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-10">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
             {[
               liveProducts > 0 && { n: liveProducts.toLocaleString('en-PK'), l: 'products live on the store', icon: Package },
               categoryCount > 0 && { n: categoryCount.toLocaleString('en-PK'), l: 'categories to sell in', icon: Store },

@@ -2128,10 +2128,10 @@ const FIRST_SCREEN_CSS = `<style>
 #fs-hdr span{font:800 18px/24px system-ui,sans-serif;color:#0a5c33;text-transform:uppercase}
 #fs-hero{position:relative;overflow:hidden;background:#12261c;height:420px}
 #fs-shade{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(to top,rgba(0,0,0,.9),rgba(0,0,0,.55),transparent)}
-#fs-prod{max-width:1360px;margin:0 auto;padding:70px 16px 0;box-sizing:border-box}
+#fs-prod{max-width:1400px;margin:0 auto;padding:70px 16px 0;box-sizing:border-box}
 #fs-pimg{aspect-ratio:4/3;width:100%;box-sizing:border-box;background:#fff;border:1px solid #dfe7e2;border-radius:14px;overflow:hidden}
 @media (max-width:380px){#fs-hero{height:370px}}
-@media (min-width:640px){#fs-ann{height:32px}#fs-hdr{height:119.5px;padding-left:24px}#fs-hero{height:400px}#fs-prod{padding:86px 24px 0}}
+@media (min-width:640px){#fs-ann{height:32px}#fs-hdr{height:119.5px;padding-left:24px}#fs-hero{height:400px}#fs-prod{padding:88.5px 24px 0}}
 @media (min-width:1024px){#fs-hdr{height:114px}#fs-hero{height:480px}#fs-pimg{width:calc((100% - 528px) / 12 * 7 + 288px)}}
 </style>`;
 const firstScreenTop = () => {

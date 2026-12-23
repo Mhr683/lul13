@@ -2613,7 +2613,7 @@ export const StorefrontView: React.FC = () => {
             />
             {/* Store promises, one short line */}
             <div className="bg-brand-tint text-brand-2 text-2xs sm:text-xs font-semibold">
-              <div className="max-w-[1360px] mx-auto px-3 sm:px-6 py-2 flex items-center justify-center gap-x-4 sm:gap-x-8 gap-y-1 flex-wrap">
+              <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-2 flex items-center justify-center gap-x-4 sm:gap-x-8 gap-y-1 flex-wrap">
                 {/* The home page's main heading (the same words the server page gives search engines),
                     in the same small type as the store promises next to it */}
                 <h1 className="m-0 font-semibold" style={{ fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', letterSpacing: 'inherit' }}>{settings.storeName || 'Anokha Shopping Hub'}: Online Shopping in Pakistan</h1>
@@ -2634,7 +2634,7 @@ export const StorefrontView: React.FC = () => {
                 <h2 className="ribbon-title text-xl sm:text-2xl font-display font-bold text-ink">Shop by type</h2>
                 <span className="text-2xs text-mute">Physical, digital, services and more</span>
               </div>
-              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 sm:gap-3">
+              <div className="grid grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-3">
                 {PRODUCT_TYPES.map((t) => {
                   const n = typesInStore.get(t.id) || 0;
                   return (
@@ -2684,7 +2684,7 @@ export const StorefrontView: React.FC = () => {
 
 
             {/* Section 2: Featured Collection Grid (with Category Filter Bar) */}
-            <section className="max-w-[1360px] mx-auto px-3 sm:px-6 py-9 sm:py-12 lg:py-14">
+            <section className="max-w-[1400px] mx-auto px-3 sm:px-6 py-9 sm:py-12 lg:py-14">
               <div className="flex flex-col mb-4 sm:mb-7 gap-3 sm:gap-4">
                 <div>
                   <div className="text-xs font-semibold text-mute mb-1">
@@ -2866,7 +2866,7 @@ export const StorefrontView: React.FC = () => {
             </section>
 
             {/* Section 3: Provenance, Quantitative Craftsmanship & Client Proof */}
-            <section className="max-w-[1360px] mx-auto px-3 sm:px-6 pb-4">
+            <section className="max-w-[1400px] mx-auto px-3 sm:px-6 pb-4">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start rounded-card bg-white border border-line p-5 sm:p-8">
                 <div className={`${reviews.length ? 'lg:col-span-5' : 'lg:col-span-12'} space-y-4`}>
                   <div className="text-xs font-semibold text-mute">
@@ -2942,9 +2942,9 @@ export const StorefrontView: React.FC = () => {
 
         {/* ======================== 2. CATALOG & SEARCH VIEW ======================== */}
         {subView === 'CATALOG' && (
-          <div className="max-w-[1360px] mx-auto px-6 py-12">
+          <div className="max-w-[1400px] mx-auto px-6 py-12">
             <div className="flex flex-col md:flex-row md:items-end justify-between pb-6 border-b border-line gap-5">
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-xs text-mute mb-2 flex-wrap">
                   <a
                     href="/"
@@ -2998,7 +2998,7 @@ export const StorefrontView: React.FC = () => {
                     : `${activeCategory} Price in Pakistan`}
                 </h1>
                 {/* Kind of product: physical, digital, services, ... */}
-                <div className="flex gap-1.5 overflow-x-auto pb-1 mt-3 -mx-1 px-1">
+                <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1 mt-3 -mx-1 px-1">
                   {(['ALL', ...PRODUCT_TYPES.map((t) => t.id)] as Array<ProductType | 'ALL'>).map((id) => {
                     const on = activeType === id;
                     const t = id === 'ALL' ? null : typeInfo(id);
@@ -3041,7 +3041,7 @@ export const StorefrontView: React.FC = () => {
               </div>
 
               {/* Search & Sort Controls */}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap md:flex-col xl:flex-row md:items-end xl:items-center gap-3 md:shrink-0">
                 <div className="relative">
                   <Search className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -3389,7 +3389,7 @@ export const StorefrontView: React.FC = () => {
 
         {/* ======================== 3. PRODUCT DETAIL VIEW (PDP) ======================== */}
         {subView === 'PRODUCT_DETAIL' && selectedProduct && (
-          <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-10 sm:space-y-14">
+          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-10 sm:space-y-14">
             <div>
               <a
                 href={categoryPath(selectedProduct.category)}
@@ -3408,7 +3408,7 @@ export const StorefrontView: React.FC = () => {
 
               {/* Contiguous Purchase Module: Sticky Gallery Left + Purchase Module Right */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-                <div className="lg:col-span-7 space-y-4">
+                <div className="lg:col-span-7 lg:sticky lg:top-32 space-y-4">
                   <ProductGallery
                     images={selectedProduct.images}
                     primaryImage={selectedProduct.primaryImage}
@@ -5723,7 +5723,7 @@ export const StorefrontView: React.FC = () => {
 
         {/* ======================== 6. WISHLIST VIEW ======================== */}
         {subView === 'WISHLIST' && (
-          <div className="max-w-[1360px] mx-auto px-6 py-12 space-y-8">
+          <div className="max-w-[1400px] mx-auto px-6 py-12 space-y-8">
             <h1 className="text-3xl font-display font-bold text-ink">
               My Wishlist ({wishlist.length})
             </h1>
@@ -6014,7 +6014,7 @@ export const StorefrontView: React.FC = () => {
 
       {/* Quiet Editorial Footer */}
       <footer className="bg-brand-night text-white mt-14 sm:mt-20">
-        <div className="max-w-[1360px] mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-4 gap-10 text-xs">
+        <div className="max-w-[1400px] mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-4 gap-10 text-xs">
           {/* Col 1: Store Brand & Direct WhatsApp */}
           <div className="space-y-4">
             <BrandLogo name={settings.storeName} tone="dark" size="lg" />
@@ -6122,7 +6122,7 @@ export const StorefrontView: React.FC = () => {
         </div>
 
         {/* Bottom Bar with Horizontal Policy Links */}
-        <div className="max-w-[1360px] mx-auto px-6 py-6 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 text-2xs text-white/50">
+        <div className="max-w-[1400px] mx-auto px-6 py-6 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 text-2xs text-white/50">
           <span>© 2026 {settings.storeName}. All Rights Reserved.</span>
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-white/60">
             <a href="/refund-policy" onClick={spaClick(() => { setSubView('REFUND_POLICY'); window.history.pushState({ inSite: true, y: 0 }, '', '/refund-policy'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="hover:text-white cursor-pointer">

@@ -261,7 +261,7 @@ export const CampaignPage: React.FC<{
   onBack: () => void;
   Image: React.FC<{ src?: string; alt: string }>;
 }> = ({ campaign, products, onSelect, onAdd, onBack, Image }) => (
-  <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+  <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 space-y-6">
     <button type="button" onClick={onBack} className="text-xs font-semibold cursor-pointer hover:underline">
       ← Back
     </button>
