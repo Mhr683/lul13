@@ -300,7 +300,7 @@ export const HeroSlider: React.FC<{
                   <div className="hs-panel hidden sm:block" aria-hidden="true" />
                   <div
                     key={isActive ? `on-${s.key}` : s.key}
-                    className="absolute inset-x-0 bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-0 sm:right-auto sm:w-[40%] 2xl:w-[42%] px-4 sm:pl-14 sm:pr-0 2xl:pl-[calc(50vw-676px)] pb-8 sm:pb-0 text-white space-y-1.5 sm:space-y-3"
+                    className="absolute inset-x-0 bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-0 sm:right-auto sm:w-[40%] 2xl:w-[42%] px-4 sm:pl-16 lg:pl-20 sm:pr-0 2xl:pl-[calc(50vw-676px)] pb-8 sm:pb-0 text-white space-y-1.5 sm:space-y-3"
                   >
                     <div className={`${isActive ? 'hs-pop' : ''} flex flex-wrap items-center gap-1.5`} style={{ animationDelay: '450ms' }}>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white/15 backdrop-blur border border-white/25 text-3xs sm:text-2xs font-bold rounded-full">
@@ -315,7 +315,7 @@ export const HeroSlider: React.FC<{
                     </div>
                     {/* (no product name: the picture, price and offers speak for themselves) */}
                     <div className={`${isActive ? 'hs-pop' : ''} flex flex-wrap items-center gap-x-2.5 gap-y-1`} style={{ animationDelay: '650ms' }}>
-                      {s.price ? <span className="text-3xl sm:text-5xl leading-none font-extrabold font-mono text-white">{formatMoney(s.price)}</span> : null}
+                      {s.price ? <span className="text-3xl sm:text-4xl lg:text-5xl leading-none font-extrabold font-mono text-white">{formatMoney(s.price)}</span> : null}
                       {off > 0 && (
                         <>
                           <span className="text-xs sm:text-base line-through text-white/65 font-mono">{formatMoney(Number(s.oldPrice))}</span>
