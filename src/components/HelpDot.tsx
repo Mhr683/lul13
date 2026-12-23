@@ -57,7 +57,7 @@ export const HelpDot: React.FC<{ id: string; className?: string }> = ({ id, clas
         title="Madad / Help"
         onClick={show}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && show(e)}
-        className={`inline-flex items-center justify-center shrink-0 w-[18px] h-[18px] rounded-full bg-gradient-to-br from-fuchsia-500 via-violet-500 to-sky-500 text-white text-2xs font-extrabold leading-none shadow-sm ring-2 ring-white cursor-pointer hover:scale-110 transition-transform align-middle select-none ${className}`}
+        className={`inline-flex items-center justify-center shrink-0 w-[18px] h-[18px] rounded-full bg-gradient-to-br from-brand-lit to-brand-2 text-white text-2xs font-extrabold leading-none shadow-sm ring-2 ring-white cursor-pointer hover:scale-110 transition-transform align-middle select-none ${className}`}
       >
         ?
       </span>
@@ -73,7 +73,7 @@ export const HelpDot: React.FC<{ id: string; className?: string }> = ({ id, clas
               className="bg-white w-full sm:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl shadow-2xl text-ink text-left"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="sticky top-0 bg-gradient-to-r from-fuchsia-600 via-violet-600 to-sky-600 text-white px-5 py-4 flex items-start gap-3">
+              <div className="sticky top-0 bands text-white px-5 py-4 flex items-start gap-3">
                 <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center font-extrabold shrink-0">?</span>
                 <div className="flex-1 min-w-0">
                   <p className="font-bold text-base leading-snug">{guide.title}</p>
@@ -86,11 +86,11 @@ export const HelpDot: React.FC<{ id: string; className?: string }> = ({ id, clas
               <div className="px-5 py-4 space-y-4 text-sm">
                 {guide.steps.length > 0 && (
                   <div>
-                    <p className="font-bold text-violet-800 mb-2">Step by step:</p>
+                    <p className="font-bold text-brand-2 mb-2">Step by step:</p>
                     <ol className="space-y-2">
                       {guide.steps.map((s, i) => (
                         <li key={i} className="flex gap-2.5">
-                          <span className="w-6 h-6 rounded-full bg-violet-100 text-violet-800 text-xs font-bold flex items-center justify-center shrink-0">
+                          <span className="w-6 h-6 rounded-full bg-brand-tint text-brand-2 text-xs font-bold flex items-center justify-center shrink-0">
                             {i + 1}
                           </span>
                           <span className="leading-relaxed pt-0.5">{s}</span>

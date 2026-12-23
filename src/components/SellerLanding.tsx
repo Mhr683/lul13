@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ArrowRight,
   BadgePercent,
   Banknote,
   Bot,
@@ -16,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { storeOrigin } from './ShareProductButton';
 
 // The Seller app's home page for visitors who are not signed in: why sell here, the offers running
 // now (Admin → Settings → Home page texts → "Seller offers"), how it works, real numbers, FAQ, and the
@@ -76,9 +78,7 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
   return (
     <div className="bg-mist">
       {/* ---------------------------------------------------------- hero + join box */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-brand-night via-brand-2 to-brand text-white">
-        <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-white/5" />
-        <div className="absolute -bottom-32 -left-20 w-96 h-96 rounded-full bg-gold/10" />
+      <section className="relative overflow-hidden bands text-white">
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-8 items-start">
           <div className="space-y-5">
             {freeDays > 0 && (
@@ -212,6 +212,23 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
         </div>
       </section>
 
+      {/* ---------------------------------------------------------- selling without a stock */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-3">
+        <a
+          href={`${storeOrigin()}/sell/dropshipping`}
+          className="group flex items-center gap-4 p-5 rounded-2xl bg-white border border-line shadow-sm hover:border-brand transition-colors"
+        >
+          <span className="w-10 h-10 shrink-0 rounded-xl bg-brand-tint text-brand-2 flex items-center justify-center">
+            <Package className="w-5 h-5" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-bold">No stock of your own?</span>
+            <span className="block mt-0.5 text-[13px] text-mute leading-relaxed">See how dropshipping works here: your supplier sends the parcel, you keep the difference.</span>
+          </span>
+          <ArrowRight className="w-5 h-5 shrink-0 text-brand group-hover:translate-x-0.5 transition-transform" />
+        </a>
+      </section>
+
       {/* ---------------------------------------------------------- FAQ */}
       <section className="max-w-3xl mx-auto px-4 sm:px-6 pt-12">
         <h2 className="text-2xl font-bold tracking-tight mb-4 text-center">Questions sellers ask</h2>
@@ -230,7 +247,7 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
 
       {/* ---------------------------------------------------------- final call */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
-        <div className="rounded-3xl bg-gradient-to-r from-brand-night to-brand text-white p-6 sm:p-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+        <div className="rounded-3xl bands text-white p-6 sm:p-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
           <div>
             <div className="flex items-center gap-2 text-gold text-xs font-bold">
               <Users className="w-4 h-4" /> Join the marketplace

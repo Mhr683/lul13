@@ -87,6 +87,9 @@ import { TopSellersStrip } from './TopSellersStrip';
 import { BecomeSellerBanner, sellerCenterUrl } from './BecomeSellerBanner';
 import { QuestionAnswerNotifier } from './QuestionAnswerNotifier';
 import { PolicyDocument } from './PolicyDocument';
+import { ShopByCategory } from './ShopByCategory';
+import { EmptyBox, ProductSkeleton, ProductsWait } from './StoreStates';
+import { StoreTabs, type StoreTab } from './StoreTabs';
 import { CUSTOMER_PROTECTION } from '../data/policies';
 import { withFlashPrices, referralOf, type Campaign, campaignProducts } from '../services/promotions';
 import { findVariant, hasVariants, variantPrice } from '../services/productVariants';
@@ -1437,6 +1440,31 @@ export const StorefrontView: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Phones: the bar at the bottom edge (StoreTabs). Each place opens as its button at the top or in the menu does.
+  const activeTab: StoreTab | null = cartDrawerOpen
+    ? 'BAG'
+    : subView === 'HOME'
+    ? openingProductLink
+      ? 'SHOP'
+      : 'HOME'
+    : subView === 'WISHLIST' || subView === 'ACCOUNT'
+    ? subView
+    : ['CATALOG', 'PRODUCT_DETAIL', 'CAMPAIGN', 'SHOP'].includes(subView)
+    ? 'SHOP'
+    : null;
+  const goTab = (tab: StoreTab) => {
+    if (tab === 'BAG') return setCartDrawerOpen(true);
+    if (tab === 'ACCOUNT' && !firebaseUser) return setAuthModalOpen(true);
+    if (tab === 'SHOP') return openType('ALL');
+    if (tab === 'HOME') {
+      setActiveCategory('ALL');
+      setActiveSubcategory('ALL');
+      setActiveCollection('ALL');
+    }
+    setSubView(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   // The catalog grid shows products in steps so phones never render thousands of cards at once
   const CATALOG_STEP = 24;
   const [catalogVisibleCount, setCatalogVisibleCount] = useState(CATALOG_STEP);
@@ -2587,10 +2615,7 @@ export const StorefrontView: React.FC = () => {
       <main className={`flex-1 ${subView === 'PRODUCT_DETAIL' || openingProductLink ? 'min-h-screen' : ''}`}>
         {/* A shared product link: shown until the product opens (not the home page) */}
         {subView === 'HOME' && openingProductLink && (
-          <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-sm text-soft">
-            <div className="w-8 h-8 border border-line-2 border-t-ink rounded-full animate-spin" />
-            Opening product...
-          </div>
+          <ProductSkeleton />
         )}
         {/* ======================== 1. HOME VIEW ======================== */}
         {subView === 'HOME' && !openingProductLink && (
@@ -2608,7 +2633,7 @@ export const StorefrontView: React.FC = () => {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               renderImage={(src, alt, className, eager) => (
-                <ProductImage src={src} alt={alt} className={className} eager={eager} sizes="100vw" widths={[480, 800, 1200]} />
+                <ProductImage src={src} alt={alt} className={className} eager={eager} sizes="(min-width: 640px) 64vw, 100vw" widths={[480, 800, 1200]} />
               )}
             />
             {/* Store promises, one short line */}
@@ -2628,40 +2653,16 @@ export const StorefrontView: React.FC = () => {
                   ))}
               </div>
             </div>
-            {/* Shop by type: one icon per kind of product (physical, digital, services, wholesale, ...) */}
-            <section className="max-w-[1400px] mx-auto px-3 sm:px-6 pt-7 sm:pt-9">
-              <div className="flex items-baseline justify-between mb-2.5">
-                <h2 className="ribbon-title text-xl sm:text-2xl font-display font-bold text-ink">Shop by type</h2>
-                <span className="text-2xs text-mute">Physical, digital, services and more</span>
-              </div>
-              <div className="grid grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-3">
-                {PRODUCT_TYPES.map((t) => {
-                  const n = typesInStore.get(t.id) || 0;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => openType(t.id)}
-                      className="group flex flex-col items-center gap-1.5 p-2 sm:p-3 rounded-card bg-white border border-line hover:border-brand/40 hover:shadow-card transition-all cursor-pointer"
-                    >
-                      <span
-                        className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform"
-                        style={{ backgroundColor: t.bg, color: t.color }}
-                      >
-                        <ProductTypeIcon type={t.id} className="w-5 h-5 sm:w-6 sm:h-6" />
-                      </span>
-                      <span className="text-3xs sm:text-xs font-semibold text-ink text-center leading-tight">{t.label}</span>
-                      {/* No product counts for customers; only say when a type has nothing yet */}
-                      {!n && <span className="text-3xs text-mute">Coming soon</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-            {/* Every customer is invited to open their own shop */}
-            <BecomeSellerBanner settings={settings} />
-            {/* Last month's Top Sellers (server/topSellers.ts) */}
-            <TopSellersStrip onOpenShop={openShop} />
+            {/* The categories that have products, each with a picture of its own */}
+            <ShopByCategory
+              products={products}
+              categories={categories}
+              onOpen={(name) => {
+                openType('ALL');
+                setActiveCategory(name);
+              }}
+              onAll={() => openType('ALL')}
+            />
             <TrendingTicker products={products} onOpen={handleSelectProduct} renderImage={(src, alt, className) => <ProductImage src={src} alt={alt} className={className} sizes="36px" widths={[160]} />} />
             <DailyDeals
               products={products}
@@ -2669,19 +2670,6 @@ export const StorefrontView: React.FC = () => {
               onAdd={(p) => addToCart(p, 1)}
               Image={({ src, alt }) => <ProductImage src={src} alt={alt} className="w-full h-full object-cover" />}
             />
-
-            {/* What this visitor looked at before (saved on their device only) */}
-            {recentlyViewed.ids.length > 0 && (
-              <div className="max-w-[1400px] mx-auto px-4 sm:px-6 pt-8">
-                <RecentlyViewedStrip
-                  ids={recentlyViewed.ids}
-                  products={products}
-                  onSelect={handleSelectProduct}
-                  onClear={recentlyViewed.clear}
-                />
-              </div>
-            )}
-
 
             {/* Section 2: Featured Collection Grid (with Category Filter Bar) */}
             <section className="max-w-[1400px] mx-auto px-3 sm:px-6 py-9 sm:py-12 lg:py-14">
@@ -2735,6 +2723,7 @@ export const StorefrontView: React.FC = () => {
               </div>
 
               {/* Product grid: 3 per row on phones, 4 on tablets, 5 on laptops, 6 on wide screens (compact cards below laptop width) */}
+              {products.length === 0 && <ProductsWait count={10} className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3 lg:gap-5" />}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-2 sm:gap-3 lg:gap-5">
                 {/* Full rows on every screen: 21 on phones (7 × 3), 20 on tablets and laptops (5 × 4 / 4 × 5),
                     24 on very wide screens (4 × 6); the extra cards are hidden with CSS, nothing is loaded twice */}
@@ -2860,11 +2849,58 @@ export const StorefrontView: React.FC = () => {
                   onClick={() => setSubView('CATALOG')}
                   className="px-7 py-3 rounded-btn border border-brand text-sm font-semibold text-brand hover:bg-brand hover:text-white transition-colors cursor-pointer"
                 >
-                  View Complete Catalog
+                  See all products
                 </button>
               </div>
             </section>
 
+            {/* What this visitor looked at before (saved on their device only) */}
+            {recentlyViewed.ids.length > 0 && (
+              <div className="max-w-[1400px] mx-auto px-4 sm:px-6 pt-8">
+                <RecentlyViewedStrip
+                  ids={recentlyViewed.ids}
+                  products={products}
+                  onSelect={handleSelectProduct}
+                  onClear={recentlyViewed.clear}
+                />
+              </div>
+            )}
+
+
+            {/* Shop by type: one icon per kind of product (physical, digital, services, wholesale, ...) */}
+            <section className="max-w-[1400px] mx-auto px-3 sm:px-6 pt-7 sm:pt-9">
+              <div className="flex items-baseline justify-between mb-2.5">
+                <h2 className="ribbon-title text-xl sm:text-2xl font-display font-bold text-ink">Shop by type</h2>
+                <span className="text-2xs text-mute">Physical, digital, services and more</span>
+              </div>
+              <div className="grid grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-3">
+                {PRODUCT_TYPES.map((t) => {
+                  const n = typesInStore.get(t.id) || 0;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => openType(t.id)}
+                      className="group flex flex-col items-center gap-1.5 p-2 sm:p-3 rounded-card bg-white border border-line hover:border-brand/40 hover:shadow-card transition-all cursor-pointer"
+                    >
+                      <span
+                        className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform"
+                        style={{ backgroundColor: t.bg, color: t.color }}
+                      >
+                        <ProductTypeIcon type={t.id} className="w-5 h-5 sm:w-6 sm:h-6" />
+                      </span>
+                      <span className="text-3xs sm:text-xs font-semibold text-ink text-center leading-tight">{t.label}</span>
+                      {/* No product counts for customers; only say when a type has nothing yet */}
+                      {!n && <span className="text-3xs text-mute">Coming soon</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+            {/* Last month's Top Sellers (server/topSellers.ts) */}
+            <TopSellersStrip onOpenShop={openShop} />
+            {/* Every customer is invited to open their own shop */}
+            <BecomeSellerBanner settings={settings} />
             {/* Section 3: Provenance, Quantitative Craftsmanship & Client Proof */}
             <section className="max-w-[1400px] mx-auto px-3 sm:px-6 pb-4">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start rounded-card bg-white border border-line p-5 sm:p-8">
@@ -2942,8 +2978,8 @@ export const StorefrontView: React.FC = () => {
 
         {/* ======================== 2. CATALOG & SEARCH VIEW ======================== */}
         {subView === 'CATALOG' && (
-          <div className="max-w-[1400px] mx-auto px-6 py-12">
-            <div className="flex flex-col md:flex-row md:items-end justify-between pb-6 border-b border-line gap-5">
+          <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-5 sm:py-10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between pb-4 sm:pb-6 border-b border-line gap-4 sm:gap-5">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-xs text-mute mb-2 flex-wrap">
                   <a
@@ -2990,11 +3026,11 @@ export const StorefrontView: React.FC = () => {
                     : activeCollection === 'BEST_SELLERS'
                     ? 'Best Sellers'
                     : activeCollection === 'OFFERS'
-                    ? 'Special Offers & Archive Sale'
+                    ? 'Special offers'
                     : activeType !== 'ALL' && activeCategory === 'ALL'
                     ? typeInfo(activeType).label + (activeType === 'SERVICE' ? 's' : '')
                     : activeCategory === 'ALL'
-                    ? 'Complete Archive & Collection'
+                    ? 'All products'
                     : `${activeCategory} Price in Pakistan`}
                 </h1>
                 {/* Kind of product: physical, digital, services, ... */}
@@ -3041,15 +3077,16 @@ export const StorefrontView: React.FC = () => {
               </div>
 
               {/* Search & Sort Controls */}
-              <div className="flex flex-wrap md:flex-col xl:flex-row md:items-end xl:items-center gap-3 md:shrink-0">
-                <div className="relative">
+              <div className="flex md:flex-col xl:flex-row md:items-end xl:items-center gap-2 sm:gap-3 md:shrink-0">
+                <div className="relative flex-1 min-w-0 md:flex-none">
                   <Search className="w-4 h-4 text-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search category, SKU, fabric..."
-                    className="pl-10 pr-4 py-2.5 rounded-btn bg-white border border-line-2 text-xs text-ink focus:outline-none focus:border-brand w-64"
+                    placeholder="Search products"
+                    aria-label="Search products"
+                    className="pl-10 pr-4 py-2.5 rounded-btn bg-white border border-line-2 text-xs text-ink focus:outline-none focus:border-brand w-full md:w-64"
                   />
                 </div>
 
@@ -3057,13 +3094,13 @@ export const StorefrontView: React.FC = () => {
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
                   aria-label="Sort products"
-                  className="px-3.5 py-2.5 rounded-btn bg-white border border-line-2 text-xs text-ink focus:outline-none focus:border-brand"
+                  className="shrink-0 max-w-[46%] md:max-w-none px-3 sm:px-3.5 py-2.5 rounded-btn bg-white border border-line-2 text-xs text-ink focus:outline-none focus:border-brand"
                 >
-                  <option value="RELEVANCE">Sort: Curated Relevance</option>
-                  <option value="NEWEST">Sort: Newest Editions</option>
-                  <option value="PRICE_ASC">Sort: Price Low to High</option>
-                  <option value="PRICE_DESC">Sort: Price High to Low</option>
-                  <option value="RATING">Sort: Highest Client Rating</option>
+                  <option value="RELEVANCE">Best match</option>
+                  <option value="NEWEST">Newest first</option>
+                  <option value="PRICE_ASC">Price: low to high</option>
+                  <option value="PRICE_DESC">Price: high to low</option>
+                  <option value="RATING">Highest rated</option>
                 </select>
               </div>
             </div>
@@ -3111,7 +3148,7 @@ export const StorefrontView: React.FC = () => {
                 </span>
               </button>
               {/* Left Filter Rail */}
-              <aside className={`${showFilters ? '' : 'hidden'} lg:block lg:col-span-3 space-y-8`}>
+              <aside className={`${showFilters ? '' : 'hidden'} lg:block lg:col-span-3 self-start space-y-6 rounded-card border border-line bg-white p-4 lg:p-5`}>
                 <div>
                   <h2 className="text-sm font-bold text-ink mb-2.5 flex items-center justify-between">
                     <span className="flex items-center gap-2">
@@ -3221,31 +3258,34 @@ export const StorefrontView: React.FC = () => {
                       onChange={(e) => setInStockOnly(e.target.checked)}
                       className="accent-ink"
                     />
-                    <span>Immediate Dispatch Only (In Stock)</span>
+                    <span>In stock only</span>
                   </label>
                 </div>
               </aside>
 
               {/* Right Product Grid */}
               <div className="lg:col-span-9">
-                {filteredProducts.length === 0 ? (
-                  <div className="p-12 rounded-card border border-line bg-white text-center space-y-4">
-                    <p className="text-base font-display text-ink">
-                      No archival pieces match your current filter criteria.
-                    </p>
-                    <button
-                      onClick={() => {
+                {products.length === 0 ? (
+                  <ProductsWait count={8} className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 2xl:grid-cols-5 gap-2 sm:gap-3 lg:gap-5" />
+                ) : filteredProducts.length === 0 ? (
+                  <EmptyBox
+                    icon={<Search />}
+                    title={searchQuery.trim() ? `Nothing found for “${searchQuery.trim()}”` : 'No products match your filters'}
+                    text={searchQuery.trim() ? 'Try a shorter word or another spelling, or look through all products.' : 'Take a filter away, or look through all products.'}
+                    action={{
+                      label: 'Reset All Filters',
+                      onClick: () => {
                         setActiveCategory('ALL');
+                        setActiveSubcategory('ALL');
+                        setActiveCollection('ALL');
+                        setActiveType('ALL');
                         setActiveBrand('ALL');
                         setPriceCeiling(500000);
                         setSearchQuery('');
                         setInStockOnly(false);
-                      }}
-                      className="px-4 py-2.5 rounded-btn bg-brand text-white text-xs font-semibold cursor-pointer"
-                    >
-                      Reset All Filters
-                    </button>
-                  </div>
+                      },
+                    }}
+                  />
                 ) : (
                   <>
                   {/* 3 per row on phones, 4 on tablets, 5 on laptops, 6 on wide screens (compact cards below laptop width) */}
@@ -3268,16 +3308,25 @@ export const StorefrontView: React.FC = () => {
                               category={product.category}
                               className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
                             />
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleWishlist(product.id);
+                              }}
+                              aria-label={`Save ${product.name}`}
+                              className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full bg-white/95 shadow-card text-ink hover:text-sale transition-colors cursor-pointer"
+                            >
+                              <Heart className={`w-4 h-4 ${wishlist.includes(product.id) ? 'fill-sale text-sale' : ''}`} />
+                            </button>
                             {/* The real discount of this product, on the ribbon of the logo */}
                             {Number(product.compareAtPrice) > product.price && (
                               <span className="ribbon absolute -left-[3px] bottom-3 pointer-events-none">-{Math.round((1 - product.price / Number(product.compareAtPrice)) * 100)}%</span>
                             )}
                           </div>
                           <div className="p-2.5 lg:p-4">
-                            <div className="hidden lg:flex flex-wrap items-center gap-x-1.5 text-2xs text-mute mb-1 min-w-0">
-                              <span>{product.sku}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>{product.category}</span>
+                            <div className="hidden lg:block text-2xs text-mute mb-1 truncate">
+                              {product.category} · {product.sku}
                             </div>
                             {/* h2: the products are the sections of the category page (its title is the h1) */}
                             <h2 className="text-[14px] lg:text-[16px] font-semibold text-ink group-hover:text-brand cursor-pointer line-clamp-2 leading-tight min-h-[2.5em]">
@@ -3297,9 +3346,12 @@ export const StorefrontView: React.FC = () => {
                               <a
                                 href={shopPath(product.sellerId)}
                                 onClick={spaClick(() => openShop(product.sellerId!))}
-                                className="hidden lg:block mt-1.5 text-2xs font-semibold text-brand hover:underline cursor-pointer truncate max-w-full"
+                                title={`${product.sellerName} · visit store`}
+                                className="hidden lg:flex items-center gap-1 mt-1.5 text-2xs font-semibold text-brand hover:underline cursor-pointer max-w-full"
                               >
-                                by {product.sellerName} · visit store
+                                <Store className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{product.sellerName}</span>
+                                <span className="sr-only">· visit store</span>
                               </a>
                             )}
                           </div>
@@ -3307,9 +3359,12 @@ export const StorefrontView: React.FC = () => {
 
                         <div className="px-2.5 pb-2.5 lg:px-4 lg:pb-4 flex flex-col gap-2.5">
                           <div className="font-mono tabular-nums min-w-0">
-                            <span className="text-[18px] lg:text-[21px] leading-none font-bold text-ink block whitespace-nowrap">
-                              {formatMoney(product.price)}
-                            </span>
+                            <div className="flex flex-wrap items-baseline gap-x-1.5 lg:gap-x-2">
+                              <span className="text-[18px] lg:text-[21px] leading-none font-bold text-ink whitespace-nowrap">{formatMoney(product.price)}</span>
+                              {Number(product.compareAtPrice) > product.price && (
+                                <span className="text-2xs lg:text-xs text-mute line-through">{formatMoney(Number(product.compareAtPrice))}</span>
+                              )}
+                            </div>
                             <span className="hidden lg:block">
                               <LocalPrice pkr={product.price} />
                             </span>
@@ -3365,7 +3420,9 @@ export const StorefrontView: React.FC = () => {
               Image={({ src, alt }) => <ProductImage src={src} alt={alt} className="w-full h-full object-cover" />}
             />
           ) : (
-            <div className="max-w-xl mx-auto px-6 py-16 text-center text-sm text-soft">This offer has ended or is loading...</div>
+            <div className="max-w-xl mx-auto px-4 sm:px-6 py-14">
+              <EmptyBox icon={<Tag />} title="This offer has ended or is still loading" text="Look through all products, or see the offers that run now on the home page." action={{ label: 'See all products', onClick: () => openType('ALL') }} />
+            </div>
           )
         )}
 
@@ -3791,7 +3848,7 @@ export const StorefrontView: React.FC = () => {
                       {s.items.map((it, i) => (
                         <div key={i} className="py-3 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-12 h-12 bg-mist shrink-0 overflow-hidden rounded">
+                            <div className="w-14 h-14 rounded-xl border border-line bg-mist shrink-0 overflow-hidden">
                               <ProductImage src={it.image} alt={it.name} />
                             </div>
                             <div className="min-w-0">
@@ -3876,12 +3933,20 @@ export const StorefrontView: React.FC = () => {
                 </div>
               );
             })() : (
-              <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start ${checkoutStep === 0 ? 'max-w-2xl mx-auto' : ''}`}>
+              <div className={`grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start ${checkoutStep === 0 ? 'max-w-2xl mx-auto !gap-5' : ''}`}>
+                {checkoutStep === 0 && (
+                  <div className="lg:col-span-12 min-w-0">
+                    <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink">Checkout</h1>
+                    <p className="text-xs text-soft mt-0.5">
+                      {digitalCart ? 'Look over your order. Next: your details and how to pay.' : 'Look over your order. Next: your address and how to pay.'}
+                    </p>
+                  </div>
+                )}
                 <form onSubmit={handleCheckoutSubmit} className={`lg:col-span-7 space-y-8 ${checkoutStep === 0 ? 'hidden' : ''}`}>
                   <div className="border-b border-line pb-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h1 className="text-3xl font-display font-bold text-ink">
-                        Private Client Checkout
+                      <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink">
+                        Checkout
                       </h1>
                       <p className="text-xs text-soft mt-0.5">
                         {digitalCart ? 'Two short steps: your details, then how to pay.' : 'Two short steps: your address, then how to pay.'}
@@ -3895,8 +3960,8 @@ export const StorefrontView: React.FC = () => {
                   </div>
 
                   {/* Multi-Step Checkout Progress Stepper */}
-                  <div className="bg-page border border-line p-3.5 rounded shadow-xs">
-                    <div className="flex items-center justify-between">
+                  <div className="bg-white border border-line px-3 py-3.5 sm:px-5 rounded-card">
+                    <div className="flex items-start sm:items-center justify-between">
                       {/* Step 1 Indicator */}
                       <button
                         type="button"
@@ -3904,26 +3969,26 @@ export const StorefrontView: React.FC = () => {
                           setCheckoutStep(1);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className={`flex items-center gap-2 text-xs font-semibold cursor-pointer ${
+                        className={`flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-2xs sm:text-xs font-semibold cursor-pointer ${
                           checkoutStep === 1 ? 'text-ink' : 'text-emerald-700 hover:text-emerald-800'
                         }`}
                       >
                         <div
-                          className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-2xs ${
+                          className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center font-bold text-2xs ${
                             checkoutStep === 1
-                              ? 'bg-ink text-white ring-4 ring-ink/10'
+                              ? 'bg-brand text-white ring-4 ring-brand/15'
                               : 'bg-emerald-600 text-white'
                           }`}
                         >
                           {checkoutStep > 1 ? <Check className="w-3.5 h-3.5" /> : '1'}
                         </div>
-                        <div className="text-left">
-                          <span className="block text-3xs text-mute">Step 1</span>
+                        <div className="text-center sm:text-left leading-tight">
+                          <span className="hidden sm:block text-3xs text-mute">Step 1</span>
                           <span className="font-bold">{digitalCart ? 'Your details' : 'Address & Delivery'}</span>
                         </div>
                       </button>
 
-                      <div className={`flex-1 h-0.5 mx-2.5 sm:mx-4 ${checkoutStep >= 2 ? 'bg-emerald-600' : 'bg-black/15'}`} />
+                      <div className={`flex-1 h-0.5 mt-3 sm:mt-0 mx-1.5 sm:mx-4 ${checkoutStep >= 2 ? 'bg-emerald-600' : 'bg-black/15'}`} />
 
                       {/* Step 2 Indicator */}
                       <button
@@ -3935,7 +4000,7 @@ export const StorefrontView: React.FC = () => {
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }
                         }}
-                        className={`flex items-center gap-2 text-xs font-semibold ${
+                        className={`flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-2xs sm:text-xs font-semibold ${
                           checkoutStep === 2
                             ? 'text-ink'
                             : checkoutStep > 2
@@ -3944,9 +4009,9 @@ export const StorefrontView: React.FC = () => {
                         } ${addressOk ? 'cursor-pointer' : 'cursor-not-allowed'}`}
                       >
                         <div
-                          className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-2xs ${
+                          className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center font-bold text-2xs ${
                             checkoutStep === 2
-                              ? 'bg-ink text-white ring-4 ring-ink/10'
+                              ? 'bg-brand text-white ring-4 ring-brand/15'
                               : checkoutStep > 2
                               ? 'bg-emerald-600 text-white'
                               : 'bg-black/10 text-mute'
@@ -3954,28 +4019,46 @@ export const StorefrontView: React.FC = () => {
                         >
                           {checkoutStep > 2 ? <Check className="w-3.5 h-3.5" /> : '2'}
                         </div>
-                        <div className="text-left">
-                          <span className="block text-3xs text-mute">Step 2</span>
+                        <div className="text-center sm:text-left leading-tight">
+                          <span className="hidden sm:block text-3xs text-mute">Step 2</span>
                           <span className="font-bold">Payment Method</span>
                         </div>
                       </button>
 
-                      <div className={`flex-1 h-0.5 mx-2.5 sm:mx-4 ${checkoutStep === 3 ? 'bg-emerald-600' : 'bg-black/15'}`} />
+                      <div className={`flex-1 h-0.5 mt-3 sm:mt-0 mx-1.5 sm:mx-4 ${checkoutStep === 3 ? 'bg-emerald-600' : 'bg-black/15'}`} />
 
                       {/* Step 3 Indicator */}
-                      <div className={`flex items-center gap-2 text-xs font-semibold ${checkoutStep === 3 ? 'text-emerald-700' : 'text-soft'}`}>
-                        <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-2xs ${
+                      <div className={`flex flex-col sm:flex-row items-center gap-1 sm:gap-2 text-2xs sm:text-xs font-semibold ${checkoutStep === 3 ? 'text-emerald-700' : 'text-soft'}`}>
+                        <div className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center font-bold text-2xs ${
                           checkoutStep === 3 ? 'bg-emerald-600 text-white ring-2 ring-emerald-600/20' : 'bg-black/10 text-mute'
                         }`}>
                           3
                         </div>
-                        <div className="text-left">
-                          <span className="block text-3xs text-mute">Step 3</span>
+                        <div className="text-center sm:text-left leading-tight">
+                          <span className="hidden sm:block text-3xs text-mute">Step 3</span>
                           <span className="font-bold">Confirmation</span>
                         </div>
                       </div>
                     </div>
                   </div>
+
+                  {/* Phones: the order in one line (on wide screens the whole summary stands next to the form) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutStep(0);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="lg:hidden !mt-3 w-full flex items-center justify-between gap-3 px-4 py-3 rounded-card bg-white border border-line text-left cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <ShoppingBag className="w-4 h-4 shrink-0 text-brand" />
+                      <span className="text-xs text-soft">
+                        {cartCount} {cartCount === 1 ? 'item' : 'items'} · <span className="font-semibold text-brand underline underline-offset-2">see the order</span>
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-mono tabular-nums text-lg leading-none font-bold text-ink">{formatMoney(grandTotal)}</span>
+                  </button>
 
                   {checkoutErrorBanner && (
                     <div
@@ -4015,10 +4098,10 @@ export const StorefrontView: React.FC = () => {
                   {checkoutStep === 1 && (
                     <div className="space-y-6">
                       {/* Client Identity & Real-Time Verified Country / State / City / Address */}
-                      <div className="bg-white border border-line p-6 space-y-5 rounded-card">
+                      <div className="bg-white border border-line p-4 sm:p-6 space-y-5 rounded-card">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
                       <h2 className="text-base font-bold text-ink">
-                        {digitalCart ? '01. Your details (no parcel: nothing to deliver to an address)' : '01. Client Identity & Verified Delivery Destination'}
+                        {digitalCart ? '1. Your details (no parcel: nothing to deliver to an address)' : '1. Your details and delivery address'}
                       </h2>
                       <span
                         className={`text-2xs font-semibold ${missingDetails.length === 0 ? 'text-emerald-700' : 'text-mute'}`}
@@ -4553,7 +4636,7 @@ export const StorefrontView: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleConfirmAddress}
-                      className="w-full py-4 bg-brand hover:bg-brand-2 text-white text-xs font-bold rounded shadow-sm disabled:opacity-40 disabled:hover:bg-brand cursor-pointer transition-colors flex items-center justify-center gap-2"
+                      className="w-full px-4 py-4 bg-brand hover:bg-brand-2 text-white text-xs sm:text-sm font-bold rounded-btn shadow-sm disabled:opacity-40 disabled:hover:bg-brand cursor-pointer transition-colors flex items-center justify-center gap-2"
                     >
                       {missingDetails.length > 0 ? (
                         <span>Continue</span>
@@ -4564,9 +4647,9 @@ export const StorefrontView: React.FC = () => {
                         </>
                       ) : (
                         <>
-                          <Check className="w-4 h-4" />
+                          <Check className="w-4 h-4 shrink-0" />
                           <span>Confirm Address &amp; Proceed to Payment (Step 2) →</span>
-                          <span className="text-3xs opacity-90 font-medium">(confirm the address and continue to payment)</span>
+                          <span className="hidden sm:inline text-3xs opacity-90 font-medium">(confirm the address and continue to payment)</span>
                         </>
                       )}
                     </button>
@@ -4625,7 +4708,7 @@ export const StorefrontView: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
                       <div>
                         <h2 className="text-base font-bold text-ink">
-                          02. Select Payment Method
+                          2. Select Payment Method
                         </h2>
                         <p className="text-2xs text-soft mt-0.5">
                           {isNationalPakistan
@@ -5185,7 +5268,7 @@ export const StorefrontView: React.FC = () => {
 
                 {/* Order Summary: its own first page (step 0) with a Proceed button; during the address and
                     payment steps it stays on the right on wide screens and is hidden on phones */}
-                <aside className={`${checkoutStep === 0 ? 'lg:col-span-12' : 'hidden lg:block lg:col-span-5'} bg-white border border-line rounded-card shadow-card p-6 space-y-6`}>
+                <aside className={`${checkoutStep === 0 ? 'lg:col-span-12' : 'hidden lg:block lg:col-span-5'} bg-white border border-line rounded-card shadow-card p-4 sm:p-6 space-y-5 sm:space-y-6`}>
                   <h2 className="text-base font-bold text-ink">
                     Order Summary ({cartCount} items)
                   </h2>
@@ -5197,7 +5280,7 @@ export const StorefrontView: React.FC = () => {
                         className="py-3 flex items-center justify-between gap-4"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-12 h-12 bg-mist shrink-0 overflow-hidden">
+                          <div className="w-14 h-14 rounded-xl border border-line bg-mist shrink-0 overflow-hidden">
                             <ProductImage src={item.primaryImage} alt={item.name} />
                           </div>
                           <div className="min-w-0">
@@ -5205,7 +5288,7 @@ export const StorefrontView: React.FC = () => {
                               {item.name}
                             </div>
                             <div className="text-2xs text-mute">
-                              {item.variantLabel} · Qty {item.quantity}
+                              {item.variantLabel ? `${item.variantLabel} · ` : ''}Qty {item.quantity}
                             </div>
                             {item.productType && item.options && (
                               <div className="text-2xs text-soft break-words">
@@ -5214,7 +5297,7 @@ export const StorefrontView: React.FC = () => {
                             )}
                           </div>
                         </div>
-                        <div className="text-xs font-mono tabular-nums font-semibold text-right">
+                        <div className="shrink-0 whitespace-nowrap text-[15px] leading-none font-mono tabular-nums font-bold text-right">
                           <div>{formatMoney(item.price * item.quantity)}</div>
                         </div>
                       </div>
@@ -5315,7 +5398,7 @@ export const StorefrontView: React.FC = () => {
                         {isQuoteFlow ? (
                           <span className="text-gold-deep font-medium">Pending Quote</span>
                         ) : liveShippingCalc.freeShippingApplied ? (
-                          <span className="text-emerald-700">COMPLIMENTARY</span>
+                          <span className="text-emerald-700">Free</span>
                         ) : (
                           <>
                             {formatMoney(shippingFee)}
@@ -5380,7 +5463,7 @@ export const StorefrontView: React.FC = () => {
                           setCheckoutStep(1);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="w-full py-3.5 bg-brand text-white text-xs font-semibold hover:bg-brand-2 cursor-pointer disabled:opacity-40 disabled:pointer-events-none rounded-btn"
+                        className="w-full py-4 bg-brand text-white text-sm font-bold hover:bg-brand-2 cursor-pointer disabled:opacity-40 disabled:pointer-events-none rounded-btn"
                       >
                         Proceed {digitalCart ? 'to your details' : 'to delivery address'}
                       </button>
@@ -5399,7 +5482,7 @@ export const StorefrontView: React.FC = () => {
 
         {/* ======================== 5. CLIENT ACCOUNT & ORDER TIMELINE ======================== */}
         {subView === 'ACCOUNT' && (
-          <div data-clarity-mask="true" className="max-w-[1200px] mx-auto px-6 py-12 space-y-10">
+          <div data-clarity-mask="true" className="max-w-[1200px] mx-auto px-4 sm:px-6 py-7 sm:py-12 space-y-7 sm:space-y-10">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-line gap-4">
               <div>
                 <div className="text-xs font-semibold text-mute">
@@ -5471,13 +5554,13 @@ export const StorefrontView: React.FC = () => {
             <details className="group bg-white border border-emerald-200 rounded-card">
               <summary className="list-none cursor-pointer px-5 py-4 flex items-center justify-between gap-3">
                 <span className="flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-brand" />
+                  <ShieldCheck className="w-5 h-5 shrink-0 text-brand" />
                   <span>
                     <strong className="block text-sm text-ink">Customer Protection Policy</strong>
                     <span className="text-xs text-soft">Original products, 7-day returns, refunds and support on every order</span>
                   </span>
                 </span>
-                <ChevronDown className="w-4 h-4 text-soft transition-transform group-open:rotate-180" />
+                <ChevronDown className="w-4 h-4 shrink-0 text-soft transition-transform group-open:rotate-180" />
               </summary>
               <div className="px-5 pb-5 border-t border-line pt-4">
                 <PolicyDocument intro={CUSTOMER_PROTECTION.intro} sections={CUSTOMER_PROTECTION.sections} compact />
@@ -5489,13 +5572,16 @@ export const StorefrontView: React.FC = () => {
 
             <div className="space-y-6">
               <h2 className="text-xl font-display font-bold text-ink">
-                Order History & Fulfillment Timelines ({orders.length})
+                My orders ({orders.length})
               </h2>
 
               {orders.length === 0 ? (
-                <div className="p-8 bg-white border border-line text-xs text-soft rounded-card">
-                  No orders recorded in this session yet. Explore the collection to place your first order.
-                </div>
+                <EmptyBox
+                  icon={<Package />}
+                  title="No orders yet"
+                  text={firebaseUser ? 'Your orders and their tracking will be shown here.' : 'Your orders and their tracking will be shown here. Sign in to see the ones you placed before.'}
+                  action={{ label: 'Start shopping', onClick: () => openType('ALL') }}
+                />
               ) : (
                 <div className="space-y-4">
                   {orders.map((order) => (
@@ -5723,34 +5809,33 @@ export const StorefrontView: React.FC = () => {
 
         {/* ======================== 6. WISHLIST VIEW ======================== */}
         {subView === 'WISHLIST' && (
-          <div className="max-w-[1400px] mx-auto px-6 py-12 space-y-8">
-            <h1 className="text-3xl font-display font-bold text-ink">
+          <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-7 sm:py-12 space-y-5 sm:space-y-8">
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink">
               My Wishlist ({wishlist.length})
             </h1>
             {wishlist.length === 0 ? (
-              <div className="p-10 bg-white border border-line text-xs text-soft rounded-card">
-                Your wishlist is empty. Click the heart icon on any piece to save it for later inspection.
-              </div>
+              <EmptyBox icon={<Heart />} title="Your wishlist is empty" text="Press the heart on any product to save it here for later." action={{ label: 'Find something you like', onClick: () => openType('ALL') }} />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-4 lg:gap-5">
                 {products
                   .filter((p) => wishlist.includes(p.id))
                   .map((product) => (
                     <div
                       key={product.id}
                       data-pid={product.id}
-                      className="p-5 bg-white border border-line flex flex-col justify-between gap-4 rounded-card"
+                      className="p-2.5 sm:p-4 bg-white border border-line flex flex-col justify-between gap-3 sm:gap-4 rounded-card hover:shadow-lift transition-shadow"
                     >
                       <div>
                         <div
                           onClick={() => handleSelectProduct(product)}
-                          className="aspect-[4/3] bg-mist mb-4 overflow-hidden cursor-pointer"
+                          className="aspect-square rounded-xl bg-mist mb-3 overflow-hidden cursor-pointer"
                         >
                           <ProductImage src={product.primaryImage} alt={product.name} />
                         </div>
-                        <h3 className="text-sm font-semibold text-ink">{product.name}</h3>
+                        <h3 className="text-[13px] sm:text-sm font-semibold text-ink leading-tight line-clamp-2 min-h-[2.5em]">{product.name}</h3>
                         <p className="text-xs font-mono tabular-nums text-soft mt-1">
-                          <span className="font-semibold text-ink">{formatMoney(product.price)}</span> · {product.stock} in stock
+                          <span className="block text-lg leading-tight font-bold text-ink">{formatMoney(product.price)}</span>
+                          {product.stock} in stock
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -5762,6 +5847,7 @@ export const StorefrontView: React.FC = () => {
                         </button>
                         <button
                           onClick={() => toggleWishlist(product.id)}
+                          aria-label={`Remove ${product.name}`}
                           className="p-2 border border-line-2 text-soft hover:text-ink cursor-pointer rounded-btn"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -5794,7 +5880,7 @@ export const StorefrontView: React.FC = () => {
       {/* Slide-Over Shopping Bag Drawer */}
       {cartDrawerOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-page h-full flex flex-col justify-between border-l border-line p-6">
+          <div className="w-full max-w-md bg-page h-full flex flex-col justify-between border-l border-line p-4 sm:p-6">
             <div className="flex items-center justify-between pb-4 border-b border-line">
               <h2 className="text-xl font-display font-bold text-ink">
                 Shopping Bag ({cartCount})
@@ -5810,7 +5896,8 @@ export const StorefrontView: React.FC = () => {
                 )}
                 <button
                   onClick={() => setCartDrawerOpen(false)}
-                  className="p-1.5 text-soft hover:text-ink cursor-pointer"
+                  aria-label="Close the bag"
+                  className="w-9 h-9 -mr-1.5 rounded-full flex items-center justify-center text-soft hover:bg-mist-2 hover:text-ink transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -5819,26 +5906,37 @@ export const StorefrontView: React.FC = () => {
 
             <div className="flex-1 overflow-y-auto py-4 divide-y divide-line">
               {cart.length === 0 ? (
-                <div className="py-16 text-center text-xs text-soft">
-                  Your shopping bag is currently empty.
-                </div>
+                <EmptyBox
+                  plain
+                  icon={<ShoppingBag />}
+                  title="Your bag is empty"
+                  text="Add products you like; they stay here until you order."
+                  action={{
+                    label: 'Start shopping',
+                    onClick: () => {
+                      setCartDrawerOpen(false);
+                      openType('ALL');
+                    },
+                  }}
+                />
               ) : (
                 cart.map((item) => (
                   <div
                     key={`${item.productId}-${item.variantLabel}-${optionsKey(item.options)}`}
                     className="py-4 flex gap-4"
                   >
-                    <div className="w-16 h-16 bg-mist shrink-0 overflow-hidden">
+                    <div className="w-[72px] h-[72px] rounded-xl border border-line bg-mist shrink-0 overflow-hidden">
                       <ProductImage src={item.primaryImage} alt={item.name} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
-                        <h4 className="text-xs font-semibold text-ink truncate">
+                        <h4 className="text-[13px] leading-tight font-semibold text-ink line-clamp-2">
                           {item.name}
                         </h4>
                         <button
                           onClick={() => removeFromCart(item.productId, item.variantLabel, item.options)}
-                          className="text-mute hover:text-ink cursor-pointer"
+                          aria-label={`Remove ${item.name}`}
+                          className="shrink-0 p-1.5 -mt-1.5 -mr-1.5 rounded-full text-mute hover:bg-mist-2 hover:text-sale transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -5855,7 +5953,7 @@ export const StorefrontView: React.FC = () => {
                         </div>
                       )}
                       <div className="flex items-center justify-between mt-3">
-                        <div className="flex items-center border border-line-2 bg-white rounded-card">
+                        <div className="flex items-center border border-line-2 bg-white rounded-full p-0.5">
                           <button
                             onClick={() =>
                               updateCartQuantity(
@@ -5865,11 +5963,12 @@ export const StorefrontView: React.FC = () => {
                                 item.options
                               )
                             }
-                            className="px-2 py-1 text-xs cursor-pointer"
+                            aria-label="One less"
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-ink hover:bg-brand-tint hover:text-brand-2 transition-colors cursor-pointer"
                           >
-                            -
+                            <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="px-2.5 text-xs font-mono tabular-nums">
+                          <span className="min-w-[1.75rem] text-center text-sm font-semibold font-mono tabular-nums">
                             {item.quantity}
                           </span>
                           <button
@@ -5881,12 +5980,13 @@ export const StorefrontView: React.FC = () => {
                                 item.options
                               )
                             }
-                            className="px-2 py-1 text-xs cursor-pointer"
+                            aria-label="One more"
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-ink hover:bg-brand-tint hover:text-brand-2 transition-colors cursor-pointer"
                           >
-                            +
+                            <Plus className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <div className="text-xs font-mono tabular-nums font-semibold text-right">
+                        <div className="shrink-0 whitespace-nowrap text-[15px] leading-none font-mono tabular-nums font-bold text-right">
                           <div>{formatMoney(item.price * item.quantity)}</div>
                         </div>
                       </div>
@@ -5977,7 +6077,7 @@ export const StorefrontView: React.FC = () => {
                     setCheckoutStep(0);
                     setSubView('CHECKOUT');
                   }}
-                  className="w-full py-3.5 bg-brand text-white text-xs font-semibold hover:bg-brand-2 cursor-pointer rounded-btn"
+                  className="w-full py-4 bg-brand text-white text-sm font-bold hover:bg-brand-2 cursor-pointer rounded-btn"
                 >
                   Proceed to Checkout
                 </button>
@@ -6013,10 +6113,10 @@ export const StorefrontView: React.FC = () => {
       )}
 
       {/* Quiet Editorial Footer */}
-      <footer className="bg-brand-night text-white mt-14 sm:mt-20">
-        <div className="max-w-[1400px] mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-4 gap-10 text-xs">
+      <footer className="bg-brand-night text-white mt-14 sm:mt-20 pb-[var(--tabs)]">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-11 sm:py-16 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-9 md:gap-10 text-xs">
           {/* Col 1: Store Brand & Direct WhatsApp */}
-          <div className="space-y-4">
+          <div className="col-span-2 md:col-span-1 space-y-4">
             <BrandLogo name={settings.storeName} tone="dark" size="lg" />
             <p className="text-white/60 leading-relaxed">
               Quality curated products, nationwide expedited delivery, and dedicated customer support. Operated with precision and care.
@@ -6032,6 +6132,11 @@ export const StorefrontView: React.FC = () => {
               <li>
                 <a href={sellerCenterUrl()} className="font-semibold text-gold hover:text-white transition-colors inline-block py-1">
                   Sell on {settings.storeName || 'My Store'} → Seller Center
+                </a>
+              </li>
+              <li>
+                <a href="/sell/dropshipping" className="inline-block hover:text-white transition-colors text-left py-1">
+                  Dropshipping: sell without stock
                 </a>
               </li>
               <li>
@@ -6064,7 +6169,7 @@ export const StorefrontView: React.FC = () => {
 
           {/* Col 3: Collections & Shopping */}
           <div className="space-y-2.5">
-            <div className="text-sm font-semibold text-white">Collections</div>
+            <div className="text-sm font-semibold text-white">Categories</div>
             <ul className="space-y-1.5 text-white/60">
               {categories.map((c) => (
                 <li key={c.id}>
@@ -6088,9 +6193,9 @@ export const StorefrontView: React.FC = () => {
           </div>
 
           {/* Col 4: Helpline & Courier Logistics */}
-          <div className="space-y-3">
+          <div className="col-span-2 md:col-span-1 space-y-3">
             <div className="text-sm font-semibold text-white">
-              Client Support &amp; Couriers
+              Help &amp; couriers
             </div>
             <ul className="space-y-2 text-white/60">
               <li>
@@ -6163,6 +6268,8 @@ export const StorefrontView: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      {subView !== 'CHECKOUT' && <StoreTabs active={activeTab} bag={cartCount} saved={wishlist.length} onGo={goTab} />}
 
       <ConsentNotice
         onPrivacy={() => {

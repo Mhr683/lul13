@@ -36,7 +36,7 @@ export default function ConsentNotice({ onPrivacy }: { onPrivacy?: () => void })
       role="dialog"
       aria-live="polite"
       aria-label="Cookie choice"
-      className="fixed inset-x-2 bottom-2 z-[60] mx-auto max-w-xl rounded-xl border border-line bg-white p-3 text-[13px] leading-snug text-ink-2 shadow-lg sm:inset-x-4 sm:bottom-4 sm:p-4"
+      className="fixed inset-x-2 bottom-[calc(0.5rem+var(--tabs))] z-[60] mx-auto max-w-xl rounded-xl border border-line bg-white p-3 text-[13px] leading-snug text-ink-2 shadow-lg sm:inset-x-4 sm:bottom-[calc(1rem+var(--tabs))] sm:p-4"
     >
       <p>
         {ga && `We use ${consent.toolNames('analytics') || 'analytics'} cookies to see which pages and products shoppers find useful. `}

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Package, Search } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatPKR } from '../services/abstractions';
 import { OrderTimeline } from './OrderTimeline';
@@ -10,6 +10,7 @@ import { CourierWeightCheck } from './CourierWeightCheck';
 import { courierApi } from '../services/courierClient';
 import { COURIER_CATALOG } from '../services/courierCatalog';
 import { HelpDot } from './HelpDot';
+import { Empty } from './SellerUi';
 
 // Admin: every order of every seller, read-only. Sellers confirm, pack and ship their own orders in
 // Seller Center; the store only steps in to stop an order (cancel before shipping), or to record a
@@ -214,7 +215,9 @@ export const AdminOrdersOverview: React.FC = () => {
       </div>
 
       {visible.length === 0 ? (
-        <p className="p-6 bg-white border border-line text-xs text-center text-soft">No orders in this list.</p>
+        <div className="rounded-card bg-white border border-line">
+          <Empty icon={<Package className="w-6 h-6" />} title="No orders in this list." text="Choose another list above, or change the words in the search." />
+        </div>
       ) : (
         <div className="bg-white border border-line divide-y divide-line rounded-card">
           {visible.slice(0, shown).map((o) => {

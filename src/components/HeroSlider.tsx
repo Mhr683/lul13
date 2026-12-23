@@ -238,6 +238,12 @@ export const HeroSlider: React.FC<{
            hard to read (and flagged as low contrast by Google's accessibility check) */
         @keyframes hs-cta { 0% { transform: scale(0) } 70% { transform: scale(1.06) } 100% { transform: none } }
         .hs-cta { animation: hs-cta .6s cubic-bezier(.2,.9,.25,1) both }
+        /* from tablet width on the words stand on the store's green, cut along the slant of the ribbon in the logo; the
+           picture fills the rest. The server draws the same shape before the app starts (server.ts, FIRST_SCREEN_CSS) */
+        .hs-panel { --slant: 64px; position: absolute; inset: 0 auto 0 0; width: calc(46% + 14px); background: var(--color-brand); pointer-events: none }
+        .hs-panel::before { content: ''; position: absolute; inset: 0 14px 0 0; background: var(--color-brand-night) }
+        .hs-panel, .hs-panel::before { clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%) }
+        @media (min-width: 1024px) { .hs-panel { --slant: 96px } }
       `}</style>
 
       <div
@@ -271,8 +277,8 @@ export const HeroSlider: React.FC<{
               )}
               {isProductSlide(s) ? (
                 <>
-                  {/* Product ad: the picture fills the whole ad; the price and offers sit on top of it */}
-                  <div className="absolute inset-0 overflow-hidden">
+                  {/* Product ad. Phones: the picture fills the whole ad, price and offers sit on top of it. Wider: side by side */}
+                  <div className="absolute inset-0 sm:left-[36%] overflow-hidden">
                     {s.video && isActive ? (
                       <>
                         {/* the picture under the video: shows while the video loads or if the phone does not play it */}
@@ -290,10 +296,11 @@ export const HeroSlider: React.FC<{
                     ) : null}
                     {s.video && !isActive && <PlayCircle className="absolute inset-0 m-auto w-14 h-14 text-white/80" />}
                   </div>
-                  <div className="absolute inset-x-0 bottom-0 h-[62%] sm:h-full sm:inset-y-0 sm:right-auto sm:w-[55%] bg-gradient-to-t sm:bg-gradient-to-r from-black/90 via-black/55 to-transparent pointer-events-none" />
+                  <div className="sm:hidden absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black/90 via-black/55 to-transparent pointer-events-none" />
+                  <div className="hs-panel hidden sm:block" aria-hidden="true" />
                   <div
                     key={isActive ? `on-${s.key}` : s.key}
-                    className="absolute inset-x-0 bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-0 sm:right-auto sm:w-[38%] 2xl:w-[46%] px-4 sm:pl-14 2xl:pl-[calc(50vw-676px)] pb-8 sm:pb-0 text-white space-y-1.5 sm:space-y-3"
+                    className="absolute inset-x-0 bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-0 sm:right-auto sm:w-[40%] 2xl:w-[42%] px-4 sm:pl-14 sm:pr-0 2xl:pl-[calc(50vw-676px)] pb-8 sm:pb-0 text-white space-y-1.5 sm:space-y-3"
                   >
                     <div className={`${isActive ? 'hs-pop' : ''} flex flex-wrap items-center gap-1.5`} style={{ animationDelay: '450ms' }}>
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white/15 backdrop-blur border border-white/25 text-3xs sm:text-2xs font-bold rounded-full">
@@ -313,7 +320,7 @@ export const HeroSlider: React.FC<{
                         <>
                           <span className="text-xs sm:text-base line-through text-white/65 font-mono">{formatMoney(Number(s.oldPrice))}</span>
                           <span className="px-1.5 py-0.5 bg-[#DC2626] text-white text-2xs sm:text-xs font-bold rounded">-{off}%</span>
-                          <span className="text-2xs sm:text-xs font-semibold text-emerald-300">Save {formatMoney(Number(s.oldPrice) - Number(s.price))}</span>
+                          <span className="text-2xs sm:text-xs font-semibold text-gold">Save {formatMoney(Number(s.oldPrice) - Number(s.price))}</span>
                         </>
                       )}
                       {s.endsAt && (

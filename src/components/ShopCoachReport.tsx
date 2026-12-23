@@ -88,7 +88,7 @@ const SalesChart: React.FC<{ data: Coach['charts']['salesByDay'] }> = ({ data })
           {shown ? `${shown.date}: ${pkr(shown.sales)} · ${shown.orders} order(s)` : `Highest day ${pkr(max === 1 ? 0 : max)}`}
         </span>
       </div>
-      <svg viewBox={`0 0 ${w} ${h + 18}`} className="w-full h-40" preserveAspectRatio="none" onMouseLeave={() => setHover(null)}>
+      <svg viewBox={`0 0 ${w} ${h}`} className="block w-full h-36" preserveAspectRatio="none" onMouseLeave={() => setHover(null)}>
         {[0.25, 0.5, 0.75].map((f) => (
           <line key={f} x1="0" x2={w} y1={h - h * f} y2={h - h * f} stroke="#e5ede8" strokeWidth="1" />
         ))}
@@ -98,15 +98,20 @@ const SalesChart: React.FC<{ data: Coach['charts']['salesByDay'] }> = ({ data })
             <g key={d.date} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)}>
               <rect x={i * bw} y="0" width={bw} height={h} fill="transparent" />
               <rect x={i * bw + bw * 0.15} y={h - bh} width={bw * 0.7} height={bh} rx="2" fill={hover === i ? '#0B5E34' : '#0E7A43'} opacity={d.sales ? 1 : 0.35} />
-              {i % 5 === 0 && (
-                <text x={i * bw + bw / 2} y={h + 14} textAnchor="middle" fontSize="10" fill="#5b6b62">
-                  {d.date}
-                </text>
-              )}
             </g>
           );
         })}
       </svg>
+      {/* The dates stand outside the drawing, which is stretched to the width of the card */}
+      <div className="relative h-4 mt-1 text-3xs text-mute" aria-hidden="true">
+        {data.map((d, i) =>
+          i % 5 === 0 ? (
+            <span key={d.date} className={`absolute top-0 whitespace-nowrap ${i ? '-translate-x-1/2' : ''}`} style={{ left: i ? `${((i + 0.5) / data.length) * 100}%` : 0 }}>
+              {d.date}
+            </span>
+          ) : null
+        )}
+      </div>
     </div>
   );
 };

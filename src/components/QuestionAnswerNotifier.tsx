@@ -51,7 +51,7 @@ export const QuestionAnswerNotifier: React.FC = () => {
     setItems((cur) => cur.slice(1));
   };
   return (
-    <div className="fixed left-3 right-3 bottom-20 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[380px] z-[90]" role="status" aria-live="polite">
+    <div className="fixed left-3 right-3 bottom-20 sm:left-auto sm:right-5 sm:bottom-[calc(1.25rem+var(--tabs))] sm:w-[380px] z-[90]" role="status" aria-live="polite">
       <div className="bg-white rounded-2xl border border-line shadow-2xl p-4 space-y-2">
         <div className="flex items-start gap-3">
           <span className="w-9 h-9 rounded-xl bg-brand-tint text-brand-2 flex items-center justify-center shrink-0">

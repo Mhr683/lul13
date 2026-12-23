@@ -172,6 +172,22 @@
   .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
+/* Phones: the room taken by the store's bar at the bottom edge (StoreTabs.tsx); notices stand above it */
+:root {
+  --tabs: 0px;
+}
+@media not all and (min-width: 768px) {
+  .has-tabs {
+    --tabs: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* The moving line while Seller Center or the admin panel is being opened (StoreStates.tsx) */
+@keyframes opening {
+  from { transform: translateX(-60%); }
+  to { transform: translateX(260%); }
+}
+
 /* Whoever moves with the keyboard always sees where they are */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--color-brand);

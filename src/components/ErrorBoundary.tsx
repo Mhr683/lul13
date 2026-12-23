@@ -1,4 +1,5 @@
 import React from 'react';
+import { RefreshCw } from 'lucide-react';
 
 // Safety net: a bug in one screen shows a short "try again" message instead of a blank white page,
 // and the rest of the app (header, cart, orders) keeps working. After a new version is published, an
@@ -64,11 +65,14 @@ export class ErrorBoundary extends React.Component<Props, State> {
     }
     return (
       <div className="min-h-screen flex items-center justify-center bg-page p-6">
-        <div className="max-w-sm w-full bg-white border border-line p-6 text-center space-y-4 rounded-card">
-          <p className="text-lg font-semibold text-ink">Something went wrong on this page</p>
+        <div className="max-w-sm w-full bg-white border border-line shadow-card px-6 py-9 text-center space-y-4 rounded-card" role="alert">
+          <span className="w-16 h-16 mx-auto rounded-2xl bg-gold-tint text-gold-deep flex items-center justify-center">
+            <RefreshCw className="w-7 h-7" />
+          </span>
+          <p className="text-xl font-display font-bold text-ink">Something went wrong on this page</p>
           <p className="text-sm text-soft">Please try again. Your cart and orders are safe.</p>
           <div className="flex gap-2 justify-center">
-            <button type="button" onClick={() => window.location.reload()} className="px-4 py-2 bg-brand text-white text-sm font-semibold rounded cursor-pointer">
+            <button type="button" onClick={() => window.location.reload()} className="px-6 py-3 bg-brand hover:bg-brand-2 text-white text-sm font-bold rounded-btn cursor-pointer">
               Reload
             </button>
             <button
@@ -77,7 +81,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
                 this.retry();
                 window.location.href = '/';
               }}
-              className="px-4 py-2 border border-line-2 text-sm font-semibold rounded cursor-pointer"
+              className="px-6 py-3 border border-line-2 hover:border-ink text-sm font-semibold rounded-btn cursor-pointer"
             >
               Home
             </button>

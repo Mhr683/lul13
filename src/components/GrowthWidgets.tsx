@@ -193,7 +193,7 @@ export const SocialProofToast: React.FC<{ enabled: boolean; onOpen: (productId: 
   if (i < 0 || !list[i] || stopped) return null;
   const p = list[i];
   return (
-    <div className="fixed bottom-4 left-4 z-[70] max-w-[300px] bg-white border border-line shadow-xl rounded-lg p-2.5 flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-2">
+    <div className="fixed bottom-[calc(1rem+var(--tabs))] left-4 z-[70] max-w-[300px] bg-white border border-line shadow-xl rounded-lg p-2.5 flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-2">
       <button type="button" onClick={() => onOpen(p.productId)} className="flex items-center gap-2.5 text-left cursor-pointer">
         {p.image ? <img src={p.image} alt="" className="w-12 h-12 object-cover rounded" /> : <ShoppingBag className="w-8 h-8 text-brand" />}
         <span className="text-2xs leading-snug">

@@ -43,6 +43,8 @@ import { BUILT_IN_OWNER_EMAILS, isBuiltInOwnerEmail } from './src/config/owners'
 import { registerMarketplaceRoutes } from './server/marketplace';
 import { registerCourierRoutes } from './server/couriers';
 import { registerSellerWallet } from './server/sellerWallet';
+import { sellPageHtml, type SellPageKind } from './server/sellPages';
+import { ADULT_ITEM } from './src/services/adultItems';
 import { courierInfo } from './src/services/courierCatalog';
 import { offlineSupportReply, offlineProductContent } from './server/offlineAnswers';
 import { createOrderQueue } from './server/orderQueue';
@@ -2127,12 +2129,15 @@ const FIRST_SCREEN_CSS = `<style>
 #fs-hdr img{height:24px;width:auto}
 #fs-hdr span{font:800 18px/24px system-ui,sans-serif;color:#0a5c33;text-transform:uppercase}
 #fs-hero{position:relative;overflow:hidden;background:#12261c;height:420px}
+#fs-pic{position:absolute;inset:0}
 #fs-shade{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(to top,rgba(0,0,0,.9),rgba(0,0,0,.55),transparent)}
 #fs-prod{max-width:1400px;margin:0 auto;padding:70px 16px 0;box-sizing:border-box}
 #fs-pimg{aspect-ratio:4/3;width:100%;box-sizing:border-box;background:#fff;border:1px solid #dfe7e2;border-radius:14px;overflow:hidden}
 @media (max-width:380px){#fs-hero{height:370px}}
-@media (min-width:640px){#fs-ann{height:32px}#fs-hdr{height:119.5px;padding-left:24px}#fs-hero{height:400px}#fs-prod{padding:88.5px 24px 0}}
-@media (min-width:1024px){#fs-hdr{height:114px}#fs-hero{height:480px}#fs-pimg{width:calc((100% - 528px) / 12 * 7 + 288px)}}
+@media (min-width:640px){#fs-ann{height:32px}#fs-hdr{height:119.5px;padding-left:24px}#fs-hero{height:400px}#fs-prod{padding:88.5px 24px 0}
+.fs-ad #fs-pic{left:36%}#fs-shade{--slant:64px;top:0;right:auto;height:auto;width:calc(46% + 14px);background:#0e7a43}#fs-shade::before{content:'';position:absolute;inset:0 14px 0 0;background:#0a3a24}
+#fs-shade,#fs-shade::before{clip-path:polygon(0 0,100% 0,calc(100% - var(--slant)) 100%,0 100%)}}
+@media (min-width:1024px){#fs-shade{--slant:96px}#fs-hdr{height:114px}#fs-hero{height:480px}#fs-pimg{width:calc((100% - 528px) / 12 * 7 + 288px)}}
 </style>`;
 const firstScreenTop = () => {
   const s: any = catalogStore.settings() || {};
@@ -2146,7 +2151,7 @@ const homeFirstScreen = () => {
     const campaigns = (Array.isArray(s.campaigns) ? s.campaigns : []).filter((c: any) => isCampaignLive(c));
     const first = heroSlides(withFlashPrices(liveProducts()), campaigns, s)[0];
     const shade = first && first.kind !== 'STORE' && first.kind !== 'CAMPAIGN' ? '<div id="fs-shade"></div>' : '';
-    return `${FIRST_SCREEN_CSS}<div id="first-screen" aria-hidden="true">${firstScreenTop()}<div id="fs-hero">${first?.image ? firstScreenImg(first.image, '100vw', 'cover') : ''}${shade}</div></div>`;
+    return `${FIRST_SCREEN_CSS}<div id="first-screen" aria-hidden="true">${firstScreenTop()}<div id="fs-hero"${shade ? ' class="fs-ad"' : ''}><div id="fs-pic">${first?.image ? firstScreenImg(first.image, '(min-width: 640px) 64vw, 100vw', 'cover') : ''}</div>${shade}</div></div>`;
   } catch {
     return '';
   }
@@ -2653,96 +2658,42 @@ ${contactBlock}
 </body></html>`);
 });
 
-// "Sell on Anokha" (/sell): a public page on the main store domain that Google can index, for people
-// searching "sell online in Pakistan" / "online business". Seller Center itself (seller.*) is kept out
-// of search engines. The offers come from the live store settings (same as the Seller Center landing).
-app.get(['/sell', '/sell-online', '/become-a-seller'], (req, res) => {
+// Public pages for people who want to sell (server/sellPages.ts): /sell and /sell/dropshipping. The offers come from the live
+// store settings (same as the Seller Center landing), numbers and pictures from the live catalog. No database reads.
+const sendSellPage = (kind: SellPageKind) => (req: express.Request, res: express.Response) => {
   const origin = pageOrigin(req);
-  const sellerUrl = STORE_HOST ? `https://seller.${STORE_HOST}/` : `${origin}/seller`;
   const s: any = catalogStore.settings() || {};
-  const store = String(s.storeName || 'Anokha Shopping Hub');
-  const freeDays = Number(s.newSellerFreeDays ?? 30);
   const commission = Number(s.marketplaceCommissionPercent);
-  const hasCommission = Number.isFinite(commission) && commission > 0;
   const live = liveProducts();
-  const shops = new Set(live.map((p) => p.sellerId).filter(Boolean)).size;
-  const cats = new Set(live.map((p) => p.category).filter(Boolean)).size;
-  const title = `Sell Online in Pakistan – Open Your Free Online Shop`;
-  // about 155 characters, the length Google shows
-  const description = `Sell online in Pakistan for free. ${freeDays > 0 ? `0% commission for ${freeDays} days, ` : ''}Cash on Delivery collected for you, courier booking and payouts to your bank or wallet.`;
-  const faq = [
-    ['How much does it cost to sell?', `Joining is free: no sign-up, monthly or listing fee. You pay only a commission${hasCommission ? ` of ${commission}%` : ''} on each sale${freeDays > 0 ? `, and new shops pay 0% for their first ${freeDays} days` : ''}.`],
-    ['When do I get my money?', 'After the order is delivered, your earning becomes ready for payout and is sent to the bank account or mobile wallet you give.'],
-    ['Do I need my own stock?', 'No. You can sell your own stock or products you source from apps like Oshi, YourMart or Markaz. Customers never see where an item comes from.'],
-    ['What do I need to sign up?', 'A mobile number, your CNIC (or business documents) and a bank account or wallet for payouts.'],
-    ['Who delivers the parcel?', 'You hand the parcel to a courier or book one from your orders. Tracking is shared with the customer automatically.'],
-    ['How do customers find my shop?', 'Your products appear in the store, in Google Search and Google Shopping, and on your own shop page and link that you can share on WhatsApp, Facebook and TikTok. Seller Center shows how many people visit your shop every day.'],
-  ];
-  const benefits = [
-    ['Free to join', 'No sign-up, monthly or listing fee. You pay only when you sell.'],
-    ...(freeDays > 0 ? [[`0% commission for ${freeDays} days`, 'Every new shop keeps 100% of its sales in its first days.']] : []),
-    ['Cash on Delivery handled for you', 'The store collects COD from customers and pays you out to your bank or wallet.'],
-    ['Courier booking & tracking', 'Book the parcel, print the label and follow delivery from your orders.'],
-    ['On Google for free', 'Your products get their own pages on Google Search and Google Shopping.'],
-    ['See your traffic', 'Visitors, product views, orders and sales per day, going up or down.'],
-    ['Top Sellers rewards', 'The top 3 shops every month get the home page spot and lower commission.'],
-    ['Your own AI assistant', 'Writes product descriptions and tells you what to improve in your shop.'],
-    ['Hundreds of products at once', 'Upload a CSV from Excel, or add products one by one.'],
-  ];
-  const steps = ['Create your account with Google or email (1 minute).', 'Add your shop name, CNIC and where you want to be paid.', 'Add your products, one by one or many at once.', 'Ship your orders and get paid after delivery.'];
-  const faqLd = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
-  const btn = `<a class="btn" href="${escAttr(sellerUrl)}">Open my free shop</a>`;
+  // four products from four categories, best sellers first
+  const seen = new Set<string>();
+  const pictures = withFlashPrices(live)
+    .filter((p: any) => p.stock > 0 && smallCopyUrl(p.primaryImage, 320) && !ADULT_ITEM.test(p.name))
+    .sort((x: any, y: any) => Number(!!y.bestSeller) - Number(!!x.bestSeller))
+    .filter((p: any) => !seen.has(String(p.category)) && seen.add(String(p.category)))
+    .slice(0, 4)
+    .map((p: any) => ({ src: smallCopyUrl(p.primaryImage, 320), name: String(p.name || ''), price: Number(p.price) || 0 }));
   res.setHeader('Cache-Control', 'public, max-age=600');
-  res.type('html').send(`<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escAttr(title)}</title>
-<meta name="description" content="${escAttr(description)}">
-<link rel="canonical" href="${escAttr(`${origin}/sell`)}">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="${escAttr(store)}">
-<meta property="og:title" content="${escAttr(title)}">
-<meta property="og:description" content="${escAttr(description)}">
-<meta property="og:url" content="${escAttr(`${origin}/sell`)}">
-${s.logoUrl ? `<meta property="og:image" content="${escAttr(absImage(origin, s.logoUrl))}">` : ''}
-${jsonLd(faqLd)}
-<style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#12261c;background:#f7f9f8;line-height:1.55}
-a{color:#0E7A43}.wrap{max-width:960px;margin:0 auto;padding:0 16px}
-header{background:#0a3a24;color:#fff;padding:14px 0}header a{color:#fff;text-decoration:none;font-weight:700}
-.hero{background:linear-gradient(112deg,#0a3a24 0 62%,#0a5c33 62% 78%,#0a3a24 78% 83%,#0e7a43 83%);color:#fff;padding:48px 0 56px}
-.hero h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:0 0 12px}.hero p{font-size:17px;max-width:640px;opacity:.92;margin:0 0 22px}
-.badge{display:inline-block;background:#f0a81c;color:#12261c;font-weight:700;font-size:13px;padding:5px 12px;border-radius:99px;margin-bottom:14px}
-.btn{display:inline-block;background:#f0a81c;color:#12261c;font-weight:800;padding:14px 26px;border-radius:12px;text-decoration:none;font-size:16px}
-.stats{display:flex;flex-wrap:wrap;gap:22px;margin-top:26px;font-size:14px}.stats b{display:block;font-size:24px}
-section{padding:40px 0}h2{font-size:26px;margin:0 0 18px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.card{background:#fff;border:1px solid #dfe7e2;border-radius:14px;padding:16px}.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:#42534a;font-size:14px}
-ol{padding-left:20px}ol li{margin:8px 0}details{background:#fff;border:1px solid #dfe7e2;border-radius:12px;padding:12px 16px;margin:10px 0}summary{font-weight:700;cursor:pointer}
-.cta{background:#12261c;color:#fff;border-radius:18px;padding:30px;text-align:center}.cta p{opacity:.85}
-footer{padding:26px 0;color:#5b6b62;font-size:13px}
-</style>
-</head><body>
-<header><div class="wrap"><a href="/">${escAttr(store)}</a></div></header>
-<div class="hero"><div class="wrap">
-${freeDays > 0 ? `<span class="badge">0% commission for your first ${freeDays} days</span>` : ''}
-<h1>Sell online in Pakistan with your own free shop</h1>
-<p>Start your online business today. We collect Cash on Delivery for you, help you book couriers and pay you to your bank or wallet. Aaj hi apni online dukaan muft kholein.</p>
-${btn}
-<div class="stats"><div><b>${live.length.toLocaleString('en-PK')}+</b>products live</div>${shops >= 10 ? `<div><b>${shops}</b>shops selling</div>` : ''}<div><b>${cats}</b>categories</div><div><b>COD</b>all over Pakistan</div></div>
-</div></div>
-<section><div class="wrap"><h2>Why sell on ${escAttr(store)}</h2><div class="grid">
-${benefits.map(([t, d]) => `<div class="card"><h3>${escAttr(t)}</h3><p>${escAttr(d)}</p></div>`).join('\n')}
-</div></div></section>
-<section><div class="wrap"><h2>Start in 4 steps</h2><ol>${steps.map((x) => `<li>${escAttr(x)}</li>`).join('')}</ol>${btn}</div></section>
-<section><div class="wrap"><h2>Questions</h2>
-${faq.map(([q, a]) => `<details><summary>${escAttr(q)}</summary><p>${escAttr(a)}</p></details>`).join('\n')}
-</div></section>
-<section><div class="wrap"><div class="cta"><h2>Ready to start your online business?</h2><p>Free to join. Takes about 5 minutes.</p>${btn}</div></div></section>
-<footer><div class="wrap"><a href="/">Shop at ${escAttr(store)}</a> · <a href="/catalog">Browse all products</a></div></footer>
-</body></html>`);
-});
+  res.type('html').send(
+    sellPageHtml(kind, {
+      origin,
+      sellerUrl: STORE_HOST ? `https://seller.${STORE_HOST}/` : `${origin}/seller`,
+      store: String(s.storeName || 'Anokha Shopping Hub'),
+      logo: smallCopyUrl(s.logoUrl, 320),
+      nameInLogo: Boolean(s.logoHasName),
+      shareImage: s.logoUrl ? absImage(origin, s.logoUrl) : '',
+      freeDays: Number(s.newSellerFreeDays ?? 30),
+      commission: Number.isFinite(commission) && commission > 0 ? commission : null,
+      liveProducts: live.length,
+      shops: new Set(live.map((p) => p.sellerId).filter(Boolean)).size,
+      categories: new Set(live.map((p) => p.category).filter(Boolean)).size,
+      pictures,
+      jsonLd,
+    })
+  );
+};
+app.get(['/sell', '/sell-online', '/become-a-seller'], sendSellPage('shop'));
+app.get(['/sell/dropshipping', '/dropshipping'], sendSellPage('dropshipping'));
 
 // IndexNow (Bing, Yandex, Seznam...): new or changed live products are reported within minutes
 // instead of waiting for the next crawl. The key is fixed per domain and served at /<key>.txt.
@@ -2819,7 +2770,6 @@ let reportToIndexNow: () => Promise<number | null> = async () => null;
 // rejections can get the Meta shop restricted, so they are left out of the feed Meta reads; they stay
 // in the store. Adult items are left out of Google's copy too.
 // ("Sex Timing Delay Cream" was missed before and reached Google: "sex", "timing delay", "delay cream" added)
-const ADULT_ITEM = /\b(breast|bust (?:cream|enlarg)|enlarg\w*|penis|sex|sexual|libido|duration cream|timing (?:cream|spray|oil)|timing delay|delay (?:cream|spray|oil)|condoms?|lubricant|vibrators?|sex toys?)\b/i;
 const META_REJECTS = /\b(pain relief|knee (?:support|brace|cap)|massage guns?|massagers?|posture correct\w*|medical|surgical|thermometers?|blood pressure|glucose|nebuli[sz]ers?|oximeters?|brace|orthop\w*|supplements?|slimming|weight loss|fat burn\w*|whitening cream|fairness cream|hair (?:growth|loss)|height growth|tasers?|stun guns?|pepper spray|airsoft|vapes?|e-?cig\w*|tobacco|hookah|shisha)\b/i;
 // Fabrics / materials Google Shopping wants as "material" (clothing, bags, shoes, home textiles)
 const FABRIC_WORDS = /\b(cotton|lawn|linen|khaddar|khadar|cambric|silk|chiffon|georgette|organza|velvet|karandi|marina|viscose|rayon|polyester|wool|woolen|woollen|fleece|denim|leather|faux leather|pu leather|jersey|lycra|spandex|satin|nylon|canvas|jute)\b/;
@@ -9448,6 +9398,7 @@ async function startServer() {
       const rows = [
         `  <url><loc>${origin}/</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
         `  <url><loc>${origin}/sell</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>`,
+        `  <url><loc>${origin}/sell/dropshipping</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>`,
         ...Object.keys(POLICY_PAGES).map((k) => `  <url><loc>${origin}/${k}</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>`),
       ];
       for (const p of live.slice(0, 40000)) {
@@ -9500,7 +9451,7 @@ async function startServer() {
 ${catList.length ? `<h2>Shop by category</h2>\n<ul>\n${catList.map(([c, n]) => `<li><a href="/c/${catSlug(c)}">${escAttr(c)}</a> (${n})</li>`).join('\n')}\n</ul>` : ''}
 ${newest.length ? `<h2>New arrivals</h2>\n${productLinks(newest)}` : ''}
 <h2>Sell on ${escAttr(store)}</h2>
-<p>Open your own online shop for free and sell all over Pakistan with Cash on Delivery: <a href="/sell">become a seller</a>.</p>
+<p>Open your own online shop for free and sell all over Pakistan with Cash on Delivery: <a href="/sell">become a seller</a>, or <a href="/sell/dropshipping">start dropshipping</a> without a stock of your own.</p>
 </div>`;
     };
     // Only "/": the app's offline copy (service worker) downloads /index.html and opens it on every

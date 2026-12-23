@@ -19,6 +19,7 @@ import { ExitGuard } from './components/ExitGuard';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthPanel } from './components/AuthPanel';
 import { storeOrigin } from './components/ShareProductButton';
+import { AppOpening } from './components/StoreStates';
 import { LoginStepUp } from './components/LoginStepUp';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { Portal, applyPortalBranding, portalFromLocation } from './portalBranding';
@@ -154,11 +155,7 @@ const MainRouter: React.FC = () => {
       <ErrorBoundary key={mode} label={mode}>
       {mode === 'SELLER' ? (
         <Suspense
-          fallback={
-            <div className="min-h-screen flex items-center justify-center bg-page text-sm text-soft">
-              Opening Seller Center...
-            </div>
-          }
+          fallback={<AppOpening text="Opening Seller Center..." icon="/seller-192x192.png" />}
         >
           <SellerCenterView />
         </Suspense>
@@ -167,11 +164,7 @@ const MainRouter: React.FC = () => {
       ) : (
         <AdminGate onBack={() => handleSwitchMode('STOREFRONT')}>
           <Suspense
-            fallback={
-              <div className="min-h-screen flex items-center justify-center bg-page text-sm text-soft">
-                Opening the admin panel...
-              </div>
-            }
+            fallback={<AppOpening text="Opening the admin panel..." icon="/admin-192x192.png" />}
           >
             <AdminDashboardView
               initialTab={adminInitialTab as any}
@@ -186,7 +179,7 @@ const MainRouter: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 px-5 py-3 bg-ink text-white border border-white/15 text-xs font-medium shadow-lg rounded-lg"
+          className="fixed bottom-[calc(1.25rem+var(--tabs))] right-5 z-50 px-5 py-3 bg-ink text-white border border-white/15 text-xs font-medium shadow-lg rounded-lg"
         >
           {toastMessage}
         </div>

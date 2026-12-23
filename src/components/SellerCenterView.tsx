@@ -1750,7 +1750,7 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
           ) : !lowStock.length ? (
             <div className="mt-2 text-[13px] text-emerald-700 font-semibold">✓ All live products have enough stock.</div>
           ) : (
-            <ul className="mt-2 grid sm:grid-cols-2 gap-x-6 gap-y-1 text-xs">
+            <ul className={`mt-2 grid gap-x-6 gap-y-1 text-xs ${lowStock.length > 1 ? 'sm:grid-cols-2' : ''}`}>
               {lowStock.slice(0, 6).map((p) => (
                 <li key={p.id} className="flex justify-between gap-2">
                   <span className="truncate">{p.name}</span>

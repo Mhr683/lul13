@@ -114,12 +114,12 @@ export const SellerScoreCards: React.FC<{ shop: ShopInfo | null; className?: str
   ];
   return (
     <div className={`space-y-1 ${className}`}>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
         {cards.map(({ label, value, Icon, box, icon, title }) => (
-          <div key={label} title={title} className={`p-2.5 sm:p-3 border rounded-lg text-center ${box}`}>
+          <div key={label} title={title} className={`px-0.5 py-2.5 sm:p-3 border rounded-lg text-center ${box}`}>
             <Icon className={`w-5 h-5 mx-auto ${icon}`} />
             <div className="mt-1 text-base font-bold text-ink">{show(value)}</div>
-            <div className="text-3xs sm:text-2xs text-soft leading-tight">{label}</div>
+            <div className="text-3xs tracking-tight sm:text-2xs sm:tracking-normal text-soft leading-tight">{label}</div>
           </div>
         ))}
       </div>
