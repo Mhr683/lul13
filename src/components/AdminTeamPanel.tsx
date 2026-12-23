@@ -85,7 +85,7 @@ export const AdminTeamPanel: React.FC = () => {
 
   if (!isSuperAdmin) {
     return (
-      <div className="p-4 bg-[#F9F9F7] border-2 border-black/20 text-xs text-[#141413]">
+      <div className="p-4 bg-page border border-line text-xs text-ink rounded-lg">
         Only a Super Admin can change admins and the owner login.
       </div>
     );
@@ -127,21 +127,21 @@ export const AdminTeamPanel: React.FC = () => {
   };
 
   return (
-    <div className="p-4 sm:p-5 bg-[#F9F9F7] border-2 border-black/20 space-y-5 rounded-xs text-xs text-[#141413]">
+    <div className="p-4 sm:p-5 bg-page border border-line space-y-5 rounded-lg text-xs text-ink">
       <div>
-        <h2 className="text-xs font-black uppercase tracking-wider">Admins &amp; Owner Login <HelpDot id="admin.team" /></h2>
+        <h2 className="text-base font-black">Admins &amp; Owner Login <HelpDot id="admin.team" /></h2>
         <p className="font-semibold mt-1">
           The store owner always has full access. Below you can make other people admins or remove them.
           Admin access is only given to verified emails (Google, or an account with a verified email).
         </p>
       </div>
 
-      {error && <div className="p-2.5 bg-rose-50 border border-rose-300 text-rose-800">{error}</div>}
+      {error && <div className="p-2.5 bg-rose-50 border border-rose-300 text-rose-800 rounded-btn">{error}</div>}
       {loading && !team && <div>Loading...</div>}
 
       {team && (
         <>
-          <div className="p-3 bg-white border border-black/15 space-y-2">
+          <div className="p-3 bg-white border border-line-2 space-y-2 rounded-btn">
             <div className="font-bold">Store owner</div>
             <div className="font-mono">{team.ownerEmail}</div>
             {myEmail === team.ownerEmail && (
@@ -151,7 +151,7 @@ export const AdminTeamPanel: React.FC = () => {
                   value={ownerEmailInput}
                   onChange={(e) => setOwnerEmailInput(e.target.value)}
                   placeholder="New owner email"
-                  className="px-3 py-2 bg-white border-2 border-black/20 font-mono flex-1 min-w-[200px]"
+                  className="px-3 py-2 bg-white border border-line-2 font-mono flex-1 min-w-[200px]"
                 />
                 <button
                   type="button"
@@ -168,7 +168,7 @@ export const AdminTeamPanel: React.FC = () => {
                       setOwnerEmailInput('')
                     );
                   }}
-                  className="px-3 py-2 bg-[#141413] text-white font-bold cursor-pointer"
+                  className="px-3 py-2 bg-brand text-white font-bold cursor-pointer rounded-btn"
                 >
                   Owner badlein
                 </button>
@@ -178,13 +178,13 @@ export const AdminTeamPanel: React.FC = () => {
 
           <div className="space-y-2">
             <div className="font-bold">Admins</div>
-            {team.admins.length === 0 && <div className="text-[#575653]">No admins yet.</div>}
+            {team.admins.length === 0 && <div className="text-soft">No admins yet.</div>}
             {team.admins.map((a) => (
-              <div key={a.uid} className="p-2.5 bg-white border border-black/10 flex flex-wrap items-center justify-between gap-2">
+              <div key={a.uid} className="p-2.5 bg-white border border-line flex flex-wrap items-center justify-between gap-2 rounded-btn">
                 <div>
                   <span className="font-mono">{a.email}</span>
-                  {a.name && <span className="text-[#575653]"> · {a.name}</span>}
-                  <span className="ml-2 px-1.5 py-0.5 bg-[#C5A059]/20 font-mono font-bold">{a.role}</span>
+                  {a.name && <span className="text-soft"> · {a.name}</span>}
+                  <span className="rounded-md ml-2 px-1.5 py-0.5 bg-gold/20 font-mono font-bold">{a.role}</span>
                 </div>
                 {a.email !== team.ownerEmail && a.email !== myEmail && (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -197,7 +197,7 @@ export const AdminTeamPanel: React.FC = () => {
                         }
                       }}
                       aria-label={`Role of ${a.email}`}
-                      className="px-2 py-1 bg-white border border-black/20"
+                      className="px-2 py-1 bg-white border border-line-2"
                     >
                       {ROLE_OPTIONS.map((r) => (
                         <option key={r.value} value={r.value}>
@@ -208,7 +208,7 @@ export const AdminTeamPanel: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => replaceMember(a.email, a.role)}
-                      className="px-2.5 py-1 border border-black/30 font-semibold cursor-pointer"
+                      className="px-2.5 py-1 border border-black/30 font-semibold cursor-pointer rounded-btn"
                     >
                       Replace
                     </button>
@@ -219,7 +219,7 @@ export const AdminTeamPanel: React.FC = () => {
                           run(() => call('/api/admin/team/remove', { email: a.email }), 'Admin access removed.');
                         }
                       }}
-                      className="px-2.5 py-1 border border-rose-400 text-rose-700 font-semibold cursor-pointer"
+                      className="px-2.5 py-1 border border-rose-400 text-rose-700 font-semibold cursor-pointer rounded-btn"
                     >
                       Remove
                     </button>
@@ -228,24 +228,24 @@ export const AdminTeamPanel: React.FC = () => {
               </div>
             ))}
             {team.invites.map((i) => (
-              <div key={i.email} className="p-2.5 bg-white border border-dashed border-black/20 flex flex-wrap items-center justify-between gap-2">
+              <div key={i.email} className="p-2.5 bg-white border border-dashed border-line-2 flex flex-wrap items-center justify-between gap-2 rounded-btn">
                 <div>
                   <span className="font-mono">{i.email}</span>
                   <span className="ml-2 px-1.5 py-0.5 bg-black/5 font-mono">{i.role}</span>
-                  <span className="text-[#575653]"> · waiting for first sign-in</span>
+                  <span className="text-soft"> · waiting for first sign-in</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
                     onClick={() => setLastInvite({ email: i.email, role: i.role })}
-                    className="px-2.5 py-1 border border-black/20 font-semibold cursor-pointer"
+                    className="px-2.5 py-1 border border-line-2 font-semibold cursor-pointer rounded-btn"
                   >
                     Message
                   </button>
                   <button
                     type="button"
                     onClick={() => run(() => call('/api/admin/team/remove', { email: i.email }), 'Invite cancelled.')}
-                    className="px-2.5 py-1 border border-black/20 font-semibold cursor-pointer"
+                    className="px-2.5 py-1 border border-line-2 font-semibold cursor-pointer rounded-btn"
                   >
                     Cancel
                   </button>
@@ -260,12 +260,12 @@ export const AdminTeamPanel: React.FC = () => {
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
               placeholder="Email of the new admin"
-              className="px-3 py-2 bg-white border-2 border-black/20 font-mono flex-1 min-w-[200px]"
+              className="px-3 py-2 bg-white border border-line-2 font-mono flex-1 min-w-[200px]"
             />
             <select
               value={newRole}
               onChange={(e) => setNewRole(e.target.value)}
-              className="px-3 py-2 bg-white border-2 border-black/20"
+              className="px-3 py-2 bg-white border border-line-2"
             >
               {ROLE_OPTIONS.map((r) => (
                 <option key={r.value} value={r.value}>
@@ -285,20 +285,20 @@ export const AdminTeamPanel: React.FC = () => {
                   setLastInvite({ email, role });
                 });
               }}
-              className="px-3 py-2 bg-[#C5A059] text-[#0B0F17] font-bold cursor-pointer"
+              className="rounded-btn px-3 py-2 bg-gold text-ink font-bold cursor-pointer"
             >
               + Team mein add karein
             </button>
           </div>
 
           {lastInvite && (
-            <div className="p-3 bg-white border-2 border-[#C5A059] space-y-2">
+            <div className="p-3 bg-white border-2 border-gold space-y-2 rounded-lg">
               <div className="font-bold">Send this message to {lastInvite.email}</div>
-              <pre className="whitespace-pre-wrap font-sans text-[11px] bg-[#F9F9F7] p-2.5 border border-black/10">
+              <pre className="whitespace-pre-wrap font-sans text-2xs bg-page p-2.5 border border-line">
                 {inviteMessage(lastInvite.email, lastInvite.role)}
               </pre>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={copyInvite} className="px-3 py-1.5 bg-[#141413] text-white font-bold cursor-pointer">
+                <button type="button" onClick={copyInvite} className="px-3 py-1.5 bg-brand text-white font-bold cursor-pointer rounded-btn">
                   Copy
                 </button>
                 <a
@@ -309,7 +309,7 @@ export const AdminTeamPanel: React.FC = () => {
                 >
                   WhatsApp par bhejein
                 </a>
-                <button type="button" onClick={() => setLastInvite(null)} className="px-3 py-1.5 border border-black/20 font-semibold cursor-pointer">
+                <button type="button" onClick={() => setLastInvite(null)} className="px-3 py-1.5 border border-line-2 font-semibold cursor-pointer rounded-btn">
                   Close
                 </button>
               </div>

@@ -78,7 +78,7 @@ export const ProductGallery: React.FC<{
   const current = slides[Math.min(index, slides.length - 1)];
   if (!current || (current.kind === 'image' && slides.length === 1 && broken[current.src])) {
     return (
-      <div className="relative aspect-[4/3] w-full bg-[#F7F6F2] border border-black/[0.07] overflow-hidden">
+      <div className="relative aspect-[4/3] w-full bg-white border border-line overflow-hidden rounded-card">
         {fallback}
         {overlay && <div className="absolute top-3 left-3 z-10">{overlay}</div>}
       </div>
@@ -93,7 +93,7 @@ export const ProductGallery: React.FC<{
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-[4/3] w-full bg-[#F7F6F2] border border-black/[0.07] overflow-hidden">
+      <div className="relative aspect-[4/3] w-full bg-white border border-line overflow-hidden rounded-card">
         {current.kind === 'image' ? (
           <img
             key={`${current.src}|${plain[current.src] ? 1 : 0}`}
@@ -119,7 +119,7 @@ export const ProductGallery: React.FC<{
           video(current)
         )}
         {current.kind === 'video' && videoAi && (
-          <span className="absolute top-3 right-3 z-10 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-semibold pointer-events-none">
+          <span className="absolute top-3 right-3 z-10 px-2 py-0.5 rounded-full bg-black/60 text-white text-3xs font-semibold pointer-events-none">
             AI video
           </span>
         )}
@@ -142,7 +142,7 @@ export const ProductGallery: React.FC<{
             >
               <ChevronRight className="w-5 h-5" />
             </button>
-            <span className="absolute bottom-2 right-2 px-2 py-0.5 bg-black/60 text-white text-[10px] font-mono">
+            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-3xs font-mono">
               {index + 1}/{slides.length}
             </span>
           </>
@@ -157,8 +157,8 @@ export const ProductGallery: React.FC<{
               type="button"
               onClick={() => setIndex(i)}
               aria-label={s.kind === 'video' ? 'Play video' : `Picture ${i + 1}`}
-              className={`relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 border-2 overflow-hidden bg-[#F7F6F2] cursor-pointer ${
-                i === index ? 'border-[#0E7A43]' : 'border-transparent hover:border-black/30'
+              className={`relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-lg border-2 overflow-hidden bg-mist cursor-pointer ${
+                i === index ? 'border-brand' : 'border-transparent hover:border-black/30'
               }`}
             >
               {s.kind === 'image' ? (

@@ -106,9 +106,9 @@ export function registerFollowRoutes(app: express.Express, d: FollowDeps) {
       .type('html')
       .send(
         `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unfollow</title></head>` +
-          `<body style="font-family:system-ui,sans-serif;background:#F9F9F7;display:grid;place-items:center;min-height:100vh;margin:0">` +
+          `<body style="font-family:system-ui,sans-serif;background:#f7f9f8;display:grid;place-items:center;min-height:100vh;margin:0">` +
           `<div style="max-width:420px;padding:24px;text-align:center"><h1 style="font-size:20px">${ok ? 'You have unfollowed this shop' : 'Nothing to unfollow'}</h1>` +
-          `<p style="color:#575653;font-size:14px">${ok ? 'You will not get emails about its new products any more.' : 'This link was already used or is not valid.'}</p>` +
+          `<p style="color:#42534a;font-size:14px">${ok ? 'You will not get emails about its new products any more.' : 'This link was already used or is not valid.'}</p>` +
           `<p><a href="${storeUrl()}/" style="color:#0E7A43;font-weight:600">Back to the store</a></p></div></body></html>`
       );
   });

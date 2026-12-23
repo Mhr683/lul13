@@ -33,13 +33,13 @@ export const ProductImage: React.FC<ProductImageProps> = ({
   if (!src || stage >= 2) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-[#F4F3EF] text-[#575653] p-6 text-center select-none ${className}`}
+        className={`flex flex-col items-center justify-center bg-mist text-soft p-6 text-center select-none ${className}`}
       >
-        <Package className="w-7 h-7 stroke-[1.25] mb-2 text-[#8C6D46]" />
-        <span className="text-xs tracking-wide font-medium text-[#141413] line-clamp-1">
+        <Package className="w-7 h-7 stroke-[1.25] mb-2 text-brand" />
+        <span className="text-xs tracking-wide font-medium text-ink line-clamp-1">
           {alt}
         </span>
-        <span className="text-[11px] text-[#575653] mt-0.5">{category}</span>
+        <span className="text-2xs text-soft mt-0.5">{category}</span>
       </div>
     );
   }

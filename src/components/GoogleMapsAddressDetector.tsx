@@ -153,9 +153,9 @@ function PlacesAutocompleteSearchBar({
   return (
     <div ref={containerRef} className="relative w-full">
       <div className="relative">
-        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#747775]">
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-mute">
           {isSearching ? (
-            <Loader2 className="w-4 h-4 animate-spin text-[#C5A880]" />
+            <Loader2 className="w-4 h-4 animate-spin text-gold" />
           ) : (
             <Search className="w-4 h-4" />
           )}
@@ -171,12 +171,12 @@ function PlacesAutocompleteSearchBar({
             if (suggestions.length > 0) setIsOpen(true);
           }}
           placeholder="Search place, sector, road, landmark (e.g. DHA Phase 5, Clifton, Gulberg)..."
-          className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-black/15 focus:border-[#141413] focus:outline-none placeholder:text-[#8E8E93]"
+          className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-line-2 focus:border-ink focus:outline-none placeholder:text-mute"
         />
       </div>
 
       {isOpen && suggestions.length > 0 && (
-        <ul className="absolute z-30 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-black/10 shadow-lg text-xs divide-y divide-black/5">
+        <ul className="absolute z-30 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-line shadow-lg text-xs divide-y divide-line rounded-card">
           {suggestions.map((s, idx) => {
             const mainText = s.placePrediction?.mainText?.text || s.placePrediction?.text?.text;
             const secondaryText = s.placePrediction?.secondaryText?.text;
@@ -184,13 +184,13 @@ function PlacesAutocompleteSearchBar({
               <li
                 key={idx}
                 onClick={() => handleSelectSuggestion(s)}
-                className="px-3.5 py-2.5 hover:bg-[#F7F6F2] cursor-pointer flex items-start gap-2.5 transition-colors"
+                className="px-3.5 py-2.5 hover:bg-mist cursor-pointer flex items-start gap-2.5 transition-colors"
               >
-                <MapPin className="w-4 h-4 text-[#C5A880] shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 text-gold shrink-0 mt-0.5" />
                 <div className="min-w-0">
-                  <div className="font-medium text-[#141413] truncate">{mainText}</div>
+                  <div className="font-medium text-ink truncate">{mainText}</div>
                   {secondaryText && (
-                    <div className="text-[11px] text-[#747775] truncate">{secondaryText}</div>
+                    <div className="text-2xs text-mute truncate">{secondaryText}</div>
                   )}
                 </div>
               </li>
@@ -309,21 +309,21 @@ function FallbackInteractiveTileMap({
 
       {/* Luxury Center Pin */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full pointer-events-none flex flex-col items-center z-10">
-        <div className="w-8 h-8 rounded-full bg-[#141413] border-2 border-[#FBFBF9] shadow-lg flex items-center justify-center text-[#C5A880]">
+        <div className="w-8 h-8 rounded-full bg-ink border-2 border-white shadow-lg flex items-center justify-center text-gold">
           <MapPin className="w-4 h-4" />
         </div>
-        <div className="w-1.5 h-1.5 bg-[#141413] rounded-full mt-0.5 shadow-sm"></div>
+        <div className="w-1.5 h-1.5 bg-ink rounded-full mt-0.5 shadow-sm"></div>
       </div>
 
       {/* Zoom Controls */}
-      <div className="absolute top-3 right-3 flex flex-col bg-white border border-black/15 shadow-md z-20">
+      <div className="absolute top-3 right-3 flex flex-col bg-white border border-line-2 shadow-md z-20 rounded-card">
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             setZoom((z) => Math.min(18, z + 1));
           }}
-          className="p-1.5 hover:bg-[#F7F6F2] border-b border-black/10 text-[#141413] cursor-pointer"
+          className="p-1.5 hover:bg-mist border-b border-line text-ink cursor-pointer"
           title="Zoom In"
         >
           <Plus className="w-4 h-4" />
@@ -334,7 +334,7 @@ function FallbackInteractiveTileMap({
             e.stopPropagation();
             setZoom((z) => Math.max(12, z - 1));
           }}
-          className="p-1.5 hover:bg-[#F7F6F2] text-[#141413] cursor-pointer"
+          className="p-1.5 hover:bg-mist text-ink cursor-pointer"
           title="Zoom Out"
         >
           <Minus className="w-4 h-4" />
@@ -342,8 +342,8 @@ function FallbackInteractiveTileMap({
       </div>
 
       {/* Info Badge */}
-      <div className="absolute bottom-2 left-2 bg-black/80 text-white text-[10px] px-2.5 py-1 rounded backdrop-blur-sm flex items-center gap-1.5 font-mono z-20">
-        <Crosshair className="w-3 h-3 text-[#C5A880]" />
+      <div className="absolute bottom-2 left-2 bg-black/80 text-white text-3xs px-2.5 py-1 rounded backdrop-blur-sm flex items-center gap-1.5 font-mono z-20">
+        <Crosshair className="w-3 h-3 text-gold" />
         <span>Click anywhere to adjust delivery pin ({center.lat.toFixed(4)}, {center.lng.toFixed(4)})</span>
       </div>
     </div>
@@ -614,19 +614,19 @@ export function GoogleMapsAddressDetector({
   };
 
   return (
-    <div className="bg-[#FAF9F5] border border-[#141413]/10 overflow-hidden space-y-3 p-4 transition-all">
+    <div className="bg-page border border-ink/10 overflow-hidden space-y-3 p-4 transition-all rounded-btn">
       {/* Header and Control Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-full bg-[#141413] text-[#FBFBF9] flex items-center justify-center">
-            <MapPin className="w-3.5 h-3.5 text-[#C5A880]" />
+          <div className="w-7 h-7 rounded-full bg-ink text-white flex items-center justify-center">
+            <MapPin className="w-3.5 h-3.5 text-gold" />
           </div>
           <div>
-            <h3 className="text-xs font-semibold text-[#141413] uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-sm font-bold text-ink flex items-center gap-1.5">
               <span>Google Maps Live Address Pinpoint</span>
-              <span className="text-[10px] font-normal text-[#747775]">· fill the address from the map</span>
+              <span className="text-3xs font-normal text-mute">· fill the address from the map</span>
             </h3>
-            <p className="text-[11px] text-[#575653]">
+            <p className="text-2xs text-soft">
               Click on the map or tap the GPS button to auto-detect your exact doorstep delivery location.
             </p>
           </div>
@@ -638,16 +638,16 @@ export function GoogleMapsAddressDetector({
             type="button"
             onClick={handleAutoDetectLocation}
             disabled={isDetecting || isReverseGeocoding}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#141413] text-[#FBFBF9] hover:bg-[#2C2C2A] text-xs font-medium cursor-pointer transition-colors disabled:opacity-50 shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand text-white hover:bg-brand-2 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 shadow-sm rounded-btn"
           >
             {isDetecting ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C5A880]" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-gold" />
                 <span>Detecting Location...</span>
               </>
             ) : (
               <>
-                <Navigation className="w-3.5 h-3.5 text-[#C5A880]" />
+                <Navigation className="w-3.5 h-3.5 text-gold" />
                 <span>Auto-Detect My Location</span>
               </>
             )}
@@ -657,7 +657,7 @@ export function GoogleMapsAddressDetector({
             type="button"
             onClick={() => setIsMapExpanded(!isMapExpanded)}
             title={isMapExpanded ? 'Collapse Map' : 'Expand Map'}
-            className="p-1.5 bg-white border border-black/15 text-[#141413] hover:bg-[#F7F6F2] cursor-pointer"
+            className="p-1.5 bg-white border border-line-2 text-ink hover:bg-mist cursor-pointer rounded-btn"
           >
             {isMapExpanded ? (
               <Minimize2 className="w-3.5 h-3.5" />
@@ -671,7 +671,7 @@ export function GoogleMapsAddressDetector({
       {/* Detection Feedback Notice (Friendly, Non-Blocking) */}
       {detectionNotice && (
         <div
-          className={`px-3 py-2 text-xs flex items-center justify-between gap-2 border ${
+          className={`px-3 py-2 text-xs flex items-center justify-between gap-2 border rounded-card ${
             detectionNotice.type === 'PERMISSION_FALLBACK'
               ? 'bg-amber-50/80 border-amber-300 text-amber-900'
               : detectionNotice.type === 'SUCCESS'
@@ -691,7 +691,7 @@ export function GoogleMapsAddressDetector({
             <button
               type="button"
               onClick={handleAutoDetectLocation}
-              className="text-[10px] font-semibold underline text-amber-950 hover:text-amber-800 shrink-0 cursor-pointer"
+              className="text-3xs font-semibold underline text-amber-950 hover:text-amber-800 shrink-0 cursor-pointer"
             >
               Retry GPS
             </button>
@@ -701,7 +701,7 @@ export function GoogleMapsAddressDetector({
 
       {/* Synced Address Bar */}
       {lastDetectedAddress && (
-        <div className="bg-emerald-50/60 border border-emerald-600/30 px-3 py-2 text-xs flex items-start justify-between gap-2">
+        <div className="bg-emerald-50/60 border border-emerald-600/30 px-3 py-2 text-xs flex items-start justify-between gap-2 rounded-card">
           <div className="flex items-start gap-2 min-w-0">
             {isReverseGeocoding ? (
               <Loader2 className="w-4 h-4 animate-spin text-emerald-700 shrink-0 mt-0.5" />
@@ -714,15 +714,15 @@ export function GoogleMapsAddressDetector({
                   ? 'Resolving doorstep address from coordinates...'
                   : '✓ Detected Location Applied to Shipping Form:'}
               </span>
-              <span className="text-emerald-900 font-mono text-[11px] block truncate">
+              <span className="text-emerald-900 font-mono text-2xs block truncate">
                 {lastDetectedAddress}
               </span>
-              <span className="text-[10px] text-emerald-700 block">
+              <span className="text-3xs text-emerald-700 block">
                 Coordinates: {markerPosition.lat.toFixed(5)}, {markerPosition.lng.toFixed(5)} {detectionSource ? `· (${detectionSource})` : ''}
               </span>
             </div>
           </div>
-          <span className="text-[10px] font-mono text-emerald-800 shrink-0 bg-emerald-100/60 px-1.5 py-0.5 rounded">
+          <span className="text-3xs font-mono text-emerald-800 shrink-0 bg-emerald-100/60 px-1.5 py-0.5 rounded">
             SYNCED
           </span>
         </div>
@@ -730,7 +730,7 @@ export function GoogleMapsAddressDetector({
 
       {/* No Maps key: the simple free map only (Google's map and search need a key) */}
       {!apiKey ? (
-        <div className="border border-black/15 overflow-hidden">
+        <div className="rounded-lg border border-line-2 overflow-hidden">
           <FallbackInteractiveTileMap center={markerPosition} onMapClick={handleFallbackTileClick} isExpanded={isMapExpanded} />
         </div>
       ) : (
@@ -743,7 +743,7 @@ export function GoogleMapsAddressDetector({
         {/* Resilient Map View: If Google Maps key fails auth/billing, seamlessly renders Fallback Tile Map */}
         {!useFallbackMap ? (
           <div
-            className={`relative border border-black/15 overflow-hidden transition-all duration-300 ${
+            className={`relative border border-line-2 overflow-hidden transition-all duration-300 ${
               isMapExpanded ? 'h-96' : 'h-64 sm:h-72'
             }`}
             style={{ width: '100%' }}
@@ -762,8 +762,8 @@ export function GoogleMapsAddressDetector({
             >
               <AdvancedMarker position={markerPosition}>
                 <Pin
-                  background="#141413"
-                  borderColor="#FBFBF9"
+                  background="#0e7a43"
+                  borderColor="#ffffff"
                   glyphColor="#C5A880"
                   scale={1.2}
                 />
@@ -772,13 +772,13 @@ export function GoogleMapsAddressDetector({
               <MapCameraController targetPosition={markerPosition} />
             </Map>
 
-            <div className="absolute bottom-2 left-2 pointer-events-none bg-black/75 text-white text-[10px] px-2 py-1 rounded backdrop-blur-sm flex items-center gap-1.5 font-mono">
-              <Crosshair className="w-3 h-3 text-[#C5A880]" />
+            <div className="absolute bottom-2 left-2 pointer-events-none bg-black/75 text-white text-3xs px-2 py-1 rounded backdrop-blur-sm flex items-center gap-1.5 font-mono">
+              <Crosshair className="w-3 h-3 text-gold" />
               <span>Click anywhere to adjust the delivery pin</span>
             </div>
           </div>
         ) : (
-          <div className="border border-black/15 overflow-hidden">
+          <div className="rounded-lg border border-line-2 overflow-hidden">
             <FallbackInteractiveTileMap
               center={markerPosition}
               onMapClick={handleFallbackTileClick}

@@ -474,24 +474,24 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
       data-clarity-mask="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
     >
-      <div className="bg-[#FBFBF9] text-[#141413] w-full max-w-2xl h-[92vh] max-h-[760px] flex flex-col shadow-2xl border border-black/15 rounded-xl overflow-hidden animate-in zoom-in-95 duration-150">
+      <div className="bg-page text-ink w-full max-w-2xl h-[92vh] max-h-[760px] flex flex-col shadow-2xl border border-line-2 rounded-xl overflow-hidden animate-in zoom-in-95 duration-150">
         {/* Top Header Bar */}
-        <div className="bg-[#141413] text-[#FBFBF9] px-5 py-3.5 flex items-center justify-between shrink-0 border-b border-white/10">
+        <div className="bg-ink text-white px-5 py-3.5 flex items-center justify-between shrink-0 border-b border-white/10">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
               <Headphones className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-display font-semibold text-base sm:text-lg tracking-tight">
+                <span className="font-display font-bold text-base sm:text-lg tracking-tight">
                   {storeName} Helpline &amp; Support
                 </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-medium border border-emerald-500/30">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-3xs font-medium border border-emerald-500/30">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                   24/7 Live
                 </span>
               </div>
-              <p className="text-[11px] text-white/60">
+              <p className="text-2xs text-white/60">
                 AI Client Advisor · WhatsApp · Email · Dedicated Helpline Desk
               </p>
             </div>
@@ -508,14 +508,14 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
         </div>
 
         {/* 4 Interactive Channel Tabs */}
-        <div className="bg-[#F0EFEA] border-b border-black/10 px-3 py-2 flex items-center gap-1.5 overflow-x-auto shrink-0 scrollbar-none">
+        <div className="bg-mist border-b border-line px-3 py-2 flex items-center gap-1.5 overflow-x-auto shrink-0 scrollbar-none">
           <button
             type="button"
             onClick={() => setActiveTab('AI_CHAT')}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'AI_CHAT'
-                ? 'bg-[#141413] text-[#FBFBF9] shadow-xs'
-                : 'text-[#141413]/70 hover:text-[#141413] hover:bg-black/5'
+                ? 'bg-brand text-white shadow-xs'
+                : 'text-ink/70 hover:text-ink hover:bg-black/5'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
@@ -528,12 +528,12 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'WHATSAPP'
                 ? 'bg-emerald-700 text-white shadow-xs'
-                : 'text-[#141413]/70 hover:text-emerald-700 hover:bg-emerald-50'
+                : 'text-ink/70 hover:text-emerald-700 hover:bg-emerald-50'
             }`}
           >
             <MessageSquare className="w-3.5 h-3.5" />
             <span>WhatsApp Helpline</span>
-            <span className="px-1.5 py-0.2 rounded text-[9px] bg-white/20">Instant</span>
+            <span className="px-1.5 py-0.2 rounded text-3xs bg-white/20">Instant</span>
           </button>
 
           <button
@@ -541,8 +541,8 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
             onClick={() => setActiveTab('EMAIL')}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'EMAIL'
-                ? 'bg-[#141413] text-[#FBFBF9] shadow-xs'
-                : 'text-[#141413]/70 hover:text-[#141413] hover:bg-black/5'
+                ? 'bg-brand text-white shadow-xs'
+                : 'text-ink/70 hover:text-ink hover:bg-black/5'
             }`}
           >
             <Mail className="w-3.5 h-3.5" />
@@ -554,8 +554,8 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
             onClick={() => setActiveTab('PHONE')}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'PHONE'
-                ? 'bg-[#141413] text-[#FBFBF9] shadow-xs'
-                : 'text-[#141413]/70 hover:text-[#141413] hover:bg-black/5'
+                ? 'bg-brand text-white shadow-xs'
+                : 'text-ink/70 hover:text-ink hover:bg-black/5'
             }`}
           >
             <Phone className="w-3.5 h-3.5" />
@@ -565,9 +565,9 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
 
         {/* Tab 1: AI Concierge Chat */}
         {activeTab === 'AI_CHAT' && (
-          <div className="flex-1 flex flex-col min-h-0 bg-[#FBFBF9]">
+          <div className="flex-1 flex flex-col min-h-0 bg-page">
             {/* Multilingual Guidance Sub-banner */}
-            <div className="px-4 py-2 bg-amber-50 border-b border-amber-200/60 flex items-center justify-between text-[11px] text-amber-900 shrink-0">
+            <div className="px-4 py-2 bg-amber-50 border-b border-amber-200/60 flex items-center justify-between text-2xs text-amber-900 shrink-0">
               <span className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
                 <strong>AI Support:</strong> Products, prices, delivery &amp; tracking · English / اردو / Roman Urdu
@@ -575,7 +575,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
               <button
                 type="button"
                 onClick={handleClearChat}
-                className="text-[10px] text-amber-800 hover:text-black underline cursor-pointer"
+                className="text-3xs text-amber-800 hover:text-black underline cursor-pointer"
               >
                 Clear Chat
               </button>
@@ -593,10 +593,10 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                     <div
                       className={`max-w-[85%] rounded-lg p-3.5 text-xs leading-relaxed whitespace-pre-wrap ${
                         m.fromTeam
-                          ? 'bg-emerald-50 text-[#141413] border border-emerald-300 shadow-xs'
+                          ? 'bg-emerald-50 text-ink border border-emerald-300 shadow-xs'
                           : isAssistant
-                          ? 'bg-white text-[#141413] border border-black/10 shadow-xs'
-                          : 'bg-[#141413] text-[#FBFBF9] shadow-xs'
+                          ? 'bg-white text-ink border border-line shadow-xs'
+                          : 'bg-ink text-white shadow-xs'
                       }`}
                     >
                       {isAssistant
@@ -633,21 +633,21 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                           <a
                             key={p.id}
                             href={p.url}
-                            className="flex sm:flex-col gap-2.5 sm:gap-1.5 p-2 bg-white border border-black/10 rounded-lg hover:border-emerald-600 hover:shadow-sm transition-all text-[11px]"
+                            className="flex sm:flex-col gap-2.5 sm:gap-1.5 p-2 bg-white border border-line rounded-lg hover:border-emerald-600 hover:shadow-sm transition-all text-2xs"
                           >
                             {p.image ? (
                               <img
                                 src={p.image}
                                 alt={p.name}
-                                className="w-20 h-20 sm:w-full sm:h-28 rounded-md object-cover bg-[#F4F3EF] shrink-0"
+                                className="w-20 h-20 sm:w-full sm:h-28 rounded-md object-cover bg-mist shrink-0"
                                 loading="lazy"
                                 decoding="async"
                               />
                             ) : (
-                              <span className="w-20 h-20 sm:w-full sm:h-28 rounded-md bg-[#F4F3EF] shrink-0" />
+                              <span className="w-20 h-20 sm:w-full sm:h-28 rounded-md bg-mist shrink-0" />
                             )}
                             <span className="flex flex-col gap-0.5 min-w-0">
-                              <span className="font-medium text-[#141413] line-clamp-2">{p.name}</span>
+                              <span className="font-medium text-ink line-clamp-2">{p.name}</span>
                               <span>
                                 <strong className="text-emerald-800">Rs {p.price.toLocaleString('en-PK')}</strong>
                                 {p.compareAtPrice > p.price && (
@@ -666,7 +666,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                       </div>
                     )}
 
-                    <div className="flex items-center gap-2 mt-1 px-1 text-[10px] text-black/60">
+                    <div className="flex items-center gap-2 mt-1 px-1 text-3xs text-black/60">
                       <span>{m.fromTeam ? `${storeName} team` : isAssistant ? `${storeName} assistant (AI)` : 'You'}</span>
                       <span>·</span>
                       <span>{m.timestamp}</span>
@@ -684,7 +684,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                         <button
                           type="button"
                           onClick={() => playVoice(m)}
-                          className="ml-1 px-1.5 py-0.5 rounded-full border border-black/15 hover:border-black hover:text-black cursor-pointer"
+                          className="ml-1 px-1.5 py-0.5 rounded-full border border-line-2 hover:border-black hover:text-black cursor-pointer"
                           title="Listen to this answer"
                         >
                           {voiceState?.id === m.id && voiceState.state === 'loading'
@@ -705,7 +705,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                             key={idx}
                             type="button"
                             onClick={() => handleSendAiMessage(action)}
-                            className="px-2.5 py-1 rounded-full bg-black/5 hover:bg-black/10 border border-black/10 text-[11px] text-[#141413] transition-colors cursor-pointer text-left"
+                            className="px-2.5 py-1 rounded-full bg-black/5 hover:bg-black/10 border border-line text-2xs text-ink transition-colors cursor-pointer text-left"
                           >
                             {action}
                           </button>
@@ -718,7 +718,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
 
               {isAiLoading && (
                 <div className="flex flex-col items-start">
-                  <div className="bg-white border border-black/10 rounded-lg p-3 text-xs text-black/60 flex items-center gap-2 shadow-xs">
+                  <div className="bg-white border border-line rounded-lg p-3 text-xs text-black/60 flex items-center gap-2 shadow-xs">
                     <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
                     <span>AI Assistant is generating response...</span>
                   </div>
@@ -728,40 +728,40 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
             </div>
 
             {/* Quick Prompt Bar */}
-            <div className="px-4 py-2 border-t border-black/5 bg-[#F6F5F0] flex items-center gap-2 overflow-x-auto scrollbar-none shrink-0 text-[11px]">
-              <span className="text-black/60 text-[10px] font-mono shrink-0">Suggestions:</span>
+            <div className="px-4 py-2 border-t border-line bg-mist flex items-center gap-2 overflow-x-auto scrollbar-none shrink-0 text-2xs">
+              <span className="text-black/60 text-3xs font-mono shrink-0">Suggestions:</span>
               <button
                 type="button"
                 onClick={() => handleSendAiMessage('Gents winter suit dikhao, qeemat bhi batao')}
-                className="px-2 py-0.5 rounded bg-white border border-black/10 hover:border-black/30 whitespace-nowrap cursor-pointer"
+                className="px-2 py-0.5 rounded bg-white border border-line hover:border-black/30 whitespace-nowrap cursor-pointer"
               >
                 🛍️ Products & prices
               </button>
               <button
                 type="button"
                 onClick={() => handleSendAiMessage('Is Cash on Delivery available in Lahore or Karachi?')}
-                className="px-2 py-0.5 rounded bg-white border border-black/10 hover:border-black/30 whitespace-nowrap cursor-pointer"
+                className="px-2 py-0.5 rounded bg-white border border-line hover:border-black/30 whitespace-nowrap cursor-pointer"
               >
                 💵 COD in Pakistan
               </button>
               <button
                 type="button"
                 onClick={() => handleSendAiMessage('Please give me the WhatsApp support number.')}
-                className="px-2 py-0.5 rounded bg-white border border-black/10 hover:border-black/30 whitespace-nowrap cursor-pointer"
+                className="px-2 py-0.5 rounded bg-white border border-line hover:border-black/30 whitespace-nowrap cursor-pointer"
               >
                 💬 WhatsApp Number
               </button>
               <button
                 type="button"
                 onClick={() => handleSendAiMessage('What is the 30-day return or exchange policy?')}
-                className="px-2 py-0.5 rounded bg-white border border-black/10 hover:border-black/30 whitespace-nowrap cursor-pointer"
+                className="px-2 py-0.5 rounded bg-white border border-line hover:border-black/30 whitespace-nowrap cursor-pointer"
               >
                 🔄 Returns & Warranty
               </button>
             </div>
 
             {/* Input Bar */}
-            <div className="p-3 bg-white border-t border-black/10 shrink-0">
+            <div className="p-3 bg-white border-t border-line shrink-0">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -786,7 +786,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder="Type or tap 🎤 to speak (English / اردو / Roman Urdu)..."
-                    className="flex-1 min-w-0 bg-[#FBFBF9] border border-black/15 focus:border-[#141413] rounded-md px-3.5 py-2.5 text-xs text-[#141413] placeholder:text-black/40 focus:outline-none"
+                    className="flex-1 min-w-0 bg-page border border-line-2 focus:border-ink rounded-md px-3.5 py-2.5 text-xs text-ink placeholder:text-black/40 focus:outline-none"
                     disabled={isAiLoading}
                   />
                 )}
@@ -796,7 +796,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                   onClick={() => (recording ? stopMic(true) : startMic())}
                   disabled={isAiLoading}
                   className={`px-3 py-2.5 rounded-md text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50 ${
-                    recording ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-white border border-black/15 hover:border-black'
+                    recording ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-white border border-line-2 hover:border-black'
                   }`}
                   aria-label={recording ? 'Send voice message' : 'Record a voice message'}
                   title={recording ? 'Send voice message' : 'Record a voice message'}
@@ -806,29 +806,29 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                 <button
                   type="submit"
                   disabled={isAiLoading || !chatInput.trim() || !!recording}
-                  className={`px-4 py-2.5 bg-[#141413] text-[#FBFBF9] rounded-md text-xs font-medium hover:bg-[#2A2A28] disabled:opacity-50 transition-colors items-center gap-1.5 cursor-pointer shrink-0 ${recording ? 'hidden' : 'flex'}`}
+                  className={`px-4 py-2.5 bg-brand text-white rounded-md text-xs font-semibold hover:bg-brand-2 disabled:opacity-50 transition-colors items-center gap-1.5 cursor-pointer shrink-0 ${recording ? 'hidden' : 'flex'}`}
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Send</span>
                 </button>
               </form>
-              {micNote && <p className="mt-1.5 text-[11px] text-rose-700">{micNote}</p>}
+              {micNote && <p className="mt-1.5 text-2xs text-rose-700">{micNote}</p>}
             </div>
           </div>
         )}
 
         {/* Tab 2: WhatsApp Helpline */}
         {activeTab === 'WHATSAPP' && (
-          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-[#FBFBF9]">
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-page">
             {/* Top WhatsApp Feature Card */}
-            <div className="bg-gradient-to-br from-emerald-900 via-emerald-800 to-[#0e3b2e] text-white rounded-xl p-5 sm:p-6 shadow-md border border-emerald-700/50">
+            <div className="bg-gradient-to-br from-emerald-900 via-emerald-800 to-brand-night text-white rounded-xl p-5 sm:p-6 shadow-md border border-emerald-700/50">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 text-xs font-semibold border border-emerald-400/30">
                     <MessageSquare className="w-3.5 h-3.5" />
                     <span>Official 24/7 WhatsApp Helpline</span>
                   </div>
-                  <h3 className="text-xl sm:text-2xl font-display font-semibold tracking-tight text-white">
+                  <h3 className="text-xl sm:text-2xl font-display font-bold tracking-tight text-white">
                     Direct WhatsApp Support
                   </h3>
                   <p className="text-xs text-emerald-100/80 leading-relaxed max-w-md">
@@ -839,14 +839,14 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
 
                 <div className="hidden sm:flex flex-col items-center justify-center p-3 rounded-lg bg-white/10 backdrop-blur-xs border border-white/15 text-center shrink-0">
                   <Smartphone className="w-6 h-6 text-emerald-300 mb-1" />
-                  <span className="text-[10px] font-mono text-emerald-200">Instant Launch</span>
+                  <span className="text-3xs font-mono text-emerald-200">Instant Launch</span>
                 </div>
               </div>
 
               {/* Number Highlight Box */}
               <div className="mt-5 p-3.5 rounded-lg bg-black/25 border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <span className="text-[10px] uppercase font-mono tracking-widest text-emerald-300">
+                  <span className="text-3xs font-mono text-emerald-300">
                     Helpline WhatsApp Number
                   </span>
                   <div className="text-lg sm:text-xl font-mono font-semibold text-white tracking-wider">
@@ -886,12 +886,12 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
             </div>
 
             {/* Quick Template Selector */}
-            <div className="bg-white border border-black/10 rounded-xl p-5 space-y-3">
+            <div className="bg-white border border-line rounded-xl p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#141413]">
+                <span className="text-xs font-semibold text-ink">
                   Select Pre-filled Message or Custom Text
                 </span>
-                <span className="text-[11px] text-black/50">One-click send to WhatsApp</span>
+                <span className="text-2xs text-black/50">One-click send to WhatsApp</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -920,25 +920,25 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                       setWhatsappTemplate(item.text);
                       handleLaunchWhatsapp(item.text);
                     }}
-                    className="p-3 text-left border border-black/10 hover:border-emerald-600 hover:bg-emerald-50/50 rounded-lg transition-all cursor-pointer text-xs group"
+                    className="p-3 text-left border border-line hover:border-emerald-600 hover:bg-emerald-50/50 rounded-lg transition-all cursor-pointer text-xs group"
                   >
-                    <div className="font-medium text-[#141413] group-hover:text-emerald-800">
+                    <div className="font-medium text-ink group-hover:text-emerald-800">
                       {item.title}
                     </div>
-                    <div className="text-[11px] text-black/60 line-clamp-2 mt-0.5">{item.text}</div>
+                    <div className="text-2xs text-black/60 line-clamp-2 mt-0.5">{item.text}</div>
                   </button>
                 ))}
               </div>
 
               <div className="pt-2">
-                <label className="block text-[11px] font-medium text-black/60 mb-1">
+                <label className="block text-2xs font-medium text-black/60 mb-1">
                   Custom WhatsApp message preview:
                 </label>
                 <textarea
                   rows={2}
                   value={whatsappTemplate}
                   onChange={(e) => setWhatsappTemplate(e.target.value)}
-                  className="w-full bg-[#FBFBF9] border border-black/15 rounded-md p-2.5 text-xs text-[#141413] focus:outline-none focus:border-emerald-600"
+                  className="w-full bg-page border border-line-2 rounded-md p-2.5 text-xs text-ink focus:outline-none focus:border-emerald-600"
                 />
                 <div className="mt-2 flex justify-end">
                   <button
@@ -955,32 +955,32 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
 
             {/* Helpline Guarantee Callout */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-3.5 bg-white border border-black/10 rounded-lg space-y-1">
-                <div className="font-semibold text-[#141413] flex items-center gap-1.5">
+              <div className="p-3.5 bg-white border border-line rounded-lg space-y-1">
+                <div className="font-semibold text-ink flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-emerald-600" />
                   <span>24/7 Live Desk</span>
                 </div>
-                <p className="text-[11px] text-black/60">
+                <p className="text-2xs text-black/60">
                   Average response under 2 minutes for verified clients and tracking queries.
                 </p>
               </div>
 
-              <div className="p-3.5 bg-white border border-black/10 rounded-lg space-y-1">
-                <div className="font-semibold text-[#141413] flex items-center gap-1.5">
+              <div className="p-3.5 bg-white border border-line rounded-lg space-y-1">
+                <div className="font-semibold text-ink flex items-center gap-1.5">
                   <Truck className="w-3.5 h-3.5 text-emerald-600" />
                   <span>Logistics Liaison</span>
                 </div>
-                <p className="text-[11px] text-black/60">
+                <p className="text-2xs text-black/60">
                   Direct connection with TCS Express & Leopards dispatch officers.
                 </p>
               </div>
 
-              <div className="p-3.5 bg-white border border-black/10 rounded-lg space-y-1">
-                <div className="font-semibold text-[#141413] flex items-center gap-1.5">
+              <div className="p-3.5 bg-white border border-line rounded-lg space-y-1">
+                <div className="font-semibold text-ink flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                   <span>Private & Confidential</span>
                 </div>
-                <p className="text-[11px] text-black/60">
+                <p className="text-2xs text-black/60">
                   We reply on WhatsApp during working hours.
                 </p>
               </div>
@@ -990,16 +990,16 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
 
         {/* Tab 3: Email & Support Tickets */}
         {activeTab === 'EMAIL' && (
-          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-[#FBFBF9]">
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-page">
             {/* Email Header Card */}
-            <div className="bg-[#141413] text-[#FBFBF9] rounded-xl p-5 sm:p-6 shadow-sm border border-black/20">
+            <div className="bg-ink text-white rounded-xl p-5 sm:p-6 shadow-sm border border-line-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="inline-flex items-center gap-1.5 text-xs text-amber-400 font-mono">
                     <Mail className="w-3.5 h-3.5" />
                     <span>Email Support</span>
                   </div>
-                  <h3 className="text-xl font-display font-semibold text-[#FBFBF9]">
+                  <h3 className="text-xl font-display font-bold text-white">
                     Client Service & Private Inquiries
                   </h3>
                   <div className="text-sm font-mono text-white/90">{emailAddress}</div>
@@ -1026,7 +1026,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
 
                   <a
                     href={`mailto:${emailAddress}?subject=${encodeURIComponent(`${storeName} Support Request`)}`}
-                    className="px-4 py-2 rounded bg-[#FBFBF9] hover:bg-white text-[#141413] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+                    className="px-4 py-2 rounded bg-page hover:bg-white text-ink text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>Open Mail App</span>
@@ -1036,9 +1036,9 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
             </div>
 
             {/* In-app Support Ticket Dispatch Form */}
-            <div className="bg-white border border-black/10 rounded-xl p-5 sm:p-6 space-y-4">
+            <div className="bg-white border border-line rounded-xl p-5 sm:p-6 space-y-4">
               <div>
-                <h4 className="text-sm font-semibold uppercase tracking-wider text-[#141413]">
+                <h4 className="text-sm font-bold text-ink">
                   Submit Support Ticket / Inquiry
                 </h4>
                 <p className="text-xs text-black/60 mt-0.5">
@@ -1047,30 +1047,30 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
               </div>
 
               {submittedTicket ? (
-                <div className="p-5 rounded-lg bg-[#FAF8F5] border border-[#C5A059]/40 text-[#141413] space-y-3.5">
+                <div className="p-5 rounded-lg bg-page border border-gold/40 text-ink space-y-3.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                       <span className="font-semibold text-sm">Inquiry Logged &amp; AI Auto-Replied!</span>
                     </div>
-                    <span className="text-[11px] font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold border border-emerald-300">
+                    <span className="text-2xs font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold border border-emerald-300">
                       {submittedTicket.ticketNumber}
                     </span>
                   </div>
 
                   {submittedTicket.aiAutoReply && (
-                    <div className="p-3.5 bg-white border border-[#C5A059]/30 rounded-md shadow-sm space-y-2 text-left">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#8F7029]">
-                        <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" />
+                    <div className="p-3.5 bg-white border border-gold/30 rounded-md shadow-sm space-y-2 text-left">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-gold-deep">
+                        <Sparkles className="w-3.5 h-3.5 text-gold" />
                         <span>Instant AI Auto-Reply:</span>
                       </div>
-                      <p className="text-xs text-[#2A2927] whitespace-pre-line leading-relaxed">
+                      <p className="text-xs text-ink-2 whitespace-pre-line leading-relaxed">
                         {submittedTicket.aiAutoReply}
                       </p>
                     </div>
                   )}
 
-                  <p className="text-xs text-[#575653]">
+                  <p className="text-xs text-soft">
                     A confirmation dispatch has been sent to <strong>{submittedTicket.email}</strong>. Our team will also follow up if required.
                   </p>
                   <button
@@ -1112,7 +1112,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                         value={ticketForm.name}
                         onChange={(e) => setTicketForm({ ...ticketForm, name: e.target.value })}
                         placeholder="e.g. Tariq Mehmood"
-                        className="w-full bg-[#FBFBF9] border border-black/15 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
+                        className="w-full bg-page border border-line-2 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
                       />
                     </div>
 
@@ -1126,7 +1126,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                         value={ticketForm.email}
                         onChange={(e) => setTicketForm({ ...ticketForm, email: e.target.value })}
                         placeholder="e.g. tariq@example.com"
-                        className="w-full bg-[#FBFBF9] border border-black/15 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
+                        className="w-full bg-page border border-line-2 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
                       />
                     </div>
                   </div>
@@ -1141,7 +1141,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                         value={ticketForm.phone}
                         onChange={(e) => setTicketForm({ ...ticketForm, phone: e.target.value })}
                         placeholder="e.g. +92 300 1234567"
-                        className="w-full bg-[#FBFBF9] border border-black/15 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
+                        className="w-full bg-page border border-line-2 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
                       />
                     </div>
 
@@ -1154,7 +1154,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                         value={ticketForm.orderNumber}
                         onChange={(e) => setTicketForm({ ...ticketForm, orderNumber: e.target.value })}
                         placeholder="e.g. ORD-104928"
-                        className="w-full bg-[#FBFBF9] border border-black/15 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
+                        className="w-full bg-page border border-line-2 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
                       />
                     </div>
                   </div>
@@ -1167,7 +1167,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                       <select
                         value={ticketForm.category}
                         onChange={(e) => setTicketForm({ ...ticketForm, category: e.target.value })}
-                        className="w-full bg-[#FBFBF9] border border-black/15 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
+                        className="w-full bg-page border border-line-2 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
                       >
                         <option value="ORDER_TRACKING">📦 Order Tracking &amp; Courier Dispatch</option>
                         <option value="PAYMENT_ASSISTANCE">💳 Payment Verification (COD / Wallets)</option>
@@ -1187,7 +1187,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                         value={ticketForm.subject}
                         onChange={(e) => setTicketForm({ ...ticketForm, subject: e.target.value })}
                         placeholder="Brief summary of your question"
-                        className="w-full bg-[#FBFBF9] border border-black/15 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
+                        className="w-full bg-page border border-line-2 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-black"
                       />
                     </div>
                   </div>
@@ -1202,7 +1202,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                       value={ticketForm.message}
                       onChange={(e) => setTicketForm({ ...ticketForm, message: e.target.value })}
                       placeholder="Please describe how we can assist you..."
-                      className="w-full bg-[#FBFBF9] border border-black/15 rounded-md p-3 text-xs focus:outline-none focus:border-black"
+                      className="w-full bg-page border border-line-2 rounded-md p-3 text-xs focus:outline-none focus:border-black"
                     />
                   </div>
 
@@ -1210,7 +1210,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                     <button
                       type="submit"
                       disabled={isSubmittingTicket}
-                      className="px-5 py-2.5 bg-[#141413] text-[#FBFBF9] text-xs font-semibold rounded-md hover:bg-[#2A2A28] disabled:opacity-50 transition-colors cursor-pointer flex items-center gap-1.5"
+                      className="px-5 py-2.5 bg-brand text-white text-xs font-semibold rounded-md hover:bg-brand-2 disabled:opacity-50 transition-colors cursor-pointer flex items-center gap-1.5"
                     >
                       {isSubmittingTicket ? (
                         <span>Logging Ticket...</span>
@@ -1230,27 +1230,27 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
 
         {/* Tab 4: Direct Phone Lines & Helpline FAQs */}
         {activeTab === 'PHONE' && (
-          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-[#FBFBF9]">
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-page">
             {/* Phone Directory Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="bg-white border border-black/10 rounded-xl p-4 space-y-2">
+              <div className="bg-white border border-line rounded-xl p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-black/50">
+                  <span className="text-3xs font-mono text-black/50">
                     Direct Helpline Line
                   </span>
                   <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                 </div>
-                <div className="text-base font-mono font-semibold text-[#141413]">
+                <div className="text-base font-mono font-semibold text-ink">
                   {phoneNumber || 'Configured in Settings'}
                 </div>
-                <p className="text-[11px] text-black/60">
+                <p className="text-2xs text-black/60">
                   Customer support line for orders, payment verification, and queries.
                 </p>
                 {phoneNumber && (
                   <div className="pt-2">
                     <a
                       href={`tel:${phoneNumber.replace(/[^0-9+]/g, '')}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#141413] text-[#FBFBF9] rounded text-xs font-medium hover:bg-[#2A2A28] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand text-white rounded text-xs font-semibold hover:bg-brand-2 transition-colors cursor-pointer"
                     >
                       <Phone className="w-3 h-3" />
                       <span>Call Support</span>
@@ -1259,17 +1259,17 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                 )}
               </div>
 
-              <div className="bg-white border border-black/10 rounded-xl p-4 space-y-2">
+              <div className="bg-white border border-line rounded-xl p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-black/50">
+                  <span className="text-3xs font-mono text-black/50">
                     WhatsApp Helpline
                   </span>
                   <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                 </div>
-                <div className="text-base font-mono font-semibold text-[#141413]">
+                <div className="text-base font-mono font-semibold text-ink">
                   {whatsappNumberFormatted || 'Configured in Settings'}
                 </div>
-                <p className="text-[11px] text-black/60">
+                <p className="text-2xs text-black/60">
                   Instant messaging on WhatsApp for immediate response and updates.
                 </p>
                 <div className="pt-2">
@@ -1286,10 +1286,10 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
             </div>
 
             {/* Helpline FAQs Section */}
-            <div className="bg-white border border-black/10 rounded-xl p-5 space-y-4">
+            <div className="bg-white border border-line rounded-xl p-5 space-y-4">
               <div className="flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-[#141413]" />
-                <h4 className="text-sm font-semibold uppercase tracking-wider text-[#141413]">
+                <HelpCircle className="w-4 h-4 text-ink" />
+                <h4 className="text-sm font-bold text-ink">
                   Frequently Asked Questions
                 </h4>
               </div>
@@ -1300,12 +1300,12 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                   return (
                     <div
                       key={idx}
-                      className="border border-black/10 rounded-lg overflow-hidden transition-all"
+                      className="border border-line rounded-lg overflow-hidden transition-all"
                     >
                       <button
                         type="button"
                         onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                        className="w-full p-3.5 text-left bg-[#FBFBF9] hover:bg-[#F2F1EC] flex items-center justify-between gap-3 text-xs font-medium text-[#141413] cursor-pointer"
+                        className="w-full p-3.5 text-left bg-page hover:bg-mist flex items-center justify-between gap-3 text-xs font-medium text-ink cursor-pointer"
                       >
                         <span>{faq.q}</span>
                         {isOpen ? (
@@ -1315,7 +1315,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                         )}
                       </button>
                       {isOpen && (
-                        <div className="p-3.5 bg-white text-xs text-black/70 leading-relaxed border-t border-black/5">
+                        <div className="p-3.5 bg-white text-xs text-black/70 leading-relaxed border-t border-line">
                           {faq.a}
                         </div>
                       )}
@@ -1328,8 +1328,8 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
         )}
 
         {/* Bottom Drawer Footer */}
-        <div className="bg-[#F0EFEA] border-t border-black/10 px-5 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 text-xs">
-          <div className="flex items-center gap-2 text-black/60 text-[11px]">
+        <div className="bg-mist border-t border-line px-5 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 text-xs">
+          <div className="flex items-center gap-2 text-black/60 text-2xs">
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
             <span>
               WhatsApp: <strong>{whatsappNumberFormatted}</strong> · Email: <strong>{emailAddress}</strong>
@@ -1349,7 +1349,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 bg-black/10 hover:bg-black/20 text-[#141413] rounded text-xs font-medium transition-colors cursor-pointer"
+              className="px-3 py-1.5 bg-black/10 hover:bg-black/20 text-ink rounded text-xs font-medium transition-colors cursor-pointer"
             >
               Close
             </button>

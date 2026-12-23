@@ -120,15 +120,15 @@ export const OrderChat: React.FC<Props> = (p) => {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-black/[0.08] bg-white text-left cursor-pointer hover:border-emerald-600 hover:shadow-sm transition"
+          className="w-full flex items-center gap-3 p-3.5 rounded-xl border border-line bg-white text-left cursor-pointer hover:border-emerald-600 hover:shadow-sm transition"
         >
           <span className="relative w-10 h-10 shrink-0 rounded-full bg-emerald-600 text-white flex items-center justify-center">
             <MessageCircle className="w-5 h-5" />
-            {unread > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">{unread}</span>}
+            {unread > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-3xs font-bold flex items-center justify-center ring-2 ring-white">{unread}</span>}
           </span>
           <span className="flex-1 min-w-0">
-            <span className="block text-sm font-semibold text-[#141413] truncate">Chat with {other}</span>
-            <span className={`block text-xs truncate ${unread > 0 ? 'text-rose-700 font-semibold' : 'text-[#6B6963]'}`}>
+            <span className="block text-sm font-semibold text-ink truncate">Chat with {other}</span>
+            <span className={`block text-xs truncate ${unread > 0 ? 'text-rose-700 font-semibold' : 'text-mute'}`}>
               {unread > 0
                 ? `${unread} new message${unread > 1 ? 's' : ''}${last && !last.mine ? `: ${last.text}` : ''}`
                 : last
@@ -161,7 +161,7 @@ export const OrderChat: React.FC<Props> = (p) => {
       >
         <MessageCircle className="w-4 h-4" />
         <span className="flex-1 text-left">Chat with {other}</span>
-        {unread > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center">{unread} new</span>}
+        {unread > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-3xs flex items-center justify-center">{unread} new</span>}
       </button>
     );
   }
@@ -176,7 +176,7 @@ export const OrderChat: React.FC<Props> = (p) => {
         </button>
       </div>
       {chat && (
-        <label className="px-3 py-1.5 bg-violet-50 border-b border-violet-100 text-[11.5px] text-violet-950 flex items-center gap-2 cursor-pointer">
+        <label className="px-3 py-1.5 bg-violet-50 border-b border-violet-100 text-2xs text-violet-950 flex items-center gap-2 cursor-pointer">
           <input
             type="checkbox"
             checked={chat.aiOn !== false}
@@ -206,7 +206,7 @@ export const OrderChat: React.FC<Props> = (p) => {
 /* ---------- pieces shared by the customer panel and the seller box ---------- */
 
 const Notice: React.FC<{ who: 'customer' | 'seller' }> = ({ who }) => (
-  <div className="px-3 sm:px-4 py-2 bg-[#FBFBF9] border-b border-[#EFEDE8] text-[11px] text-[#6B6963] flex items-start gap-1.5 shrink-0">
+  <div className="px-3 sm:px-4 py-2 bg-page border-b border-line text-2xs text-mute flex items-start gap-1.5 shrink-0">
     <ShieldCheck className="w-3.5 h-3.5 mt-px shrink-0 text-emerald-700" />
     <span>
       Phone numbers, e-mails and links are not allowed here. Keep the deal on Anokha so your {who === 'customer' ? 'order and money stay' : 'order and payout stay'} protected.
@@ -227,11 +227,11 @@ const Ticks: React.FC<{ seen: boolean; last: boolean }> = ({ seen, last }) => (
 const Messages: React.FC<{ listRef: React.RefObject<HTMLDivElement | null>; chat: ChatView | null; mode: 'customer' | 'seller'; tall?: boolean }> = ({ listRef, chat, mode, tall }) => {
   const lastMine = chat ? chat.messages.map((x) => x.mine).lastIndexOf(true) : -1;
   return (
-    <div ref={listRef} className={`${tall ? 'flex-1 min-h-0 p-4 space-y-3' : 'max-h-72 p-3 space-y-2'} overflow-y-auto bg-[#F7F6F2] text-xs`}>
+    <div ref={listRef} className={`${tall ? 'flex-1 min-h-0 p-4 space-y-3' : 'max-h-72 p-3 space-y-2'} overflow-y-auto bg-mist text-xs`}>
       {!chat ? (
-        <p className="text-[#6B6963]">Loading...</p>
+        <p className="text-mute">Loading...</p>
       ) : chat.messages.length === 0 ? (
-        <div className={tall ? 'h-full flex flex-col items-center justify-center text-center gap-2 text-[#6B6963] px-6' : 'text-[#6B6963]'}>
+        <div className={tall ? 'h-full flex flex-col items-center justify-center text-center gap-2 text-mute px-6' : 'text-mute'}>
           {tall && <MessageCircle className="w-10 h-10 text-emerald-600/40" />}
           <p className={tall ? 'text-sm' : ''}>
             {mode === 'customer' ? 'Ask the seller anything about this order: size, colour, when it ships...' : 'No messages yet. Say hello or ask the customer to confirm the order details.'}
@@ -240,14 +240,14 @@ const Messages: React.FC<{ listRef: React.RefObject<HTMLDivElement | null>; chat
       ) : (
         chat.messages.map((m, i) => (
           <div key={m.id} className={`flex ${m.mine ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] sm:max-w-[80%] px-3 py-2 rounded-2xl whitespace-pre-line break-words ${tall ? 'text-[13.5px] leading-snug' : ''} ${m.mine ? 'bg-emerald-700 text-white rounded-br-sm' : 'bg-white border border-[#E7E5DF] rounded-bl-sm text-[#141413]'}`}>
+            <div className={`max-w-[85%] sm:max-w-[80%] px-3 py-2 rounded-2xl whitespace-pre-line break-words ${tall ? 'text-[13.5px] leading-snug' : ''} ${m.mine ? 'bg-emerald-700 text-white rounded-br-sm' : 'bg-white border border-line rounded-bl-sm text-ink'}`}>
               {m.ai && (
-                <div className={`mb-0.5 text-[10px] font-bold ${m.mine ? 'text-emerald-100' : 'text-violet-700'}`}>
+                <div className={`mb-0.5 text-3xs font-bold ${m.mine ? 'text-emerald-100' : 'text-violet-700'}`}>
                   {mode === 'seller' ? '🤖 AI replied for you' : `🤖 Auto-reply from ${chat.sellerName}`}
                 </div>
               )}
               {m.text}
-              <div className={`mt-0.5 text-[10px] flex items-center gap-1.5 ${m.mine ? 'text-emerald-100 justify-end' : 'text-[#8A8780]'}`}>
+              <div className={`mt-0.5 text-3xs flex items-center gap-1.5 ${m.mine ? 'text-emerald-100 justify-end' : 'text-mute'}`}>
                 {when(m.at)}
                 {m.mine && <Ticks seen={seenAt(chat, m.at)} last={i === lastMine} />}
               </div>
@@ -269,11 +269,11 @@ const Composer: React.FC<{
   big?: boolean;
 }> = ({ chat, text, setText, send, busy, error, big }) =>
   chat && !chat.open ? (
-    <div className="px-3 sm:px-4 py-3 border-t border-[#EFEDE8] text-xs text-[#6B6963] flex items-center gap-1.5 shrink-0 bg-white">
+    <div className="px-3 sm:px-4 py-3 border-t border-line text-xs text-mute flex items-center gap-1.5 shrink-0 bg-white">
       <Lock className="w-3.5 h-3.5" /> This order is finished, so the chat is closed.
     </div>
   ) : (
-    <div className={`${big ? 'p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'p-2'} border-t border-[#EFEDE8] space-y-1.5 shrink-0 bg-white text-xs`}>
+    <div className={`${big ? 'p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'p-2'} border-t border-line space-y-1.5 shrink-0 bg-white text-xs`}>
       {error && <p className="px-1 text-rose-700 font-semibold">{error}</p>}
       <div className="flex gap-2 items-end">
         <textarea
@@ -288,7 +288,7 @@ const Composer: React.FC<{
           rows={big ? 2 : 1}
           maxLength={500}
           placeholder="Write a message..."
-          className={`flex-1 px-3 py-2 border border-[#DCD9D2] resize-none focus:outline-none focus:border-emerald-600 ${big ? 'rounded-xl text-[15px] sm:text-sm' : 'rounded-lg text-[13px]'}`}
+          className={`flex-1 px-3 py-2 border border-line-2 resize-none focus:outline-none focus:border-emerald-600 ${big ? 'rounded-xl text-[15px] sm:text-sm' : 'rounded-lg text-[13px]'}`}
         />
         <button
           type="button"
@@ -320,7 +320,7 @@ const ChatPanel: React.FC<{ title: string; subtitle: string; onClose: () => void
     <div className="fixed inset-0 z-[90]" role="dialog" aria-modal="true" aria-label={`Chat with ${title}`}>
       <div className="absolute inset-0 bg-black/40 hidden sm:block" onClick={onClose} />
       <div className="absolute inset-y-0 right-0 w-full sm:w-[420px] lg:w-[460px] h-[100dvh] bg-white shadow-2xl flex flex-col">
-        <div className="px-3 sm:px-4 py-3 border-b border-black/[0.08] flex items-center gap-3 shrink-0 bg-white">
+        <div className="px-3 sm:px-4 py-3 border-b border-line flex items-center gap-3 shrink-0 bg-white">
           <button type="button" onClick={onClose} aria-label="Back" className="sm:hidden p-1.5 -ml-1 rounded-full hover:bg-black/5 cursor-pointer">
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -328,8 +328,8 @@ const ChatPanel: React.FC<{ title: string; subtitle: string; onClose: () => void
             {(title.trim()[0] || 'S').toUpperCase()}
           </span>
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-semibold text-[#141413] truncate">{title}</div>
-            <div className="text-[11px] text-[#6B6963] truncate">{subtitle}</div>
+            <div className="text-sm font-semibold text-ink truncate">{title}</div>
+            <div className="text-2xs text-mute truncate">{subtitle}</div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close chat" className="hidden sm:flex p-2 rounded-full hover:bg-black/5 cursor-pointer">
             <X className="w-5 h-5" />

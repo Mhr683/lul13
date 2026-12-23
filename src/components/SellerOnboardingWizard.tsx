@@ -16,8 +16,8 @@ import { HelpDot } from './HelpDot';
 // come back. ID documents go to private storage on the server; the mobile number is confirmed with
 // an SMS code when the store has switched that on (/api/seller/onboarding-config).
 
-const inputCls = 'w-full px-3 py-2 bg-white border border-black/20 text-xs text-[#141413] focus:border-black focus:outline-none';
-const labelCls = 'block text-[11px] font-bold text-[#141413] mb-1';
+const inputCls = 'w-full px-3 py-2 bg-white border border-black/20 text-xs text-ink focus:border-black focus:outline-none';
+const labelCls = 'block text-2xs font-bold text-ink mb-1';
 
 async function call<T = any>(path: string, init: RequestInit = {}): Promise<T> {
   await auth.authStateReady();
@@ -73,20 +73,20 @@ const DocUpload: React.FC<{ kind: KycKind; value?: string; onDone: (ref: string)
     }
   };
   return (
-    <label className={`block p-3 border-2 border-dashed cursor-pointer text-center ${value ? 'border-emerald-500 bg-emerald-50/50' : 'border-black/20 hover:border-black/40 bg-[#FBFBF9]'}`}>
+    <label className={`rounded-lg block p-3 border-2 border-dashed cursor-pointer text-center ${value ? 'border-emerald-500 bg-emerald-50/50' : 'border-line-2 hover:border-black/40 bg-page'}`}>
       <input type="file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
       {preview ? (
         <img src={preview} alt="" className="mx-auto h-20 object-contain mb-1" />
       ) : busy ? (
-        <Loader2 className="w-6 h-6 mx-auto animate-spin text-[#575653]" />
+        <Loader2 className="w-6 h-6 mx-auto animate-spin text-soft" />
       ) : value ? (
         <CheckCircle2 className="w-6 h-6 mx-auto text-emerald-600" />
       ) : (
-        <FileUp className="w-6 h-6 mx-auto text-[#575653]" />
+        <FileUp className="w-6 h-6 mx-auto text-soft" />
       )}
-      <span className="block text-[11px] font-bold mt-1">{KYC_LABELS[kind]} *</span>
-      <span className="block text-[10px] text-[#575653]">{value ? 'Uploaded ✓ (tap to change)' : 'Photo or PDF, clear and readable'}</span>
-      {error && <span className="block text-[10px] text-rose-700 font-semibold mt-1">{error}</span>}
+      <span className="block text-2xs font-bold mt-1">{KYC_LABELS[kind]} *</span>
+      <span className="block text-3xs text-soft">{value ? 'Uploaded ✓ (tap to change)' : 'Photo or PDF, clear and readable'}</span>
+      {error && <span className="block text-3xs text-rose-700 font-semibold mt-1">{error}</span>}
     </label>
   );
 };
@@ -101,7 +101,7 @@ const PhoneVerify: React.FC<{ e164: string; verified: boolean; onVerified: () =>
   useEffect(() => () => verifier.current?.clear(), []);
   if (verified) {
     return (
-      <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+      <div className="flex items-center gap-1.5 text-2xs font-bold text-emerald-700">
         <CheckCircle2 className="w-4 h-4" /> Mobile number verified
       </div>
     );
@@ -141,24 +141,24 @@ const PhoneVerify: React.FC<{ e164: string; verified: boolean; onVerified: () =>
     }
   };
   return (
-    <div className="p-2.5 bg-amber-50 border border-amber-300 space-y-2">
+    <div className="p-2.5 bg-amber-50 border border-amber-300 space-y-2 rounded-btn">
       <div id="seller-otp-recaptcha" />
-      <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900">
+      <div className="flex items-center gap-1.5 text-2xs font-bold text-amber-900">
         <Smartphone className="w-4 h-4" /> Verify your mobile number with an SMS code
       </div>
       {!sent ? (
-        <button type="button" onClick={send} disabled={busy || !e164} className="px-3 py-1.5 bg-[#141413] text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer">
+        <button type="button" onClick={send} disabled={busy || !e164} className="px-3 py-1.5 bg-brand text-white text-2xs font-bold disabled:opacity-50 cursor-pointer rounded-btn">
           {busy ? 'Sending…' : `Send code to ${e164 || 'your number'}`}
         </button>
       ) : (
         <div className="flex gap-2">
           <input className={inputCls} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" />
-          <button type="button" onClick={confirm} disabled={busy || code.length < 6} className="px-3 py-1.5 bg-emerald-700 text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer whitespace-nowrap">
+          <button type="button" onClick={confirm} disabled={busy || code.length < 6} className="px-3 py-1.5 bg-emerald-700 text-white text-2xs font-bold disabled:opacity-50 cursor-pointer whitespace-nowrap rounded-btn">
             {busy ? 'Checking…' : 'Verify'}
           </button>
         </div>
       )}
-      {error && <div className="text-[11px] text-rose-700 font-semibold">{error}</div>}
+      {error && <div className="text-2xs text-rose-700 font-semibold">{error}</div>}
     </div>
   );
 };
@@ -319,8 +319,8 @@ export const SellerOnboardingWizard: React.FC<{
   return (
     <div className="max-w-2xl mx-auto px-4 py-8 space-y-5">
       <div>
-        <h1 className="text-2xl font-display">Open your shop on {storeName}</h1>
-        <p className="text-xs text-[#575653]">
+        <h1 className="text-2xl font-display font-bold">Open your shop on {storeName}</h1>
+        <p className="text-xs text-soft">
           Four short steps. Your ID, documents and bank details are seen only by the store team, for verification and payouts. <HelpDot id="seller.signup" />
           What you type is kept on this device until you send it.
         </p>
@@ -331,8 +331,8 @@ export const SellerOnboardingWizard: React.FC<{
         {STEPS.map((label, i) => (
           <li key={label}>
             <button type="button" onClick={() => i < step && setStep(i)} className={`w-full text-left ${i < step ? 'cursor-pointer' : 'cursor-default'}`}>
-              <span className={`block h-1.5 rounded-full ${i <= step ? 'bg-[#0E7A43]' : 'bg-black/10'}`} />
-              <span className={`block mt-1 text-[10px] sm:text-[11px] font-bold ${i === step ? 'text-[#0E7A43]' : 'text-[#575653]'}`}>
+              <span className={`block h-1.5 rounded-full ${i <= step ? 'bg-brand' : 'bg-black/10'}`} />
+              <span className={`block mt-1 text-3xs sm:text-2xs font-bold ${i === step ? 'text-brand' : 'text-soft'}`}>
                 {i + 1}. {label}
               </span>
             </button>
@@ -341,25 +341,25 @@ export const SellerOnboardingWizard: React.FC<{
       </ol>
 
       {rejectedReason && (
-        <div className="p-3 bg-rose-50 border border-rose-300 text-rose-900 text-xs">
+        <div className="p-3 bg-rose-50 border border-rose-300 text-rose-900 text-xs rounded-btn">
           Your previous application was not accepted: <strong>{rejectedReason}</strong>. Please correct the details and apply again.
         </div>
       )}
       {!emailVerified && (
-        <div className="p-3 bg-amber-50 border border-amber-400 text-amber-950 text-xs space-y-2">
+        <div className="p-3 bg-amber-50 border border-amber-400 text-amber-950 text-xs space-y-2 rounded-btn">
           <p>Please verify your email: click the link we sent to your inbox (or spam folder). You can fill in the steps meanwhile.</p>
           <div className="flex gap-2">
-            <button type="button" onClick={onResendVerification} className="px-3 py-1.5 border border-amber-500 font-semibold cursor-pointer">
+            <button type="button" onClick={onResendVerification} className="px-3 py-1.5 border border-amber-500 font-semibold cursor-pointer rounded-btn">
               Resend email
             </button>
-            <button type="button" onClick={onRecheck} className="px-3 py-1.5 bg-[#141413] text-white font-semibold cursor-pointer">
+            <button type="button" onClick={onRecheck} className="px-3 py-1.5 bg-brand text-white font-semibold cursor-pointer rounded-btn">
               I have verified it
             </button>
           </div>
         </div>
       )}
 
-      <div className="bg-white border border-black/10 p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="bg-white border border-line p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-card">
         {step === 0 && (
           <>
             <div className="sm:col-span-2">
@@ -371,11 +371,11 @@ export const SellerOnboardingWizard: React.FC<{
                     ['BUSINESS', 'Business / company', 'A registered business (tax number needed)'],
                   ] as const
                 ).map(([v, t, h]) => (
-                  <label key={v} className={`p-2.5 border cursor-pointer flex gap-2 ${form.sellerType === v ? 'border-[#0E7A43] bg-[#0E7A43]/[0.06]' : 'border-black/15'}`}>
+                  <label key={v} className={`rounded-lg p-2.5 border cursor-pointer flex gap-2 ${form.sellerType === v ? 'border-brand bg-brand/[0.06]' : 'border-line-2'}`}>
                     <input type="radio" name="sellerType" checked={form.sellerType === v} onChange={() => setForm((f) => ({ ...f, sellerType: v }))} className="mt-0.5" />
                     <span>
                       <span className="block text-xs font-bold">{t}</span>
-                      <span className="block text-[11px] text-[#575653]">{h}</span>
+                      <span className="block text-2xs text-soft">{h}</span>
                     </span>
                   </label>
                 ))}
@@ -409,10 +409,10 @@ export const SellerOnboardingWizard: React.FC<{
               <div>
                 <label className={labelCls}>Mobile number *</label>
                 <div className="flex">
-                  <span className="shrink-0 px-2.5 py-2 border border-r-0 border-black/20 bg-[#F4F3EF] text-xs font-mono font-semibold">+{dial}</span>
-                  <input className={inputCls} value={form.phone} onChange={set('phone')} placeholder={isPk ? '03XXXXXXXXX' : 'Local mobile number'} inputMode="tel" />
+                  <span className="shrink-0 flex items-center px-3 py-2 rounded-l-btn border border-r-0 border-line-2 bg-mist text-xs font-mono font-semibold">+{dial}</span>
+                  <input className={`${inputCls} rounded-l-none`} value={form.phone} onChange={set('phone')} placeholder={isPk ? '03XXXXXXXXX' : 'Local mobile number'} inputMode="tel" />
                 </div>
-                {form.phone && !phoneOk && <span className="block text-[10px] text-rose-700 mt-1">{phoneCheck.message || 'Not a valid mobile number for this country.'}</span>}
+                {form.phone && !phoneOk && <span className="block text-3xs text-rose-700 mt-1">{phoneCheck.message || 'Not a valid mobile number for this country.'}</span>}
               </div>
               <div>
                 <label className={labelCls}>City *</label>
@@ -439,11 +439,11 @@ export const SellerOnboardingWizard: React.FC<{
                       ['PASSPORT', 'Passport', 'Photo page'],
                     ] as const
                   ).map(([v, t, h]) => (
-                    <label key={v} className={`p-2.5 border cursor-pointer flex gap-2 ${idType === v ? 'border-[#0E7A43] bg-[#0E7A43]/[0.06]' : 'border-black/15'}`}>
+                    <label key={v} className={`rounded-lg p-2.5 border cursor-pointer flex gap-2 ${idType === v ? 'border-brand bg-brand/[0.06]' : 'border-line-2'}`}>
                       <input type="radio" name="idDocType" checked={idType === v} onChange={() => setForm((f) => ({ ...f, idDocType: v }))} className="mt-0.5" />
                       <span>
                         <span className="block text-xs font-bold">{t}</span>
-                        <span className="block text-[11px] text-[#575653]">{h}</span>
+                        <span className="block text-2xs text-soft">{h}</span>
                       </span>
                     </label>
                   ))}
@@ -465,7 +465,7 @@ export const SellerOnboardingWizard: React.FC<{
                 <DocUpload key={k} kind={k} value={kycDocs[k]} onDone={(ref) => setKycDocs((d) => ({ ...d, [k]: ref }))} />
               ))}
             </div>
-            <p className="sm:col-span-2 flex items-start gap-1.5 text-[10px] text-[#575653]">
+            <p className="sm:col-span-2 flex items-start gap-1.5 text-3xs text-soft">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-700" />
               Documents are stored privately and only the store team can open them, to confirm who you are. The name must match your shop owner name.
             </p>
@@ -493,15 +493,15 @@ export const SellerOnboardingWizard: React.FC<{
               <label className={labelCls}>Warehouse city *</label>
               <input className={inputCls} value={form.warehouseCity} onChange={set('warehouseCity')} placeholder="City" />
             </div>
-            <div className="sm:col-span-2 pt-2 border-t border-black/10 space-y-2">
+            <div className="sm:col-span-2 pt-2 border-t border-line space-y-2">
               <div className="text-xs font-bold">How you get paid *</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {payoutMethods.map((m) => (
-                  <label key={m.id} className={`p-2.5 border cursor-pointer flex gap-2 ${payout.method === m.id ? 'border-[#0E7A43] bg-[#0E7A43]/[0.06]' : 'border-black/15'}`}>
+                  <label key={m.id} className={`rounded-lg p-2.5 border cursor-pointer flex gap-2 ${payout.method === m.id ? 'border-brand bg-brand/[0.06]' : 'border-line-2'}`}>
                     <input type="radio" name="payoutMethod" checked={payout.method === m.id} onChange={() => setPayout((p) => ({ ...p, method: m.id }))} className="mt-0.5" />
                     <span>
                       <span className="block text-xs font-bold">{m.label}</span>
-                      <span className="block text-[11px] text-[#575653]">{m.hint}</span>
+                      <span className="block text-2xs text-soft">{m.hint}</span>
                     </span>
                   </label>
                 ))}
@@ -561,38 +561,38 @@ export const SellerOnboardingWizard: React.FC<{
         {step === 3 && (
           <div className="sm:col-span-2 space-y-3 text-xs">
             <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1.5">
-              <dt className="text-[#575653]">Shop</dt>
+              <dt className="text-soft">Shop</dt>
               <dd className="font-semibold">{form.shopName}</dd>
-              <dt className="text-[#575653]">Owner</dt>
+              <dt className="text-soft">Owner</dt>
               <dd>
                 {form.ownerName} · {form.sellerType === 'BUSINESS' ? `Business (${form.businessName})` : 'Individual'}
               </dd>
-              <dt className="text-[#575653]">Country</dt>
+              <dt className="text-soft">Country</dt>
               <dd>
                 {countryName(form.countryCode)} · {form.city}
               </dd>
-              <dt className="text-[#575653]">Mobile</dt>
+              <dt className="text-soft">Mobile</dt>
               <dd>
                 {phoneCheck.e164 || form.phone} {phoneVerified ? <span className="text-emerald-700 font-bold">✓ verified</span> : null}
               </dd>
-              <dt className="text-[#575653]">ID</dt>
+              <dt className="text-soft">ID</dt>
               <dd>
                 {form.idNumber} · {docsNeeded.map((k) => (kycDocs[k] ? `${KYC_LABELS[k]} ✓` : `${KYC_LABELS[k]} missing`)).join(' · ')}
               </dd>
-              <dt className="text-[#575653]">Ships from</dt>
+              <dt className="text-soft">Ships from</dt>
               <dd>
                 {countryName(form.warehouseCountry)} · {form.warehouseCity}
               </dd>
-              <dt className="text-[#575653]">Payout</dt>
+              <dt className="text-soft">Payout</dt>
               <dd>{payoutLabel}</dd>
             </dl>
-            <details className="border border-black/10">
+            <details className="rounded-lg border border-line">
               <summary className="px-3 py-2 font-bold cursor-pointer">Seller rules (Supplier Code of Conduct)</summary>
               <div className="px-3 pb-3 max-h-64 overflow-y-auto">
                 <PolicyDocument intro={SUPPLIER_CODE.intro} sections={SUPPLIER_CODE.sections} compact />
               </div>
             </details>
-            <label className="flex items-start gap-2 p-2.5 bg-[#F7F6F2] border border-black/10 cursor-pointer">
+            <label className="flex items-start gap-2 p-2.5 bg-mist border border-line cursor-pointer rounded-btn">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
               <span>
                 I confirm these details and documents are true and mine, and I accept the seller rules of {storeName}. A false document
@@ -603,16 +603,16 @@ export const SellerOnboardingWizard: React.FC<{
         )}
       </div>
 
-      {problem && <div className="p-2.5 bg-rose-50 border border-rose-300 text-rose-800 text-xs font-semibold">{problem}</div>}
+      {problem && <div className="p-2.5 bg-rose-50 border border-rose-300 text-rose-800 text-xs font-semibold rounded-btn">{problem}</div>}
 
       <div className="flex items-center gap-2">
         {step > 0 && (
-          <button type="button" onClick={() => setStep((s) => s - 1)} className="px-4 py-2.5 border border-black/20 bg-white text-xs font-bold flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => setStep((s) => s - 1)} className="px-4 py-2.5 border border-line-2 bg-white text-xs font-bold flex items-center gap-1 cursor-pointer rounded-btn">
             <ChevronLeft className="w-4 h-4" /> Back
           </button>
         )}
         {step < STEPS.length - 1 ? (
-          <button type="button" onClick={next} className="flex-1 py-2.5 bg-[#141413] text-white text-sm font-bold flex items-center justify-center gap-1 cursor-pointer">
+          <button type="button" onClick={next} className="flex-1 py-2.5 bg-brand text-white text-sm font-bold flex items-center justify-center gap-1 cursor-pointer rounded-btn">
             Next: {STEPS[step + 1]} <ChevronRight className="w-4 h-4" />
           </button>
         ) : (
@@ -620,7 +620,7 @@ export const SellerOnboardingWizard: React.FC<{
             type="button"
             onClick={submit}
             disabled={saving || !emailVerified}
-            className="flex-1 py-2.5 bg-[#0E7A43] text-white text-sm font-bold disabled:opacity-50 cursor-pointer"
+            className="flex-1 py-2.5 bg-brand text-white text-sm font-bold disabled:opacity-50 cursor-pointer rounded-btn"
             title={!emailVerified ? 'Verify your email first' : undefined}
           >
             {saving ? 'Sending…' : emailVerified ? 'Send application' : 'Verify your email to send'}

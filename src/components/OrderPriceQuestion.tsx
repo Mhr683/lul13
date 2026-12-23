@@ -44,7 +44,7 @@ export const OrderPriceQuestion: React.FC<{ orderNumber: string; token: string; 
   };
   if (done)
     return (
-      <p role="status" className="p-4 sm:p-5 bg-white border border-black/[0.08] rounded-2xl text-sm font-medium">
+      <p role="status" className="p-4 sm:p-5 bg-white border border-line rounded-2xl text-sm font-medium">
         {done}
       </p>
     );
@@ -61,10 +61,10 @@ export const OrderPriceQuestion: React.FC<{ orderNumber: string; token: string; 
         </p>
       )}
       <div className="flex flex-col sm:flex-row gap-2">
-        <button type="button" disabled={busy} onClick={() => answer(true)} className="h-11 px-5 rounded-xl bg-[#141413] hover:bg-[#2A2A28] disabled:opacity-50 text-white text-sm font-semibold cursor-pointer">
+        <button type="button" disabled={busy} onClick={() => answer(true)} className="h-11 px-5 rounded-xl bg-brand hover:bg-brand-2 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer">
           {busy ? 'Please wait...' : `Yes, order for ${money(q.total)}`}
         </button>
-        <button type="button" disabled={busy} onClick={() => answer(false)} className="h-11 px-5 rounded-xl bg-white border border-black/20 hover:border-[#141413] disabled:opacity-50 text-sm font-semibold cursor-pointer">
+        <button type="button" disabled={busy} onClick={() => answer(false)} className="h-11 px-5 rounded-xl bg-white border border-line-2 hover:border-ink disabled:opacity-50 text-sm font-semibold cursor-pointer">
           No, do not order
         </button>
       </div>

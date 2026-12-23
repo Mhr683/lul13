@@ -28,7 +28,7 @@ export const SellerHelpButton: React.FC<{ onClick: () => void; unread?: number }
     <Headphones className="w-4 h-4" />
     <span className="hidden sm:inline">Help</span>
     {unread > 0 && (
-      <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+      <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-3xs font-bold flex items-center justify-center">
         {unread}
       </span>
     )}
@@ -67,12 +67,12 @@ export const SellerHelpPanel: React.FC<Props> = ({
   return (
     <div role="dialog" aria-modal="true" aria-label="Seller help" className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 bg-black/50" onClick={onClose}>
       <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="px-4 py-3 bg-[#141413] text-white flex items-center justify-between">
+        <div className="px-4 py-3 bg-ink text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Headphones className="w-5 h-5 text-emerald-400" />
             <div>
               <div className="text-sm font-bold">Seller help</div>
-              <div className="text-[11px] text-white/60">Every way to get help, in one place</div>
+              <div className="text-2xs text-white/60">Every way to get help, in one place</div>
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 rounded hover:bg-white/10 cursor-pointer">
@@ -85,17 +85,17 @@ export const SellerHelpPanel: React.FC<Props> = ({
             <Bot className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
             <span>
               <strong className="block text-[13px]">Ask the AI Assistant</strong>
-              <span className="text-[11.5px] text-[#575653]">Answers at once, day and night: orders, stock, prices, account health, an error on a screenshot.</span>
+              <span className="text-2xs text-soft">Answers at once, day and night: orders, stock, prices, account health, an error on a screenshot.</span>
             </span>
           </button>
 
           {/* Messages the store team started (sellers no longer start conversations themselves) */}
           {waitingReplies > 0 && (
-            <button type="button" onClick={go(onConversations)} className={`${row} border-[#E7E5DF] hover:border-black`}>
-              <MessageSquare className="w-5 h-5 text-[#141413] shrink-0 mt-0.5" />
+            <button type="button" onClick={go(onConversations)} className={`${row} border-line hover:border-black`}>
+              <MessageSquare className="w-5 h-5 text-ink shrink-0 mt-0.5" />
               <span>
                 <strong className="block text-[13px]">Messages from the store team ({waitingReplies} new)</strong>
-                <span className="text-[11.5px] text-[#575653]">Read what the store team wrote to you.</span>
+                <span className="text-2xs text-soft">Read what the store team wrote to you.</span>
               </span>
             </button>
           )}
@@ -105,7 +105,7 @@ export const SellerHelpPanel: React.FC<Props> = ({
               <span className="w-5 h-5 shrink-0 mt-0.5 text-[17px] leading-none">📱</span>
               <span>
                 <strong className="block text-[13px]">WhatsApp seller support {whatsappShown ? `(${whatsappShown})` : ''}</strong>
-                <span className="text-[11.5px] text-[#575653]">Send your problem with details, screenshots or a voice note. The team replies within 24 hours.</span>
+                <span className="text-2xs text-soft">Send your problem with details, screenshots or a voice note. The team replies within 24 hours.</span>
               </span>
             </a>
           )}
@@ -114,25 +114,25 @@ export const SellerHelpPanel: React.FC<Props> = ({
             <a
               href={`mailto:${email}?subject=${encodeURIComponent(`Seller: ${shopName}`)}`}
               onClick={onClose}
-              className={`${row} border-[#E7E5DF] hover:border-black`}
+              className={`${row} border-line hover:border-black`}
             >
-              <Mail className="w-5 h-5 text-[#141413] shrink-0 mt-0.5" />
+              <Mail className="w-5 h-5 text-ink shrink-0 mt-0.5" />
               <span>
                 <strong className="block text-[13px]">E-mail</strong>
-                <span className="text-[11.5px] text-[#575653] break-all">{email}</span>
+                <span className="text-2xs text-soft break-all">{email}</span>
               </span>
             </a>
           )}
 
-          <button type="button" onClick={go(onRules)} className={`${row} border-[#E7E5DF] hover:border-black`}>
-            <ShieldCheck className="w-5 h-5 text-[#141413] shrink-0 mt-0.5" />
+          <button type="button" onClick={go(onRules)} className={`${row} border-line hover:border-black`}>
+            <ShieldCheck className="w-5 h-5 text-ink shrink-0 mt-0.5" />
             <span>
               <strong className="block text-[13px]">Seller rules</strong>
-              <span className="text-[11.5px] text-[#575653]">Dispatch time, returns, branded items, account health.</span>
+              <span className="text-2xs text-soft">Dispatch time, returns, branded items, account health.</span>
             </span>
           </button>
 
-          <p className="flex items-start gap-2 px-1 pt-1 text-[11px] text-[#6B6963]">
+          <p className="flex items-start gap-2 px-1 pt-1 text-2xs text-mute">
             <BookOpen className="w-4 h-4 shrink-0" />
             Every page and form has a round <strong className="mx-0.5">?</strong> next to it with step-by-step help in Roman Urdu.
           </p>

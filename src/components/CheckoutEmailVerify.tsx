@@ -93,7 +93,7 @@ export const CheckoutEmailVerify: React.FC<{ email: string; formatOk: boolean; o
           type="button"
           onClick={send}
           disabled={!formatOk || busy || wait > 0}
-          className="px-3.5 py-2 rounded bg-[#141413] text-white font-semibold cursor-pointer disabled:opacity-50"
+          className="px-3.5 py-2 rounded bg-brand text-white font-semibold cursor-pointer disabled:opacity-50"
         >
           {busy ? 'Sending...' : wait > 0 ? `Send code again in ${wait}s` : 'Send 6-digit code'}
         </button>
@@ -111,13 +111,13 @@ export const CheckoutEmailVerify: React.FC<{ email: string; formatOk: boolean; o
             inputMode="numeric"
             autoComplete="one-time-code"
             placeholder="6-digit code"
-            className="w-32 px-3 py-2 border border-black/20 rounded bg-white font-mono tracking-[0.3em] text-sm"
+            className="w-32 px-3 py-2 border border-line-2 rounded bg-white font-mono tracking-[0.3em] text-sm"
           />
           <button
             type="button"
             onClick={verify}
             disabled={code.length !== 6 || busy}
-            className="px-3.5 py-2 rounded bg-[#0E7A43] text-white font-semibold cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded bg-brand text-white font-semibold cursor-pointer disabled:opacity-50"
           >
             {busy ? 'Checking...' : 'Verify'}
           </button>

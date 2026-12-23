@@ -119,9 +119,9 @@ export const BackupRestorePanel: React.FC = () => {
   };
 
   return (
-    <div className="p-4 sm:p-5 bg-[#F9F9F7] border-2 border-black/20 space-y-3 rounded-xs text-xs text-[#141413]">
+    <div className="p-4 sm:p-5 bg-page border border-line space-y-3 rounded-lg text-xs text-ink">
       <div>
-        <h2 className="text-xs font-black uppercase tracking-wider">Backup &amp; Restore <HelpDot id="admin.backup" /></h2>
+        <h2 className="text-base font-black">Backup &amp; Restore <HelpDot id="admin.backup" /></h2>
         <p className="font-semibold mt-1">
           To move the store to another Gmail / AI Studio account, first download a backup here, then restore it from the
           same place in the new store. Products (with supplier data), categories, coupons and settings are included.
@@ -133,7 +133,7 @@ export const BackupRestorePanel: React.FC = () => {
           type="button"
           onClick={downloadBackup}
           disabled={busy}
-          className="px-4 py-2 bg-[#141413] text-white font-bold cursor-pointer disabled:opacity-60"
+          className="px-4 py-2 bg-brand text-white font-bold cursor-pointer disabled:opacity-60 rounded-btn"
         >
           ⬇ Download backup ({products.length} products)
         </button>
@@ -143,7 +143,7 @@ export const BackupRestorePanel: React.FC = () => {
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={busy}
-              className="px-4 py-2 border-2 border-black/30 font-bold cursor-pointer disabled:opacity-60"
+              className="rounded-btn px-4 py-2 border border-line-2 font-bold cursor-pointer disabled:opacity-60"
             >
               ⬆ Restore from backup file
             </button>
@@ -160,7 +160,7 @@ export const BackupRestorePanel: React.FC = () => {
           </>
         )}
       </div>
-      {status && <div className="p-2.5 bg-white border border-black/15 font-mono">{status}</div>}
+      {status && <div className="p-2.5 bg-white border border-line-2 font-mono rounded-btn">{status}</div>}
     </div>
   );
 };

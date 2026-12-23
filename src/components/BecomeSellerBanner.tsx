@@ -31,32 +31,32 @@ export const BecomeSellerBanner: React.FC<{ settings: StoreSettings }> = ({ sett
   ];
 
   return (
-    <section className="max-w-[1360px] mx-auto px-3 sm:px-6 pt-5">
+    <section className="max-w-[1400px] mx-auto px-3 sm:px-6 pt-7 sm:pt-9">
       <a
         href={sellerCenterUrl()}
-        className="group block relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B3D2A] via-[#0E5A3C] to-[#0E7A43] text-white shadow-lg"
+        className="group block relative overflow-hidden rounded-card bg-brand-night text-white"
       >
-        {/* soft gold glow */}
-        <div className="pointer-events-none absolute -right-20 -top-24 w-72 h-72 rounded-full bg-[#C5A059]/25 blur-3xl" />
+        {/* the two bands of the ribbon in the logo */}
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-2/3 bg-[linear-gradient(112deg,transparent_0_22%,var(--color-brand-2)_22%_52%,transparent_52%_58%,var(--color-brand)_58%_92%,transparent_92%)] opacity-60" />
         <div className="relative p-5 max-[380px]:p-4 sm:p-7 lg:p-8 grid lg:grid-cols-[1.1fr_1fr] gap-6 max-[380px]:gap-4 items-center">
           <div className="space-y-3">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#C5A059] text-[#0B0F17] text-[11px] font-bold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold text-ink text-2xs font-bold">
               <Store className="w-3.5 h-3.5" /> Become a seller
             </span>
-            <h2 className="text-2xl max-[380px]:text-xl sm:text-3xl lg:text-4xl font-display font-semibold leading-tight">
+            <h2 className="text-2xl max-[380px]:text-xl sm:text-3xl lg:text-4xl font-display font-bold leading-tight">
               {title}
             </h2>
             <p className="text-sm sm:text-base text-white/85 whitespace-pre-line">{text}</p>
-            <span className="inline-flex items-center gap-2 mt-1 px-5 py-3 rounded-full bg-white text-[#0B3D2A] text-sm font-bold shadow-md group-hover:bg-[#F4E6C3] transition-colors">
+            <span className="inline-flex items-center gap-2 mt-1 px-5 py-3 rounded-full bg-white text-brand-2 text-sm font-bold shadow-md group-hover:bg-gold-tint transition-colors">
               {button} <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             {perks.map(({ icon: Icon, title, text }) => (
-              <div key={title} className="rounded-xl bg-white/10 border border-white/15 p-3 sm:p-4 backdrop-blur-sm">
-                <Icon className="w-5 h-5 text-[#E5C98A] mb-1.5" />
+              <div key={title} className="rounded-xl bg-brand-night/80 border border-white/15 p-3 sm:p-4">
+                <Icon className="w-5 h-5 text-gold mb-1.5" />
                 <div className="text-xs sm:text-sm font-bold leading-snug">{title}</div>
-                <div className="text-[11px] sm:text-xs text-white/75 leading-snug mt-0.5">{text}</div>
+                <div className="text-2xs sm:text-xs text-white/75 leading-snug mt-0.5">{text}</div>
               </div>
             ))}
           </div>

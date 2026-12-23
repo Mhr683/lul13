@@ -8,8 +8,8 @@ import { HelpDot } from './HelpDot';
 // kind, src/services/productTypes.ts), then the form shows that kind's own fields (download link,
 // service days, wholesale price steps, rent per day, ...).
 
-const input = 'w-full px-3 py-2 rounded-lg border border-[#DCD9D2] bg-white text-sm focus:border-[#0E7A43] focus:outline-none';
-const label = 'block text-[11.5px] font-semibold text-[#3A3936] mb-1';
+const input = 'w-full px-3 py-2 rounded-lg border border-line-2 bg-white text-sm focus:border-brand focus:outline-none';
+const label = 'block text-2xs font-semibold text-ink-2 mb-1';
 
 /** Big icon cards: what are you listing? */
 export const ProductTypePicker: React.FC<{ value?: ProductType | ''; onPick: (t: ProductType) => void; onCancel?: () => void }> = ({
@@ -17,16 +17,16 @@ export const ProductTypePicker: React.FC<{ value?: ProductType | ''; onPick: (t:
   onPick,
   onCancel,
 }) => (
-  <div className="bg-white rounded-xl border border-[#E7E5DF] p-4 sm:p-6 space-y-4">
+  <div className="bg-white rounded-xl border border-line p-4 sm:p-6 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h2 className="text-lg font-bold tracking-tight">
           What are you listing? <HelpDot id="seller.product.type" />
         </h2>
-        <p className="text-[12.5px] text-[#6B6963]">Choose the kind of product. Each kind has its own simple form, and customers see the same icon.</p>
+        <p className="text-xs text-mute">Choose the kind of product. Each kind has its own simple form, and customers see the same icon.</p>
       </div>
       {onCancel && (
-        <button type="button" onClick={onCancel} className="px-3 py-2 rounded-lg border border-[#DCD9D2] text-sm font-semibold cursor-pointer">
+        <button type="button" onClick={onCancel} className="px-3 py-2 rounded-lg border border-line-2 text-sm font-semibold cursor-pointer">
           ← Back
         </button>
       )}
@@ -38,15 +38,15 @@ export const ProductTypePicker: React.FC<{ value?: ProductType | ''; onPick: (t:
           type="button"
           onClick={() => onPick(t.id)}
           className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer hover:shadow-md ${
-            value === t.id ? 'border-[#0E7A43]' : 'border-[#EFEDE8] hover:border-[#CFCBC2]'
+            value === t.id ? 'border-brand' : 'border-line hover:border-line-2'
           }`}
         >
           <span className="w-12 h-12 rounded-2xl flex items-center justify-center mb-2.5" style={{ backgroundColor: t.bg, color: t.color }}>
             <ProductTypeIcon type={t.id} className="w-6 h-6" />
           </span>
-          <span className="block text-[14px] font-bold text-[#141413]">{t.label}</span>
-          <span className="block text-[12px] text-[#6B6963] leading-snug mt-1">{t.hint}</span>
-          <span className="block text-[11px] font-semibold mt-2" style={{ color: t.color }}>
+          <span className="block text-[14px] font-bold text-ink">{t.label}</span>
+          <span className="block text-xs text-mute leading-snug mt-1">{t.hint}</span>
+          <span className="block text-2xs font-semibold mt-2" style={{ color: t.color }}>
             {t.ships ? 'Courier delivery' : 'No courier'} · {t.cod ? 'COD allowed' : 'Paid in advance'}
           </span>
         </button>
@@ -67,9 +67,9 @@ export const ProductTypeChosen: React.FC<{ type: ProductType; onChange: () => vo
         <div className="text-[13px] font-bold" style={{ color: t.color }}>
           {t.label}
         </div>
-        <div className="text-[11.5px] text-[#575653]">{t.hint}</div>
+        <div className="text-2xs text-soft">{t.hint}</div>
       </div>
-      <button type="button" onClick={onChange} className="px-3 py-1.5 rounded-lg border border-[#DCD9D2] bg-white text-xs font-semibold cursor-pointer shrink-0">
+      <button type="button" onClick={onChange} className="px-3 py-1.5 rounded-lg border border-line-2 bg-white text-xs font-semibold cursor-pointer shrink-0">
         Change
       </button>
     </div>
@@ -99,14 +99,14 @@ export const ProductTypeFields: React.FC<{
   if (type === 'PHYSICAL') return null;
 
   return (
-    <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl rounded-xl border border-[#E7E5DF] bg-[#FBFBF9]">
+    <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl border border-line bg-page">
       {(type === 'DIGITAL' || type === 'SOFTWARE') && (
         <>
           <div className="sm:col-span-2 p-3 rounded-lg border border-sky-200 bg-sky-50 space-y-2">
-            <div className="text-[12.5px] font-bold text-sky-950">
+            <div className="text-xs font-bold text-sky-950">
               What the customer gets after paying (private) * <HelpDot id="seller.product.delivery" />
             </div>
-            <p className="text-[11.5px] text-sky-900">
+            <p className="text-2xs text-sky-900">
               Only buyers whose payment is confirmed see this, on their order page. Use a Google Drive / Dropbox link (set to "anyone with the
               link") or upload the file.
             </p>
@@ -117,7 +117,7 @@ export const ProductTypeFields: React.FC<{
                 onChange={(e) => onDelivery({ ...delivery, link: e.target.value })}
                 placeholder="https://drive.google.com/..."
               />
-              <label className="px-3 py-2 rounded-lg border border-[#DCD9D2] bg-white text-xs font-semibold cursor-pointer shrink-0">
+              <label className="px-3 py-2 rounded-lg border border-line-2 bg-white text-xs font-semibold cursor-pointer shrink-0">
                 Upload file
                 <input
                   type="file"
@@ -153,7 +153,7 @@ export const ProductTypeFields: React.FC<{
                   onChange={(e) => onDelivery({ ...delivery, keys: e.target.value })}
                   placeholder={'ABCD-1234-EFGH\nIJKL-5678-MNOP'}
                 />
-                <span className="text-[11px] text-sky-900">{delivery.keys.split('\n').filter((k) => k.trim()).length} keys left</span>
+                <span className="text-2xs text-sky-900">{delivery.keys.split('\n').filter((k) => k.trim()).length} keys left</span>
               </div>
             )}
           </div>
@@ -253,12 +253,12 @@ export const ProductTypeFields: React.FC<{
               <button
                 type="button"
                 onClick={() => set({ tiers: [...tiers, { minQty: (tiers[tiers.length - 1]?.minQty || d.minOrderQty || 10) * 2, price: 0 }] })}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#DCD9D2] bg-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-line-2 bg-white text-xs font-semibold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Add a price step
               </button>
             )}
-            <p className="text-[11px] text-[#6B6963]">The price above (PKR {price || '…'}) is for the minimum order; each step must be cheaper.</p>
+            <p className="text-2xs text-mute">The price above (PKR {price || '…'}) is for the minimum order; each step must be cheaper.</p>
           </div>
         </>
       )}

@@ -53,7 +53,7 @@ const ScoreRing: React.FC<{ score: number; color: string }> = ({ score, color })
   const c = 2 * Math.PI * r;
   return (
     <svg width="76" height="76" viewBox="0 0 76 76" aria-label={`Health score ${score} of 100`}>
-      <circle cx="38" cy="38" r={r} fill="none" stroke="#E7E5DF" strokeWidth="8" />
+      <circle cx="38" cy="38" r={r} fill="none" stroke="#dfe7e2" strokeWidth="8" />
       <circle
         cx="38"
         cy="38"
@@ -65,7 +65,7 @@ const ScoreRing: React.FC<{ score: number; color: string }> = ({ score, color })
         strokeDasharray={`${(Math.max(0, Math.min(100, score)) / 100) * c} ${c}`}
         transform="rotate(-90 38 38)"
       />
-      <text x="38" y="43" textAnchor="middle" fontSize="18" fontWeight="700" fill="#141413">
+      <text x="38" y="43" textAnchor="middle" fontSize="18" fontWeight="700" fill="#12261c">
         {score}
       </text>
     </svg>
@@ -82,15 +82,15 @@ const SalesChart: React.FC<{ data: Coach['charts']['salesByDay'] }> = ({ data })
   const shown = hover !== null ? data[hover] : null;
   return (
     <div>
-      <div className="flex justify-between text-[11px] text-[#575653] mb-1">
+      <div className="flex justify-between text-2xs text-soft mb-1">
         <span>Sales per day · last 30 days</span>
-        <span className="font-semibold text-[#141413]">
+        <span className="font-semibold text-ink">
           {shown ? `${shown.date}: ${pkr(shown.sales)} · ${shown.orders} order(s)` : `Highest day ${pkr(max === 1 ? 0 : max)}`}
         </span>
       </div>
       <svg viewBox={`0 0 ${w} ${h + 18}`} className="w-full h-40" preserveAspectRatio="none" onMouseLeave={() => setHover(null)}>
         {[0.25, 0.5, 0.75].map((f) => (
-          <line key={f} x1="0" x2={w} y1={h - h * f} y2={h - h * f} stroke="#EEECE6" strokeWidth="1" />
+          <line key={f} x1="0" x2={w} y1={h - h * f} y2={h - h * f} stroke="#e5ede8" strokeWidth="1" />
         ))}
         {data.map((d, i) => {
           const bh = d.sales ? Math.max(3, (d.sales / max) * (h - 6)) : d.orders ? 3 : 0;
@@ -99,7 +99,7 @@ const SalesChart: React.FC<{ data: Coach['charts']['salesByDay'] }> = ({ data })
               <rect x={i * bw} y="0" width={bw} height={h} fill="transparent" />
               <rect x={i * bw + bw * 0.15} y={h - bh} width={bw * 0.7} height={bh} rx="2" fill={hover === i ? '#0B5E34' : '#0E7A43'} opacity={d.sales ? 1 : 0.35} />
               {i % 5 === 0 && (
-                <text x={i * bw + bw / 2} y={h + 14} textAnchor="middle" fontSize="10" fill="#787774">
+                <text x={i * bw + bw / 2} y={h + 14} textAnchor="middle" fontSize="10" fill="#5b6b62">
                   {d.date}
                 </text>
               )}
@@ -115,12 +115,12 @@ const BarList: React.FC<{ title: string; rows: { label: string; value: number; h
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <div className="space-y-1.5">
-      <div className="text-[11px] text-[#575653]">{title}</div>
+      <div className="text-2xs text-soft">{title}</div>
       {rows.length === 0 ? (
-        <p className="text-[11px] text-[#787774]">No data yet.</p>
+        <p className="text-2xs text-mute">No data yet.</p>
       ) : (
         rows.map((r) => (
-          <div key={r.label} className="text-[11px]">
+          <div key={r.label} className="text-2xs">
             <div className="flex justify-between gap-2">
               <span className="truncate">{r.label}</span>
               <span className="font-mono font-semibold shrink-0">
@@ -128,7 +128,7 @@ const BarList: React.FC<{ title: string; rows: { label: string; value: number; h
                 {r.hint ? ` · ${r.hint}` : ''}
               </span>
             </div>
-            <div className="h-2 bg-[#EEECE6] rounded">
+            <div className="h-2 bg-mist-2 rounded">
               <div className="h-2 rounded" style={{ width: `${(r.value / max) * 100}%`, background: color }} />
             </div>
           </div>
@@ -160,15 +160,15 @@ export const ShopCoachReport: React.FC<{
   const issues = showAll ? coach.issues : coach.issues.slice(0, 3);
 
   return (
-    <div className="space-y-4 text-[#141413]">
+    <div className="space-y-4 text-ink">
       <div className={`p-4 border rounded-lg flex flex-wrap items-center gap-4 ${h.bg}`}>
         <ScoreRing score={coach.health.score ?? 0} color={h.ring} />
         <div className="flex-1 min-w-[200px]">
-          <div className="text-[11px] uppercase tracking-wider font-bold" style={{ color: h.ring }}>
+          <div className="text-2xs font-bold" style={{ color: h.ring }}>
             Shop health · {h.label}
           </div>
           <div className="text-base font-bold">{coach.headline}</div>
-          <div className="text-xs text-[#454441]">
+          <div className="text-xs text-soft">
             Last 30 days: {coach.last30.orders} orders · {pkr(coach.last30.sales)} sales · average order {pkr(coach.last30.avgOrder)}
           </div>
         </div>
@@ -176,21 +176,21 @@ export const ShopCoachReport: React.FC<{
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {tiles.map((t) => (
-          <div key={t.label} className={`p-3 border rounded-lg bg-white ${t.good ? 'border-black/10' : 'border-rose-300'}`}>
-            <div className="text-[10px] text-[#575653]">{t.label}</div>
+          <div key={t.label} className={`p-3 border rounded-lg bg-white ${t.good ? 'border-line' : 'border-rose-300'}`}>
+            <div className="text-3xs text-soft">{t.label}</div>
             <div className={`text-lg font-bold ${t.good ? '' : 'text-rose-700'}`}>{t.value}</div>
           </div>
         ))}
       </div>
 
-      <div className="p-4 bg-white rounded-xl border border-[#E7E5DF] rounded-lg space-y-4">
+      <div className="p-4 bg-white rounded-xl border border-line rounded-lg space-y-4">
         <SalesChart data={coach.charts.salesByDay} />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <BarList title="Orders by status (30 days)" rows={coach.charts.statusBreakdown.map((r) => ({ label: r.label, value: r.value }))} color="#3B82F6" />
           <BarList
             title="Best sellers (units)"
             rows={coach.charts.topProducts.map((t) => ({ label: t.name, value: t.units, hint: pkr(t.sales) }))}
-            color="#C5A059"
+            color="#f0a81c"
           />
         </div>
       </div>
@@ -207,9 +207,9 @@ export const ShopCoachReport: React.FC<{
                 <L.Icon className={`w-4 h-4 shrink-0 mt-0.5 ${L.icon}`} />
                 <div className="flex-1">
                   <div className="font-bold text-sm">
-                    {i.title} <span className={`ml-1 text-[10px] uppercase ${L.icon}`}>{L.tag}</span>
+                    {i.title} <span className={`ml-1 text-3xs uppercase ${L.icon}`}>{L.tag}</span>
                   </div>
-                  <div className="text-[#454441]">{i.detail}</div>
+                  <div className="text-soft">{i.detail}</div>
                 </div>
               </div>
               <div className="pl-6">
@@ -222,12 +222,12 @@ export const ShopCoachReport: React.FC<{
                 <div className="pl-6 flex flex-wrap items-center gap-2">
                   {i.action && renderAction ? renderAction(i.action, i) : null}
                   {onGo && i.tab && !i.action && (
-                    <button type="button" onClick={() => onGo(i.tab!)} className="mt-1 px-2.5 py-1 bg-white rounded-lg border border-[#DCD9D2] font-semibold cursor-pointer">
+                    <button type="button" onClick={() => onGo(i.tab!)} className="mt-1 px-2.5 py-1 bg-white rounded-lg border border-line-2 font-semibold cursor-pointer">
                       Fix it →
                     </button>
                   )}
                   {onHide && i.level === 'INFO' && i.key && (
-                    <button type="button" onClick={() => onHide(i.key!)} className="mt-1 px-2 py-1 text-[#575653] underline cursor-pointer">
+                    <button type="button" onClick={() => onHide(i.key!)} className="mt-1 px-2 py-1 text-soft underline cursor-pointer">
                       Hide tip
                     </button>
                   )}
@@ -237,7 +237,7 @@ export const ShopCoachReport: React.FC<{
           );
         })}
         {!showAll && coach.issues.length > 3 && (
-          <button type="button" onClick={() => setShowAll(true)} className="text-xs font-semibold text-[#0E7A43] underline cursor-pointer">
+          <button type="button" onClick={() => setShowAll(true)} className="text-xs font-semibold text-brand underline cursor-pointer">
             Show all {coach.issues.length} points
           </button>
         )}

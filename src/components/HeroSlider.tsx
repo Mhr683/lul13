@@ -213,7 +213,7 @@ export const HeroSlider: React.FC<{
 
   return (
     <section
-      className="relative overflow-hidden bg-[#141413] select-none"
+      className="relative overflow-hidden bg-ink select-none"
       aria-roledescription="carousel"
       aria-label="Offers and products"
       onMouseEnter={() => setPaused(true)}
@@ -296,34 +296,34 @@ export const HeroSlider: React.FC<{
                     className="absolute inset-x-0 bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-0 sm:right-auto sm:w-[38%] px-4 sm:pl-14 pb-8 sm:pb-0 text-white space-y-1.5 sm:space-y-3"
                   >
                     <div className={`${isActive ? 'hs-pop' : ''} flex flex-wrap items-center gap-1.5`} style={{ animationDelay: '450ms' }}>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white/15 backdrop-blur border border-white/25 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider rounded-full">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-white/15 backdrop-blur border border-white/25 text-3xs sm:text-2xs font-bold rounded-full">
                         {s.kind === 'FLASH' ? <Zap className="w-3 h-3 text-yellow-300" /> : s.kind === 'SALE' ? <Tag className="w-3 h-3" /> : s.kind === 'VIDEO' ? <PlayCircle className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
                         {s.badge}
                       </span>
                       {(s.promos || []).map((p) => (
-                        <span key={p} className="px-2 py-0.5 bg-emerald-500/90 text-white text-[10px] sm:text-[11px] font-bold rounded-full">
+                        <span key={p} className="px-2 py-0.5 bg-brand text-white text-3xs sm:text-2xs font-bold rounded-full">
                           {p}
                         </span>
                       ))}
                     </div>
                     {/* (no product name: the picture, price and offers speak for themselves) */}
                     <div className={`${isActive ? 'hs-pop' : ''} flex flex-wrap items-center gap-x-2.5 gap-y-1`} style={{ animationDelay: '650ms' }}>
-                      {s.price ? <span className="text-xl sm:text-3xl font-extrabold font-mono text-[#FDE68A]">{formatMoney(s.price)}</span> : null}
+                      {s.price ? <span className="text-3xl sm:text-5xl leading-none font-extrabold font-mono text-white">{formatMoney(s.price)}</span> : null}
                       {off > 0 && (
                         <>
                           <span className="text-xs sm:text-base line-through text-white/65 font-mono">{formatMoney(Number(s.oldPrice))}</span>
-                          <span className="px-1.5 py-0.5 bg-[#DC2626] text-white text-[11px] sm:text-xs font-bold rounded">-{off}%</span>
-                          <span className="text-[11px] sm:text-xs font-semibold text-emerald-300">Save {formatMoney(Number(s.oldPrice) - Number(s.price))}</span>
+                          <span className="px-1.5 py-0.5 bg-[#DC2626] text-white text-2xs sm:text-xs font-bold rounded">-{off}%</span>
+                          <span className="text-2xs sm:text-xs font-semibold text-emerald-300">Save {formatMoney(Number(s.oldPrice) - Number(s.price))}</span>
                         </>
                       )}
                       {s.endsAt && (
-                        <span className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold">
+                        <span className="flex items-center gap-1.5 text-2xs sm:text-xs font-semibold">
                           Ends in <Countdown endsAt={s.endsAt} />
                         </span>
                       )}
                     </div>
                     <div className={isActive ? 'hs-cta' : ''} style={{ animationDelay: '850ms' }}>
-                      <span className="inline-flex items-center gap-1.5 px-4 sm:px-6 py-1.5 sm:py-3 bg-white text-[#141413] text-xs sm:text-sm font-bold rounded-full shadow-lg">
+                      <span className="inline-flex items-center gap-1.5 px-4 sm:px-6 py-1.5 sm:py-3 bg-white text-ink text-xs sm:text-sm font-bold rounded-full shadow-lg">
                         {s.cta} <ArrowRight className="w-4 h-4" />
                       </span>
                     </div>
@@ -350,12 +350,12 @@ export const HeroSlider: React.FC<{
 
                 {/* Words: badge, title, price / countdown, button */}
                 <div key={isActive ? `on-${s.key}` : s.key} className="relative z-10 self-end sm:self-center pb-9 sm:pb-0 text-white space-y-1.5 sm:space-y-3 sm:order-1">
-                  <span className={`${isActive ? 'hs-up' : ''} inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/15 backdrop-blur border border-white/25 text-[11px] sm:text-xs font-bold uppercase tracking-wider rounded-full`}>
+                  <span className={`${isActive ? 'hs-up' : ''} inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/15 backdrop-blur border border-white/25 text-2xs sm:text-xs font-bold rounded-full`}>
                     {s.kind === 'FLASH' ? <Zap className="w-3.5 h-3.5 text-yellow-300" /> : s.kind === 'SALE' ? <Tag className="w-3.5 h-3.5" /> : s.kind === 'VIDEO' ? <PlayCircle className="w-3.5 h-3.5" /> : s.kind === 'CAMPAIGN' ? <Flame className="w-3.5 h-3.5 text-orange-300" /> : <Sparkles className="w-3.5 h-3.5" />}
                     {s.badge}
                   </span>
                   <h2
-                    className={`${isActive ? 'hs-up' : ''} text-lg sm:text-3xl lg:text-5xl font-display font-medium leading-tight line-clamp-2 [text-shadow:0_2px_8px_rgba(0,0,0,0.5)]`}
+                    className={`${isActive ? 'hs-up' : ''} text-lg sm:text-3xl lg:text-5xl font-display font-bold leading-tight line-clamp-2 [text-shadow:0_2px_8px_rgba(0,0,0,0.5)]`}
                     style={{ animationDelay: '80ms' }}
                   >
                     {s.title}
@@ -371,18 +371,18 @@ export const HeroSlider: React.FC<{
                       {off > 0 && (
                         <>
                           <span className="text-xs sm:text-sm line-through text-white/60 font-mono">{formatMoney(Number(s.oldPrice))}</span>
-                          <span className="px-1.5 py-0.5 bg-[#DC2626] text-white text-[11px] font-bold rounded">-{off}%</span>
+                          <span className="px-1.5 py-0.5 bg-[#DC2626] text-white text-2xs font-bold rounded">-{off}%</span>
                         </>
                       )}
                       {s.endsAt && (
-                        <span className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold">
+                        <span className="flex items-center gap-1.5 text-2xs sm:text-xs font-semibold">
                           Ends in <Countdown endsAt={s.endsAt} />
                         </span>
                       )}
                     </div>
                   )}
                   <div className={isActive ? 'hs-up' : ''} style={{ animationDelay: '260ms' }}>
-                    <span className="inline-flex items-center gap-2 mt-1 px-4 sm:px-6 py-2 sm:py-3 bg-white text-[#141413] text-xs sm:text-sm font-bold rounded-full shadow-lg group-hover:gap-3 transition-all">
+                    <span className="inline-flex items-center gap-2 mt-1 px-4 sm:px-6 py-2 sm:py-3 bg-white text-ink text-xs sm:text-sm font-bold rounded-full shadow-lg group-hover:gap-3 transition-all">
                       {s.cta} <ArrowRight className="w-4 h-4" />
                     </span>
                   </div>
@@ -459,14 +459,14 @@ export const TrendingTicker: React.FC<{
   if (list.length < 4) return null;
   const row = [...list, ...list];
   return (
-    <div className="bg-white border-b border-black/[0.07] py-2.5 overflow-hidden">
+    <div className="bg-white border-b border-line py-2.5 overflow-hidden">
       <style>{`
         @keyframes tt-move { from { transform: translateX(0) } to { transform: translateX(-50%) } }
         .tt-track { animation: tt-move ${list.length * 4}s linear infinite }
         .tt-wrap:hover .tt-track, .tt-wrap:active .tt-track { animation-play-state: paused }
       `}</style>
       <div className="flex items-center gap-3">
-        <span className="shrink-0 pl-3 sm:pl-6 flex items-center gap-1 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#B91C1C]">
+        <span className="shrink-0 pl-3 sm:pl-6 flex items-center gap-1 text-2xs sm:text-xs font-extrabold text-[#B91C1C]">
           <Flame className="w-4 h-4" /> Trending
         </span>
         <div className="tt-wrap flex-1 overflow-hidden">
@@ -476,11 +476,11 @@ export const TrendingTicker: React.FC<{
                 key={`${p.id}-${i}`}
                 type="button"
                 onClick={() => onOpen(p)}
-                className="flex items-center gap-2 pr-3 bg-[#F7F6F2] border border-black/[0.06] rounded-full cursor-pointer hover:border-black/30"
+                className="flex items-center gap-2 pr-3 bg-mist border border-line rounded-full cursor-pointer hover:border-black/30"
               >
                 <span className="w-9 h-9 rounded-full overflow-hidden bg-white shrink-0">{renderImage(p.primaryImage!, p.name, 'w-full h-full object-cover', false)}</span>
-                <span className="text-[11px] font-semibold text-[#141413] max-w-[120px] truncate">{p.name}</span>
-                <span className="text-[11px] font-extrabold font-mono text-[#0E7A43]">{formatMoney(p.price)}</span>
+                <span className="text-2xs font-semibold text-ink max-w-[120px] truncate">{p.name}</span>
+                <span className="text-2xs font-extrabold font-mono text-brand">{formatMoney(p.price)}</span>
               </button>
             ))}
           </div>

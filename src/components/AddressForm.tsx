@@ -84,8 +84,8 @@ export const draftProblem = (d: AddressDraft): { field: string; message: string 
   return c.ok ? null : { field: c.field, message: c.message };
 };
 
-const field = 'w-full px-3 py-2.5 bg-white border border-black/20 rounded-lg text-sm text-[#141413] focus:border-black focus:outline-none';
-const lab = 'block text-xs text-[#575653] mb-1';
+const field = 'w-full px-3 py-2.5 bg-white border border-black/20 rounded-lg text-sm text-ink focus:border-black focus:outline-none';
+const lab = 'block text-xs text-soft mb-1';
 
 export const AddressForm: React.FC<{
   value: AddressDraft;
@@ -113,7 +113,7 @@ export const AddressForm: React.FC<{
               type="button"
               onClick={() => set({ label: l })}
               className={`px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer ${
-                d.label === l ? 'bg-[#141413] text-white border-[#141413]' : 'bg-white text-[#3A3936] border-black/15'
+                d.label === l ? 'bg-brand text-white border-brand' : 'bg-white text-ink-2 border-line-2'
               }`}
             >
               {l === 'Home' ? '🏠 ' : l === 'Office' ? '🏢 ' : '📍 '}
@@ -195,7 +195,7 @@ export const AddressForm: React.FC<{
           {d.customArea ? (
             <div className="flex gap-2">
               <input value={d.area} onChange={(e) => set({ area: e.target.value })} placeholder="Write your area" className={field + bad('area')} />
-              <button type="button" onClick={() => set({ customArea: false, area: '' })} className="px-2 text-xs underline text-[#575653] cursor-pointer shrink-0">
+              <button type="button" onClick={() => set({ customArea: false, area: '' })} className="px-2 text-xs underline text-soft cursor-pointer shrink-0">
                 List
               </button>
             </div>

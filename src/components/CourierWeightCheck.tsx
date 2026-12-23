@@ -33,14 +33,14 @@ export const CourierWeightCheck: React.FC<{ orderId: string; declaredKg?: number
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-[11px] underline text-[#575653] cursor-pointer inline-flex items-center gap-1">
+      <button type="button" onClick={() => setOpen(true)} className="text-2xs underline text-soft cursor-pointer inline-flex items-center gap-1">
         <Scale className="w-3 h-3" /> Courier charged more weight?
       </button>
     );
   }
 
   return (
-    <div className="p-2.5 bg-amber-50 border border-amber-300 space-y-2 text-xs">
+    <div className="p-2.5 bg-amber-50 border border-amber-300 space-y-2 text-xs rounded-btn">
       <div className="font-semibold text-amber-950 flex items-center gap-1">
         <Scale className="w-3.5 h-3.5" /> Courier weight check {declaredKg ? `(seller wrote ${declaredKg} kg)` : ''} <HelpDot id="admin.order.courierWeight" />
       </div>
@@ -62,11 +62,11 @@ export const CourierWeightCheck: React.FC<{ orderId: string; declaredKg?: number
                   setKg(e.target.value);
                   setResult(null);
                 }}
-                className="w-20 px-2 py-1.5 rounded-lg border border-[#DCD9D2] bg-white"
+                className="w-20 px-2 py-1.5 rounded-lg border border-line-2 bg-white"
               />
               kg
             </label>
-            <button type="button" disabled={busy || !(Number(kg) > 0)} onClick={() => send(false)} className="px-3 py-1.5 border border-[#141413] rounded-lg font-semibold cursor-pointer disabled:opacity-50">
+            <button type="button" disabled={busy || !(Number(kg) > 0)} onClick={() => send(false)} className="px-3 py-1.5 border border-ink rounded-lg font-semibold cursor-pointer disabled:opacity-50">
               {busy && !result ? 'Checking...' : 'Check extra'}
             </button>
           </div>
@@ -77,11 +77,11 @@ export const CourierWeightCheck: React.FC<{ orderId: string; declaredKg?: number
                 <strong>extra Rs {result.extra}</strong>
               </p>
               {result.extra > 0 ? (
-                <button type="button" disabled={busy} onClick={() => send(true)} className="px-3 py-1.5 bg-[#141413] text-white rounded-lg font-semibold cursor-pointer disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => send(true)} className="px-3 py-1.5 bg-brand text-white rounded-lg font-semibold cursor-pointer disabled:opacity-50">
                   {busy ? 'Charging...' : `Charge Rs ${result.extra} to the seller`}
                 </button>
               ) : (
-                <p className="text-[#575653]">The courier's rate is the same at both weights: nothing to charge.</p>
+                <p className="text-soft">The courier's rate is the same at both weights: nothing to charge.</p>
               )}
             </div>
           )}

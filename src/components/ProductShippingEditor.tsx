@@ -28,8 +28,8 @@ const nameOf = (iso: string) => {
   return c ? `${c.flag} ${c.name}` : iso;
 };
 
-const inputCls = 'w-full px-3 py-2 bg-white border border-black/20 text-xs text-[#141413] focus:border-black focus:outline-none';
-const labelCls = 'block text-[11px] font-bold text-[#141413] mb-1';
+const inputCls = 'w-full px-3 py-2 bg-white border border-black/20 text-xs text-ink focus:border-black focus:outline-none';
+const labelCls = 'block text-2xs font-bold text-ink mb-1';
 
 export const ProductShippingEditor: React.FC<{
   value: ShippingForm;
@@ -45,10 +45,10 @@ export const ProductShippingEditor: React.FC<{
     setPick('');
   };
   return (
-    <div className="sm:col-span-2 pt-2 border-t border-black/10 space-y-3">
+    <div className="sm:col-span-2 pt-2 border-t border-line space-y-3">
       <div>
-        <div className="text-xs font-bold text-[#141413]">Shipping</div>
-        <p className="text-[11px] text-[#575653]">
+        <div className="text-xs font-bold text-ink">Shipping</div>
+        <p className="text-2xs text-soft">
           This product ships from your warehouse in <strong>{nameOf(fromCountry)}</strong>. Customers in that country see it first;
           customers elsewhere see it only where you ship. Leave a fee empty to use the store's standard rates; 0 = free shipping.
         </p>
@@ -63,7 +63,7 @@ export const ProductShippingEditor: React.FC<{
         ).map(([k, label]) => (
           <label
             key={k}
-            className={`px-3 py-1.5 border text-xs font-bold cursor-pointer ${value.shipsTo === k ? 'bg-black text-white border-black' : 'bg-white border-black/15'}`}
+            className={`px-3 py-1.5 border text-xs font-bold cursor-pointer rounded-card ${value.shipsTo === k ? 'bg-black text-white border-black' : 'bg-white border-line-2'}`}
           >
             <input type="radio" className="sr-only" checked={value.shipsTo === k} onChange={() => set({ shipsTo: k })} />
             {label}
@@ -89,13 +89,13 @@ export const ProductShippingEditor: React.FC<{
                 key={iso}
                 type="button"
                 onClick={() => set({ countries: value.countries.filter((c) => c !== iso) })}
-                className="px-2 py-1 bg-[#F7F6F2] border border-black/10 text-[11px] font-semibold hover:bg-rose-50 cursor-pointer"
+                className="px-2 py-1 bg-mist border border-line text-2xs font-semibold hover:bg-rose-50 cursor-pointer rounded-btn"
                 title="Remove"
               >
                 {nameOf(iso)} ✕
               </button>
             ))}
-            {!value.countries.length && <span className="text-[11px] text-rose-700">Add at least one country.</span>}
+            {!value.countries.length && <span className="text-2xs text-rose-700">Add at least one country.</span>}
           </div>
         </div>
       )}
@@ -116,11 +116,11 @@ export const ProductShippingEditor: React.FC<{
         </div>
       </div>
       {fromCountry !== 'PK' && (value.localFee.trim() === '' || (value.shipsTo !== 'LOCAL' && value.intlFee.trim() === '')) && (
-        <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 px-2 py-1.5">
+        <p className="text-2xs text-amber-800 bg-amber-50 border border-amber-200 px-2 py-1.5">
           The store's standard rates are for parcels from Pakistan. Enter your own fees, otherwise customers have to ask for a shipping quote first.
         </p>
       )}
-      <p className="text-[10px] text-[#787774]">
+      <p className="text-3xs text-mute">
         One parcel per order from your shop: if a customer buys several of your products, the highest of their fees is charged once.
       </p>
     </div>

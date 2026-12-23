@@ -131,16 +131,16 @@ export const AdminGrowthPanel: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 text-xs text-[#141413]">
+    <div className="space-y-5 text-xs text-ink">
       <div>
         <h2 className="text-lg font-bold">Marketing & Growth <HelpDot id="admin.tab.GROWTH" /></h2>
-        <p className="text-[#575653]">Bring more customers and sellers. Every discount here is checked again by the server at checkout.</p>
+        <p className="text-soft">Bring more customers and sellers. Every discount here is checked again by the server at checkout.</p>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className={box}>
           <div className="font-bold flex items-center gap-1.5 text-sm">
-            <Gift className="w-4 h-4 text-[#0E7A43]" /> Welcome discount (first order) <HelpDot id="admin.growth.welcome" />
+            <Gift className="w-4 h-4 text-brand" /> Welcome discount (first order) <HelpDot id="admin.growth.welcome" />
           </div>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={welcome.enabled} onChange={(e) => setWelcome({ ...welcome, enabled: e.target.checked })} /> New visitors see a popup with the code
@@ -151,12 +151,12 @@ export const AdminGrowthPanel: React.FC = () => {
             <span className="self-center">% off, max PKR</span>
             <input className={`${input} w-24`} value={welcome.maxDiscount ?? ''} onChange={(e) => setWelcome({ ...welcome, maxDiscount: Number(e.target.value) })} inputMode="numeric" />
           </div>
-          <p className="text-[#575653]">Only a customer's first order (by phone number and account). Paid by the store, not the seller.</p>
+          <p className="text-soft">Only a customer's first order (by phone number and account). Paid by the store, not the seller.</p>
         </div>
 
         <div className={box}>
           <div className="font-bold flex items-center gap-1.5 text-sm">
-            <Users className="w-4 h-4 text-[#0E7A43]" /> Refer & Earn <HelpDot id="admin.growth.refer" />
+            <Users className="w-4 h-4 text-brand" /> Refer & Earn <HelpDot id="admin.growth.refer" />
           </div>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={referral.enabled} onChange={(e) => setReferral({ ...referral, enabled: e.target.checked })} /> Customers get a share link in My Account
@@ -167,32 +167,32 @@ export const AdminGrowthPanel: React.FC = () => {
             per friend · use up to
             <input className={`${input} w-16`} value={referral.maxPercentOfOrder} onChange={(e) => setReferral({ ...referral, maxPercentOfOrder: Number(e.target.value) })} inputMode="numeric" />% of an order
           </div>
-          <p className="text-[#575653]">Credit is earned only when the friend's first order is delivered.</p>
+          <p className="text-soft">Credit is earned only when the friend's first order is delivered.</p>
         </div>
 
         <div className={box}>
           <div className="font-bold flex items-center gap-1.5 text-sm">
-            <Eye className="w-4 h-4 text-[#0E7A43]" /> Live purchase notifications
+            <Eye className="w-4 h-4 text-brand" /> Live purchase notifications
           </div>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={proof} onChange={(e) => setProof(e.target.checked)} /> Show "Ayesha (Lahore) bought ..." in the store
           </label>
-          <p className="text-[#575653]">Only real orders of the last 7 days, first name and city only. Customers can close it.</p>
+          <p className="text-soft">Only real orders of the last 7 days, first name and city only. Customers can close it.</p>
         </div>
 
         <div className={box}>
           <div className="font-bold flex items-center gap-1.5 text-sm">
-            <Store className="w-4 h-4 text-[#0E7A43]" /> New sellers: 0% commission
+            <Store className="w-4 h-4 text-brand" /> New sellers: 0% commission
           </div>
           <div className="flex items-center gap-2">
             First
             <input className={`${input} w-20`} value={freeDays} onChange={(e) => setFreeDays(e.target.value)} inputMode="numeric" />
             days after approval (0 = off)
           </div>
-          <p className="text-[#575653]">Sellers see it in Seller Center. Orders in this period are recorded with 0% commission.</p>
+          <p className="text-soft">Sellers see it in Seller Center. Orders in this period are recorded with 0% commission.</p>
         </div>
       </div>
-      <button type="button" onClick={saveGrowth} className="px-5 py-2 bg-[#0E7A43] text-white font-bold cursor-pointer">
+      <button type="button" onClick={saveGrowth} className="px-5 py-2 bg-brand text-white font-bold cursor-pointer rounded-btn">
         Save these settings
       </button>
 
@@ -225,13 +225,13 @@ export const AdminGrowthPanel: React.FC = () => {
         {matches.length > 0 && !chosen && (
           <div className="flex flex-wrap gap-1">
             {matches.map((p) => (
-              <button key={p.id} type="button" onClick={() => setDealProduct(p.id)} className="px-2 py-1 border border-black/15 hover:border-black cursor-pointer">
+              <button key={p.id} type="button" onClick={() => setDealProduct(p.id)} className="px-2 py-1 border border-line-2 hover:border-black cursor-pointer rounded-btn">
                 {p.name.slice(0, 45)} · {formatPKR(p.price)}
               </button>
             ))}
           </div>
         )}
-        <p className="text-[#575653]">Up to {MAX_FLASH_DAYS} days. Sellers can also start deals on their own products in Seller Center.</p>
+        <p className="text-soft">Up to {MAX_FLASH_DAYS} days. Sellers can also start deals on their own products in Seller Center.</p>
         {liveDeals.length > 0 && (
           <ul className="divide-y divide-black/[0.06]">
             {liveDeals.map((p) => (
@@ -240,7 +240,7 @@ export const AdminGrowthPanel: React.FC = () => {
                   {p.name.slice(0, 50)} · <strong className="text-[#B91C1C]">{formatPKR(Number(p.flashPrice))}</strong> instead of {formatPKR(p.price)} · until{' '}
                   {new Date(p.flashEndsAt!).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                 </span>
-                <button type="button" disabled={dealBusy} onClick={() => saveDeal(p.id, { clear: true })} className="px-2 py-1 border border-black/20 cursor-pointer">
+                <button type="button" disabled={dealBusy} onClick={() => saveDeal(p.id, { clear: true })} className="px-2 py-1 border border-line-2 cursor-pointer rounded-btn">
                   End deal
                 </button>
               </li>
@@ -253,21 +253,21 @@ export const AdminGrowthPanel: React.FC = () => {
       <div className={box}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="font-bold flex items-center gap-1.5 text-sm">
-            <CalendarHeart className="w-4 h-4 text-[#0E7A43]" /> Event & festival zones (Eid, Black Friday, New Year...) <HelpDot id="admin.growth.campaign" />
+            <CalendarHeart className="w-4 h-4 text-brand" /> Event & festival zones (Eid, Black Friday, New Year...) <HelpDot id="admin.growth.campaign" />
           </div>
           <div className="flex flex-wrap gap-1">
             {presets.map((p) => (
-              <button key={p.title} type="button" onClick={() => setEditing({ ...blank, ...p } as Campaign)} className="px-2 py-1 border border-black/15 cursor-pointer">
+              <button key={p.title} type="button" onClick={() => setEditing({ ...blank, ...p } as Campaign)} className="px-2 py-1 border border-line-2 cursor-pointer rounded-btn">
                 + {p.title}
               </button>
             ))}
-            <button type="button" onClick={() => setEditing({ ...blank })} className="px-2 py-1 bg-[#141413] text-white flex items-center gap-1 cursor-pointer">
+            <button type="button" onClick={() => setEditing({ ...blank })} className="px-2 py-1 bg-brand text-white flex items-center gap-1 cursor-pointer rounded-btn">
               <Plus className="w-3 h-3" /> New
             </button>
           </div>
         </div>
         {editing && (
-          <div className="p-3 bg-[#FBFBF9] border border-black/10 grid gap-2 sm:grid-cols-2">
+          <div className="p-3 bg-page border border-line grid gap-2 sm:grid-cols-2 rounded-btn">
             <input className={input} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} placeholder="Title (e.g. Eid Gifts Festival)" />
             <input className={input} value={editing.badge || ''} onChange={(e) => setEditing({ ...editing, badge: e.target.value })} placeholder="Badge (e.g. EID SPECIAL)" />
             <input className={`${input} sm:col-span-2`} value={editing.subtitle || ''} onChange={(e) => setEditing({ ...editing, subtitle: e.target.value })} placeholder="Subtitle" />
@@ -292,33 +292,33 @@ export const AdminGrowthPanel: React.FC = () => {
               <input type="checkbox" checked={editing.active} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} /> Active
             </label>
             <div className="flex gap-2 sm:col-span-2">
-              <button type="button" onClick={saveCampaign} className="px-4 py-1.5 bg-[#0E7A43] text-white font-bold cursor-pointer">
+              <button type="button" onClick={saveCampaign} className="px-4 py-1.5 bg-brand text-white font-bold cursor-pointer rounded-btn">
                 Save campaign
               </button>
-              <button type="button" onClick={() => setEditing(null)} className="px-4 py-1.5 border border-black/20 cursor-pointer">
+              <button type="button" onClick={() => setEditing(null)} className="px-4 py-1.5 border border-line-2 cursor-pointer rounded-btn">
                 Cancel
               </button>
             </div>
           </div>
         )}
         {campaigns.length === 0 ? (
-          <p className="text-[#575653]">No campaigns yet. Live campaigns show as banners on the home page, each with its own page.</p>
+          <p className="text-soft">No campaigns yet. Live campaigns show as banners on the home page, each with its own page.</p>
         ) : (
           <ul className="divide-y divide-black/[0.06]">
             {campaigns.map((c) => (
               <li key={c.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  <strong>{c.title}</strong> {isCampaignLive(c) ? <span className="text-emerald-700 font-bold">· LIVE</span> : <span className="text-[#787774]">· not live</span>}
-                  <span className="text-[#575653]"> · /#campaign/{c.slug}</span>
+                  <strong>{c.title}</strong> {isCampaignLive(c) ? <span className="text-emerald-700 font-bold">· LIVE</span> : <span className="text-mute">· not live</span>}
+                  <span className="text-soft"> · /#campaign/{c.slug}</span>
                 </span>
                 <span className="flex gap-1">
-                  <button type="button" onClick={() => setEditing(c)} className="px-2 py-1 border border-black/20 cursor-pointer">
+                  <button type="button" onClick={() => setEditing(c)} className="px-2 py-1 border border-line-2 cursor-pointer rounded-btn">
                     Edit
                   </button>
                   <button
                     type="button"
                     onClick={() => window.confirm(`Delete "${c.title}"?`) && updateStoreSettings({ campaigns: campaigns.filter((x) => x.id !== c.id) })}
-                    className="px-2 py-1 border border-rose-300 text-rose-700 cursor-pointer"
+                    className="px-2 py-1 border border-rose-300 text-rose-700 cursor-pointer rounded-btn"
                   >
                     Delete
                   </button>
@@ -333,17 +333,17 @@ export const AdminGrowthPanel: React.FC = () => {
       <div className={box}>
         <div className="flex items-center justify-between gap-2">
           <div className="font-bold flex items-center gap-1.5 text-sm">
-            <ShoppingCart className="w-4 h-4 text-[#0E7A43]" /> Abandoned checkouts ({carts?.length ?? '…'})
+            <ShoppingCart className="w-4 h-4 text-brand" /> Abandoned checkouts ({carts?.length ?? '…'})
           </div>
-          <button type="button" onClick={loadCarts} className="px-2 py-1 border border-black/20 cursor-pointer">
+          <button type="button" onClick={loadCarts} className="px-2 py-1 border border-line-2 cursor-pointer rounded-btn">
             Refresh
           </button>
         </div>
-        <p className="text-[#575653]">
+        <p className="text-soft">
           Customers who entered their phone or e-mail at checkout, agreed to a reminder, and did not order within 30 minutes. "Send WhatsApp" opens WhatsApp
           with a ready message; you press send.
         </p>
-        <div className="p-3 bg-[#F7F6F2] border border-black/10 space-y-2">
+        <div className="p-3 bg-mist border border-line space-y-2 rounded-btn">
           <label className="flex items-center gap-2 font-semibold cursor-pointer">
             <input
               type="checkbox"
@@ -352,7 +352,7 @@ export const AdminGrowthPanel: React.FC = () => {
             />
             Send one reminder e-mail by itself <HelpDot id="admin.growth.cartEmail" />
           </label>
-          <label className="flex flex-wrap items-center gap-2 text-[#575653]">
+          <label className="flex flex-wrap items-center gap-2 text-soft">
             Send it
             <select
               className={input}
@@ -375,7 +375,7 @@ export const AdminGrowthPanel: React.FC = () => {
             </select>
             after the customer leaves the checkout.
           </label>
-          <p className="text-[11px] text-[#575653]">
+          <p className="text-2xs text-soft">
             Only to customers who left the reminder box ticked. It shows their items with today's prices and a "Finish my order" button that puts the
             same items back in their cart. One e-mail per cart (never more than one a week); each e-mail has a link to stop cart e-mails.
           </p>
@@ -383,7 +383,7 @@ export const AdminGrowthPanel: React.FC = () => {
         {carts === null ? (
           <p>Loading...</p>
         ) : carts.length === 0 ? (
-          <p className="text-[#575653]">None right now.</p>
+          <p className="text-soft">None right now.</p>
         ) : (
           <ul className="divide-y divide-black/[0.06]">
             {carts.map((c) => (
@@ -391,22 +391,22 @@ export const AdminGrowthPanel: React.FC = () => {
                 <span>
                   <strong>{c.name || 'Customer'}</strong> · <span className="font-mono">{c.phone || c.email || ''}</span> · {formatPKR(c.total)} ·{' '}
                   {(c.items || []).map((it: any) => `${String(it.name).slice(0, 30)} ×${it.quantity}`).join(', ')}
-                  <span className="text-[#787774]"> · {new Date(c.updatedAt).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
+                  <span className="text-mute"> · {new Date(c.updatedAt).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span>
                   {c.status === 'REMINDED' && <span className="ml-1 text-emerald-700 font-bold">· reminded</span>}
                   {c.emailedAt && <span className="ml-1 text-sky-700 font-bold">· e-mail sent</span>}
                   {!c.emailedAt && c.emailDueAt && settings.abandonedCartEmailEnabled !== false && (
-                    <span className="ml-1 text-[#787774]">
+                    <span className="ml-1 text-mute">
                       · e-mail at {new Date(c.emailDueAt).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' })}
                     </span>
                   )}
                 </span>
                 <span className="flex gap-1">
                   {c.phone && (
-                    <button type="button" onClick={() => remind(c)} className="px-2.5 py-1 bg-emerald-600 text-white font-bold flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => remind(c)} className="px-2.5 py-1 bg-emerald-600 text-white font-bold flex items-center gap-1 cursor-pointer rounded-btn">
                       <MessageCircle className="w-3.5 h-3.5" /> Send WhatsApp
                     </button>
                   )}
-                  <button type="button" onClick={() => removeCart(c)} aria-label="Remove" className="px-2 py-1 border border-black/20 cursor-pointer">
+                  <button type="button" onClick={() => removeCart(c)} aria-label="Remove" className="px-2 py-1 border border-line-2 cursor-pointer rounded-btn">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </span>

@@ -74,20 +74,20 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
   ];
 
   return (
-    <div className="bg-[#F6F5F1]">
+    <div className="bg-mist">
       {/* ---------------------------------------------------------- hero + join box */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0B3D24] via-[#0E5E37] to-[#0E7A43] text-white">
+      <section className="relative overflow-hidden bg-gradient-to-br from-brand-night via-brand-2 to-brand text-white">
         <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-white/5" />
-        <div className="absolute -bottom-32 -left-20 w-96 h-96 rounded-full bg-[#E5C98A]/10" />
+        <div className="absolute -bottom-32 -left-20 w-96 h-96 rounded-full bg-gold/10" />
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-8 items-start">
           <div className="space-y-5">
             {freeDays > 0 && (
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#E5C98A] text-[#3B2A05] text-[12px] font-bold shadow">
+              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gold text-ink text-xs font-bold shadow">
                 <Zap className="w-4 h-4" /> Limited offer: 0% commission for your first {freeDays} days
               </span>
             )}
             <h1 className="text-[32px] max-[380px]:text-[26px] sm:text-[44px] leading-[1.08] font-bold tracking-tight">
-              Sell to customers all over Pakistan — <span className="text-[#E5C98A]">from your own shop on {storeName}</span>
+              Sell to customers all over Pakistan — <span className="text-gold">from your own shop on {storeName}</span>
             </h1>
             <p className="text-[15px] max-[380px]:text-[14px] sm:text-base text-white/85 max-w-xl leading-relaxed">
               Apna kaam online le jayein. Products list karein, orders paayein, parcel bhejein — aur har delivered order ki kamai seedha apne
@@ -97,7 +97,7 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
               <button
                 type="button"
                 onClick={joinNow}
-                className="px-6 py-3 rounded-xl bg-white text-[#0B5E34] text-[15px] font-bold shadow-lg hover:bg-[#F2F1EC] cursor-pointer"
+                className="px-6 py-3 rounded-xl bg-white text-brand-2 text-[15px] font-bold shadow-lg hover:bg-mist cursor-pointer"
               >
                 Start selling — it's free
               </button>
@@ -117,7 +117,7 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
               ))}
             </ul>
           </div>
-          <div id="seller-join" className="scroll-mt-20 bg-white text-[#141413] rounded-2xl shadow-2xl p-5 sm:p-6">
+          <div id="seller-join" className="scroll-mt-20 bg-white text-ink rounded-2xl shadow-2xl p-5 sm:p-8 [&>div]:max-w-none">
             {authPanel}
           </div>
         </div>
@@ -127,7 +127,7 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
       <section className="max-w-6xl mx-auto px-4 sm:px-6 -mt-2 pt-10">
         <div className="flex items-end justify-between gap-2 mb-4">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#0E7A43]">Offers for sellers</div>
+            <div className="text-xs font-semibold text-mute">Offers for sellers</div>
             <h2 className="text-2xl font-bold tracking-tight">Running right now</h2>
           </div>
         </div>
@@ -138,14 +138,14 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
               <div
                 key={i}
                 className={`p-5 rounded-2xl border shadow-sm ${
-                  i === 0 ? 'bg-gradient-to-br from-[#FFF7E3] to-[#FDEBC2] border-[#EBCB7E]' : 'bg-white border-[#E7E5DF]'
+                  i === 0 ? 'bg-gradient-to-br from-gold-tint to-gold-tint border-gold' : 'bg-white border-line'
                 }`}
               >
-                <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${i === 0 ? 'bg-[#E5C98A] text-[#3B2A05]' : 'bg-[#E8F3EC] text-[#0B5E34]'}`}>
+                <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${i === 0 ? 'bg-gold text-ink' : 'bg-brand-tint text-brand-2'}`}>
                   <Icon className="w-5 h-5" />
                 </span>
                 <div className="mt-3 text-[15px] font-bold">{o.title}</div>
-                {o.text && <p className="mt-1 text-[13px] text-[#6B6963] leading-relaxed">{o.text}</p>}
+                {o.text && <p className="mt-1 text-[13px] text-mute leading-relaxed">{o.text}</p>}
               </div>
             );
           })}
@@ -166,10 +166,10 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
               .map((s: any) => {
                 const Icon = s.icon;
                 return (
-                  <div key={s.l} className="p-4 rounded-2xl bg-white border border-[#E7E5DF] shadow-sm">
-                    <Icon className="w-5 h-5 text-[#0E7A43]" />
+                  <div key={s.l} className="p-4 rounded-2xl bg-white border border-line shadow-sm">
+                    <Icon className="w-5 h-5 text-brand" />
                     <div className="mt-2 text-xl sm:text-2xl font-bold tracking-tight">{s.n}</div>
-                    <div className="text-[12px] text-[#6B6963]">{s.l}</div>
+                    <div className="text-xs text-mute">{s.l}</div>
                   </div>
                 );
               })}
@@ -179,18 +179,18 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
 
       {/* ---------------------------------------------------------- why sell here */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12">
-        <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#0E7A43]">Why sell with us</div>
+        <div className="text-xs font-semibold text-mute">Why sell with us</div>
         <h2 className="text-2xl font-bold tracking-tight mb-4">Everything you need to sell online</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {benefits.map((b) => {
             const Icon = b.icon;
             return (
-              <div key={b.title} className="p-5 rounded-2xl bg-white border border-[#E7E5DF] shadow-sm">
-                <span className="w-10 h-10 rounded-xl bg-[#E8F3EC] text-[#0B5E34] flex items-center justify-center">
+              <div key={b.title} className="p-5 rounded-2xl bg-white border border-line shadow-sm">
+                <span className="w-10 h-10 rounded-xl bg-brand-tint text-brand-2 flex items-center justify-center">
                   <Icon className="w-5 h-5" />
                 </span>
                 <div className="mt-3 text-[15px] font-bold">{b.title}</div>
-                <p className="mt-1 text-[13px] text-[#6B6963] leading-relaxed">{b.text}</p>
+                <p className="mt-1 text-[13px] text-mute leading-relaxed">{b.text}</p>
               </div>
             );
           })}
@@ -199,14 +199,14 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
 
       {/* ---------------------------------------------------------- how it works */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12">
-        <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#0E7A43]">How it works</div>
+        <div className="text-xs font-semibold text-mute">How it works</div>
         <h2 className="text-2xl font-bold tracking-tight mb-4">Start in 4 simple steps</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {steps.map((s, i) => (
-            <div key={s.title} className="relative p-5 rounded-2xl bg-white border border-[#E7E5DF] shadow-sm">
-              <span className="w-9 h-9 rounded-full bg-[#0E7A43] text-white font-bold flex items-center justify-center">{i + 1}</span>
+            <div key={s.title} className="relative p-5 rounded-2xl bg-white border border-line shadow-sm">
+              <span className="w-9 h-9 rounded-full bg-brand text-white font-bold flex items-center justify-center">{i + 1}</span>
               <div className="mt-3 text-[15px] font-bold">{s.title}</div>
-              <p className="mt-1 text-[13px] text-[#6B6963]">{s.text}</p>
+              <p className="mt-1 text-[13px] text-mute">{s.text}</p>
             </div>
           ))}
         </div>
@@ -217,12 +217,12 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
         <h2 className="text-2xl font-bold tracking-tight mb-4 text-center">Questions sellers ask</h2>
         <div className="space-y-2">
           {faq.map((f) => (
-            <details key={f.q} className="group rounded-2xl bg-white border border-[#E7E5DF] shadow-sm">
+            <details key={f.q} className="group rounded-2xl bg-white border border-line shadow-sm">
               <summary className="list-none cursor-pointer px-5 py-4 flex items-center justify-between gap-3 text-[14px] font-semibold">
                 {f.q}
-                <span className="text-[#0E7A43] text-lg leading-none group-open:rotate-45 transition-transform">+</span>
+                <span className="text-brand text-lg leading-none group-open:rotate-45 transition-transform">+</span>
               </summary>
-              <p className="px-5 pb-4 text-[13px] text-[#6B6963] leading-relaxed">{f.a}</p>
+              <p className="px-5 pb-4 text-[13px] text-mute leading-relaxed">{f.a}</p>
             </details>
           ))}
         </div>
@@ -230,9 +230,9 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
 
       {/* ---------------------------------------------------------- final call */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
-        <div className="rounded-3xl bg-gradient-to-r from-[#0B3D24] to-[#0E7A43] text-white p-6 sm:p-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+        <div className="rounded-3xl bg-gradient-to-r from-brand-night to-brand text-white p-6 sm:p-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
           <div>
-            <div className="flex items-center gap-2 text-[#E5C98A] text-[12px] font-bold uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-gold text-xs font-bold">
               <Users className="w-4 h-4" /> Join the marketplace
             </div>
             <div className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight">Your shop can be live today.</div>
@@ -241,7 +241,7 @@ export const SellerLanding: React.FC<{ authPanel: React.ReactNode }> = ({ authPa
           <button
             type="button"
             onClick={joinNow}
-            className="px-7 py-3.5 rounded-xl bg-white text-[#0B5E34] text-[15px] font-bold shadow-lg hover:bg-[#F2F1EC] cursor-pointer"
+            className="px-7 py-3.5 rounded-xl bg-white text-brand-2 text-[15px] font-bold shadow-lg hover:bg-mist cursor-pointer"
           >
             Open my shop
           </button>

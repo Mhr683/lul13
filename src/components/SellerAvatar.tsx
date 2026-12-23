@@ -23,7 +23,7 @@ export const SellerAvatar: React.FC<{ src?: string | null; name: string; size?: 
       height={size}
       onError={() => setBroken(true)}
       referrerPolicy="no-referrer"
-      className={`rounded-full object-cover shrink-0 bg-[#F4F3EF] ${className}`}
+      className={`rounded-full object-cover shrink-0 bg-mist ${className}`}
       style={{ width: size, height: size }}
     />
   ) : (

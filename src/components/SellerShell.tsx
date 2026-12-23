@@ -73,7 +73,7 @@ export const SellerShell: React.FC<{
     <nav className="space-y-5">
       {p.groups.map((g) => (
         <div key={g.label}>
-          <div className="px-3 mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8A8780]">{g.label}</div>
+          <div className="px-3 mb-1.5 text-2xs font-bold text-mute">{g.label}</div>
           <div className="space-y-0.5">
             {g.tabs.map((t) => {
               const Icon = t.icon;
@@ -84,19 +84,19 @@ export const SellerShell: React.FC<{
                   type="button"
                   onClick={() => onPick(t.id)}
                   className={`group w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-semibold cursor-pointer transition-colors ${
-                    on ? 'bg-[#E8F3EC] text-[#0B5E34]' : 'text-[#3A3936] hover:bg-[#F2F1EC]'
+                    on ? 'bg-brand-tint text-brand-2' : 'text-ink-2 hover:bg-mist'
                   }`}
                 >
                   <span
                     className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                      on ? 'bg-[#0E7A43] text-white' : 'bg-[#F2F1EC] text-[#575653] group-hover:bg-white'
+                      on ? 'bg-brand text-white' : 'bg-mist text-soft group-hover:bg-white'
                     }`}
                   >
                     <Icon className="w-4 h-4" />
                   </span>
                   <span className="flex-1 text-left truncate">{t.label}</span>
                   {!!t.badge && (
-                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-600 text-white text-3xs font-bold flex items-center justify-center">
                       {t.badge}
                     </span>
                   )}
@@ -110,12 +110,12 @@ export const SellerShell: React.FC<{
   );
 
   const ShopCard = () => (
-    <div className="flex items-center gap-3 p-3 rounded-xl bg-[#F7F6F2] border border-[#E7E5DF]">
-      <SellerAvatar src={p.shopLogo} name={p.shopName} size={40} className="border border-black/10" />
+    <div className="flex items-center gap-3 p-3 rounded-xl bg-mist border border-line">
+      <SellerAvatar src={p.shopLogo} name={p.shopName} size={40} className="border border-line" />
       <div className="min-w-0">
         <div className="text-[13px] font-bold truncate">{p.shopName}</div>
-        {p.shopId && <div className="text-[11px] text-[#575653]">Shop ID: <strong className="font-mono text-[#141413]">{p.shopId}</strong></div>}
-        <a href={p.shopUrl} target="_blank" rel="noopener noreferrer" className="text-[11px] font-semibold text-[#0E7A43] inline-flex items-center gap-1">
+        {p.shopId && <div className="text-2xs text-soft">Shop ID: <strong className="font-mono text-ink">{p.shopId}</strong></div>}
+        <a href={p.shopUrl} target="_blank" rel="noopener noreferrer" className="text-2xs font-semibold text-brand inline-flex items-center gap-1">
           View my shop <ExternalLink className="w-3 h-3" />
         </a>
       </div>
@@ -123,31 +123,31 @@ export const SellerShell: React.FC<{
   );
 
   return (
-    <div className="seller-ui min-h-screen bg-[#F6F5F1] text-[#141413]">
+    <div className="seller-ui min-h-screen bg-mist text-ink">
       {/* ------------------------------------------------ top bar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#E7E5DF]">
-        <div className="h-14 px-3 sm:px-5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-line">
+        <div className="h-14 px-2.5 sm:px-5 flex items-center justify-between gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             <button
               type="button"
               aria-label="Menu"
               onClick={() => setDrawer(true)}
-              className="lg:hidden w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[#F2F1EC] cursor-pointer"
+              className="lg:hidden w-9 h-9 rounded-lg flex items-center justify-center hover:bg-mist cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
             <BrandLogo name={p.storeName} size="sm" />
-            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-[#0E7A43] text-white text-[10px] font-bold uppercase tracking-wider">
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-brand text-white text-3xs font-bold">
               Seller Center
             </span>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
             <div className="hidden md:block">
               <PWAInstallButton />
             </div>
             <a
               href={p.storeUrl}
-              className="hidden md:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#3A3936] hover:bg-[#F2F1EC]"
+              className="hidden md:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-ink-2 hover:bg-mist"
             >
               Store <ExternalLink className="w-3.5 h-3.5" />
             </a>
@@ -157,11 +157,11 @@ export const SellerShell: React.FC<{
               type="button"
               aria-label="Messages and notices"
               onClick={() => go('MESSAGES')}
-              className="relative w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[#F2F1EC] cursor-pointer"
+              className="relative w-9 h-9 rounded-lg flex items-center justify-center hover:bg-mist cursor-pointer"
             >
-              <Bell className="w-5 h-5 text-[#3A3936]" />
+              <Bell className="w-5 h-5 text-ink-2" />
               {p.unread > 0 && (
-                <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-3xs font-bold flex items-center justify-center">
                   {p.unread}
                 </span>
               )}
@@ -171,27 +171,27 @@ export const SellerShell: React.FC<{
               <button
                 type="button"
                 onClick={() => setMenu(!menu)}
-                className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full hover:bg-[#F2F1EC] cursor-pointer"
+                className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full hover:bg-mist cursor-pointer"
               >
-                <SellerAvatar src={p.shopLogo} name={p.shopName} size={30} className="border border-black/10" />
+                <SellerAvatar src={p.shopLogo} name={p.shopName} size={30} className="border border-line" />
                 <span className="hidden sm:block max-w-[140px] truncate text-xs font-bold">{p.shopName}</span>
-                <ChevronDown className="w-4 h-4 text-[#8A8780]" />
+                <ChevronDown className="w-4 h-4 text-mute" />
               </button>
               {menu && (
-                <div className="absolute right-0 mt-2 w-60 bg-white rounded-xl border border-[#E7E5DF] shadow-xl p-2 text-[13px] z-50">
-                  <div className="px-2 py-2 border-b border-[#EFEDE8] mb-1">
+                <div className="absolute right-0 mt-2 w-60 bg-white rounded-xl border border-line shadow-xl p-2 text-[13px] z-50">
+                  <div className="px-2 py-2 border-b border-line mb-1">
                     <div className="font-bold truncate">{p.shopName}</div>
-                    <div className="text-[11px] text-[#8A8780]">{p.subtitle}</div>
+                    <div className="text-2xs text-mute">{p.subtitle}</div>
                   </div>
-                  <a href={p.shopUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-[#F2F1EC]">
+                  <a href={p.shopUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-mist">
                     <ExternalLink className="w-4 h-4" /> View my shop
                   </a>
                   {!p.helper && (
                   <>
-                  <button type="button" onClick={() => go('PROFILE')} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-[#F2F1EC] cursor-pointer">
+                  <button type="button" onClick={() => go('PROFILE')} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-mist cursor-pointer">
                     <UserCog className="w-4 h-4" /> Profile & payout
                   </button>
-                  <button type="button" onClick={() => go('RULES')} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-[#F2F1EC] cursor-pointer">
+                  <button type="button" onClick={() => go('RULES')} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-mist cursor-pointer">
                     <ShieldCheck className="w-4 h-4" /> Seller rules
                   </button>
                   </>
@@ -212,7 +212,7 @@ export const SellerShell: React.FC<{
 
       <div className="flex">
         {/* ------------------------------------------------ sidebar (computers) */}
-        <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto bg-white border-r border-[#E7E5DF] p-3 gap-4">
+        <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto bg-white border-r border-line p-3 gap-4">
           <ShopCard />
           <Nav onPick={go} />
         </aside>
@@ -225,7 +225,7 @@ export const SellerShell: React.FC<{
                 <h1 className="text-[22px] sm:text-2xl font-bold tracking-tight flex items-center gap-2">
                   {p.page.title} {p.page.help && <HelpDot id={p.page.help} />}
                 </h1>
-                {p.page.description && <p className="text-[13px] text-[#6B6963] mt-0.5">{p.page.description}</p>}
+                {p.page.description && <p className="text-[13px] text-mute mt-0.5">{p.page.description}</p>}
               </div>
             </div>
             {p.banner}
@@ -235,7 +235,7 @@ export const SellerShell: React.FC<{
       </div>
 
       {/* ------------------------------------------------ bottom bar (phones) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E7E5DF] pb-[env(safe-area-inset-bottom)]">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-line pb-[env(safe-area-inset-bottom)]">
         <div className="grid" style={{ gridTemplateColumns: `repeat(${p.mobileTabs.length + 1}, minmax(0, 1fr))` }}>
           {p.mobileTabs.map((id) => {
             const t = all.find((x) => x.id === id);
@@ -244,12 +244,12 @@ export const SellerShell: React.FC<{
             const on = p.active === id;
             return (
               <button key={id} type="button" onClick={() => go(id)} className="relative flex flex-col items-center gap-0.5 py-2 cursor-pointer">
-                <span className={`w-10 h-7 rounded-full flex items-center justify-center ${on ? 'bg-[#E8F3EC] text-[#0B5E34]' : 'text-[#6B6963]'}`}>
+                <span className={`w-10 h-7 rounded-full flex items-center justify-center ${on ? 'bg-brand-tint text-brand-2' : 'text-mute'}`}>
                   <Icon className="w-5 h-5" />
                 </span>
-                <span className={`text-[10.5px] max-[360px]:text-[9.5px] max-w-full px-0.5 truncate font-semibold ${on ? 'text-[#0B5E34]' : 'text-[#6B6963]'}`}>{t.label}</span>
+                <span className={`text-3xs max-[360px]:text-3xs max-w-full px-0.5 truncate font-semibold ${on ? 'text-brand-2' : 'text-mute'}`}>{t.label}</span>
                 {!!t.badge && (
-                  <span className="absolute top-1 right-[22%] min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center">
+                  <span className="absolute top-1 right-[22%] min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-3xs font-bold flex items-center justify-center">
                     {t.badge}
                   </span>
                 )}
@@ -259,12 +259,12 @@ export const SellerShell: React.FC<{
           <button type="button" onClick={() => setDrawer(true)} className="flex flex-col items-center gap-0.5 py-2 cursor-pointer">
             <span
               className={`w-10 h-7 rounded-full flex items-center justify-center ${
-                !p.mobileTabs.includes(p.active) ? 'bg-[#E8F3EC] text-[#0B5E34]' : 'text-[#6B6963]'
+                !p.mobileTabs.includes(p.active) ? 'bg-brand-tint text-brand-2' : 'text-mute'
               }`}
             >
               <MoreHorizontal className="w-5 h-5" />
             </span>
-            <span className={`text-[10.5px] font-semibold ${!p.mobileTabs.includes(p.active) ? 'text-[#0B5E34]' : 'text-[#6B6963]'}`}>More</span>
+            <span className={`text-3xs font-semibold ${!p.mobileTabs.includes(p.active) ? 'text-brand-2' : 'text-mute'}`}>More</span>
           </button>
         </div>
       </nav>
@@ -282,14 +282,14 @@ export const SellerShell: React.FC<{
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setDrawer(false)}
-                className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[#F2F1EC] cursor-pointer"
+                className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-mist cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <ShopCard />
             <Nav onPick={go} />
-            <div className="pt-2 border-t border-[#EFEDE8] space-y-1">
+            <div className="pt-2 border-t border-line space-y-1">
               <PWAInstallButton />
               <button
                 type="button"

@@ -110,12 +110,12 @@ export const StoreTextsPanel: React.FC = () => {
   };
 
   const inputClass =
-    'w-full px-3 py-2 bg-white border-2 border-black/20 text-xs text-[#141413] focus:border-black focus:outline-none';
+    'w-full px-3 py-2 bg-white border-2 border-black/20 text-xs text-ink focus:border-black focus:outline-none';
 
   return (
-    <div className="p-4 sm:p-5 bg-[#F9F9F7] border-2 border-black/20 space-y-4 rounded-xs text-xs text-[#141413]">
+    <div className="p-4 sm:p-5 bg-page border border-line space-y-4 rounded-lg text-xs text-ink">
       <div>
-        <h2 className="text-xs font-black uppercase tracking-wider">Home page &amp; store texts <HelpDot id="admin.storeTexts" /></h2>
+        <h2 className="text-base font-black">Home page &amp; store texts <HelpDot id="admin.storeTexts" /></h2>
         <p className="font-semibold mt-1">
           Change the texts customers see on the home page, banner and About Us here.
         </p>
@@ -161,7 +161,7 @@ export const StoreTextsPanel: React.FC = () => {
           type="button"
           onClick={save}
           disabled={saving}
-          className="px-4 py-2 bg-[#141413] text-white font-bold cursor-pointer disabled:opacity-60"
+          className="px-4 py-2 bg-brand text-white font-bold cursor-pointer disabled:opacity-60 rounded-btn"
         >
           {saving ? 'Saving...' : 'Save texts'}
         </button>

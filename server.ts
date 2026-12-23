@@ -2121,17 +2121,17 @@ const firstScreenImg = (src: unknown, sizes: string, fit: 'cover' | 'contain') =
 // (~4 s on a slow phone); the app replaces it with the real page as soon as it starts. Measured
 // against the app at 375 / 768 / 1280 px (13 Dec 2026).
 const FIRST_SCREEN_CSS = `<style>
-#fs-app{background:#141413;height:45px}
-#fs-ann{background:#141413;height:28.5px;border-top:1px solid rgba(255,255,255,.08);box-sizing:border-box}
-#fs-hdr{height:111.5px;box-sizing:border-box;background:#FBFBF9;border-bottom:1px solid rgba(0,0,0,.07);padding:14px 16px 0 60px}
+#fs-app{background:#12261c;height:45px}
+#fs-ann{background:#0a3a24;height:28.5px;border-top:1px solid rgba(255,255,255,.08);box-sizing:border-box}
+#fs-hdr{height:111.5px;box-sizing:border-box;background:#fff;border-bottom:1px solid #dfe7e2;padding:14px 16px 0 60px}
 #fs-hdr img{height:24px;width:auto}
-#fs-hdr span{font:800 18px/24px system-ui,sans-serif;color:#14532D;text-transform:uppercase}
-#fs-hero{position:relative;overflow:hidden;background:#141413;height:420px}
+#fs-hdr span{font:800 18px/24px system-ui,sans-serif;color:#0a5c33;text-transform:uppercase}
+#fs-hero{position:relative;overflow:hidden;background:#12261c;height:420px}
 #fs-shade{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(to top,rgba(0,0,0,.9),rgba(0,0,0,.55),transparent)}
-#fs-prod{max-width:1360px;margin:0 auto;padding:94px 24px 0;box-sizing:border-box}
-#fs-pimg{aspect-ratio:4/3;width:100%;box-sizing:border-box;background:#F7F6F2;border:1px solid rgba(0,0,0,.07);overflow:hidden}
+#fs-prod{max-width:1360px;margin:0 auto;padding:70px 16px 0;box-sizing:border-box}
+#fs-pimg{aspect-ratio:4/3;width:100%;box-sizing:border-box;background:#fff;border:1px solid #dfe7e2;border-radius:14px;overflow:hidden}
 @media (max-width:380px){#fs-hero{height:370px}}
-@media (min-width:640px){#fs-ann{height:32px}#fs-hdr{height:119.5px;padding-left:24px}#fs-hero{height:400px}}
+@media (min-width:640px){#fs-ann{height:32px}#fs-hdr{height:119.5px;padding-left:24px}#fs-hero{height:400px}#fs-prod{padding:86px 24px 0}}
 @media (min-width:1024px){#fs-hdr{height:114px}#fs-hero{height:480px}#fs-pimg{width:calc((100% - 528px) / 12 * 7 + 288px)}}
 </style>`;
 const firstScreenTop = () => {
@@ -2708,20 +2708,20 @@ app.get(['/sell', '/sell-online', '/become-a-seller'], (req, res) => {
 ${s.logoUrl ? `<meta property="og:image" content="${escAttr(absImage(origin, s.logoUrl))}">` : ''}
 ${jsonLd(faqLd)}
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#141413;background:#FBFBF9;line-height:1.55}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#12261c;background:#f7f9f8;line-height:1.55}
 a{color:#0E7A43}.wrap{max-width:960px;margin:0 auto;padding:0 16px}
-header{background:#0E7A43;color:#fff;padding:14px 0}header a{color:#fff;text-decoration:none;font-weight:700}
-.hero{background:linear-gradient(135deg,#0E7A43,#0B5E34);color:#fff;padding:48px 0 56px}
+header{background:#0a3a24;color:#fff;padding:14px 0}header a{color:#fff;text-decoration:none;font-weight:700}
+.hero{background:linear-gradient(112deg,#0a3a24 0 62%,#0a5c33 62% 78%,#0a3a24 78% 83%,#0e7a43 83%);color:#fff;padding:48px 0 56px}
 .hero h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:0 0 12px}.hero p{font-size:17px;max-width:640px;opacity:.92;margin:0 0 22px}
-.badge{display:inline-block;background:#FDE68A;color:#713F12;font-weight:700;font-size:13px;padding:5px 12px;border-radius:99px;margin-bottom:14px}
-.btn{display:inline-block;background:#FDE68A;color:#141413;font-weight:800;padding:14px 26px;border-radius:12px;text-decoration:none;font-size:16px}
+.badge{display:inline-block;background:#f0a81c;color:#12261c;font-weight:700;font-size:13px;padding:5px 12px;border-radius:99px;margin-bottom:14px}
+.btn{display:inline-block;background:#f0a81c;color:#12261c;font-weight:800;padding:14px 26px;border-radius:12px;text-decoration:none;font-size:16px}
 .stats{display:flex;flex-wrap:wrap;gap:22px;margin-top:26px;font-size:14px}.stats b{display:block;font-size:24px}
 section{padding:40px 0}h2{font-size:26px;margin:0 0 18px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.card{background:#fff;border:1px solid #E7E5DF;border-radius:14px;padding:16px}.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:#55534E;font-size:14px}
-ol{padding-left:20px}ol li{margin:8px 0}details{background:#fff;border:1px solid #E7E5DF;border-radius:12px;padding:12px 16px;margin:10px 0}summary{font-weight:700;cursor:pointer}
-.cta{background:#141413;color:#fff;border-radius:18px;padding:30px;text-align:center}.cta p{opacity:.85}
-footer{padding:26px 0;color:#787774;font-size:13px}
+.card{background:#fff;border:1px solid #dfe7e2;border-radius:14px;padding:16px}.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:#42534a;font-size:14px}
+ol{padding-left:20px}ol li{margin:8px 0}details{background:#fff;border:1px solid #dfe7e2;border-radius:12px;padding:12px 16px;margin:10px 0}summary{font-weight:700;cursor:pointer}
+.cta{background:#12261c;color:#fff;border-radius:18px;padding:30px;text-align:center}.cta p{opacity:.85}
+footer{padding:26px 0;color:#5b6b62;font-size:13px}
 </style>
 </head><body>
 <header><div class="wrap"><a href="/">${escAttr(store)}</a></div></header>
@@ -2886,13 +2886,13 @@ ${o.ld.map((x) => jsonLd(x)).join('\n')}
 <meta property="og:image" content="${escAttr(o.image || `${o.url.replace(/\/blog.*$/, '')}/og-image.jpg`)}">
 <link rel="canonical" href="${escAttr(o.url)}">
 <style>
-body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#141413;background:#FAF9F5;margin:0;line-height:1.65}
+body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#12261c;background:#f7f9f8;margin:0;line-height:1.65}
 main{max-width:760px;margin:0 auto;padding:20px 18px 48px}
 a{color:#0E7A43}nav{font-size:14px;margin-bottom:12px}h1{font-size:clamp(26px,5vw,36px);line-height:1.2;margin:8px 0 6px}
-h2{font-size:22px;margin:28px 0 8px}h3{font-size:17px;margin:18px 0 4px}.meta{color:#575653;font-size:14px}
+h2{font-size:22px;margin:28px 0 8px}h3{font-size:17px;margin:18px 0 4px}.meta{color:#42534a;font-size:14px}
 ul.p{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 ul.p li{background:#fff;border:1px solid #0001;border-radius:8px;padding:10px;font-size:14px}ul.p img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
-.card{background:#fff;border:1px solid #0001;border-radius:10px;padding:14px 16px;margin:10px 0}.btn{display:inline-block;background:#141413;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;font-weight:600}
+.card{background:#fff;border:1px solid #0001;border-radius:10px;padding:14px 16px;margin:10px 0}.btn{display:inline-block;background:#12261c;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;font-weight:600}
 </style>
 </head><body><main>
 ${o.body}
@@ -7783,11 +7783,11 @@ Thank you for choosing ${safeStoreName}. Your order is now confirmed and entered
         .map(
           (item: any) => `
         <tr style="border-bottom: 1px solid #EEEEEC;">
-          <td style="padding: 10px 0; font-size: 13px; color: #141413;">
+          <td style="padding: 10px 0; font-size: 13px; color: #12261c;">
             <strong>${escapeHtml(item.name || 'Artisanal Piece')}</strong>
-            <span style="display: block; font-size: 11px; color: #787774;">Qty: ${item.quantity || 1}</span>
+            <span style="display: block; font-size: 11px; color: #5b6b62;">Qty: ${item.quantity || 1}</span>
           </td>
-          <td style="padding: 10px 0; font-size: 13px; color: #141413; text-align: right; font-family: monospace;">
+          <td style="padding: 10px 0; font-size: 13px; color: #12261c; text-align: right; font-family: monospace;">
             ${currency} ${(Number(item.price || 0) * Number(item.quantity || 1)).toLocaleString()}
           </td>
         </tr>`
@@ -7795,8 +7795,8 @@ Thank you for choosing ${safeStoreName}. Your order is now confirmed and entered
         .join('')
     : `
         <tr style="border-bottom: 1px solid #EEEEEC;">
-          <td style="padding: 10px 0; font-size: 13px; color: #141413;">Acquisition Manifest (${safeOrderNumber})</td>
-          <td style="padding: 10px 0; font-size: 13px; color: #141413; text-align: right; font-family: monospace;">${currency} ${Number(totalAmount).toLocaleString()}</td>
+          <td style="padding: 10px 0; font-size: 13px; color: #12261c;">Acquisition Manifest (${safeOrderNumber})</td>
+          <td style="padding: 10px 0; font-size: 13px; color: #12261c; text-align: right; font-family: monospace;">${currency} ${Number(totalAmount).toLocaleString()}</td>
         </tr>`;
 
   const htmlBody = `
@@ -7806,18 +7806,18 @@ Thank you for choosing ${safeStoreName}. Your order is now confirmed and entered
   <meta charset="utf-8">
   <title>${escapeHtml(subject)}</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #F7F6F2; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #141413; -webkit-font-smoothing: antialiased;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F7F6F2; padding: 32px 16px;">
+<body style="margin: 0; padding: 0; background-color: #eef3f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #12261c; -webkit-font-smoothing: antialiased;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #eef3f0; padding: 32px 16px;">
     <tr>
       <td align="center">
         <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; background-color: #FFFFFF; border: 1px solid #E5E5E2; box-shadow: 0 4px 16px rgba(0,0,0,0.04);">
           <!-- Store Header -->
           <tr>
-            <td style="background-color: #141413; padding: 24px 32px; text-align: center;">
-              <h1 style="margin: 0; font-size: 20px; font-weight: 500; letter-spacing: 3px; color: #FBFBF9; text-transform: uppercase;">
+            <td style="background-color: #12261c; padding: 24px 32px; text-align: center;">
+              <h1 style="margin: 0; font-size: 20px; font-weight: 500; letter-spacing: 3px; color: #f7f9f8; text-transform: uppercase;">
                 ${escapeHtml(safeStoreName)}
               </h1>
-              <p style="margin: 6px 0 0 0; font-size: 10px; letter-spacing: 2px; color: #C5A059; text-transform: uppercase;">
+              <p style="margin: 6px 0 0 0; font-size: 10px; letter-spacing: 2px; color: #f0a81c; text-transform: uppercase;">
                 Official Transactional Receipt & Payment Certificate
               </p>
             </td>
@@ -7843,58 +7843,58 @@ Thank you for choosing ${safeStoreName}. Your order is now confirmed and entered
           <!-- Client Greeting & Body -->
           <tr>
             <td style="padding: 28px 32px;">
-              <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.6; color: #141413;">
+              <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.6; color: #12261c;">
                 Assalam-o-Alaikum <strong>${escapeHtml(safeCustomerName)}</strong>,
               </p>
-              <p style="margin: 0 0 20px 0; font-size: 13px; line-height: 1.6; color: #575653;">
+              <p style="margin: 0 0 20px 0; font-size: 13px; line-height: 1.6; color: #42534a;">
                 We are delighted to confirm that your advance payment has been successfully recorded in the treasury of <strong>${escapeHtml(safeStoreName)}</strong>. Your order is now locked and authorized for expedited dispatch.
               </p>
 
               <!-- Payment Details Card -->
-              <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #FAF9F5; border: 1px solid #EBE9DF; margin-bottom: 24px; padding: 16px; border-radius: 4px;">
+              <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f7f9f8; border: 1px solid #EBE9DF; margin-bottom: 24px; padding: 16px; border-radius: 4px;">
                 <tr>
-                  <td style="padding: 6px 8px; font-size: 12px; color: #787774; width: 45%;">Store Name:</td>
-                  <td style="padding: 6px 8px; font-size: 12px; font-weight: 600; color: #141413;">${escapeHtml(safeStoreName)}</td>
+                  <td style="padding: 6px 8px; font-size: 12px; color: #5b6b62; width: 45%;">Store Name:</td>
+                  <td style="padding: 6px 8px; font-size: 12px; font-weight: 600; color: #12261c;">${escapeHtml(safeStoreName)}</td>
                 </tr>
                 <tr>
-                  <td style="padding: 6px 8px; font-size: 12px; color: #787774;">Order Reference:</td>
-                  <td style="padding: 6px 8px; font-size: 12px; font-family: monospace; font-weight: 600; color: #141413;">${escapeHtml(safeOrderNumber)}</td>
+                  <td style="padding: 6px 8px; font-size: 12px; color: #5b6b62;">Order Reference:</td>
+                  <td style="padding: 6px 8px; font-size: 12px; font-family: monospace; font-weight: 600; color: #12261c;">${escapeHtml(safeOrderNumber)}</td>
                 </tr>
                 <tr>
-                  <td style="padding: 6px 8px; font-size: 12px; color: #787774;">Payment Status:</td>
+                  <td style="padding: 6px 8px; font-size: 12px; color: #5b6b62;">Payment Status:</td>
                   <td style="padding: 6px 8px; font-size: 12px; font-weight: 700; color: #047857;">PAID · ADVANCE RECEIVED</td>
                 </tr>
                 <tr>
-                  <td style="padding: 6px 8px; font-size: 12px; color: #787774;">Payment Protocol:</td>
-                  <td style="padding: 6px 8px; font-size: 12px; color: #141413;">${escapeHtml(safeMethod)}</td>
+                  <td style="padding: 6px 8px; font-size: 12px; color: #5b6b62;">Payment Protocol:</td>
+                  <td style="padding: 6px 8px; font-size: 12px; color: #12261c;">${escapeHtml(safeMethod)}</td>
                 </tr>
                 <tr>
-                  <td style="padding: 6px 8px; font-size: 12px; color: #787774;">Transaction ID / TID:</td>
-                  <td style="padding: 6px 8px; font-size: 12px; font-family: monospace; font-weight: 600; color: #C5A059;">${escapeHtml(safeReference)}</td>
+                  <td style="padding: 6px 8px; font-size: 12px; color: #5b6b62;">Transaction ID / TID:</td>
+                  <td style="padding: 6px 8px; font-size: 12px; font-family: monospace; font-weight: 600; color: #85560a;">${escapeHtml(safeReference)}</td>
                 </tr>
                 <tr>
-                  <td style="padding: 6px 8px; font-size: 12px; color: #787774;">Total Amount Paid:</td>
-                  <td style="padding: 6px 8px; font-size: 14px; font-weight: 700; color: #141413; font-family: monospace;">${currency} ${Number(totalAmount).toLocaleString()}</td>
+                  <td style="padding: 6px 8px; font-size: 12px; color: #5b6b62;">Total Amount Paid:</td>
+                  <td style="padding: 6px 8px; font-size: 14px; font-weight: 700; color: #12261c; font-family: monospace;">${currency} ${Number(totalAmount).toLocaleString()}</td>
                 </tr>
                 <tr>
-                  <td style="padding: 6px 8px; font-size: 12px; color: #787774;">Timestamp:</td>
-                  <td style="padding: 6px 8px; font-size: 11px; color: #575653;">${formattedDate} at ${formattedTime}</td>
+                  <td style="padding: 6px 8px; font-size: 12px; color: #5b6b62;">Timestamp:</td>
+                  <td style="padding: 6px 8px; font-size: 11px; color: #42534a;">${formattedDate} at ${formattedTime}</td>
                 </tr>
               </table>
 
               <!-- Destination -->
               <div style="margin-bottom: 24px; padding: 12px; background-color: #FFFFFF; border: 1px solid #EBE9DF;">
-                <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #787774; display: block; margin-bottom: 4px;">Delivery Destination:</span>
-                <span style="font-size: 12px; color: #141413; font-family: monospace;">${escapeHtml(destinationSummary)}</span>
+                <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #5b6b62; display: block; margin-bottom: 4px;">Delivery Destination:</span>
+                <span style="font-size: 12px; color: #12261c; font-family: monospace;">${escapeHtml(destinationSummary)}</span>
                 ${safeDistrict || safeTehsil ? `
-                <div style="margin-top: 6px; font-size: 11px; color: #575653;">
+                <div style="margin-top: 6px; font-size: 11px; color: #42534a;">
                   ${safeDistrict ? `<span style="margin-right: 12px;"><strong>District:</strong> ${escapeHtml(safeDistrict)}</span>` : ''}
                   ${safeTehsil ? `<span><strong>Tehsil:</strong> ${escapeHtml(safeTehsil)}</span>` : ''}
                 </div>` : ''}
               </div>
 
               <!-- Item Manifest -->
-              <h3 style="font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: #141413; margin: 0 0 12px 0; border-bottom: 1px solid #141413; padding-bottom: 6px;">
+              <h3 style="font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: #12261c; margin: 0 0 12px 0; border-bottom: 1px solid #12261c; padding-bottom: 6px;">
                 Acquisition Manifest
               </h3>
               <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
@@ -7902,7 +7902,7 @@ Thank you for choosing ${safeStoreName}. Your order is now confirmed and entered
               </table>
 
               <!-- Guarantee Note -->
-              <div style="background-color: #FAF9F5; padding: 14px; border-left: 3px solid #C5A059; font-size: 12px; color: #575653; line-height: 1.5;">
+              <div style="background-color: #f7f9f8; padding: 14px; border-left: 3px solid #f0a81c; font-size: 12px; color: #42534a; line-height: 1.5;">
                 <strong>White-Glove Delivery Guarantee:</strong> Your package will be inspected by our master curator and dispatched under full courier insurance. Track progression live in your account.
               </div>
             </td>
@@ -7910,11 +7910,11 @@ Thank you for choosing ${safeStoreName}. Your order is now confirmed and entered
 
           <!-- Footer -->
           <tr>
-            <td style="background-color: #F7F6F2; border-top: 1px solid #E5E5E2; padding: 24px 32px; text-align: center;">
-              <p style="margin: 0; font-size: 12px; font-weight: 600; color: #141413;">
+            <td style="background-color: #eef3f0; border-top: 1px solid #E5E5E2; padding: 24px 32px; text-align: center;">
+              <p style="margin: 0; font-size: 12px; font-weight: 600; color: #12261c;">
                 ${escapeHtml(safeStoreName)} Private Concierge
               </p>
-              <p style="margin: 4px 0 0 0; font-size: 11px; color: #787774;">
+              <p style="margin: 4px 0 0 0; font-size: 11px; color: #5b6b62;">
                 This transactional email was automatically delivered to <strong>${escapeHtml(toEmail)}</strong>.
               </p>
               <p style="margin: 8px 0 0 0; font-size: 10px; color: #A3A29E;">
@@ -9494,7 +9494,7 @@ async function startServer() {
       // the same content (people saw a flash of plain text, counts and prices on opening); search
       // engines and browsers without JavaScript still get it. Shown anyway if the app has not started
       // after 8 s, so nobody is left with a blank page.
-      return `<style>html.app-js #seo-intro{visibility:hidden}</style><script>${HOME_INTRO_SCRIPT}</script><div id="seo-intro" style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:24px;color:#141413">
+      return `<style>html.app-js #seo-intro{visibility:hidden}</style><script>${HOME_INTRO_SCRIPT}</script><div id="seo-intro" style="font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:24px;color:#12261c">
 <h1>${escAttr(store)}: Online Shopping in Pakistan with Cash on Delivery</h1>
 <p>Shop ${live.length ? `${live.length.toLocaleString('en-PK')} products` : 'products'} from trusted Pakistani sellers in one place${catList.length ? `: ${escAttr(catList.slice(0, 6).map(([c]) => c).join(', '))} and more` : ''}. Pay cash when your parcel arrives, with delivery to every city in Pakistan${freeAbove > 0 ? `, free delivery on orders above ${pkr(freeAbove)}` : ''}, 7-day returns and live order tracking.</p>
 ${catList.length ? `<h2>Shop by category</h2>\n<ul>\n${catList.map(([c, n]) => `<li><a href="/c/${catSlug(c)}">${escAttr(c)}</a> (${n})</li>`).join('\n')}\n</ul>` : ''}

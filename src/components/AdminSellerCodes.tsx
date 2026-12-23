@@ -40,17 +40,17 @@ export const AdminSellerCodes: React.FC<{ showToast: (text: string) => void }> =
     }
   };
   return (
-    <div className="lg:col-span-12 bg-white border border-black/[0.08] p-6 space-y-3">
+    <div className="lg:col-span-12 bg-white border border-line p-6 space-y-3 rounded-card">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#141413]">Codes made by sellers</h2>
-          <p className="text-xs text-[#575653] mt-1">For their own products only. The seller pays for the discount.</p>
+          <h2 className="text-base font-bold text-ink">Codes made by sellers</h2>
+          <p className="text-xs text-soft mt-1">For their own products only. The seller pays for the discount.</p>
         </div>
         <button type="button" disabled={busy === 'list'} onClick={load} className={ui.secondary}>
           {busy === 'list' ? 'Loading...' : codes ? 'Refresh' : 'Show codes'}
         </button>
       </div>
-      {codes && !codes.length && <p className="text-xs text-[#575653]">No seller has made a code yet.</p>}
+      {codes && !codes.length && <p className="text-xs text-soft">No seller has made a code yet.</p>}
       {codes && codes.length > 0 && (
         <ul className="divide-y divide-black/[0.08]">
           {codes.map((c) => {
@@ -58,9 +58,9 @@ export const AdminSellerCodes: React.FC<{ showToast: (text: string) => void }> =
             return (
               <li key={c.code} data-code={c.code} className="py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
                 <div className="min-w-0 flex-1 basis-56">
-                  <span className="font-mono font-semibold text-sm text-[#86672A] break-all">{c.code}</span>
+                  <span className="font-mono font-semibold text-sm text-gold-deep break-all">{c.code}</span>
                   <span className={`ml-2 ${ui.chip} ${chipTone[state.tone]}`}>{state.text}</span>
-                  <p className="mt-1 text-[#575653]">
+                  <p className="mt-1 text-soft">
                     {c.shopName} · {codeDetails(c)}
                   </p>
                 </div>

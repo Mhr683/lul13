@@ -87,8 +87,8 @@ export const ProductReactions: React.FC<{
   };
 
   const btn = (active: boolean, tone: string) =>
-    `px-3 py-1.5 border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 ${
-      active ? tone : 'bg-white border-black/15 text-[#141413] hover:border-black/40'
+    `px-3 py-1.5 rounded-full border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 ${
+      active ? tone : 'bg-white border-black/15 text-ink hover:border-black/40'
     }`;
 
   return (

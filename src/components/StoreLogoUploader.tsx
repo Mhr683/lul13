@@ -58,15 +58,15 @@ export const StoreLogoUploader: React.FC = () => {
 
   return (
     <div className="space-y-2">
-      <label className="block text-[#141413] font-bold text-xs">Store logo <HelpDot id="admin.logo" /></label>
-      <div className="flex flex-wrap items-center gap-3 p-3 bg-white border-2 border-black/15">
+      <label className="block text-ink font-bold text-xs">Store logo <HelpDot id="admin.logo" /></label>
+      <div className="flex flex-wrap items-center gap-3 p-3 bg-white border border-line-2 rounded-lg">
         <BrandLogo name={settings.storeName} />
         <span className="flex-1" />
         <button
           type="button"
           disabled={busy}
           onClick={() => input.current?.click()}
-          className="px-3 py-2 bg-[#141413] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="px-3 py-2 bg-brand text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 rounded-btn"
         >
           <Upload className="w-3.5 h-3.5" /> {busy ? 'Uploading...' : settings.logoUrl ? 'Change logo' : 'Upload your logo'}
         </button>
@@ -75,7 +75,7 @@ export const StoreLogoUploader: React.FC = () => {
             type="button"
             disabled={busy}
             onClick={() => updateStoreSettings({ logoUrl: '', logoHasName: false })}
-            className="px-3 py-2 border border-black/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-3 py-2 border border-black/30 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 rounded-btn"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Use the original logo
           </button>
@@ -92,7 +92,7 @@ export const StoreLogoUploader: React.FC = () => {
         />
       </div>
       {settings.logoUrl && (
-        <label className="flex items-center gap-2 text-xs font-semibold text-[#141413] cursor-pointer">
+        <label className="flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
           <input
             type="checkbox"
             checked={settings.logoHasName === true}
@@ -101,7 +101,7 @@ export const StoreLogoUploader: React.FC = () => {
           My logo already shows the store name (do not write the name next to it)
         </label>
       )}
-      <p className="text-[11px] text-[#575653]">
+      <p className="text-2xs text-soft">
         PNG with a transparent background looks best. The app icon on phones stays the same; ask for it to be changed separately.
       </p>
     </div>

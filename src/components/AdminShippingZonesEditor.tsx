@@ -23,8 +23,8 @@ const PRESETS: Array<{ name: string; countries: string[]; baseFee: number; perKg
   { name: 'Asia', countries: ['MY', 'SG', 'CN', 'HK', 'JP', 'KR', 'TH', 'ID', 'BD', 'LK', 'NP', 'TR'], baseFee: 7000, perKg: 1500, days: '6–12 business days', courier: 'Pakistan Post EMS' },
 ];
 
-const inputCls = 'w-full px-2.5 py-1.5 bg-white border border-black/20 text-xs text-[#141413] focus:border-black focus:outline-none';
-const labelCls = 'block text-[10px] font-bold uppercase tracking-wide text-[#575653] mb-1';
+const inputCls = 'w-full px-2.5 py-1.5 bg-white border border-black/20 text-xs text-ink focus:border-black focus:outline-none';
+const labelCls = 'block text-3xs font-bold uppercase tracking-wide text-soft mb-1';
 const nameOf = (iso: string) => ALL_WORLD_COUNTRIES.find((c) => c.isoCode === iso)?.name || iso;
 
 const newZone = (p?: (typeof PRESETS)[number]): ShippingZoneConfig => ({
@@ -102,21 +102,21 @@ export const AdminShippingZonesEditor: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.08] pb-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#86672A] flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+        <h2 className="text-base font-bold text-gold-deep flex items-center gap-2">
           <Globe2 className="w-4 h-4" /> 04. International Shipping Zones ({draft.length} zones · {covered} countries)
         </h2>
         <button
           type="button"
           onClick={save}
           disabled={!dirty || saving || problems.length > 0}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-black text-white text-xs font-bold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand text-white text-xs font-bold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed rounded-btn"
         >
           <Save className="w-3.5 h-3.5" /> {saving ? 'Saving…' : dirty ? 'Save zones' : 'Saved'}
         </button>
       </div>
 
-      <p className="text-[11px] text-[#575653] leading-relaxed">
+      <p className="text-2xs text-soft leading-relaxed">
         Fees are in PKR for one seller's parcel: the base fee covers the first kg, then the fee per extra kg. Customers in a country listed
         here see the shipping fee at checkout and can pay by card; countries in no zone{' '}
         {quotes ? 'can still ask for a shipping quote' : 'cannot order'}. Sellers' own shipping fees (Seller Center) replace these rates for their products.
@@ -127,7 +127,7 @@ export const AdminShippingZonesEditor: React.FC<{
       </label>
 
       {/* One click: every recommended zone with its rate, ready to check and save */}
-      <div className="p-3 bg-emerald-50 border border-emerald-300 text-xs space-y-2">
+      <div className="p-3 bg-emerald-50 border border-emerald-300 text-xs space-y-2 rounded-btn">
         <div className="font-bold text-emerald-900">Don't know the rates? Fill in the recommended delivery rates</div>
         <p className="text-emerald-900/80">
           Gulf, UK, USA & Canada, Europe, Australia & NZ and Asia, from the {RATES_SOURCE}. They appear in the form below: check
@@ -144,14 +144,14 @@ export const AdminShippingZonesEditor: React.FC<{
               return [...d, ...add];
             })
           }
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 text-white font-bold cursor-pointer hover:bg-emerald-800"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 text-white font-bold cursor-pointer hover:bg-emerald-800 rounded-btn"
         >
           <Plus className="w-3.5 h-3.5" /> Fill recommended rates
         </button>
       </div>
 
       {draft.length === 0 && (
-        <div className="p-3 bg-amber-50 border border-amber-200 text-xs text-amber-900">
+        <div className="p-3 bg-amber-50 border border-amber-200 text-xs text-amber-900 rounded-btn">
           No zones yet: every customer outside Pakistan gets a manual quote and cannot pay by card. Press "Fill recommended rates" above, or add zones one by one below.
         </div>
       )}
@@ -160,7 +160,7 @@ export const AdminShippingZonesEditor: React.FC<{
         {draft.map((z) => {
           const example2kg = z.baseFee + Math.ceil(Math.max(0, 2 - (z.includedWeightKg || 1))) * z.perAdditionalKgFee;
           return (
-            <div key={z.id} className="p-3 bg-[#FBFBF9] border border-black/[0.1] space-y-3">
+            <div key={z.id} className="p-3 bg-page border border-black/[0.1] space-y-3 rounded-btn">
               <div className="flex items-start gap-2">
                 <div className="flex-1">
                   <label className={labelCls}>Zone name</label>
@@ -185,8 +185,8 @@ export const AdminShippingZonesEditor: React.FC<{
                       key={c}
                       type="button"
                       onClick={() => update(z.id, { countries: z.countries.filter((x) => x !== c) })}
-                      className={`px-2 py-0.5 border text-[11px] cursor-pointer ${
-                        owner.get(c) === z.id ? 'bg-white border-black/15' : 'bg-rose-50 border-rose-300 text-rose-800'
+                      className={`px-2 py-0.5 border text-2xs cursor-pointer rounded-btn ${
+                        owner.get(c) === z.id ? 'bg-white border-line-2' : 'bg-rose-50 border-rose-300 text-rose-800'
                       }`}
                       title={owner.get(c) === z.id ? 'Remove' : 'Already in another zone: remove it here'}
                     >
@@ -251,7 +251,7 @@ export const AdminShippingZonesEditor: React.FC<{
                   </select>
                 </div>
               </div>
-              <div className="text-[11px] text-[#575653]">
+              <div className="text-2xs text-soft">
                 Example: a 2 kg parcel costs <strong>{formatPKR(example2kg)}</strong>
                 {z.freeShippingThreshold ? `, free for orders above ${formatPKR(z.freeShippingThreshold)}` : ''}.
               </div>
@@ -264,7 +264,7 @@ export const AdminShippingZonesEditor: React.FC<{
         <button
           type="button"
           onClick={() => setDraft((d) => [...d, newZone()])}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-black/20 bg-white text-xs font-bold cursor-pointer hover:bg-[#F7F6F2]"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-line-2 bg-white text-xs font-bold cursor-pointer hover:bg-mist rounded-btn"
         >
           <Plus className="w-3.5 h-3.5" /> Empty zone
         </button>
@@ -273,17 +273,17 @@ export const AdminShippingZonesEditor: React.FC<{
             key={p.name}
             type="button"
             onClick={() => setDraft((d) => [...d, newZone({ ...p, countries: p.countries.filter((c) => !owner.has(c)) })])}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-dashed border-black/25 bg-white text-xs cursor-pointer hover:bg-[#F7F6F2]"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-dashed border-line-2 bg-white text-xs cursor-pointer hover:bg-mist rounded-btn"
             title={`Suggested: ${formatPKR(p.baseFee)} + ${formatPKR(p.perKg)}/kg — adjust to your courier's rates`}
           >
             <Plus className="w-3.5 h-3.5" /> {p.name.split(' (')[0]}
           </button>
         ))}
       </div>
-      <p className="text-[10px] text-[#787774]">Suggested fees are a starting point: check them against your courier's current rates before saving.</p>
+      <p className="text-3xs text-mute">Suggested fees are a starting point: check them against your courier's current rates before saving.</p>
 
       {problems.length > 0 && (
-        <ul className="p-2.5 bg-rose-50 border border-rose-200 text-[11px] text-rose-800 list-disc pl-5">
+        <ul className="p-2.5 bg-rose-50 border border-rose-200 text-2xs text-rose-800 list-disc pl-5 rounded-btn">
           {problems.map((p) => (
             <li key={p}>{p}</li>
           ))}

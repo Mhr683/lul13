@@ -168,12 +168,12 @@ export const SupplierPriceSync: React.FC<{
 
   const chosen = preview ? preview.changes.filter((c) => !skip.has(c.id)).length : 0;
   const colSelect = (f: SupplierFile, key: keyof Col, label: string) => (
-    <label className="flex flex-col gap-0.5 text-[11px] text-[#575653] min-w-0">
+    <label className="flex flex-col gap-0.5 text-2xs text-soft min-w-0">
       {label}
       <select
         value={f.col[key]}
         onChange={(e) => setFile(f.id, { col: { ...f.col, [key]: Number(e.target.value) } })}
-        className="px-2 py-1 rounded border border-[#DCD9D2] text-xs text-[#141413] bg-white min-w-0"
+        className="px-2 py-1 rounded border border-line-2 text-xs text-ink bg-white min-w-0"
       >
         <option value={-1}>— none —</option>
         {f.headers.map((h, i) => (
@@ -191,7 +191,7 @@ export const SupplierPriceSync: React.FC<{
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="font-bold">Supplier prices → my prices</div>
-          <p className="text-xs text-[#575653] mt-0.5">
+          <p className="text-xs text-soft mt-0.5">
             Upload the price list (CSV) from HHC, Oshi, YourMart or any supplier. Each of your products is found in it, and its price becomes the supplier's price + your profit. You see everything before it changes.
           </p>
         </div>
@@ -202,7 +202,7 @@ export const SupplierPriceSync: React.FC<{
 
       {/* 1. files */}
       <div className="space-y-2">
-        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-[#0E7A43] text-[#0E7A43] font-semibold text-xs cursor-pointer hover:bg-emerald-50">
+        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-brand text-brand font-semibold text-xs cursor-pointer hover:bg-emerald-50">
           <Upload className="w-4 h-4" /> Choose supplier file(s) (CSV)
           <input
             type="file"
@@ -216,21 +216,21 @@ export const SupplierPriceSync: React.FC<{
           />
         </label>
         {files.map((f) => (
-          <div key={f.id} className="border border-[#E7E5DF] rounded-lg p-3 space-y-2 bg-[#FBFBF9]">
+          <div key={f.id} className="border border-line rounded-lg p-3 space-y-2 bg-page">
             <div className="flex items-center gap-2 justify-between">
               <div className="flex items-center gap-1.5 min-w-0 text-xs font-semibold">
                 <FileText className="w-4 h-4 shrink-0" />
                 <span className="truncate">{f.fileName}</span>
-                <span className="text-[#575653] font-normal shrink-0">· {f.rows.length} rows</span>
+                <span className="text-soft font-normal shrink-0">· {f.rows.length} rows</span>
               </div>
-              <button type="button" onClick={() => setFiles((fs) => fs.filter((x) => x.id !== f.id))} className="text-[#575653] hover:text-black cursor-pointer" aria-label="Remove file">
+              <button type="button" onClick={() => setFiles((fs) => fs.filter((x) => x.id !== f.id))} className="text-soft hover:text-black cursor-pointer" aria-label="Remove file">
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <label className="flex flex-col gap-0.5 text-[11px] text-[#575653]">
+              <label className="flex flex-col gap-0.5 text-2xs text-soft">
                 Supplier
-                <select value={f.source} onChange={(e) => setFile(f.id, { source: e.target.value })} className="px-2 py-1 rounded border border-[#DCD9D2] text-xs text-[#141413] bg-white">
+                <select value={f.source} onChange={(e) => setFile(f.id, { source: e.target.value })} className="px-2 py-1 rounded border border-line-2 text-xs text-ink bg-white">
                   <option value="">Not sure</option>
                   {SOURCE_APPS.map((s) => (
                     <option key={s} value={s}>
@@ -245,7 +245,7 @@ export const SupplierPriceSync: React.FC<{
               {colSelect(f, 'link', 'Product link')}
               {colSelect(f, 'image', 'Picture link')}
             </div>
-            {f.col.cost === -1 && <p className="text-[11px] text-rose-700">Choose the column with the price you pay the supplier.</p>}
+            {f.col.cost === -1 && <p className="text-2xs text-rose-700">Choose the column with the price you pay the supplier.</p>}
           </div>
         ))}
       </div>
@@ -253,7 +253,7 @@ export const SupplierPriceSync: React.FC<{
       {/* 2. profit */}
       {files.length > 0 && (
         <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-0.5 text-[11px] text-[#575653]">
+          <label className="flex flex-col gap-0.5 text-2xs text-soft">
             My profit (%)
             <input
               type="number"
@@ -261,17 +261,17 @@ export const SupplierPriceSync: React.FC<{
               max={300}
               value={profit}
               onChange={(e) => setProfit(Math.max(0, Math.min(300, Number(e.target.value) || 0)))}
-              className="w-24 px-2 py-1.5 rounded border border-[#DCD9D2] text-sm text-[#141413]"
+              className="w-24 px-2 py-1.5 rounded border border-line-2 text-sm text-ink"
             />
           </label>
-          <p className="text-xs text-[#575653] pb-1.5">
+          <p className="text-xs text-soft pb-1.5">
             Supplier Rs 100 → your price Rs {Math.round(100 * (1 + profit / 100))}
           </p>
           <button
             type="button"
             disabled={!!busy || files.some((f) => f.col.cost === -1)}
             onClick={check}
-            className="ml-auto px-4 py-2 bg-[#141413] text-white rounded-lg font-bold text-xs flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            className="ml-auto px-4 py-2 bg-brand text-white rounded-lg font-bold text-xs flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
           >
             {busy === 'check' && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Check my products
           </button>
@@ -291,19 +291,19 @@ export const SupplierPriceSync: React.FC<{
               ['Not sure', preview.unsure.length],
               ['Not in the file(s)', preview.notFoundCount],
             ].map(([l, n]) => (
-              <div key={l as string} className="border border-[#E7E5DF] rounded-lg p-2">
+              <div key={l as string} className="border border-line rounded-lg p-2">
                 <div className="text-lg font-black">{n}</div>
-                <div className="text-[11px] text-[#575653]">{l}</div>
+                <div className="text-2xs text-soft">{l}</div>
               </div>
             ))}
           </div>
-          <p className="text-[11px] text-[#575653]">
+          <p className="text-2xs text-soft">
             {preview.supplierRows} supplier rows checked against your {preview.products} products · profit {preview.profitPercent}%. Products marked ⚠ change by more than half; they are unticked, so tick them only if the new price is right.
           </p>
 
           {preview.changes.length > 0 && (
-            <div className="border border-[#E7E5DF] rounded-lg overflow-hidden">
-              <div className="flex items-center justify-between px-3 py-2 bg-[#F4F3EF] text-xs font-semibold">
+            <div className="border border-line rounded-lg overflow-hidden">
+              <div className="flex items-center justify-between px-3 py-2 bg-mist text-xs font-semibold">
                 <span>
                   {chosen} of {preview.changes.length} ticked
                 </span>
@@ -316,7 +316,7 @@ export const SupplierPriceSync: React.FC<{
                   </button>
                 </span>
               </div>
-              <ul className="divide-y divide-[#EEECE7] max-h-80 overflow-y-auto">
+              <ul className="divide-y divide-line max-h-80 overflow-y-auto">
                 {(showAll ? preview.changes : preview.changes.slice(0, 150)).map((c) => (
                   <li key={c.id} className="px-3 py-2 flex items-start gap-2 text-xs">
                     <input
@@ -337,8 +337,8 @@ export const SupplierPriceSync: React.FC<{
                         {c.big && <AlertTriangle className="inline w-3.5 h-3.5 text-amber-600 mr-1 -mt-0.5" />}
                         {c.name}
                       </div>
-                      <div className="text-[#575653]">
-                        Rs {c.old.toLocaleString()} → <strong className="text-[#141413]">Rs {c.price.toLocaleString()}</strong> · supplier Rs {c.cost.toLocaleString()} · found by {c.how}
+                      <div className="text-soft">
+                        Rs {c.old.toLocaleString()} → <strong className="text-ink">Rs {c.price.toLocaleString()}</strong> · supplier Rs {c.cost.toLocaleString()} · found by {c.how}
                       </div>
                     </div>
                   </li>
@@ -365,9 +365,9 @@ export const SupplierPriceSync: React.FC<{
             </details>
           )}
           {preview.notFoundCount > 0 && (
-            <details className="border border-[#E7E5DF] rounded-lg p-3 text-xs">
+            <details className="border border-line rounded-lg p-3 text-xs">
               <summary className="font-semibold cursor-pointer">Not in the file(s) ({preview.notFoundCount}): left as they are</summary>
-              <ul className="mt-2 space-y-0.5 max-h-48 overflow-y-auto text-[#454441]">
+              <ul className="mt-2 space-y-0.5 max-h-48 overflow-y-auto text-soft">
                 {preview.notFound.map((n, i) => (
                   <li key={i}>{n}</li>
                 ))}
@@ -376,7 +376,7 @@ export const SupplierPriceSync: React.FC<{
             </details>
           )}
           {preview.withVariants.length > 0 && (
-            <p className="text-[11px] text-[#575653]">
+            <p className="text-2xs text-soft">
               {preview.withVariants.length} product(s) have colours / sizes with their own prices; change those in the product form: {preview.withVariants.slice(0, 5).join(', ')}
             </p>
           )}
@@ -386,11 +386,11 @@ export const SupplierPriceSync: React.FC<{
               type="button"
               disabled={!!busy || (!chosen && !preview.changes.length && !preview.unchanged)}
               onClick={apply}
-              className="px-4 py-2 bg-[#0E7A43] text-white rounded-lg font-bold text-xs flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              className="px-4 py-2 bg-brand text-white rounded-lg font-bold text-xs flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
             >
               {busy === 'apply' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Apply {chosen} new price(s)
             </button>
-            <button type="button" onClick={() => setPreview(null)} className="px-4 py-2 rounded-lg border border-[#DCD9D2] text-xs cursor-pointer">
+            <button type="button" onClick={() => setPreview(null)} className="px-4 py-2 rounded-lg border border-line-2 text-xs cursor-pointer">
               Cancel
             </button>
           </div>

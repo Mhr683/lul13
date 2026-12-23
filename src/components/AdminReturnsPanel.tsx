@@ -87,11 +87,11 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
           <h2 className="text-lg font-bold flex items-center gap-2">
             <RotateCcw className="w-5 h-5" /> Returns & complaints <HelpDot id="admin.tab.RETURNS" />
           </h2>
-          <p className="text-[#575653]">
+          <p className="text-soft">
             Customers ask within 7 days of delivery. Decide within 24–48 hours. Seller's fault = PKR {charge} return charge + product strike.
           </p>
         </div>
-        <button type="button" onClick={load} className="px-3 py-1.5 border border-black/20 font-semibold flex items-center gap-1 cursor-pointer">
+        <button type="button" onClick={load} className="px-3 py-1.5 border border-line-2 font-semibold flex items-center gap-1 cursor-pointer rounded-btn">
           <RefreshCw className="w-3.5 h-3.5" /> Refresh
         </button>
       </div>
@@ -102,7 +102,7 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
             key={f}
             type="button"
             onClick={() => setFilter(f)}
-            className={`px-3 py-1.5 border font-semibold cursor-pointer ${filter === f ? 'bg-[#141413] text-white border-[#141413]' : 'border-black/15'}`}
+            className={`px-3 py-1.5 border font-semibold cursor-pointer rounded-btn ${filter === f ? 'bg-brand text-white border-brand' : 'border-line-2'}`}
           >
             {f === 'OPEN' ? 'To decide' : f === 'ALL' ? 'All' : f === 'APPROVED' ? 'Approved' : 'Rejected'} ({count(f)})
           </button>
@@ -110,17 +110,17 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
       </div>
 
       {list === null ? (
-        <p className="text-[#575653]">Loading...</p>
+        <p className="text-soft">Loading...</p>
       ) : shown.length === 0 ? (
-        <p className="p-4 bg-white border border-black/10 text-[#575653]">Nothing here.</p>
+        <p className="p-4 bg-white border border-line text-soft">Nothing here.</p>
       ) : (
         shown.map((r) => (
-          <div key={r.id} className={`p-4 bg-white border space-y-2 ${r.reason === 'FAKE' && r.status === 'OPEN' ? 'border-rose-400' : 'border-black/10'}`}>
+          <div key={r.id} className={`p-4 bg-white border space-y-2 rounded-btn ${r.reason === 'FAKE' && r.status === 'OPEN' ? 'border-rose-400' : 'border-line'}`}>
             <div className="flex flex-wrap items-center gap-2">
               <strong className="font-mono text-sm">{r.orderNumber}</strong>
-              <span className="px-2 py-0.5 bg-black/5 font-bold">{REASON_LABEL[r.reason] || r.reason}</span>
+              <span className="rounded-md px-2 py-0.5 bg-black/5 font-bold">{REASON_LABEL[r.reason] || r.reason}</span>
               <span>wants a {r.resolution === 'REPLACEMENT' ? 'replacement' : 'refund'}</span>
-              <span className="text-[#575653]">
+              <span className="text-soft">
                 {r.customerName} · {new Date(r.createdAt).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
               </span>
               <span className="ml-auto font-semibold">
@@ -128,14 +128,14 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
               </span>
             </div>
             <p>{(r.items || []).map((it: any) => `${it.name} ×${it.quantity}`).join(', ')}</p>
-            <p className="whitespace-pre-line text-[#454441]">"{r.details}"</p>
+            <p className="whitespace-pre-line text-soft">"{r.details}"</p>
             {/* Where the item goes back to when the return is approved (the seller's return address) */}
             {r.status !== 'REJECTED' &&
               (() => {
                 const to = sendBackTo[r.sellerId];
-                if (!to) return <p className="text-[#575653]">Send back to: the store (store's own item)</p>;
+                if (!to) return <p className="text-soft">Send back to: the store (store's own item)</p>;
                 return (
-                  <p className={`break-words ${to.complete ? 'text-[#454441]' : 'text-amber-800'}`}>
+                  <p className={`break-words ${to.complete ? 'text-soft' : 'text-amber-800'}`}>
                     <strong>Send back to{to.sameAsPickup ? ' (pickup address)' : ' (return address)'}:</strong>{' '}
                     {to.complete ? addressLine(to) : `${addressLine(to) || '—'} — incomplete: ask the seller to fill the return address in Profile`}
                   </p>
@@ -145,13 +145,13 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
               <div className="flex gap-2">
                 {r.photos.map((p: string) => (
                   <a key={p} href={p} target="_blank" rel="noopener noreferrer">
-                    <img src={p} alt="" className="w-20 h-20 object-cover border border-black/10" />
+                    <img src={p} alt="" className="w-20 h-20 object-cover border border-line" />
                   </a>
                 ))}
               </div>
             )}
             {r.sellerResponse && (
-              <p className="pl-3 border-l-2 border-[#0E7A43]">
+              <p className="pl-3 border-l-2 border-brand">
                 <strong>Seller says:</strong> {r.sellerResponse}
               </p>
             )}
@@ -161,7 +161,7 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
                 {r.decisionNote ? ` — ${r.decisionNote}` : ''}
               </p>
             ) : deciding && deciding.id === r.id ? (
-              <div className="p-3 bg-[#FBFBF9] border border-black/10 space-y-2">
+              <div className="p-3 bg-page border border-line space-y-2 rounded-btn">
                 {deciding.decision === 'APPROVE' && (
                   <div className="flex flex-wrap gap-4">
                     <label className="flex items-center gap-1.5 cursor-pointer">
@@ -179,18 +179,18 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
                   onChange={(e) => setNote(e.target.value)}
                   rows={2}
                   placeholder={deciding.decision === 'APPROVE' ? 'Message to the customer (optional): pickup details, refund timing' : 'Reason for the customer (required)'}
-                  className="w-full px-3 py-2 border border-black/20"
+                  className="w-full px-3 py-2 border border-line-2"
                 />
                 <div className="flex gap-2">
                   <button
                     type="button"
                     disabled={saving}
                     onClick={decide}
-                    className={`px-4 py-1.5 text-white font-bold disabled:opacity-50 cursor-pointer ${deciding.decision === 'APPROVE' ? 'bg-[#0E7A43]' : 'bg-rose-700'}`}
+                    className={`px-4 py-1.5 text-white font-bold disabled:opacity-50 cursor-pointer rounded-btn ${deciding.decision === 'APPROVE' ? 'bg-brand' : 'bg-rose-700'}`}
                   >
                     {saving ? 'Saving...' : deciding.decision === 'APPROVE' ? 'Confirm approval' : 'Confirm rejection'}
                   </button>
-                  <button type="button" onClick={() => setDeciding(null)} className="px-4 py-1.5 border border-black/20 cursor-pointer">
+                  <button type="button" onClick={() => setDeciding(null)} className="px-4 py-1.5 border border-line-2 cursor-pointer rounded-btn">
                     Cancel
                   </button>
                 </div>
@@ -204,7 +204,7 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
                     setFault(r.reason === 'DAMAGED' ? 'OTHER' : 'SELLER');
                     setNote('');
                   }}
-                  className="px-4 py-1.5 bg-[#0E7A43] text-white font-bold cursor-pointer"
+                  className="px-4 py-1.5 bg-brand text-white font-bold cursor-pointer rounded-btn"
                 >
                   Approve return
                 </button>
@@ -214,7 +214,7 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
                     setDeciding({ id: r.id, decision: 'REJECT' });
                     setNote('');
                   }}
-                  className="px-4 py-1.5 border border-rose-400 text-rose-800 font-bold cursor-pointer"
+                  className="px-4 py-1.5 border border-rose-400 text-rose-800 font-bold cursor-pointer rounded-btn"
                 >
                   Reject
                 </button>

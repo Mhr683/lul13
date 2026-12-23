@@ -12,7 +12,7 @@ export const CurrencySelector: React.FC<{ className?: string }> = ({ className =
       <select
         value={currency}
         onChange={(e) => setCurrency(e.target.value)}
-        className="px-2 py-1.5 border border-black/15 bg-white text-xs font-semibold cursor-pointer"
+        className="px-2 py-1.5 border border-line-2 bg-white text-xs font-semibold cursor-pointer"
         aria-label="Show prices in"
       >
         {DISPLAY_CURRENCIES.filter((c) => c === 'PKR' || !rates || rates.rates[c]).map((c) => (
@@ -33,7 +33,7 @@ export const LocalPrice: React.FC<{ pkr: number; className?: string }> = ({ pkr,
   const { currency, rates } = useCurrency();
   if (currency === 'PKR' || !rates?.rates?.[currency]) return null;
   return (
-    <span className={`block text-[11px] font-medium text-[#575653] ${className}`} title="Prices are converted for you; orders are charged in PKR.">
+    <span className={`block text-2xs font-medium text-soft ${className}`} title="Prices are converted for you; orders are charged in PKR.">
       PKR {Math.round(Number(pkr) || 0).toLocaleString('en-US')}
     </span>
   );
@@ -45,7 +45,7 @@ export const CurrencyNote: React.FC<{ className?: string }> = ({ className = '' 
   if (currency === 'PKR') return null;
   const day = rates?.updated_at ? new Date(rates.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
   return (
-    <p className={`text-[10px] text-[#787774] ${className}`}>
+    <p className={`text-3xs text-mute ${className}`}>
       Prices in {currency} are approximate{day ? ` (rates of ${day})` : ''}. You pay in PKR; your bank or card converts it.{' '}
       <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline">
         Rates By Exchange Rate API

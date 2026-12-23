@@ -36,7 +36,7 @@ export default function ConsentNotice({ onPrivacy }: { onPrivacy?: () => void })
       role="dialog"
       aria-live="polite"
       aria-label="Cookie choice"
-      className="fixed inset-x-2 bottom-2 z-[60] mx-auto max-w-xl rounded-xl border border-[#e5e3df] bg-white p-3 text-[13px] leading-snug text-[#37352f] shadow-lg sm:inset-x-4 sm:bottom-4 sm:p-4"
+      className="fixed inset-x-2 bottom-2 z-[60] mx-auto max-w-xl rounded-xl border border-line bg-white p-3 text-[13px] leading-snug text-ink-2 shadow-lg sm:inset-x-4 sm:bottom-4 sm:p-4"
     >
       <p>
         {ga && `We use ${consent.toolNames('analytics') || 'analytics'} cookies to see which pages and products shoppers find useful. `}
@@ -48,17 +48,17 @@ export default function ConsentNotice({ onPrivacy }: { onPrivacy?: () => void })
           </button>
         )}
       </p>
-      {now && <p className="mt-1 text-[12px] text-[#575653]">Your current choice: {now === 'all' ? 'Accept all' : now === 'analytics' ? 'Analytics only' : 'No thanks'}. You can change it at any time.</p>}
+      {now && <p className="mt-1 text-xs text-soft">Your current choice: {now === 'all' ? 'Accept all' : now === 'analytics' ? 'Analytics only' : 'No thanks'}. You can change it at any time.</p>}
       <div className="mt-2 flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={() => choose(false, false)} className="min-h-[40px] rounded-lg border border-[#d3d1cb] px-4 font-medium">
+        <button type="button" onClick={() => choose(false, false)} className="min-h-[40px] rounded-lg border border-line-2 px-4 font-medium">
           No thanks
         </button>
         {ga && fb && (
-          <button type="button" onClick={() => choose(true, false)} className="min-h-[40px] rounded-lg border border-[#d3d1cb] px-4 font-medium">
+          <button type="button" onClick={() => choose(true, false)} className="min-h-[40px] rounded-lg border border-line-2 px-4 font-medium">
             Analytics only
           </button>
         )}
-        <button type="button" onClick={() => choose(ga, fb)} className="min-h-[40px] rounded-lg bg-[#37352f] px-4 font-medium text-white">
+        <button type="button" onClick={() => choose(ga, fb)} className="min-h-[40px] rounded-lg bg-ink-2 px-4 font-medium text-white">
           {ga && fb ? 'Accept all' : 'Accept'}
         </button>
       </div>

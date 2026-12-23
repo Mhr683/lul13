@@ -25,14 +25,14 @@ export const FieldStatus: React.FC<{ look: FieldLook; ok?: string; quiet?: strin
   quiet = '',
   fix = 'Please check',
 }) => (
-  <span className={`text-[10px] font-semibold ${look === 'ok' ? 'text-emerald-700' : look === 'fix' ? 'text-amber-800' : 'text-[#6B6A66]'}`}>
+  <span className={`text-3xs font-semibold ${look === 'ok' ? 'text-emerald-700' : look === 'fix' ? 'text-amber-800' : 'text-mute'}`}>
     {look === 'ok' ? ok : look === 'fix' ? fix : quiet}
   </span>
 );
 
 /** The line under a field: a hint first, the way to put it right when needed */
 export const FieldHint: React.FC<{ look: FieldLook; id: string; hint: string; children: React.ReactNode }> = ({ look, id, hint, children }) => (
-  <span id={id} className={`block text-[11px] mt-1 ${look === 'fix' ? 'text-amber-900 font-medium' : 'text-[#6B6A66]'}`}>
+  <span id={id} className={`block text-2xs mt-1 ${look === 'fix' ? 'text-amber-900 font-medium' : 'text-mute'}`}>
     {look === 'quiet' ? hint : children}
   </span>
 );

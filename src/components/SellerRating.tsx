@@ -71,9 +71,9 @@ export const Stars: React.FC<{ value: number; size?: number; className?: string 
       const fill = Math.max(0, Math.min(1, value - (i - 1)));
       return (
         <span key={i} className="relative inline-block" style={{ width: size, height: size }}>
-          <Star className="absolute inset-0 text-[#D6D3CC]" style={{ width: size, height: size }} fill="currentColor" strokeWidth={0} />
+          <Star className="absolute inset-0 text-faint" style={{ width: size, height: size }} fill="currentColor" strokeWidth={0} />
           <span className="absolute inset-0 overflow-hidden" style={{ width: `${fill * 100}%` }}>
-            <Star className="text-[#F5A524]" style={{ width: size, height: size }} fill="currentColor" strokeWidth={0} />
+            <Star className="text-gold" style={{ width: size, height: size }} fill="currentColor" strokeWidth={0} />
           </span>
         </span>
       );
@@ -91,24 +91,24 @@ export const SellerScoreCards: React.FC<{ shop: ShopInfo | null; className?: str
       label: 'On-time Delivery',
       value: m?.onTimeDelivery,
       Icon: Clock3,
-      box: 'bg-gradient-to-br from-orange-50 to-white border-orange-100',
-      icon: 'text-orange-500',
+      box: 'bg-mist border-line',
+      icon: 'text-gold-deep',
       title: 'Orders handed to the courier within 3 days',
     },
     {
       label: 'Cancellation',
       value: m?.cancellation,
       Icon: RotateCcw,
-      box: 'bg-gradient-to-br from-emerald-50 to-white border-emerald-100',
-      icon: 'text-emerald-600',
+      box: 'bg-mist border-line',
+      icon: 'text-brand',
       title: 'Orders the seller cancelled',
     },
     {
       label: 'Quality Score',
       value: m?.qualityScore,
       Icon: Award,
-      box: 'bg-gradient-to-br from-cyan-50 to-white border-cyan-100',
-      icon: 'text-cyan-600',
+      box: 'bg-mist border-line',
+      icon: 'text-brand',
       title: 'Delivered without returns, and buyers’ ratings',
     },
   ];
@@ -116,14 +116,14 @@ export const SellerScoreCards: React.FC<{ shop: ShopInfo | null; className?: str
     <div className={`space-y-1 ${className}`}>
       <div className="grid grid-cols-3 gap-2">
         {cards.map(({ label, value, Icon, box, icon, title }) => (
-          <div key={label} title={title} className={`p-2.5 sm:p-3 border rounded-lg text-center shadow-sm ${box}`}>
-            <Icon className={`w-6 h-6 mx-auto ${icon}`} />
-            <div className="mt-1 text-base font-bold text-[#141413]">{show(value)}</div>
-            <div className="text-[10px] sm:text-[11px] text-[#575653] leading-tight">{label}</div>
+          <div key={label} title={title} className={`p-2.5 sm:p-3 border rounded-lg text-center ${box}`}>
+            <Icon className={`w-5 h-5 mx-auto ${icon}`} />
+            <div className="mt-1 text-base font-bold text-ink">{show(value)}</div>
+            <div className="text-3xs sm:text-2xs text-soft leading-tight">{label}</div>
           </div>
         ))}
       </div>
-      {(!m || !m.orders) && <p className="text-[10px] text-[#787774]">New shop: scores appear after the first orders.</p>}
+      {(!m || !m.orders) && <p className="text-3xs text-mute">New shop: scores appear after the first orders.</p>}
     </div>
   );
 };
@@ -149,7 +149,7 @@ export const ProductRatingBadge: React.FC<{ rating?: number; reviewCount?: numbe
     // Honest "new" label instead of an invented rating; real stars appear with the first review
     return (
       <span
-        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800 ${className}`}
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-3xs font-bold text-emerald-800 ${className}`}
         title="New on the store: no customer reviews yet"
       >
         ✨ New
@@ -158,10 +158,10 @@ export const ProductRatingBadge: React.FC<{ rating?: number; reviewCount?: numbe
   }
   const value = Math.max(0, Math.min(5, Number(rating) || 0));
   return (
-    <span className={`inline-flex items-center gap-1 text-[11px] ${className}`} title={`${value.toFixed(1)} out of 5 from ${count} ${count === 1 ? 'rating' : 'ratings'}`}>
+    <span className={`inline-flex items-center gap-1 text-2xs ${className}`} title={`${value.toFixed(1)} out of 5 from ${count} ${count === 1 ? 'rating' : 'ratings'}`}>
       <Stars value={value} size={size} />
-      <strong className="text-[#141413]">{value.toFixed(1)}</strong>
-      <span className="text-[#575653]">({count})</span>
+      <strong className="text-ink">{value.toFixed(1)}</strong>
+      <span className="text-soft">({count})</span>
     </span>
   );
 };
@@ -175,7 +175,7 @@ export const SellerRatingBadge: React.FC<{ shop: Pick<ShopInfo, 'ratingAvg' | 'r
   if (!shop.ratingCount) {
     return (
       <span
-        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 ${className}`}
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-2xs font-bold text-emerald-800 ${className}`}
         title="New on the store: ratings appear after the first delivered orders"
       >
         ✨ New seller
@@ -185,8 +185,8 @@ export const SellerRatingBadge: React.FC<{ shop: Pick<ShopInfo, 'ratingAvg' | 'r
   return (
     <span className={`inline-flex flex-wrap items-center gap-1.5 text-xs ${className}`}>
       <Stars value={shop.ratingAvg} />
-      <strong className="text-[#141413]">{shop.ratingAvg.toFixed(1)}</strong>
-      <span className="text-[#575653]">
+      <strong className="text-ink">{shop.ratingAvg.toFixed(1)}</strong>
+      <span className="text-soft">
         ({shop.ratingCount} {shop.ratingCount === 1 ? 'rating' : 'ratings'})
       </span>
       <span

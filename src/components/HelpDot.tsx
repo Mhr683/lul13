@@ -57,7 +57,7 @@ export const HelpDot: React.FC<{ id: string; className?: string }> = ({ id, clas
         title="Madad / Help"
         onClick={show}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && show(e)}
-        className={`inline-flex items-center justify-center shrink-0 w-[18px] h-[18px] rounded-full bg-gradient-to-br from-fuchsia-500 via-violet-500 to-sky-500 text-white text-[11px] font-extrabold leading-none shadow-sm ring-2 ring-white cursor-pointer hover:scale-110 transition-transform align-middle select-none ${className}`}
+        className={`inline-flex items-center justify-center shrink-0 w-[18px] h-[18px] rounded-full bg-gradient-to-br from-fuchsia-500 via-violet-500 to-sky-500 text-white text-2xs font-extrabold leading-none shadow-sm ring-2 ring-white cursor-pointer hover:scale-110 transition-transform align-middle select-none ${className}`}
       >
         ?
       </span>
@@ -70,7 +70,7 @@ export const HelpDot: React.FC<{ id: string; className?: string }> = ({ id, clas
             <div
               role="dialog"
               aria-modal="true"
-              className="bg-white w-full sm:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl shadow-2xl text-[#141413] text-left"
+              className="bg-white w-full sm:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl shadow-2xl text-ink text-left"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="sticky top-0 bg-gradient-to-r from-fuchsia-600 via-violet-600 to-sky-600 text-white px-5 py-4 flex items-start gap-3">
@@ -114,7 +114,7 @@ export const HelpDot: React.FC<{ id: string; className?: string }> = ({ id, clas
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="w-full py-2.5 rounded-lg bg-[#141413] text-white font-semibold cursor-pointer"
+                  className="w-full py-2.5 rounded-lg bg-brand text-white font-semibold cursor-pointer"
                 >
                   Samajh gaya
                 </button>

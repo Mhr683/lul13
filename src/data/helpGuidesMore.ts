@@ -475,7 +475,7 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       'Sab se upar "Parcel count" ke 6 dabbe: To ship, On the way, Coming back, Delivered, Returned, Cancelled (ginti aur raqam ke saath).',
       'Jis dabbe ko dabayein, neeche wohi orders khulte hain (chuna hua dabba ghere mein). Sab orders ke liye "All orders" dabayein.',
       'Raaste mein masla ho to "⚠️ Delivery problem?": attempt fail ya parcel wapis. Har card par "Parcel history" mein parcel ki har jagah likhi hoti hai.',
-      'Card par order ka raasta: 8 dot (Order accepted → Start packing → Complete packing → Attach label → Ready for pickup → Hand over to courier → Out for delivery → Delivered). Kaala dot = baaki, hara ✓ = ho gaya, peela ghera = agla kaam.',
+      'Card par order ka raasta: 8 dot (Order accepted → Start packing → Complete packing → Attach label → Ready for pickup → Hand over to courier → Out for delivery → Delivered). Khali (safed) dot = baaki, hara ✓ = ho gaya, peela ghera = agla kaam.',
       'Naya order: kuch poochhna ho to card ke "💬 Chat with ..." mein customer se poochhein, phir "✓ Accept order".',
       'Har kaam pura hone par agla dot ya neeche wala button dabayein. Customer ko har dafa update milti hai.',
       'Courier ke hawale: courier connected ho to "Book & ship"; warna courier chunein, tracking number likhein aur "Handed to courier".',

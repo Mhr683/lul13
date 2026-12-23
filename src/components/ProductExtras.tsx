@@ -54,16 +54,16 @@ export function useRecentlyViewed() {
 }
 
 const MiniCard: React.FC<{ p: Product; onSelect: (p: Product) => void; extra?: React.ReactNode }> = ({ p, onSelect, extra }) => (
-  <div className="bg-white border border-black/[0.08] hover:border-[#141413] transition-colors flex flex-col">
+  <div className="bg-white border border-line hover:border-ink transition-colors flex flex-col rounded-card">
     {/* a real link to the product's page (a click opens it inside the store, as before) */}
     <a href={productPath(p.id)} onClick={spaClick(() => onSelect(p))} className="block text-left cursor-pointer">
-      <div className="aspect-square bg-[#F7F6F2] overflow-hidden">
+      <div className="aspect-square bg-mist overflow-hidden">
         <ProductImage src={p.primaryImage} alt={p.name} category={p.category} className="w-full h-full object-cover" />
       </div>
       <div className="p-2.5 space-y-1">
-        <div className="text-xs font-semibold text-[#141413] line-clamp-2 min-h-[2.5em]">{p.name}</div>
+        <div className="text-xs font-semibold text-ink line-clamp-2 min-h-[2.5em]">{p.name}</div>
         <ProductRatingBadge rating={p.rating} reviewCount={p.reviewCount} size={10} />
-        <div className="text-sm font-mono tabular-nums font-bold text-[#141413]">{formatMoney(p.price)}</div>
+        <div className="text-sm font-mono tabular-nums font-bold text-ink">{formatMoney(p.price)}</div>
       </div>
     </a>
     {extra}
@@ -103,7 +103,7 @@ export const RecentlyViewedStrip: React.FC<{
   };
   if (!list.length) return null;
   return (
-    <section className="bg-white border border-black/[0.08] rounded-xl overflow-hidden">
+    <section className="bg-white border border-line rounded-xl overflow-hidden">
       <div className="flex items-center gap-2 pr-2">
         <button
           type="button"
@@ -111,39 +111,39 @@ export const RecentlyViewedStrip: React.FC<{
           aria-expanded={open}
           className="flex-1 min-w-0 flex items-center gap-2.5 px-3 py-2.5 text-left cursor-pointer hover:bg-black/[0.02]"
         >
-          <History className="w-4 h-4 text-[#8C6D46] shrink-0" />
-          <span className="text-sm font-semibold text-[#141413] whitespace-nowrap">Recently viewed</span>
+          <History className="w-4 h-4 text-brand shrink-0" />
+          <span className="text-sm font-semibold text-ink whitespace-nowrap">Recently viewed</span>
           {!open && (
             <span className="flex -space-x-2 min-w-0 overflow-hidden" aria-hidden="true">
               {list.slice(0, 4).map((p) => (
-                <span key={p.id} className="w-7 h-7 rounded-full border-2 border-white bg-[#F3F2EE] overflow-hidden shrink-0">
+                <span key={p.id} className="w-7 h-7 rounded-full border-2 border-white bg-mist overflow-hidden shrink-0">
                   <ProductImage src={p.primaryImage} alt="" category={p.category} className="w-full h-full object-cover" />
                 </span>
               ))}
             </span>
           )}
-          <ChevronDown className={`w-4 h-4 ml-auto text-[#575653] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown className={`w-4 h-4 ml-auto text-soft shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
         {open && onClear && (
-          <button type="button" onClick={onClear} className="text-xs text-[#575653] underline hover:text-[#141413] cursor-pointer shrink-0">
+          <button type="button" onClick={onClear} className="text-xs text-soft underline hover:text-ink cursor-pointer shrink-0">
             Clear
           </button>
         )}
       </div>
       {open && (
-        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 border-t border-black/[0.06] p-1.5">
+        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 border-t border-line p-1.5">
           {list.map((p) => (
             <li key={p.id}>
               <button
                 type="button"
                 onClick={() => onSelect(p)}
-                className="w-full flex items-center gap-3 px-2 py-2 rounded-lg text-left cursor-pointer hover:bg-[#F5F4F0]"
+                className="w-full flex items-center gap-3 px-2 py-2 rounded-lg text-left cursor-pointer hover:bg-mist"
               >
-                <span className="w-11 h-11 rounded-lg bg-[#F3F2EE] overflow-hidden shrink-0 border border-black/[0.06]">
+                <span className="w-11 h-11 rounded-lg bg-mist overflow-hidden shrink-0 border border-line">
                   <ProductImage src={p.primaryImage} alt="" category={p.category} className="w-full h-full object-cover" />
                 </span>
-                <span className="flex-1 min-w-0 text-[13px] text-[#141413] leading-snug line-clamp-2">{p.name}</span>
-                <span className="shrink-0 text-[13px] font-bold text-[#141413]">{formatMoney(p.price)}</span>
+                <span className="flex-1 min-w-0 text-[13px] text-ink leading-snug line-clamp-2">{p.name}</span>
+                <span className="shrink-0 text-[13px] font-bold text-ink">{formatMoney(p.price)}</span>
               </button>
             </li>
           ))}
@@ -180,7 +180,7 @@ export const BackInStockForm: React.FC<{ productId: string; defaultEmail?: strin
 
   if (done) {
     return (
-      <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2">
+      <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2 rounded-btn">
         <Check className="w-4 h-4 shrink-0" /> We will email you as soon as this product is back in stock.
       </div>
     );
@@ -210,7 +210,7 @@ export const BackInStockForm: React.FC<{ productId: string; defaultEmail?: strin
   };
 
   return (
-    <form onSubmit={submit} className="p-3 bg-amber-50 border border-amber-300 space-y-2">
+    <form onSubmit={submit} className="p-3 bg-amber-50 border border-amber-300 space-y-2 rounded-btn">
       <div className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
         <Bell className="w-4 h-4" /> Out of stock: get an email when it is back
       </div>
@@ -221,18 +221,18 @@ export const BackInStockForm: React.FC<{ productId: string; defaultEmail?: strin
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Your email address"
-          className="flex-1 min-w-0 px-3 py-2 border border-black/20 bg-white text-sm focus:border-black focus:outline-none"
+          className="flex-1 min-w-0 px-3 py-2 border border-line-2 bg-white text-sm focus:border-black focus:outline-none"
         />
         <button
           type="submit"
           disabled={sending}
-          className="px-4 py-2 bg-[#141413] text-white text-xs font-bold uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+          className="px-4 py-2 bg-brand text-white text-xs font-bold disabled:opacity-50 cursor-pointer rounded-btn"
         >
           {sending ? '...' : 'Notify me'}
         </button>
       </div>
       {error && <p className="text-xs text-rose-700 font-semibold">{error}</p>}
-      <p className="text-[11px] text-amber-900">One email only, when stock arrives. We do not share your email.</p>
+      <p className="text-2xs text-amber-900">One email only, when stock arrives. We do not share your email.</p>
     </form>
   );
 };
@@ -290,13 +290,13 @@ export const BoughtTogether: React.FC<{
   const total = list.reduce((s, p) => s + Number(p.price || 0), 0);
 
   return (
-    <section className="pt-10 border-t border-black/[0.07] space-y-4">
+    <section className="pt-10 border-t border-line space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-display font-medium text-[#141413]">
+          <h2 className="text-2xl font-display font-bold text-ink">
             {fromOrders ? 'Frequently bought together' : 'You may also like'}
           </h2>
-          <p className="text-xs text-[#575653]">
+          <p className="text-xs text-soft">
             {fromOrders ? 'Customers who bought this also bought these.' : `More from ${product.category}.`}
           </p>
         </div>
@@ -304,7 +304,7 @@ export const BoughtTogether: React.FC<{
           <button
             type="button"
             onClick={() => list.forEach((p) => onAdd(p))}
-            className="px-4 py-2.5 bg-[#141413] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 cursor-pointer hover:bg-[#2A2A28]"
+            className="px-4 py-2.5 bg-brand text-white text-xs font-bold flex items-center gap-2 cursor-pointer hover:bg-brand-2 rounded-btn"
           >
             <ShoppingBag className="w-4 h-4" /> Add all {list.length} · {formatMoney(total)}
           </button>
@@ -320,7 +320,7 @@ export const BoughtTogether: React.FC<{
               <button
                 type="button"
                 onClick={() => onAdd(p)}
-                className="m-2.5 mt-0 py-1.5 border border-[#141413] text-[11px] font-bold uppercase tracking-wider hover:bg-[#141413] hover:text-white cursor-pointer"
+                className="m-2.5 mt-0 py-1.5 border border-ink text-2xs font-bold hover:bg-ink hover:text-white cursor-pointer rounded-btn"
               >
                 Add to bag
               </button>
@@ -405,21 +405,21 @@ export const ProductQuestions: React.FC<{ productId: string; onCount?: (n: numbe
   return (
     <div className="space-y-5">
       {list === null ? (
-        <p className="text-xs text-[#575653]">Loading questions...</p>
+        <p className="text-xs text-soft">Loading questions...</p>
       ) : list.length === 0 ? (
-        <p className="text-sm text-[#575653]">No questions yet. Ask the first one below.</p>
+        <p className="text-sm text-soft">No questions yet. Ask the first one below.</p>
       ) : (
         <ul className="divide-y divide-black/[0.06]">
           {list.map((q) => (
             <li key={q.id} className="py-3 space-y-1.5 text-sm">
-              <p className="text-[#141413]">
-                <strong className="text-[#E8590C]">Q:</strong> {q.question}
+              <p className="text-ink">
+                <strong className="text-brand">Q:</strong> {q.question}
               </p>
-              <p className="text-[11px] text-[#787774]">
+              <p className="text-2xs text-mute">
                 {q.customerName} · {new Date(q.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
-              <p className="pl-3 border-l-2 border-[#0E7A43] text-[#454441] whitespace-pre-line">
-                <strong className="text-[#0E7A43]">A ({q.answeredBy === 'SELLER' ? 'Seller' : 'Store'}):</strong> {q.answer}
+              <p className="pl-3 border-l-2 border-brand text-soft whitespace-pre-line">
+                <strong className="text-brand">A ({q.answeredBy === 'SELLER' ? 'Seller' : 'Store'}):</strong> {q.answer}
               </p>
             </li>
           ))}
@@ -427,14 +427,14 @@ export const ProductQuestions: React.FC<{ productId: string; onCount?: (n: numbe
       )}
 
       {sent ? (
-        <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2">
+        <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2 rounded-btn">
           <Check className="w-4 h-4 shrink-0" /> Thank you! Your question was sent to the seller. When they answer, you will see a
           notice in the app{emailed ? ' and get an email' : ''}, and the answer will show here.
         </div>
       ) : (
-        <form onSubmit={submit} className="p-4 bg-[#FBFBF9] border border-black/[0.08] space-y-2.5">
-          <div className="text-sm font-semibold text-[#141413] flex items-center gap-1.5">
-            <MessageCircleQuestion className="w-4 h-4 text-[#E8590C]" /> Ask a question about this product
+        <form onSubmit={submit} className="p-4 bg-page border border-line space-y-2.5 rounded-btn">
+          <div className="text-sm font-semibold text-ink flex items-center gap-1.5">
+            <MessageCircleQuestion className="w-4 h-4 text-brand" /> Ask a question about this product
           </div>
           <textarea
             required
@@ -444,7 +444,7 @@ export const ProductQuestions: React.FC<{ productId: string; onCount?: (n: numbe
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="e.g. Is the size true to fit? Does it come with a warranty?"
-            className="w-full px-3 py-2 border border-black/20 bg-white text-sm focus:border-black focus:outline-none"
+            className="w-full px-3 py-2 border border-line-2 bg-white text-sm focus:border-black focus:outline-none"
           />
           <div className="grid sm:grid-cols-2 gap-2">
             <input
@@ -454,7 +454,7 @@ export const ProductQuestions: React.FC<{ productId: string; onCount?: (n: numbe
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
-              className="px-3 py-2 border border-black/20 bg-white text-sm focus:border-black focus:outline-none"
+              className="px-3 py-2 border border-line-2 bg-white text-sm focus:border-black focus:outline-none"
             />
             <input
               type="email"
@@ -462,16 +462,16 @@ export const ProductQuestions: React.FC<{ productId: string; onCount?: (n: numbe
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Email to get the answer (optional)"
-              className="px-3 py-2 border border-black/20 bg-white text-sm focus:border-black focus:outline-none"
+              className="px-3 py-2 border border-line-2 bg-white text-sm focus:border-black focus:outline-none"
             />
           </div>
           {error && <p className="text-xs text-rose-700 font-semibold">{error}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-[#787774]">Only your first name is shown. Your email stays private.</p>
+            <p className="text-2xs text-mute">Only your first name is shown. Your email stays private.</p>
             <button
               type="submit"
               disabled={sending}
-              className="px-4 py-2 bg-[#141413] text-white text-xs font-bold uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 bg-brand text-white text-xs font-bold disabled:opacity-50 cursor-pointer rounded-btn"
             >
               {sending ? 'Sending...' : 'Send question'}
             </button>

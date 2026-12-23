@@ -43,7 +43,7 @@ export const OrderTimeline: React.FC<{ order: Order; compact?: boolean }> = ({ o
   return (
     <div className="space-y-4">
       {stoppedMessage ? (
-        <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-300 text-rose-900 text-xs font-semibold">
+        <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-300 text-rose-900 text-xs font-semibold rounded-btn">
           <XCircle className="w-4 h-4 shrink-0" />
           <span>{stoppedMessage}</span>
         </div>
@@ -66,8 +66,8 @@ export const OrderTimeline: React.FC<{ order: Order; compact?: boolean }> = ({ o
                   />
                 </div>
                 <span
-                  className={`text-[10px] sm:text-[11px] leading-tight ${
-                    current ? 'font-bold text-emerald-800' : done ? 'font-semibold text-[#141413]' : 'text-[#575653]'
+                  className={`text-3xs sm:text-2xs leading-tight ${
+                    current ? 'font-bold text-emerald-800' : done ? 'font-semibold text-ink' : 'text-soft'
                   }`}
                 >
                   {step.label}
@@ -80,7 +80,7 @@ export const OrderTimeline: React.FC<{ order: Order; compact?: boolean }> = ({ o
 
       {/* What the customer should expect next */}
       {!stoppedMessage && order.status === 'OUT_FOR_DELIVERY' && (
-        <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-400 text-amber-950 text-xs">
+        <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-400 text-amber-950 text-xs rounded-btn">
           <Truck className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
             <strong className="block">Arriving today or tomorrow.</strong>
@@ -95,7 +95,7 @@ export const OrderTimeline: React.FC<{ order: Order; compact?: boolean }> = ({ o
         </div>
       )}
       {!stoppedMessage && order.status === 'SHIPPED' && (
-        <div className="p-3 bg-sky-50 border border-sky-300 text-sky-950 text-xs">
+        <div className="p-3 bg-sky-50 border border-sky-300 text-sky-950 text-xs rounded-btn">
           On the way{latestLocation ? <> · last seen at <strong>{latestLocation}</strong></> : ''}. Usually 2–4 working days.
           {isCod && !paid && <> Keep <strong>{formatAmount(order)}</strong> ready for cash on delivery.</>}
         </div>
@@ -115,14 +115,14 @@ export const OrderTimeline: React.FC<{ order: Order; compact?: boolean }> = ({ o
 
       {!compact && events.length > 0 && (
         <div>
-          <h4 className="text-xs font-bold text-[#141413] mb-2">Tracking history</h4>
-          <ul className="space-y-2.5 border-l-2 border-black/10 pl-4">
+          <h4 className="text-xs font-bold text-ink mb-2">Tracking history</h4>
+          <ul className="space-y-2.5 border-l-2 border-line pl-4">
             {events.map((ev, idx) => (
               <li key={`${ev.at}-${idx}`} className="relative text-xs">
                 <span
                   className={`absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full ${idx === 0 ? 'bg-emerald-600' : 'bg-black/25'}`}
                 />
-                <div className="text-[#141413]">
+                <div className="text-ink">
                   {ev.location && (
                     <span className="inline-flex items-center gap-1 font-semibold mr-1">
                       <MapPin className="w-3 h-3" />
@@ -131,7 +131,7 @@ export const OrderTimeline: React.FC<{ order: Order; compact?: boolean }> = ({ o
                   )}
                   {ev.note}
                 </div>
-                <div className="text-[10px] text-[#575653]">{formatWhen(ev.at)}</div>
+                <div className="text-3xs text-soft">{formatWhen(ev.at)}</div>
               </li>
             ))}
           </ul>

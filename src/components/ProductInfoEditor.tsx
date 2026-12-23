@@ -6,7 +6,7 @@ import { HelpDot } from './HelpDot';
 // Seller Center product form: specifications, "How to use", care instructions and user manual.
 // Everything is optional; filled parts appear on the product page (Specifications / Usage & care).
 
-const labelCls = 'block text-[11px] font-bold text-[#141413] mb-1';
+const labelCls = 'block text-2xs font-bold text-ink mb-1';
 const inputCls = 'w-full px-3 py-2 border border-black/20 bg-white text-sm focus:border-black focus:outline-none';
 
 export const ProductInfoEditor: React.FC<{
@@ -43,10 +43,10 @@ export const ProductInfoEditor: React.FC<{
   };
 
   return (
-    <div className="sm:col-span-2 p-3 border border-black/10 bg-[#FBFBF9] space-y-4">
+    <div className="sm:col-span-2 p-3 border border-line bg-page space-y-4 rounded-btn">
       <div>
-        <div className="text-xs font-bold text-[#141413]">Specifications, how to use &amp; care (optional) <HelpDot id="seller.product.specs" /></div>
-        <p className="text-[11px] text-[#575653]">
+        <div className="text-xs font-bold text-ink">Specifications, how to use &amp; care (optional) <HelpDot id="seller.product.specs" /></div>
+        <p className="text-2xs text-soft">
           Nothing here is required: leave empty what does not fit your product. Filled parts are shown on the product page.
         </p>
       </div>
@@ -93,7 +93,7 @@ export const ProductInfoEditor: React.FC<{
         <label className={labelCls}>How-to / unboxing video (optional: YouTube, Vimeo or MP4)</label>
         <div className="flex flex-wrap gap-2">
           <input className={`${inputCls} flex-1 min-w-[200px]`} value={info.howToUseVideoUrl || ''} onChange={set('howToUseVideoUrl')} placeholder="https://youtu.be/... or https://vimeo.com/..." />
-          <label className="px-3 py-2 border border-black/20 text-xs font-semibold cursor-pointer hover:border-black flex items-center gap-1.5 bg-white">
+          <label className="px-3 py-2 border border-line-2 text-xs font-semibold cursor-pointer hover:border-black flex items-center gap-1.5 bg-white rounded-card">
             <Video className="w-3.5 h-3.5" /> {busy === 'video' ? 'Uploading...' : 'Upload MP4'}
             <input type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" disabled={busy !== null} onChange={(e) => {
               const f = e.target.files?.[0];
@@ -109,7 +109,7 @@ export const ProductInfoEditor: React.FC<{
         <textarea className={inputCls} rows={3} value={info.careInstructions || ''} onChange={set('careInstructions')} placeholder="e.g. Hand wash only" />
         <div className="flex flex-wrap gap-1.5 mt-1.5">
           {CARE_PRESETS.map((c) => (
-            <button key={c} type="button" onClick={() => addCare(c)} className="px-2 py-0.5 border border-black/15 bg-white text-[11px] hover:border-black cursor-pointer">
+            <button key={c} type="button" onClick={() => addCare(c)} className="px-2 py-0.5 border border-line-2 bg-white text-2xs hover:border-black cursor-pointer rounded-btn">
               + {c}
             </button>
           ))}
@@ -121,15 +121,15 @@ export const ProductInfoEditor: React.FC<{
         <div className="flex flex-wrap items-center gap-2">
           {info.manualUrl ? (
             <>
-              <a href={info.manualUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-[#0E7A43] font-semibold underline flex items-center gap-1">
+              <a href={info.manualUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-brand font-semibold underline flex items-center gap-1">
                 <FileText className="w-3.5 h-3.5" /> View manual
               </a>
-              <button type="button" onClick={() => onChange({ ...info, manualUrl: '' })} className="px-2 py-1 border border-black/20 text-[11px] cursor-pointer">
+              <button type="button" onClick={() => onChange({ ...info, manualUrl: '' })} className="px-2 py-1 border border-line-2 text-2xs cursor-pointer rounded-btn">
                 Remove
               </button>
             </>
           ) : (
-            <label className="px-3 py-1.5 border border-black/20 text-xs font-semibold cursor-pointer hover:border-black flex items-center gap-1.5 bg-white">
+            <label className="px-3 py-1.5 border border-line-2 text-xs font-semibold cursor-pointer hover:border-black flex items-center gap-1.5 bg-white rounded-card">
               <Upload className="w-3.5 h-3.5" /> {busy === 'manual' ? 'Uploading...' : 'Upload PDF'}
               <input type="file" accept="application/pdf" className="hidden" disabled={busy !== null} onChange={(e) => {
                 const f = e.target.files?.[0];

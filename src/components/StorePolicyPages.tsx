@@ -134,14 +134,14 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
       const trimmed = line.trim();
       if (trimmed.startsWith('### ')) {
         return (
-          <h2 key={idx} className="text-xl sm:text-2xl font-display font-semibold text-[#141413] mt-8 mb-4 border-b border-black/[0.08] pb-2">
+          <h2 key={idx} className="text-xl sm:text-2xl font-display font-bold text-ink mt-8 mb-4 border-b border-line pb-2">
             {trimmed.replace('### ', '')}
           </h2>
         );
       }
       if (trimmed.startsWith('#### ')) {
         return (
-          <h3 key={idx} className="text-base font-semibold text-[#141413] mt-6 mb-2">
+          <h3 key={idx} className="text-base font-semibold text-ink mt-6 mb-2">
             {trimmed.replace('#### ', '')}
           </h3>
         );
@@ -149,7 +149,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
       if (trimmed.startsWith('- ')) {
         const itemText = trimmed.replace('- ', '');
         return (
-          <li key={idx} className="ml-5 list-disc text-sm text-[#444340] leading-relaxed my-1">
+          <li key={idx} className="ml-5 list-disc text-sm text-soft leading-relaxed my-1">
             <span dangerouslySetInnerHTML={{ __html: boldOnly(itemText) }} />
           </li>
         );
@@ -158,7 +158,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
         return <div key={idx} className="h-3" />;
       }
       return (
-        <p key={idx} className="text-sm text-[#444340] leading-relaxed my-2">
+        <p key={idx} className="text-sm text-soft leading-relaxed my-2">
           <span dangerouslySetInnerHTML={{ __html: boldOnly(trimmed) }} />
         </p>
       );
@@ -171,43 +171,43 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
         return {
           title: 'Customer Protection & Returns',
           subtitle: 'Original products, 7-day returns and simple refunds on every order',
-          icon: <RefreshCw className="w-6 h-6 text-[#141413]" />,
+          icon: <RefreshCw className="w-6 h-6 text-gold" />,
         };
       case 'TERMS':
         return {
           title: 'Terms & Conditions',
           subtitle: 'Official customer agreement, pricing, and service terms',
-          icon: <FileText className="w-6 h-6 text-[#141413]" />,
+          icon: <FileText className="w-6 h-6 text-gold" />,
         };
       case 'PRIVACY_POLICY':
         return {
           title: 'Privacy Policy',
           subtitle: 'How we safeguard your personal information and transaction data',
-          icon: <ShieldCheck className="w-6 h-6 text-[#141413]" />,
+          icon: <ShieldCheck className="w-6 h-6 text-gold" />,
         };
       case 'SHIPPING_POLICY':
         return {
           title: 'Shipping & Delivery Policy',
           subtitle: 'Nationwide logistics, courier partners, and transit timelines',
-          icon: <Truck className="w-6 h-6 text-[#141413]" />,
+          icon: <Truck className="w-6 h-6 text-gold" />,
         };
       case 'CONTACT_US':
         return {
           title: 'Contact Us & Customer Support',
           subtitle: 'Reach our team directly via WhatsApp, phone, or message form',
-          icon: <Phone className="w-6 h-6 text-[#141413]" />,
+          icon: <Phone className="w-6 h-6 text-gold" />,
         };
       case 'DELETE_ACCOUNT':
         return {
           title: 'Delete Your Account',
           subtitle: 'What is deleted, what we must keep, and how to change your mind',
-          icon: <UserX className="w-6 h-6 text-[#141413]" />,
+          icon: <UserX className="w-6 h-6 text-gold" />,
         };
       case 'ORDER_TRACKING':
         return {
           title: 'Live Order Tracking',
           subtitle: 'Track your package, courier details, and real-time delivery status',
-          icon: <Package className="w-6 h-6 text-[#141413]" />,
+          icon: <Package className="w-6 h-6 text-gold" />,
         };
     }
   };
@@ -228,26 +228,26 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
   const pageMeta = getPageTitleAndIcon();
 
   return (
-    <div className="min-h-screen bg-[#FBFBF9] text-[#141413]">
+    <div className="min-h-screen bg-page text-ink">
       {/* Top Breadcrumb Navigation Bar */}
-      <div className="border-b border-black/[0.08] bg-white sticky top-0 z-20">
+      <div className="border-b border-line bg-white sticky top-0 z-20">
         <div className="max-w-[1240px] mx-auto px-6 py-3.5 flex items-center justify-between text-xs">
-          <nav className="flex items-center gap-2 text-[#787774]">
+          <nav className="flex items-center gap-2 text-mute">
             <button
               onClick={() => onNavigate('HOME')}
-              className="hover:text-[#141413] font-medium cursor-pointer transition-colors"
+              className="hover:text-ink font-medium cursor-pointer transition-colors"
             >
               Home
             </button>
             <ChevronRight className="w-3.5 h-3.5" />
             <button
               onClick={() => onNavigate('CATALOG')}
-              className="hover:text-[#141413] font-medium cursor-pointer transition-colors"
+              className="hover:text-ink font-medium cursor-pointer transition-colors"
             >
               Shop
             </button>
             <ChevronRight className="w-3.5 h-3.5" />
-            <span className="text-[#141413] font-semibold">{pageMeta.title}</span>
+            <span className="text-ink font-semibold">{pageMeta.title}</span>
           </nav>
 
           <div className="flex items-center gap-3">
@@ -256,14 +256,14 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
               href={waLink(`Assalam-o-Alaikum! I have a question regarding ${settings.storeName || 'your store'}.`)}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-[11px] rounded transition-colors shadow-xs"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-2xs rounded transition-colors shadow-xs"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>WhatsApp Support</span>
             </a>
             <button
               onClick={() => onNavigate('HOME')}
-              className="px-3 py-1 border border-black/15 text-[11px] font-medium hover:border-black cursor-pointer transition-colors"
+              className="px-3 py-1 border border-line-2 text-2xs font-medium hover:border-black cursor-pointer transition-colors rounded-btn"
             >
               Back to Store
             </button>
@@ -272,20 +272,20 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
       </div>
 
       {/* Hero Header */}
-      <div className="bg-[#141413] text-[#FBFBF9] py-12 px-6">
+      <div className="bands text-white py-10 sm:py-12 px-6">
         <div className="max-w-[1240px] mx-auto">
           <div className="flex items-center gap-3 mb-2">
-            <div className="p-2.5 bg-white/10 rounded-sm text-emerald-400">
+            <div className="p-2.5 bg-white/10 rounded-lg text-gold">
               {pageMeta.icon}
             </div>
-            <div className="text-xs uppercase tracking-widest text-[#C5A059] font-semibold">
+            <div className="text-xs text-gold font-semibold">
               {settings.storeName || 'Official Storefront'}
             </div>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-display font-medium tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-display font-bold tracking-tight">
             {pageMeta.title}
           </h1>
-          <p className="text-white/60 text-sm mt-2 max-w-2xl leading-relaxed">
+          <p className="text-white/80 text-sm mt-2 max-w-2xl leading-relaxed">
             {pageMeta.subtitle}
           </p>
         </div>
@@ -295,15 +295,15 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
       <div className="max-w-[1240px] mx-auto px-6 py-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
           {/* Main Content Area */}
-          <div className="lg:col-span-8 bg-white border border-black/[0.08] p-6 sm:p-10 rounded shadow-xs">
+          <div className="lg:col-span-8 bg-white border border-line p-6 sm:p-10 rounded shadow-xs">
             {/* 1. REFUND POLICY */}
             {page === 'REFUND_POLICY' && (
               <div className="space-y-4">
-                <h2 className="text-xl font-display font-medium text-[#141413]">Customer Protection Policy</h2>
+                <h2 className="text-xl font-display font-bold text-ink">Customer Protection Policy</h2>
                 <PolicyDocument intro={CUSTOMER_PROTECTION.intro} sections={CUSTOMER_PROTECTION.sections} />
                 <div className="mt-6 p-4 bg-emerald-50 border border-emerald-300 rounded flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div>
-                    <h4 className="text-xs font-bold text-emerald-950 uppercase tracking-wider">
+                    <h4 className="text-sm font-bold text-emerald-950">
                       Need a return or replacement?
                     </h4>
                     <p className="text-xs text-emerald-800 mt-0.5">
@@ -323,8 +323,8 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                   </div>
                 </div>
                 {settings.refundPolicy?.trim() && (
-                  <div className="pt-6 mt-6 border-t border-black/10">
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-[#141413] mb-2">More details</h3>
+                  <div className="pt-6 mt-6 border-t border-line">
+                    <h3 className="text-sm font-bold text-ink mb-2">More details</h3>
                     {renderFormattedContent(settings.refundPolicy)}
                   </div>
                 )}
@@ -342,12 +342,12 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
             {page === 'PRIVACY_POLICY' && (
               <div className="space-y-4">
                 {renderFormattedContent(settings.privacyPolicy)}
-                <p className="pt-6 mt-6 border-t border-black/10 text-sm text-[#444340] leading-relaxed">
-                  <strong className="text-[#141413]">{PUSH_PRIVACY.title}</strong> {PUSH_PRIVACY.text}
+                <p className="pt-6 mt-6 border-t border-line text-sm text-soft leading-relaxed">
+                  <strong className="text-ink">{PUSH_PRIVACY.title}</strong> {PUSH_PRIVACY.text}
                 </p>
-                <p className="text-sm text-[#444340] leading-relaxed">
-                  <strong className="text-[#141413]">Delete your account.</strong> You can delete your account and the personal details saved with it at any time.{' '}
-                  <button type="button" onClick={() => onNavigate('DELETE_ACCOUNT')} className="underline underline-offset-2 font-medium text-[#141413] cursor-pointer py-1">
+                <p className="text-sm text-soft leading-relaxed">
+                  <strong className="text-ink">Delete your account.</strong> You can delete your account and the personal details saved with it at any time.{' '}
+                  <button type="button" onClick={() => onNavigate('DELETE_ACCOUNT')} className="underline underline-offset-2 font-medium text-ink cursor-pointer py-1">
                     See how it works and what we must keep
                   </button>
                 </p>
@@ -373,7 +373,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
             {page === 'CONTACT_US' && (
               <div className="space-y-8">
                 <div>
-                  <p className="text-sm text-[#444340] leading-relaxed">
+                  <p className="text-sm text-soft leading-relaxed">
                     {settings.contactUsContent ||
                       'We are dedicated to providing prompt, professional assistance. Reach out through any of our channels below:'}
                   </p>
@@ -387,7 +387,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                         <MessageCircle className="w-6 h-6" />
                       </div>
                       <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                        <div className="text-2xs font-bold text-emerald-800">
                           Instant Response Channel
                         </div>
                         <h2 className="text-lg font-bold text-emerald-950">
@@ -412,9 +412,9 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
 
                 {/* Direct Contact Cards Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="p-4 bg-[#FAF9F5] border border-black/[0.08] rounded space-y-1">
-                    <div className="flex items-center gap-2 text-xs font-bold text-[#141413] uppercase tracking-wider">
-                      <Mail className="w-4 h-4 text-[#8C6D46]" />
+                  <div className="p-4 bg-page border border-line rounded space-y-1">
+                    <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                      <Mail className="w-4 h-4 text-brand" />
                       <span>Email Support</span>
                     </div>
                     <a
@@ -423,41 +423,41 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                     >
                       {storeEmail || '\u00a0'}
                     </a>
-                    <p className="text-[11px] text-[#787774]">Inquiries replied within 24 hours.</p>
+                    <p className="text-2xs text-mute">Inquiries replied within 24 hours.</p>
                   </div>
 
                   {/* Phone and address come only from Admin → Settings → 05 (Helpline); empty = not shown */}
                   {settings.helplinePhone?.trim() && (
-                    <div className="p-4 bg-[#FAF9F5] border border-black/[0.08] rounded space-y-1">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#141413] uppercase tracking-wider">
-                        <Phone className="w-4 h-4 text-[#8C6D46]" />
+                    <div className="p-4 bg-page border border-line rounded space-y-1">
+                      <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                        <Phone className="w-4 h-4 text-brand" />
                         <span>Phone Helpline</span>
                       </div>
-                      <a href={`tel:${settings.helplinePhone.replace(/[^\d+]/g, '')}`} className="text-xs font-mono text-[#141413] font-bold block pt-1">
+                      <a href={`tel:${settings.helplinePhone.replace(/[^\d+]/g, '')}`} className="text-xs font-mono text-ink font-bold block pt-1">
                         {settings.helplinePhone}
                       </a>
-                      <p className="text-[11px] text-[#787774]">Direct operator desk during working hours.</p>
+                      <p className="text-2xs text-mute">Direct operator desk during working hours.</p>
                     </div>
                   )}
 
                   {settings.address?.trim() && (
-                    <div className="p-4 bg-[#FAF9F5] border border-black/[0.08] rounded space-y-1 sm:col-span-2">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#141413] uppercase tracking-wider">
-                        <MapPin className="w-4 h-4 text-[#8C6D46]" />
+                    <div className="p-4 bg-page border border-line rounded space-y-1 sm:col-span-2">
+                      <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                        <MapPin className="w-4 h-4 text-brand" />
                         <span>Head Office & Warehouse</span>
                       </div>
-                      <p className="text-xs text-[#2A2A28] pt-1">{settings.address}</p>
-                      <p className="text-[11px] text-[#787774]">Order fulfillment and return processing hub.</p>
+                      <p className="text-xs text-ink-2 pt-1">{settings.address}</p>
+                      <p className="text-2xs text-mute">Order fulfillment and return processing hub.</p>
                     </div>
                   )}
                 </div>
 
                 {/* Send Us a Message Form */}
-                <div className="border-t border-black/[0.08] pt-8 space-y-4">
-                  <h2 className="text-lg font-bold text-[#141413]">
+                <div className="border-t border-line pt-8 space-y-4">
+                  <h2 className="text-lg font-bold text-ink">
                     Send Us an Inquiry Message
                   </h2>
-                  <p className="text-xs text-[#575653]">
+                  <p className="text-xs text-soft">
                     Fill in your details below and our customer desk will attend to your request promptly. We need a phone number or an email address to answer you.
                   </p>
 
@@ -482,7 +482,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                     <form onSubmit={handleContactSubmit} className="space-y-4">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-xs font-semibold text-[#141413] mb-1">
+                          <label className="block text-xs font-semibold text-ink mb-1">
                             Your Name *
                           </label>
                           <input
@@ -491,11 +491,11 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                             value={contactName}
                             onChange={(e) => setContactName(e.target.value)}
                             placeholder="Full name"
-                            className="w-full px-3.5 py-2.5 bg-[#FAF9F5] border border-black/20 text-xs focus:border-black focus:outline-none"
+                            className="w-full px-3.5 py-2.5 bg-page border border-line-2 text-xs focus:border-black focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-[#141413] mb-1">
+                          <label className="block text-xs font-semibold text-ink mb-1">
                             Phone / WhatsApp Number
                           </label>
                           <input
@@ -503,11 +503,11 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                             value={contactPhone}
                             onChange={(e) => setContactPhone(e.target.value)}
                             placeholder="03XXXXXXXXX"
-                            className="w-full px-3.5 py-2.5 bg-[#FAF9F5] border border-black/20 text-xs focus:border-black focus:outline-none"
+                            className="w-full px-3.5 py-2.5 bg-page border border-line-2 text-xs focus:border-black focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-[#141413] mb-1">
+                          <label className="block text-xs font-semibold text-ink mb-1">
                             Email Address
                           </label>
                           <input
@@ -515,11 +515,11 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                             value={contactEmail}
                             onChange={(e) => setContactEmail(e.target.value)}
                             placeholder="you@example.com"
-                            className="w-full px-3.5 py-2.5 bg-[#FAF9F5] border border-black/20 text-xs focus:border-black focus:outline-none"
+                            className="w-full px-3.5 py-2.5 bg-page border border-line-2 text-xs focus:border-black focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-[#141413] mb-1">
+                          <label className="block text-xs font-semibold text-ink mb-1">
                             Order Reference (Optional)
                           </label>
                           <input
@@ -527,12 +527,12 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                             value={contactOrderNum}
                             onChange={(e) => setContactOrderNum(e.target.value.toUpperCase())}
                             placeholder="ORD-XXXXXX"
-                            className="w-full px-3.5 py-2.5 bg-[#FAF9F5] border border-black/20 text-xs font-mono uppercase focus:border-black focus:outline-none"
+                            className="w-full px-3.5 py-2.5 bg-page border border-line-2 text-xs font-mono uppercase focus:border-black focus:outline-none"
                           />
                         </div>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-[#141413] mb-1">
+                        <label className="block text-xs font-semibold text-ink mb-1">
                           Message / Query Details *
                         </label>
                         <textarea
@@ -541,7 +541,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                           value={contactMessage}
                           onChange={(e) => setContactMessage(e.target.value)}
                           placeholder="How can we assist you with our products or your order?"
-                          className="w-full px-3.5 py-2.5 bg-[#FAF9F5] border border-black/20 text-xs focus:border-black focus:outline-none"
+                          className="w-full px-3.5 py-2.5 bg-page border border-line-2 text-xs focus:border-black focus:outline-none"
                         />
                       </div>
                       {contactError && (
@@ -553,7 +553,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                         <button
                           type="submit"
                           disabled={contactSending}
-                          className="px-6 py-2.5 bg-[#141413] hover:bg-[#2A2A28] disabled:opacity-50 text-white font-semibold text-xs rounded flex items-center gap-2 cursor-pointer transition-colors"
+                          className="px-6 py-2.5 bg-brand hover:bg-brand-2 disabled:opacity-50 text-white font-semibold text-xs rounded flex items-center gap-2 cursor-pointer transition-colors"
                         >
                           <Send className="w-3.5 h-3.5" />
                           {contactSending ? 'Submitting...' : 'Submit Inquiry'}
@@ -570,8 +570,8 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
           {/* Quick Navigation & Policy Sidebar */}
           <div className="lg:col-span-4 space-y-6">
             {/* Quick Links Menu */}
-            <div className="bg-white border border-black/[0.08] p-5 rounded shadow-xs space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#141413] border-b border-black/[0.08] pb-2">
+            <div className="bg-white border border-line p-5 rounded shadow-xs space-y-3">
+              <div className="text-xs font-bold text-ink border-b border-line pb-2">
                 Store Policies & Legal
               </div>
               <ul className="space-y-1.5 text-xs">
@@ -580,8 +580,8 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                     onClick={() => onNavigate('REFUND_POLICY')}
                     className={`w-full text-left px-3 py-2 rounded flex items-center justify-between transition-colors cursor-pointer ${
                       page === 'REFUND_POLICY'
-                        ? 'bg-[#141413] text-white font-semibold'
-                        : 'text-[#444340] hover:bg-[#FAF9F5]'
+                        ? 'bg-brand text-white font-semibold'
+                        : 'text-soft hover:bg-page'
                     }`}
                   >
                     <span>Refund & Return Policy</span>
@@ -593,8 +593,8 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                     onClick={() => onNavigate('TERMS')}
                     className={`w-full text-left px-3 py-2 rounded flex items-center justify-between transition-colors cursor-pointer ${
                       page === 'TERMS'
-                        ? 'bg-[#141413] text-white font-semibold'
-                        : 'text-[#444340] hover:bg-[#FAF9F5]'
+                        ? 'bg-brand text-white font-semibold'
+                        : 'text-soft hover:bg-page'
                     }`}
                   >
                     <span>Terms & Conditions</span>
@@ -606,8 +606,8 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                     onClick={() => onNavigate('PRIVACY_POLICY')}
                     className={`w-full text-left px-3 py-2 rounded flex items-center justify-between transition-colors cursor-pointer ${
                       page === 'PRIVACY_POLICY'
-                        ? 'bg-[#141413] text-white font-semibold'
-                        : 'text-[#444340] hover:bg-[#FAF9F5]'
+                        ? 'bg-brand text-white font-semibold'
+                        : 'text-soft hover:bg-page'
                     }`}
                   >
                     <span>Privacy Policy</span>
@@ -619,8 +619,8 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                     onClick={() => onNavigate('SHIPPING_POLICY')}
                     className={`w-full text-left px-3 py-2 rounded flex items-center justify-between transition-colors cursor-pointer ${
                       page === 'SHIPPING_POLICY'
-                        ? 'bg-[#141413] text-white font-semibold'
-                        : 'text-[#444340] hover:bg-[#FAF9F5]'
+                        ? 'bg-brand text-white font-semibold'
+                        : 'text-soft hover:bg-page'
                     }`}
                   >
                     <span>Shipping & Delivery Policy</span>
@@ -632,8 +632,8 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                     onClick={() => onNavigate('CONTACT_US')}
                     className={`w-full text-left px-3 py-2 rounded flex items-center justify-between transition-colors cursor-pointer ${
                       page === 'CONTACT_US'
-                        ? 'bg-[#141413] text-white font-semibold'
-                        : 'text-[#444340] hover:bg-[#FAF9F5]'
+                        ? 'bg-brand text-white font-semibold'
+                        : 'text-soft hover:bg-page'
                     }`}
                   >
                     <span>Contact Us</span>
@@ -645,7 +645,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
 
             {/* Direct WhatsApp Callout Card */}
             <div className="bg-emerald-900 text-white p-6 rounded shadow-xs space-y-3">
-              <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold uppercase tracking-wider">
+              <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold">
                 <MessageCircle className="w-4 h-4" />
                 <span>WhatsApp Helpline</span>
               </div>
@@ -659,7 +659,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                 href={waLink(`Assalam-o-Alaikum! I would like help from ${settings.storeName || 'the store'}.`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 text-[#064e3b] font-bold text-xs rounded transition-colors shadow-xs"
+                className="inline-flex items-center justify-center gap-2 w-full py-2.5 bg-white hover:bg-brand-tint text-brand-2 font-bold text-xs rounded-btn transition-colors shadow-xs"
               >
                 <MessageCircle className="w-4 h-4 fill-current" />
                 Chat Now{displayWa ? `: ${displayWa}` : ''}
@@ -667,12 +667,12 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
             </div>
 
             {/* Safe Shopping Guarantee Card */}
-            <div className="bg-white border border-black/[0.08] p-5 rounded space-y-2 text-xs">
-              <div className="flex items-center gap-2 font-bold text-[#141413]">
-                <ShieldCheck className="w-4 h-4 text-[#8C6D46]" />
+            <div className="bg-white border border-line p-5 rounded space-y-2 text-xs">
+              <div className="flex items-center gap-2 font-bold text-ink">
+                <ShieldCheck className="w-4 h-4 text-brand" />
                 <span>Verified Merchant Assurance</span>
               </div>
-              <p className="text-[#575653] leading-relaxed text-[11px]">
+              <p className="text-soft leading-relaxed text-2xs">
                 Nationwide verified delivery with Cash on Delivery (COD) and real-time shipment monitoring across Pakistan.
               </p>
             </div>

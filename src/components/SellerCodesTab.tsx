@@ -136,7 +136,7 @@ export const SellerCodesTab: React.FC<{ api: Api; shopName: string; shopUrl: str
             </div>
           </div>
           {problem && (
-            <p role="alert" className="px-3 py-2 rounded-lg border bg-amber-50 border-amber-300 text-amber-950 text-[12px]">
+            <p role="alert" className="px-3 py-2 rounded-lg border bg-amber-50 border-amber-300 text-amber-950 text-xs">
               {problem}
             </p>
           )}
@@ -154,7 +154,7 @@ export const SellerCodesTab: React.FC<{ api: Api; shopName: string; shopUrl: str
         ) : !codes.length ? (
           <Empty icon="🏷️" title="No codes yet" text="Make your first code and share it with your customers." />
         ) : (
-          <ul className="divide-y divide-[#EFEDE8]">
+          <ul className="divide-y divide-line">
             {codes.map((c) => {
               const state = codeState(c);
               const open = state.text === 'Working' || state.text === 'Off';
@@ -162,10 +162,10 @@ export const SellerCodesTab: React.FC<{ api: Api; shopName: string; shopUrl: str
                 <li key={c.code} data-code={c.code} className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <div className="min-w-0 flex-1 basis-56">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[14px] font-bold text-[#141413] break-all">{c.code}</span>
+                      <span className="font-mono text-[14px] font-bold text-ink break-all">{c.code}</span>
                       <span className={`${ui.chip} ${chipTone[state.tone]}`}>{state.text}</span>
                     </div>
-                    <p className="mt-1 text-[12px] text-[#6B6963] leading-snug">{codeDetails(c)}</p>
+                    <p className="mt-1 text-xs text-mute leading-snug">{codeDetails(c)}</p>
                   </div>
                   {open && (
                     <div className="flex items-center gap-2">

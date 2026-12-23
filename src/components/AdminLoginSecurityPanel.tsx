@@ -74,27 +74,27 @@ export const AdminLoginSecurityPanel: React.FC = () => {
   if (userProfile?.role !== 'SUPER_ADMIN') return null;
 
   const row = (label: string, on: boolean, note: string) => (
-    <div className="flex items-start justify-between gap-3 py-1.5 border-b border-black/5">
+    <div className="flex items-start justify-between gap-3 py-1.5 border-b border-line">
       <div>
         <div className="font-semibold">{label}</div>
-        <div className="text-[#575653]">{note}</div>
+        <div className="text-soft">{note}</div>
       </div>
-      <span className={`shrink-0 px-2 py-0.5 font-bold ${on ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+      <span className={`rounded-md shrink-0 px-2 py-0.5 font-bold ${on ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
         {on ? 'ON' : 'OFF'}
       </span>
     </div>
   );
 
   return (
-    <div className="p-4 sm:p-5 bg-[#F9F9F7] border-2 border-black/20 space-y-4 rounded-xs text-xs text-[#141413]">
+    <div className="p-4 sm:p-5 bg-page border border-line space-y-4 rounded-lg text-xs text-ink">
       <div>
-        <h2 className="text-xs font-black uppercase tracking-wider">Login security <HelpDot id="admin.loginSecurity" /></h2>
+        <h2 className="text-base font-black">Login security <HelpDot id="admin.loginSecurity" /></h2>
         <p className="font-semibold mt-1">
           Extra checks after signing in. You stay signed in on a device until you press Logout.
         </p>
       </div>
 
-      {error && <div className="p-2.5 bg-rose-50 border border-rose-300 text-rose-800">{error}</div>}
+      {error && <div className="p-2.5 bg-rose-50 border border-rose-300 text-rose-800 rounded-btn">{error}</div>}
       {!info && !error && <div>Loading...</div>}
 
       {info && (
@@ -114,9 +114,9 @@ export const AdminLoginSecurityPanel: React.FC = () => {
             )}
           </div>
 
-          <div className="p-3 bg-white border border-black/15 space-y-2">
+          <div className="p-3 bg-white border border-line-2 space-y-2 rounded-btn">
             <div className="font-bold">Telegram for admin login codes</div>
-            {!info.telegramBotReady && <div className="text-[#575653]">The Telegram bot is not set up on the server yet.</div>}
+            {!info.telegramBotReady && <div className="text-soft">The Telegram bot is not set up on the server yet.</div>}
             {info.telegramBotReady && info.telegramLinked && (
               <div className="flex flex-wrap items-center gap-2">
                 <span>Connected to @{info.telegramBot}.</span>
@@ -131,7 +131,7 @@ export const AdminLoginSecurityPanel: React.FC = () => {
                       })
                       .catch((e) => setError(e.message));
                   }}
-                  className="px-2.5 py-1 border border-rose-400 text-rose-700 font-semibold cursor-pointer"
+                  className="px-2.5 py-1 border border-rose-400 text-rose-700 font-semibold cursor-pointer rounded-btn"
                 >
                   Disconnect
                 </button>
@@ -139,7 +139,7 @@ export const AdminLoginSecurityPanel: React.FC = () => {
             )}
             {info.telegramBotReady && !info.telegramLinked && (
               <div className="space-y-2">
-                <ol className="list-decimal pl-4 space-y-1 text-[#454441]">
+                <ol className="list-decimal pl-4 space-y-1 text-soft">
                   <li>Install Telegram on your phone and sign in.</li>
                   <li>Press the button below, then press START in Telegram.</li>
                   <li>Come back here; it connects by itself.</li>
@@ -161,7 +161,7 @@ export const AdminLoginSecurityPanel: React.FC = () => {
                     <a href={linkUrl} target="_blank" rel="noopener noreferrer" className="inline-block px-3 py-2 bg-[#229ED9] text-white font-bold">
                       Open Telegram and press START
                     </a>
-                    <div className="text-[#575653]">{checking ? 'Waiting for START in Telegram...' : 'Not connected yet. Press "Connect Telegram" again.'}</div>
+                    <div className="text-soft">{checking ? 'Waiting for START in Telegram...' : 'Not connected yet. Press "Connect Telegram" again.'}</div>
                   </div>
                 )}
               </div>

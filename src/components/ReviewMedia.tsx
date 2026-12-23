@@ -23,7 +23,7 @@ export const ReviewMediaStrip: React.FC<{ media?: string[] }> = ({ media }) => {
             type="button"
             onClick={() => setOpen(u)}
             aria-label={isVideoUrl(u) ? 'Play customer video' : 'View customer photo'}
-            className="relative w-16 h-16 sm:w-20 sm:h-20 border border-black/10 bg-[#F7F6F2] overflow-hidden cursor-zoom-in"
+            className="relative w-16 h-16 sm:w-20 sm:h-20 border border-line bg-mist overflow-hidden cursor-zoom-in"
           >
             {isVideoUrl(u) ? (
               <>

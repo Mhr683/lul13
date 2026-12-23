@@ -25,7 +25,7 @@ async function call(path: string, body?: unknown) {
 }
 
 const dayText = (iso: string) => new Date(iso).toLocaleDateString('en-PK', { day: 'numeric', month: 'long', year: 'numeric' });
-const dark = 'inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#141413] text-white text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+const dark = 'inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-ink text-white text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 const red = 'inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-red-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 
 function useDeletionStatus() {
@@ -92,7 +92,7 @@ export const AccountDeletionRow: React.FC<{ onOpen: () => void }> = ({ onOpen })
   if (!status) return null;
   if (status.state !== 'NONE') return <Planned status={status} onKept={() => setStatus({ state: 'NONE', dueAt: '' })} />;
   return (
-    <div className="pt-6 border-t border-black/[0.07] text-xs text-[#575653]">
+    <div className="pt-6 border-t border-line text-xs text-soft">
       Do not need your account any more?{' '}
       <a
         href="/delete-account"
@@ -101,7 +101,7 @@ export const AccountDeletionRow: React.FC<{ onOpen: () => void }> = ({ onOpen })
           e.preventDefault();
           onOpen();
         }}
-        className="underline underline-offset-2 text-[#141413] font-medium inline-block py-2"
+        className="underline underline-offset-2 text-ink font-medium inline-block py-2"
       >
         Delete my account
       </a>
@@ -157,15 +157,15 @@ export const DeleteAccountPanel: React.FC<{ onSignIn: () => void }> = ({ onSignI
 
   if (!firebaseUser) {
     return (
-      <div className="p-5 rounded-2xl border border-black/10 bg-[#F7F6F2] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <p className="text-sm text-[#444340]">Sign in first, so that nobody else can delete your account.</p>
+      <div className="p-5 rounded-2xl border border-line bg-mist flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <p className="text-sm text-soft">Sign in first, so that nobody else can delete your account.</p>
         <button type="button" onClick={onSignIn} className={`${dark} shrink-0 w-full sm:w-auto`}>
           Sign in
         </button>
       </div>
     );
   }
-  if (!status) return <div className="h-24 rounded-2xl bg-[#F7F6F2] animate-pulse" aria-hidden="true" />;
+  if (!status) return <div className="h-24 rounded-2xl bg-mist animate-pulse" aria-hidden="true" />;
   if (status.state !== 'NONE') {
     return (
       <Planned
@@ -186,9 +186,9 @@ export const DeleteAccountPanel: React.FC<{ onSignIn: () => void }> = ({ onSignI
 
   if (!check) {
     return (
-      <div data-clarity-mask="true" className="p-5 rounded-2xl border border-black/10 bg-[#F7F6F2] space-y-3">
-        <p className="text-sm text-[#444340] break-words">
-          You are signed in as <strong className="text-[#141413]">{firebaseUser.email}</strong>. We first check that no order or money of yours is still open.
+      <div data-clarity-mask="true" className="p-5 rounded-2xl border border-line bg-mist space-y-3">
+        <p className="text-sm text-soft break-words">
+          You are signed in as <strong className="text-ink">{firebaseUser.email}</strong>. We first check that no order or money of yours is still open.
         </p>
         <button type="button" disabled={busy} onClick={lookUp} className={`${dark} w-full sm:w-auto`}>
           {busy && <Loader2 className="w-4 h-4 animate-spin" />} Check my account
@@ -221,10 +221,10 @@ export const DeleteAccountPanel: React.FC<{ onSignIn: () => void }> = ({ onSignI
   return (
     <div data-clarity-mask="true" className="p-5 rounded-2xl border border-red-200 bg-white space-y-5">
       <div className="space-y-2">
-        <strong className="flex items-start gap-2 text-sm text-[#141413]">
-          <CheckCircle2 className="w-5 h-5 shrink-0 text-[#0E7A43]" /> No open order, payment or refund was found
+        <strong className="flex items-start gap-2 text-sm text-ink">
+          <CheckCircle2 className="w-5 h-5 shrink-0 text-brand" /> No open order, payment or refund was found
         </strong>
-        <ul className="list-disc pl-5 space-y-1 text-sm text-[#444340]">
+        <ul className="list-disc pl-5 space-y-1 text-sm text-soft">
           <li>Your login, name, mobile number, photo and saved addresses will be deleted for good.</li>
           {check.orders > 0 && <li>{check.orders === 1 ? 'Your order stays' : `Your ${check.orders} orders stay`} in our business records, but you will not see {check.orders === 1 ? 'it' : 'them'} in an account any more.</li>}
           {check.credit > 0 && (
@@ -238,8 +238,8 @@ export const DeleteAccountPanel: React.FC<{ onSignIn: () => void }> = ({ onSignI
         </ul>
       </div>
 
-      <label className="flex items-start gap-3 text-sm text-[#141413] cursor-pointer">
-        <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0 accent-[#141413]" />
+      <label className="flex items-start gap-3 text-sm text-ink cursor-pointer">
+        <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-0.5 w-5 h-5 shrink-0 accent-ink" />
         <span>I have read what will be deleted{check.credit > 0 ? ', and I know that I lose my referral credit' : ''}. After {DELETE_WAIT_DAYS} days this cannot be undone.</span>
       </label>
 
@@ -258,11 +258,11 @@ export const DeleteAccountPanel: React.FC<{ onSignIn: () => void }> = ({ onSignI
             });
           }}
         >
-          <p className="text-sm text-[#444340] break-words">
-            We sent a 6-digit code to <strong className="text-[#141413]">{check.email}</strong>. It works for 10 minutes.
+          <p className="text-sm text-soft break-words">
+            We sent a 6-digit code to <strong className="text-ink">{check.email}</strong>. It works for 10 minutes.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block text-xs font-semibold text-[#141413] space-y-1.5">
+            <label className="block text-xs font-semibold text-ink space-y-1.5">
               <span>Code from the e-mail</span>
               <input
                 value={code}
@@ -270,10 +270,10 @@ export const DeleteAccountPanel: React.FC<{ onSignIn: () => void }> = ({ onSignI
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="000000"
-                className="w-full px-3 py-3 border border-black/20 rounded-lg text-base font-mono tracking-widest font-normal"
+                className="w-full px-3 py-3 border border-line-2 rounded-lg text-base font-mono tracking-widest font-normal"
               />
             </label>
-            <label className="block text-xs font-semibold text-[#141413] space-y-1.5">
+            <label className="block text-xs font-semibold text-ink space-y-1.5">
               <span>Type {DELETE_WORD} to confirm</span>
               <input
                 value={word}
@@ -281,7 +281,7 @@ export const DeleteAccountPanel: React.FC<{ onSignIn: () => void }> = ({ onSignI
                 autoComplete="off"
                 autoCapitalize="characters"
                 spellCheck={false}
-                className="w-full px-3 py-3 border border-black/20 rounded-lg text-base font-normal"
+                className="w-full px-3 py-3 border border-line-2 rounded-lg text-base font-normal"
               />
             </label>
           </div>

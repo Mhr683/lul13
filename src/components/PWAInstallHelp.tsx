@@ -135,7 +135,7 @@ export const PWAInstallHelp: React.FC<{ device: 'ios' | 'android' | 'desktop'; a
             </button>
           </div>
           {device === 'android' && env.inApp && (
-            <p className="text-[11px] leading-relaxed text-amber-900/80">
+            <p className="text-2xs leading-relaxed text-amber-900/80">
               Button kaam na kare to {env.inApp} mein upar ⋮ (teen nuqte) dabayein → "Open in Chrome" / "Open in browser".
             </p>
           )}
@@ -143,21 +143,21 @@ export const PWAInstallHelp: React.FC<{ device: 'ios' | 'android' | 'desktop'; a
       )}
 
       {part === 'problems' && (
-      <div className="rounded-xl border border-black/10 bg-white">
-        <p className="px-4 pt-3 pb-1 text-xs font-bold text-[#141413]">Install mein masla? ({appName})</p>
+      <div className="rounded-xl border border-line bg-white">
+        <p className="px-4 pt-3 pb-1 text-xs font-bold text-ink">Install mein masla? ({appName})</p>
         <ul className="divide-y divide-black/5">
           {problems.map((p, i) => (
             <li key={p.q}>
               <button
                 type="button"
                 onClick={() => setOpen(open === i ? null : i)}
-                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left text-[12px] font-semibold text-[#141413] cursor-pointer hover:bg-black/[0.03]"
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left text-xs font-semibold text-ink cursor-pointer hover:bg-black/[0.03]"
               >
                 <span>{p.q}</span>
                 <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${open === i ? 'rotate-180' : ''}`} />
               </button>
               {open === i && (
-                <ol className="px-4 pb-3 list-decimal list-inside space-y-1 text-[11.5px] leading-relaxed text-black/70">
+                <ol className="px-4 pb-3 list-decimal list-inside space-y-1 text-2xs leading-relaxed text-black/70">
                   {p.a.map((s) => (
                     <li key={s}>{s}</li>
                   ))}

@@ -503,17 +503,17 @@ export const SellerCenterView: React.FC = () => {
   };
 
   const shell = (children: React.ReactNode) => (
-    <div className="min-h-screen bg-[#FBFBF9] text-[#141413]">
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#E7E5DF]">
+    <div className="min-h-screen bg-page text-ink">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-line">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <BrandLogo name={storeName} size="sm" />
-            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-[#0E7A43] text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+            <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-brand text-white text-3xs font-bold shrink-0">
               Seller Center
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <a href={`${storeOrigin()}/`} className="text-xs font-semibold text-[#3A3936] hover:bg-[#F2F1EC] px-3 py-1.5 rounded-lg hidden sm:inline">
+            <a href={`${storeOrigin()}/`} className="text-xs font-semibold text-ink-2 hover:bg-mist px-3 py-1.5 rounded-lg hidden sm:inline">
               View store
             </a>
             <PWAInstallButton />
@@ -521,7 +521,7 @@ export const SellerCenterView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="px-3 py-1.5 rounded-lg border border-[#E7E5DF] text-xs font-semibold flex items-center gap-1 cursor-pointer hover:bg-[#F2F1EC]"
+                className="px-3 py-1.5 rounded-lg border border-line text-xs font-semibold flex items-center gap-1 cursor-pointer hover:bg-mist"
               >
                 <LogOut className="w-3.5 h-3.5" /> Logout
               </button>
@@ -537,10 +537,10 @@ export const SellerCenterView: React.FC = () => {
 
   if (!authReady || (uid && !seller && (loadingMe || meCheckedFor !== uid))) {
     return shell(
-      <div className="p-10 text-center text-sm text-[#575653] space-y-3">
+      <div className="p-10 text-center text-sm text-soft space-y-3">
         {meError && !loadingMe ? (
           <>
-            <p className="font-semibold text-[#141413]">Seller Center could not open: {meError}</p>
+            <p className="font-semibold text-ink">Seller Center could not open: {meError}</p>
             <p>Internet slow ya band lag raha hai. Connection check karein aur dobara koshish karein.</p>
             <button
               type="button"
@@ -556,7 +556,7 @@ export const SellerCenterView: React.FC = () => {
         ) : (
           <>
             <p>Opening Seller Center...</p>
-            {slowMe && <p className="text-[12px]">Internet slow lag raha hai, thora intezar karein…</p>}
+            {slowMe && <p className="text-xs">Internet slow lag raha hai, thora intezar karein…</p>}
           </>
         )}
       </div>
@@ -609,7 +609,7 @@ export const SellerCenterView: React.FC = () => {
         <div className={`${ui.card} p-8 text-center space-y-4`}>
           <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center text-2xl">⏳</div>
           <h1 className="text-[22px] font-bold tracking-tight">Your application is under review</h1>
-          <p className="text-[13px] text-[#55534E]">
+          <p className="text-[13px] text-soft">
             We have received the application for <strong>{seller.shopName}</strong>. The {storeName} team will review and approve it. Once approved you
             can start adding products here.
           </p>
@@ -627,9 +627,9 @@ export const SellerCenterView: React.FC = () => {
         <h1 className="text-[22px] font-bold tracking-tight">
           Your seller account is {(seller as any).permanentlySuspended ? 'permanently suspended' : 'suspended'}
         </h1>
-        <p className="text-sm text-[#454441]">{seller.statusReason || `Please contact ${storeName} for more information.`}</p>
+        <p className="text-sm text-soft">{seller.statusReason || `Please contact ${storeName} for more information.`}</p>
         {(seller as any).suspensionCause === 'RATING' && (
-          <div className="p-4 bg-amber-50 border border-amber-300 text-amber-950 text-sm text-left space-y-2">
+          <div className="p-4 bg-amber-50 border border-amber-300 text-amber-950 text-sm text-left space-y-2 rounded-btn">
             <p>
               <strong>All your payments are frozen</strong> while the account is suspended.
             </p>
@@ -674,7 +674,7 @@ export const SellerCenterView: React.FC = () => {
       return shell(
         <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-2">
           <h1 className="text-[22px] font-bold tracking-tight">The owner has to do something first</h1>
-          <p className="text-sm text-[#454441]">{seller.shopName} has not accepted the new seller rules yet. Please tell the owner of the shop.</p>
+          <p className="text-sm text-soft">{seller.shopName} has not accepted the new seller rules yet. Please tell the owner of the shop.</p>
         </div>
       );
     }
@@ -775,7 +775,7 @@ export const SellerCenterView: React.FC = () => {
             if (next) playChime('message');
             showToast(next ? '🔔 Bell sound on' : '🔕 Bell sound off');
           }}
-          className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[#F2F1EC] cursor-pointer text-[17px]"
+          className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-mist cursor-pointer text-[17px]"
         >
           {sound ? '🔊' : '🔇'}
         </button>
@@ -904,16 +904,16 @@ export const SellerCenterView: React.FC = () => {
           <summary className="list-none cursor-pointer px-5 py-4 flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
             <span>
               <strong className="block text-[14px]">Seller Rules (Supplier Code of Conduct)</strong>
-              <span className="text-[12px] text-[#6B6963]">
+              <span className="text-xs text-mute">
                 Accepted on{' '}
                 {(seller as any).conductAcceptedAt ? new Date((seller as any).conductAcceptedAt).toLocaleDateString('en-PK') : 'joining'} · tap to
                 read
               </span>
             </span>
-            <span className="text-xs font-semibold text-[#0E7A43] group-open:hidden">Show</span>
-            <span className="text-xs font-semibold text-[#0E7A43] hidden group-open:inline">Hide</span>
+            <span className="text-xs font-semibold text-brand group-open:hidden">Show</span>
+            <span className="text-xs font-semibold text-brand hidden group-open:inline">Hide</span>
           </summary>
-          <div className="px-5 pb-5 border-t border-[#EFEDE8] pt-4">
+          <div className="px-5 pb-5 border-t border-line pt-4">
             <PolicyDocument intro={SUPPLIER_CODE.intro} sections={SUPPLIER_CODE.sections} compact />
           </div>
         </details>
@@ -976,21 +976,21 @@ const AutoFixBox: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   };
 
   return (
-    <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2.5 text-[12.5px]">
+    <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="font-bold text-emerald-950">
             {count ? `${count} thing${count > 1 ? 's' : ''} the coach can fix for you` : '✓ Nothing to fix right now'}
           </div>
-          <div className="text-[11.5px] text-emerald-900/70">
+          <div className="text-2xs text-emerald-900/70">
             {plan.lastRunAt
               ? `Last run ${new Date(plan.lastRunAt).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`
               : 'Hides out-of-stock products and improves weak descriptions'}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-emerald-200 text-[12px] font-semibold cursor-pointer">
-            <input type="checkbox" checked={plan.enabled} onChange={(e) => toggle(e.target.checked)} className="accent-[#0E7A43]" />
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-emerald-200 text-xs font-semibold cursor-pointer">
+            <input type="checkbox" checked={plan.enabled} onChange={(e) => toggle(e.target.checked)} className="accent-brand" />
             Every day
           </label>
           <button type="button" disabled={busy} onClick={run} className={ui.primary}>
@@ -1009,7 +1009,7 @@ const AutoFixBox: React.FC<{ onDone: () => void }> = ({ onDone }) => {
         </p>
       )}
       {open && (
-        <div className="px-3 py-2.5 rounded-lg bg-white border border-[#E7E5DF] space-y-2">
+        <div className="px-3 py-2.5 rounded-lg bg-white border border-line space-y-2">
           {plan.hide.length > 0 && (
             <div>
               <strong>Hide (out of stock, so no order gets cancelled):</strong>
@@ -1031,7 +1031,7 @@ const AutoFixBox: React.FC<{ onDone: () => void }> = ({ onDone }) => {
               </ul>
             </div>
           )}
-          <p className="text-[#575653]">Prices, your health score and your account settings are never changed.</p>
+          <p className="text-soft">Prices, your health score and your account settings are never changed.</p>
         </div>
       )}
     </div>
@@ -1078,7 +1078,7 @@ const BrandFixActions: React.FC<{
         </button>
       </div>
       {listOpen && (
-        <ul className="bg-white rounded-xl border border-[#E7E5DF] divide-y divide-[#EFEDE8] max-h-72 overflow-y-auto">
+        <ul className="bg-white rounded-xl border border-line divide-y divide-line max-h-72 overflow-y-auto">
           {products.map((p) => (
             <li key={p.id} className="px-3 py-2 flex items-center gap-2">
               <span className="flex-1 min-w-0 truncate" title={p.name}>
@@ -1134,8 +1134,8 @@ const RewriteAllButton: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     const pct = Math.round((job.done / Math.max(1, job.total)) * 100);
     return (
       <div className="mt-1 flex flex-wrap items-center gap-2">
-        <div className="w-40 h-2 bg-[#EFEDE8] rounded-full overflow-hidden">
-          <div className="h-2 bg-[#0E7A43] rounded-full transition-all" style={{ width: `${pct}%` }} />
+        <div className="w-40 h-2 bg-mist rounded-full overflow-hidden">
+          <div className="h-2 bg-brand rounded-full transition-all" style={{ width: `${pct}%` }} />
         </div>
         <span className="tabular-nums">
           Writing {job.done} / {job.total}… (you can leave this page)
@@ -1177,10 +1177,10 @@ const FlashDealBox: React.FC<{ productId: string; price: number; current: { pric
     }
   };
   return (
-    <div className="sm:col-span-2 p-3.5 rounded-xl border border-rose-200 bg-rose-50/50 space-y-2.5 text-[12.5px]">
+    <div className="sm:col-span-2 p-3.5 rounded-xl border border-rose-200 bg-rose-50/50 space-y-2.5 text-xs">
       <div className="flex items-center gap-1.5">
         <span className="font-bold text-rose-800">⚡ Flash deal</span>
-        <span className="text-[11.5px] text-[#6B6963]">limited-time price with a countdown in the store</span>
+        <span className="text-2xs text-mute">limited-time price with a countdown in the store</span>
         <HelpDot id="seller.deals" />
       </div>
       {deal ? (
@@ -1198,7 +1198,7 @@ const FlashDealBox: React.FC<{ productId: string; price: number; current: { pric
         <>
           <div className="flex flex-wrap items-center gap-2">
             <input className={`${inputCls} !w-32`} value={dealPrice} onChange={(e) => setDealPrice(e.target.value)} placeholder="Deal price" inputMode="numeric" />
-            <span className="text-[#6B6963]">for</span>
+            <span className="text-mute">for</span>
             <select className={`${inputCls} !w-32`} value={hours} onChange={(e) => setHours(e.target.value)}>
               {['6', '12', '24', '48', '72', '168'].map((h) => (
                 <option key={h} value={h}>
@@ -1215,7 +1215,7 @@ const FlashDealBox: React.FC<{ productId: string; price: number; current: { pric
               Start deal
             </button>
           </div>
-          <p className="text-[11.5px] text-[#8A8780]">Must be lower than {formatPKR(price)}. You pay for the discount.</p>
+          <p className="text-2xs text-mute">Must be lower than {formatPKR(price)}. You pay for the discount.</p>
         </>
       )}
     </div>
@@ -1246,23 +1246,23 @@ const ConductGate: React.FC<{ shopName: string; onAccepted: (version: string) =>
         <div>
           <div className={ui.label}>Seller rules</div>
           <h1 className="text-[22px] font-bold tracking-tight">Accept the seller rules</h1>
-          <p className="text-[12.5px] text-[#6B6963] mt-1">
+          <p className="text-xs text-mute mt-1">
             {shopName}: to keep selling, accept the store's Supplier Code of Conduct. Several rules are applied automatically.
           </p>
         </div>
         {/* Closed by default: open it to read, or just tick and accept */}
-        <details className="group rounded-xl border border-[#E7E5DF]">
+        <details className="group rounded-xl border border-line">
           <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
             <span className="text-[13px] font-semibold">Seller rules (Supplier Code of Conduct)</span>
-            <span className="text-xs font-semibold text-[#0E7A43] group-open:hidden">Read ▾</span>
-            <span className="text-xs font-semibold text-[#0E7A43] hidden group-open:inline">Hide ▴</span>
+            <span className="text-xs font-semibold text-brand group-open:hidden">Read ▾</span>
+            <span className="text-xs font-semibold text-brand hidden group-open:inline">Hide ▴</span>
           </summary>
-          <div className="px-4 pb-4 border-t border-[#EFEDE8] pt-3 max-h-[60vh] overflow-y-auto">
+          <div className="px-4 pb-4 border-t border-line pt-3 max-h-[60vh] overflow-y-auto">
             <PolicyDocument intro={SUPPLIER_CODE.intro} sections={SUPPLIER_CODE.sections} compact />
           </div>
         </details>
-        <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F7F6F2] border border-[#E7E5DF] text-[13px] font-semibold cursor-pointer">
-          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#0E7A43]" />
+        <label className="flex items-start gap-2.5 p-3 rounded-xl bg-mist border border-line text-[13px] font-semibold cursor-pointer">
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-brand" />
           I have read these rules and my shop will follow them.
         </label>
         <button type="button" disabled={!agreed || saving} onClick={accept} className={`${ui.primary} !px-6 !py-2.5 !text-[13px]`}>
@@ -1389,41 +1389,41 @@ const ReturnsTab: React.FC = () => {
           {list.map((r) => {
             const tone = r.status === 'OPEN' ? chipTone.amber : r.status === 'APPROVED' ? chipTone.red : chipTone.green;
             return (
-              <article key={r.id} className={`${ui.card} text-[12.5px] overflow-hidden`}>
-                <header className="px-4 py-3 flex flex-wrap items-center gap-2 border-b border-[#EFEDE8] bg-[#FBFBF9]">
+              <article key={r.id} className={`${ui.card} text-xs overflow-hidden`}>
+                <header className="px-4 py-3 flex flex-wrap items-center gap-2 border-b border-line bg-page">
                   <span className="font-mono font-bold text-[13px]">{r.orderNumber}</span>
                   <span className={`${ui.chip} ${tone}`}>
                     {r.status === 'OPEN' ? 'Waiting for the store' : r.status === 'APPROVED' ? 'Return approved' : 'Rejected'}
                   </span>
                   <span className={`${ui.chip} ${chipTone.grey}`}>{r.resolution === 'REPLACEMENT' ? 'Wants a replacement' : 'Wants a refund'}</span>
                   {r.fault === 'SELLER' && <span className={`${ui.chip} ${chipTone.red}`}>Your responsibility · −{formatPKR(r.returnCharge || 0)}</span>}
-                  <span className="ml-auto text-[11px] text-[#8A8780]">{new Date(r.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short' })}</span>
+                  <span className="ml-auto text-2xs text-mute">{new Date(r.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short' })}</span>
                 </header>
                 <div className="p-4 space-y-3">
                   <div>
                     <div className={ui.label}>Reason</div>
                     <div className="font-semibold">{REASON_LABEL[r.reason] || r.reason}</div>
-                    <div className="text-[#6B6963] truncate">{(r.items || []).map((it: any) => it.name).join(', ')}</div>
+                    <div className="text-mute truncate">{(r.items || []).map((it: any) => it.name).join(', ')}</div>
                   </div>
-                  <blockquote className="px-3 py-2 rounded-lg bg-[#F7F6F2] text-[#3A3936] whitespace-pre-line">“{r.details}”</blockquote>
+                  <blockquote className="px-3 py-2 rounded-lg bg-mist text-ink-2 whitespace-pre-line">“{r.details}”</blockquote>
                   {r.photos?.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {r.photos.map((p: string) => (
                         <a key={p} href={p} target="_blank" rel="noopener noreferrer">
-                          <img src={p} alt="Customer photo" className="w-16 h-16 rounded-lg object-cover border border-[#E7E5DF]" />
+                          <img src={p} alt="Customer photo" className="w-16 h-16 rounded-lg object-cover border border-line" />
                         </a>
                       ))}
                     </div>
                   )}
                   {r.sellerResponse && replyFor !== r.id && (
                     <div className="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200">
-                      <div className="text-[11px] font-bold text-emerald-800">Your reply</div>
+                      <div className="text-2xs font-bold text-emerald-800">Your reply</div>
                       {r.sellerResponse}
                     </div>
                   )}
                   {r.decisionNote && (
-                    <div className="px-3 py-2 rounded-lg bg-[#F2F1EC] border border-[#E7E5DF]">
-                      <div className="text-[11px] font-bold text-[#55534E]">Store decision</div>
+                    <div className="px-3 py-2 rounded-lg bg-mist border border-line">
+                      <div className="text-2xs font-bold text-soft">Store decision</div>
                       {r.decisionNote}
                     </div>
                   )}
@@ -1553,7 +1553,7 @@ const ReviewsTab: React.FC<{ onSeen: () => void }> = ({ onSeen }) => {
         <Stat
           label="Customer rating"
           value={s.ratingCount ? s.ratingAvg.toFixed(1) : '—'}
-          hint={<span className="text-[#F5A524] text-[13px]">{s.ratingCount ? starText(s.ratingAvg) : 'No ratings yet'}</span>}
+          hint={<span className="text-gold-deep text-[13px]">{s.ratingCount ? starText(s.ratingAvg) : 'No ratings yet'}</span>}
           icon={Star}
           tone="bg-amber-100 text-amber-800"
         />
@@ -1572,19 +1572,19 @@ const ReviewsTab: React.FC<{ onSeen: () => void }> = ({ onSeen }) => {
         {data.feedback.length === 0 ? (
           <Empty icon="⭐" title="No reviews yet" text="Customers can rate you after their order is delivered." />
         ) : (
-          <ul className="divide-y divide-[#EFEDE8]">
+          <ul className="divide-y divide-line">
             {data.feedback.map((f) => (
-              <li key={f.id} className="px-4 sm:px-5 py-4 space-y-2 text-[12.5px]">
+              <li key={f.id} className="px-4 sm:px-5 py-4 space-y-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[#F5A524] text-[15px] leading-none">{starText(f.rating)}</span>
+                  <span className="text-gold text-[15px] leading-none">{starText(f.rating)}</span>
                   <strong>{f.customerName}</strong>
                   {f.status === 'HIDDEN' && <span className={`${ui.chip} ${chipTone.grey}`}>Hidden by the store</span>}
-                  <span className="ml-auto text-[11px] text-[#8A8780]">
+                  <span className="ml-auto text-2xs text-mute">
                     Order {f.orderNumber} · {new Date(f.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short' })}
                   </span>
                 </div>
-                {f.comment && <p className="whitespace-pre-line text-[#2A2A28]">{f.comment}</p>}
-                {f.productNames?.length > 0 && <p className="text-[11.5px] text-[#8A8780] truncate">Bought: {f.productNames.join(', ')}</p>}
+                {f.comment && <p className="whitespace-pre-line text-ink-2">{f.comment}</p>}
+                {f.productNames?.length > 0 && <p className="text-2xs text-mute truncate">Bought: {f.productNames.join(', ')}</p>}
                 {replyFor === f.id ? (
                   <div className="space-y-2">
                     <textarea value={replyText} onChange={(e) => setReplyText(e.target.value)} maxLength={600} rows={2} className={inputCls} placeholder="Your public reply" />
@@ -1601,7 +1601,7 @@ const ReviewsTab: React.FC<{ onSeen: () => void }> = ({ onSeen }) => {
                   <>
                     {f.sellerReply && (
                       <div className="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200">
-                        <div className="text-[11px] font-bold text-emerald-800">Your reply</div>
+                        <div className="text-2xs font-bold text-emerald-800">Your reply</div>
                         {f.sellerReply}
                       </div>
                     )}
@@ -1632,15 +1632,15 @@ const ReviewsTab: React.FC<{ onSeen: () => void }> = ({ onSeen }) => {
           ) : reacted.length === 0 ? (
             <Empty icon="👍" title="No likes or dislikes yet" />
           ) : (
-            <table className="w-full text-[12.5px]">
+            <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wider text-[#8A8780]">
+                <tr className="text-left text-2xs text-mute">
                   <th className="px-4 sm:px-5 py-2 font-bold">Product</th>
                   <th className="px-2 py-2 font-bold text-right">Likes</th>
                   <th className="px-4 sm:px-5 py-2 font-bold text-right">Dislikes</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFEDE8]">
+              <tbody className="divide-y divide-line">
                 {reacted.map((p) => (
                   <tr key={p.id}>
                     <td className="px-4 sm:px-5 py-2 truncate max-w-[220px]">{p.name}</td>
@@ -1657,11 +1657,11 @@ const ReviewsTab: React.FC<{ onSeen: () => void }> = ({ onSeen }) => {
           {data.activity.length === 0 ? (
             <Empty icon="🔔" title="Nothing new" text="New reviews, likes and dislikes on your products will show here." />
           ) : (
-            <ul className="divide-y divide-[#EFEDE8] max-h-80 overflow-y-auto">
+            <ul className="divide-y divide-line max-h-80 overflow-y-auto">
               {data.activity.map((a) => (
-                <li key={a.id} className="px-4 sm:px-5 py-2.5 text-[12.5px] flex justify-between gap-3">
+                <li key={a.id} className="px-4 sm:px-5 py-2.5 text-xs flex justify-between gap-3">
                   <span>{a.text}</span>
-                  <span className="text-[11px] text-[#8A8780] whitespace-nowrap">{when(a.at)}</span>
+                  <span className="text-2xs text-mute whitespace-nowrap">{when(a.at)}</span>
                 </li>
               ))}
             </ul>
@@ -1742,15 +1742,15 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
         <div className={`${ui.card} sm:col-span-2 transition-shadow hover:shadow-md`}>
         <button type="button" onClick={() => onGo('PRODUCTS')} className="w-full p-4 text-left cursor-pointer">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[12px] font-semibold text-[#6B6963]">Running low (5 or fewer left)</div>
+            <div className="text-xs font-semibold text-mute">Running low (5 or fewer left)</div>
             {lowStock.length > 0 && <span className={`${ui.chip} ${chipTone.amber}`}>{lowStock.length} product{lowStock.length === 1 ? '' : 's'}</span>}
           </div>
           {!coach ? (
-            <div className="mt-2 h-4 w-40 rounded bg-[#F2F1EC] animate-pulse" />
+            <div className="mt-2 h-4 w-40 rounded bg-mist animate-pulse" />
           ) : !lowStock.length ? (
             <div className="mt-2 text-[13px] text-emerald-700 font-semibold">✓ All live products have enough stock.</div>
           ) : (
-            <ul className="mt-2 grid sm:grid-cols-2 gap-x-6 gap-y-1 text-[12.5px]">
+            <ul className="mt-2 grid sm:grid-cols-2 gap-x-6 gap-y-1 text-xs">
               {lowStock.slice(0, 6).map((p) => (
                 <li key={p.id} className="flex justify-between gap-2">
                   <span className="truncate">{p.name}</span>
@@ -1764,7 +1764,7 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
           path="/api/seller/stock-alerts"
           onText="You get a message and an e-mail when stock runs low (one a day at most)."
           offText="Low-stock messages are off."
-          className="px-4 py-2.5 border-t border-[#EFEDE8]"
+          className="px-4 py-2.5 border-t border-line"
         >
           Tell me by message and e-mail when stock runs low (one a day at most)
         </AlertSwitch>
@@ -1934,7 +1934,7 @@ const ChatAiSwitch: React.FC = () => {
   }, []);
   if (on === null) return null;
   return (
-    <label className="flex items-start gap-3 p-3.5 rounded-xl bg-violet-50 border border-violet-200 text-[12.5px] text-violet-950 cursor-pointer">
+    <label className="flex items-start gap-3 p-3.5 rounded-xl bg-violet-50 border border-violet-200 text-xs text-violet-950 cursor-pointer">
       <input
         type="checkbox"
         checked={on}
@@ -1978,7 +1978,7 @@ const AlertSwitch: React.FC<{ path: string; onText: string; offText: string; cla
   }, [path]);
   if (on === null) return null;
   return (
-    <label className={`flex items-center gap-2.5 text-[12px] text-[#3A3936] cursor-pointer ${className}`}>
+    <label className={`flex items-center gap-2.5 text-xs text-ink-2 cursor-pointer ${className}`}>
       <input
         type="checkbox"
         checked={on}
@@ -1993,7 +1993,7 @@ const AlertSwitch: React.FC<{ path: string; onText: string; offText: string; cla
             showToast(err.message);
           }
         }}
-        className="w-4 h-4 accent-[#0E7A43] shrink-0"
+        className="w-4 h-4 accent-brand shrink-0"
       />
       <span className="flex-1 min-w-0">{children}</span>
     </label>
@@ -2010,7 +2010,7 @@ const PARCEL_BOXES: { id: ParcelBucket; label: string; tone: string; ring: strin
   { id: 'RETURNING', label: 'Coming back', tone: 'bg-rose-50 border-rose-200 text-rose-950', ring: 'ring-rose-500' },
   { id: 'DELIVERED', label: 'Delivered', tone: 'bg-emerald-50 border-emerald-200 text-emerald-950', ring: 'ring-emerald-600' },
   { id: 'RETURNED', label: 'Returned', tone: 'bg-orange-50 border-orange-200 text-orange-950', ring: 'ring-orange-500' },
-  { id: 'CANCELLED', label: 'Cancelled', tone: 'bg-[#F2F1EC] border-[#E2DFD8] text-[#3A3936]', ring: 'ring-[#55534E]' },
+  { id: 'CANCELLED', label: 'Cancelled', tone: 'bg-mist border-line text-ink-2', ring: 'ring-soft' },
 ];
 
 /** Parcel count: every order in one box, with its value; the boxes add up to the total. A box opens its list. */
@@ -2033,7 +2033,7 @@ const ParcelCount: React.FC<{ orders: SellerOrder[]; value: OrderFilter; onPick:
   const returnRate = finished ? Math.round(((sums.RETURNED.n + sums.RETURNING.n) / finished) * 100) : 0;
   return (
     <section className={`${ui.card} p-3 space-y-2`}>
-      <div className="flex items-center gap-1 text-[13px] font-bold text-[#141413]">
+      <div className="flex items-center gap-1 text-[13px] font-bold text-ink">
         Parcel count <HelpDot id="seller.order.count" />
         <button type="button" onClick={onRefresh} className={`${ui.secondary} ml-auto !py-1`}>
           <RefreshCw className="w-3.5 h-3.5" /> Refresh
@@ -2048,26 +2048,26 @@ const ParcelCount: React.FC<{ orders: SellerOrder[]; value: OrderFilter; onPick:
             aria-pressed={value === b.id}
             className={`p-2 rounded-xl border text-left cursor-pointer hover:brightness-95 ${b.tone} ${value === b.id ? `ring-2 ${b.ring}` : ''}`}
           >
-            <div className="text-[10.5px] font-semibold opacity-80">{b.label}</div>
+            <div className="text-3xs font-semibold opacity-80">{b.label}</div>
             <div className="text-[18px] font-bold leading-tight">{sums[b.id].n}</div>
-            <div className="text-[10px] opacity-75">{formatPKR(sums[b.id].value)}</div>
+            <div className="text-3xs opacity-75">{formatPKR(sums[b.id].value)}</div>
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#6B6963]">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-2xs text-mute">
         <button
           type="button"
           onClick={() => onPick('ALL')}
-          className={`cursor-pointer ${value === 'ALL' ? 'font-bold text-[#141413] underline' : 'hover:underline'}`}
+          className={`cursor-pointer ${value === 'ALL' ? 'font-bold text-ink underline' : 'hover:underline'}`}
         >
-          All orders: <strong className="text-[#141413]">{orders.length}</strong>{' '}
+          All orders: <strong className="text-ink">{orders.length}</strong>{' '}
           {counted === orders.length ? <span className="text-emerald-700 font-semibold">✓ all counted</span> : <span className="text-rose-700 font-semibold">check</span>}
         </button>
         <span>
-          Return rate: <strong className={returnRate > 15 ? 'text-rose-700' : 'text-[#141413]'}>{returnRate}%</strong>
+          Return rate: <strong className={returnRate > 15 ? 'text-rose-700' : 'text-ink'}>{returnRate}%</strong>
         </span>
         <span>
-          Failed delivery attempts: <strong className="text-[#141413]">{attempts}</strong>
+          Failed delivery attempts: <strong className="text-ink">{attempts}</strong>
         </span>
       </div>
     </section>
@@ -2135,11 +2135,11 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
         path="/api/seller/order-emails"
         onText="You get an e-mail for every new order."
         offText="No e-mails for new orders. The bell in Seller Center still rings."
-        className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E5E3DD]"
+        className="px-3.5 py-2.5 rounded-xl bg-white border border-line"
       >
         E-mail me about every new order <HelpDot id="seller.alerts" />
       </AlertSwitch>
-      <PushSwitch kind="SELLER" className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E5E3DD]">
+      <PushSwitch kind="SELLER" className="px-3.5 py-2.5 rounded-xl bg-white border border-line">
         <HelpDot id="seller.alerts" />
       </PushSwitch>
       </>
@@ -2147,8 +2147,8 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
       {orders && <ParcelCount orders={orders} value={filter} onPick={setFilter} onRefresh={load} />}
       {orders && orders.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[13px] font-bold text-[#141413]">
-            {pickedLabel} <span className="font-normal text-[#8A8780]">({visible.length})</span>
+          <div className="text-[13px] font-bold text-ink">
+            {pickedLabel} <span className="font-normal text-mute">({visible.length})</span>
           </div>
           {visible.length > 0 && !isHelper && (
             <div className="flex items-center gap-1.5">
@@ -2166,12 +2166,12 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
       )}
 
       {orders === null ? (
-        <p className="text-xs text-[#575653]">Loading orders...</p>
+        <p className="text-xs text-soft">Loading orders...</p>
       ) : visible.length === 0 ? (
         <div className={`${ui.card} p-10 text-center`}>
-          <ShoppingCart className="w-8 h-8 mx-auto text-[#C9C6BE]" />
+          <ShoppingCart className="w-8 h-8 mx-auto text-faint" />
           <p className="mt-2 text-sm font-semibold">No orders in this list</p>
-          <p className="text-xs text-[#8A8780]">New orders appear here as soon as a customer buys from your shop.</p>
+          <p className="text-xs text-mute">New orders appear here as soon as a customer buys from your shop.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -2250,7 +2250,7 @@ export const SellerCourierChoice = () => {
         <strong className="text-[14px]">Your courier</strong>
         <HelpDot id="seller.courier" />
       </div>
-      <p className="text-[12px] text-[#6B6963]">
+      <p className="text-xs text-mute">
         Choose the courier that picks up parcels from you{v.city ? ` in ${v.city}` : ''}. Customers see every courier’s charge at checkout, but
         they pay the charge of your courier, and your parcels are booked with it.
       </p>
@@ -2264,15 +2264,15 @@ export const SellerCourierChoice = () => {
               type="button"
               disabled={blocked || !!busy || (active && !!v.chosen)}
               onClick={() => choose(c.id)}
-              className={`text-left px-3 py-2.5 border text-[12.5px] transition-colors ${
-                active ? 'border-[#141413] bg-[#F7F6F2]' : 'border-black/[0.12] hover:border-black/40'
+              className={`text-left px-3 py-2.5 border text-xs transition-colors rounded-btn ${
+                active ? 'border-ink bg-mist' : 'border-black/[0.12] hover:border-black/40'
               } ${blocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
             >
               <span className="flex items-center justify-between gap-2">
                 <strong>{c.label}</strong>
                 {active && <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />}
               </span>
-              <span className={`block text-[11px] ${blocked ? 'text-rose-700' : 'text-[#6B6963]'}`}>
+              <span className={`block text-2xs ${blocked ? 'text-rose-700' : 'text-mute'}`}>
                 {busy === c.id
                   ? 'Saving...'
                   : blocked
@@ -2286,8 +2286,8 @@ export const SellerCourierChoice = () => {
           );
         })}
       </div>
-      {!v.city && <p className="text-[11.5px] text-amber-800">Add your warehouse city in your profile so the right couriers can be checked.</p>}
-      {msg && <p className={`text-[12px] ${msg.ok ? 'text-emerald-800' : 'text-rose-700'}`}>{msg.text}</p>}
+      {!v.city && <p className="text-2xs text-amber-800">Add your warehouse city in your profile so the right couriers can be checked.</p>}
+      {msg && <p className={`text-xs ${msg.ok ? 'text-emerald-800' : 'text-rose-700'}`}>{msg.text}</p>}
     </div>
   );
 };
@@ -2365,35 +2365,35 @@ const FulfilmentTrack: React.FC<{
         return (
           <li key={s.key} className="flex-1 min-w-[72px] flex flex-col items-center text-center">
             <span
-              className={`h-8 px-0.5 flex items-end justify-center text-[10.5px] leading-tight font-semibold ${
-                isDone ? 'text-[#0B5E34]' : isNext ? 'text-[#141413]' : 'text-[#8A8780]'
+              className={`h-8 px-0.5 flex items-end justify-center text-3xs leading-tight font-semibold ${
+                isDone ? 'text-brand-2' : isNext ? 'text-ink' : 'text-mute'
               }`}
             >
               {s.label}
             </span>
             <div className="flex items-center w-full mt-1">
-              <span className={`h-[3px] flex-1 ${i === 0 ? 'invisible' : i <= done ? 'bg-[#0E7A43]' : 'bg-[#141413]/20'}`} />
+              <span className={`h-[3px] flex-1 ${i === 0 ? 'invisible' : i <= done ? 'bg-brand' : 'bg-ink/20'}`} />
               <button
                 type="button"
                 disabled={!canPress}
                 onClick={() => onStep(s.key)}
                 title={canPress ? `Press when done: ${s.label}` : s.label}
                 aria-label={isDone ? `${s.label}: done` : s.label}
-                className={`w-6 h-6 !p-0 !rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold text-white transition-colors ${
+                className={`w-6 h-6 !p-0 !rounded-full shrink-0 flex items-center justify-center text-2xs font-bold text-white transition-colors ${
                   isDone
-                    ? 'bg-[#0E7A43]'
+                    ? 'bg-brand'
                     : isNext
-                      ? 'bg-[#141413] ring-4 ring-amber-300 animate-pulse cursor-pointer disabled:cursor-default'
-                      : 'bg-[#141413]'
+                      ? 'bg-white border-2 border-brand ring-4 ring-amber-300 animate-pulse cursor-pointer disabled:cursor-default'
+                      : 'bg-white border-2 border-line-2'
                 }`}
               >
                 {isDone ? '✓' : ''}
               </button>
               <span
-                className={`h-[3px] flex-1 ${i === FULFIL_STEPS.length - 1 ? 'invisible' : i < done - 1 ? 'bg-[#0E7A43]' : 'bg-[#141413]/20'}`}
+                className={`h-[3px] flex-1 ${i === FULFIL_STEPS.length - 1 ? 'invisible' : i < done - 1 ? 'bg-brand' : 'bg-ink/20'}`}
               />
             </div>
-            <span className="mt-1 h-6 text-[9.5px] leading-tight text-[#8A8780]">{isDone ? shortWhen(at(s.key)) : isNext ? 'Next' : ''}</span>
+            <span className="mt-1 h-6 text-3xs leading-tight text-mute">{isDone ? shortWhen(at(s.key)) : isNext ? 'Next' : ''}</span>
           </li>
         );
       })}
@@ -2416,25 +2416,25 @@ const ReturnTrack: React.FC<{ order: SellerOrder; busy: boolean; act: OrderAct }
   ];
   return (
     <div className="pt-3 border-t border-rose-200 space-y-2">
-      <div className="text-[12px] font-bold text-rose-900 flex items-center gap-1">
+      <div className="text-xs font-bold text-rose-900 flex items-center gap-1">
         ↩ Return: {dl.returnReason} {dl.returnBy === 'COURIER' && <span className="font-normal text-rose-700">(reported by the courier)</span>}
       </div>
       <ol className="flex">
         {steps.map((s, i) => (
           <li key={s.label} className="flex-1 flex flex-col items-center text-center">
-            <span className={`h-7 flex items-end text-[10.5px] leading-tight font-semibold ${s.done ? 'text-rose-900' : 'text-[#141413]'}`}>{s.label}</span>
+            <span className={`h-7 flex items-end text-3xs leading-tight font-semibold ${s.done ? 'text-rose-900' : 'text-ink'}`}>{s.label}</span>
             <div className="flex items-center w-full mt-1">
-              <span className={`h-[3px] flex-1 ${i === 0 ? 'invisible' : s.done ? 'bg-rose-600' : 'bg-[#141413]/20'}`} />
+              <span className={`h-[3px] flex-1 ${i === 0 ? 'invisible' : s.done ? 'bg-rose-600' : 'bg-ink/20'}`} />
               <span
-                className={`w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-[11px] font-bold text-white ${
-                  s.done ? 'bg-rose-600' : 'bg-[#141413] ring-4 ring-amber-300 animate-pulse'
+                className={`w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-2xs font-bold text-white ${
+                  s.done ? 'bg-rose-600' : 'bg-white border-2 border-rose-600 ring-4 ring-amber-300 animate-pulse'
                 }`}
               >
                 {s.done ? '✓' : ''}
               </span>
-              <span className={`h-[3px] flex-1 ${i === steps.length - 1 ? 'invisible' : steps[i + 1].done ? 'bg-rose-600' : 'bg-[#141413]/20'}`} />
+              <span className={`h-[3px] flex-1 ${i === steps.length - 1 ? 'invisible' : steps[i + 1].done ? 'bg-rose-600' : 'bg-ink/20'}`} />
             </div>
-            <span className="mt-1 h-6 text-[9.5px] leading-tight text-[#8A8780]">{s.done ? shortWhen(s.at) : 'Next'}</span>
+            <span className="mt-1 h-6 text-3xs leading-tight text-mute">{s.done ? shortWhen(s.at) : 'Next'}</span>
           </li>
         ))}
       </ol>
@@ -2451,7 +2451,7 @@ const ReturnTrack: React.FC<{ order: SellerOrder; busy: boolean; act: OrderAct }
           >
             📦 Return received
           </button>
-          <span className="text-[11px] text-[#8A8780]">Press only when the parcel is back with you. Check it is complete.</span>
+          <span className="text-2xs text-mute">Press only when the parcel is back with you. Check it is complete.</span>
         </div>
       )}
     </div>
@@ -2503,7 +2503,7 @@ const DeliveryProblem: React.FC<{ order: SellerOrder; busy: boolean; act: OrderA
         >
           ↩ Parcel is coming back
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="px-2 text-[12px] font-semibold text-[#6B6963] cursor-pointer">
+        <button type="button" onClick={() => setOpen(false)} className="px-2 text-xs font-semibold text-mute cursor-pointer">
           Close
         </button>
       </div>
@@ -2518,13 +2518,13 @@ const ParcelHistory: React.FC<{ order: SellerOrder }> = ({ order: o }) => {
   if (!events.length) return null;
   const shown = all ? events : events.slice(0, 4);
   return (
-    <div className="p-3 rounded-xl border border-[#E7E5DF] bg-white">
-      <div className="text-[12px] font-bold text-[#141413] mb-2">Parcel history</div>
-      <ul className="space-y-2 border-l-2 border-[#E7E5DF] pl-3">
+    <div className="p-3 rounded-xl border border-line bg-white">
+      <div className="text-xs font-bold text-ink mb-2">Parcel history</div>
+      <ul className="space-y-2 border-l-2 border-line pl-3">
         {shown.map((e: any, i: number) => (
           <li key={`${e.at}-${i}`} className="relative">
-            <span className={`absolute -left-[19px] top-1 w-2.5 h-2.5 rounded-full ${i === 0 ? 'bg-[#0E7A43]' : 'bg-[#C9C6BE]'}`} />
-            <div className="text-[#141413]">
+            <span className={`absolute -left-[19px] top-1 w-2.5 h-2.5 rounded-full ${i === 0 ? 'bg-brand' : 'bg-line-2'}`} />
+            <div className="text-ink">
               {e.location && (
                 <span className="inline-flex items-center gap-0.5 font-semibold mr-1">
                   <MapPin className="w-3 h-3" />
@@ -2533,12 +2533,12 @@ const ParcelHistory: React.FC<{ order: SellerOrder }> = ({ order: o }) => {
               )}
               {e.note}
             </div>
-            <div className="text-[10px] text-[#8A8780]">{shortWhen(e.at)}</div>
+            <div className="text-3xs text-mute">{shortWhen(e.at)}</div>
           </li>
         ))}
       </ul>
       {events.length > 4 && (
-        <button type="button" onClick={() => setAll(!all)} className="mt-2 text-[11.5px] font-semibold text-[#0E7A43] cursor-pointer">
+        <button type="button" onClick={() => setAll(!all)} className="mt-2 text-2xs font-semibold text-brand cursor-pointer">
           {all ? 'Show less' : `Show all ${events.length}`}
         </button>
       )}
@@ -2565,11 +2565,11 @@ const CustomerRecordCheck: React.FC<{ orderId: string }> = ({ orderId }) => {
   return (
     <div className="flex items-center gap-1 pt-1">
       {!record ? (
-        <button type="button" disabled={asking} onClick={ask} className="font-semibold text-[#0E7A43] underline underline-offset-2 cursor-pointer disabled:opacity-50">
+        <button type="button" disabled={asking} onClick={ask} className="font-semibold text-brand underline underline-offset-2 cursor-pointer disabled:opacity-50">
           {asking ? 'Checking...' : 'Check earlier orders'}
         </button>
       ) : (
-        <span role="status" className={`px-2 py-1 rounded-lg border ${lost > record.delivered ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-[#FBFBF9] border-[#E7E5DF] text-[#3A3936]'}`}>
+        <span role="status" className={`px-2 py-1 rounded-lg border ${lost > record.delivered ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-page border-line text-ink-2'}`}>
           {lost + record.delivered ? `Earlier orders: ${record.delivered} delivered, ${record.cancelled} cancelled, ${record.cameBack} came back` : 'No finished orders before this one'}
         </span>
       )}
@@ -2593,7 +2593,7 @@ const SellerOrderCard: React.FC<{
   const apiCouriers = useSellerCouriers();
   const closed = ['CANCELLED', 'RETURNED', 'REFUNDED', 'DELIVERED'].includes(o.status);
   const shipped = ['SHIPPED', 'OUT_FOR_DELIVERY'].includes(o.status);
-  const btn = 'px-2.5 py-1.5 text-[11px] font-semibold border cursor-pointer disabled:opacity-50';
+  const btn = 'rounded-btn px-2.5 py-1.5 text-2xs font-semibold border cursor-pointer disabled:opacity-50';
   const storeName = settings.storeName || 'our store';
   const supplierFor = (productId: string) => (o.supplierItems || []).find((s) => s.productId === productId);
   // Items sourced from another app (Oshi, YourMart, ...): the seller orders them there
@@ -2651,11 +2651,11 @@ const SellerOrderCard: React.FC<{
   return (
     <div className={`${ui.card} text-xs`}>
       {/* ---------------- header: number, status, payment, date, amount */}
-      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#EFEDE8] bg-[#FBFBF9] rounded-t-2xl">
+      <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-page rounded-t-2xl">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono font-bold text-[13px]">{o.orderNumber}</span>
           <span className={`${ui.chip} ${statusTone(o.status)}`}>{statusLabel[o.status] || o.status}</span>
-          <span className={`${ui.chip} bg-white border-[#DCD9D2] text-[#3A3936]`}>{o.paymentMethod === 'COD' ? 'Cash on Delivery' : o.paymentMethod}</span>
+          <span className={`${ui.chip} bg-white border-line-2 text-ink-2`}>{o.paymentMethod === 'COD' ? 'Cash on Delivery' : o.paymentMethod}</span>
           {o.cancelRequest?.status === 'PENDING' && !closed && <span className={`${ui.chip} bg-rose-50 border-rose-300 text-rose-800`}>Cancel requested</span>}
           {returning && <span className={`${ui.chip} bg-rose-50 border-rose-300 text-rose-800`}>↩ Coming back</span>}
           {attempts.length > 0 && (
@@ -2665,7 +2665,7 @@ const SellerOrderCard: React.FC<{
           )}
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[#8A8780]">
+          <span className="text-mute">
             {new Date(o.createdAt).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
           </span>
           <span className="text-[14px] font-bold">{formatPKR(o.total)}</span>
@@ -2674,14 +2674,14 @@ const SellerOrderCard: React.FC<{
 
       <div className="p-4 space-y-4">
         {!closed || o.status === 'DELIVERED' || o.delivery?.returnStartedAt ? (
-          <div className="p-3 rounded-xl border border-[#E7E5DF] bg-[#FBFBF9] space-y-3">
+          <div className="p-3 rounded-xl border border-line bg-page space-y-3">
             <FulfilmentTrack order={o} busy={busy} onStep={doStep} />
             {o.delivery?.returnStartedAt && <ReturnTrack order={o} busy={busy} act={act} />}
             {nextStep && (
-              <div className="pt-3 border-t border-[#EFEDE8] space-y-2">
+              <div className="pt-3 border-t border-line space-y-2">
                 {showShipForm && (
                   <div className="space-y-2">
-                    <div className="font-semibold text-[#3A3936] flex items-center gap-1">
+                    <div className="font-semibold text-ink-2 flex items-center gap-1">
                       <Truck className="w-4 h-4" /> Hand over to courier: enter the tracking number <HelpDot id="seller.order.ship" />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -2712,7 +2712,7 @@ const SellerOrderCard: React.FC<{
                     <button type="button" disabled={busy} onClick={() => doStep(nextStep.key)} className={ui.primary}>
                       {nextStep.button}
                     </button>
-                    <span className="text-[11px] text-[#8A8780] flex items-center gap-1">
+                    <span className="text-2xs text-mute flex items-center gap-1">
                       Press when this is done. The customer gets an update. <HelpDot id="seller.order.steps" />
                     </span>
                   </div>
@@ -2728,15 +2728,15 @@ const SellerOrderCard: React.FC<{
             <div className={ui.label}>Customer</div>
             <div className="font-semibold text-[13px]">{o.customerName}</div>
             {o.customerPhone ? (
-              <a href={`tel:${o.customerPhone}`} className="font-mono text-[#0E7A43] font-semibold">
+              <a href={`tel:${o.customerPhone}`} className="font-mono text-brand font-semibold">
                 {o.customerPhone}
               </a>
             ) : (
-              <div className="text-[#8A8780] flex items-center gap-1">
+              <div className="text-mute flex items-center gap-1">
                 📵 Phone shows after you press <strong>Ready for pickup</strong> <HelpDot id="seller.order.chat" />
               </div>
             )}
-            <div className="text-[#6B6963] leading-relaxed">{o.shippingAddressSummary}</div>
+            <div className="text-mute leading-relaxed">{o.shippingAddressSummary}</div>
             {o.paymentMethod === 'COD' && !closed && !shipped && !returning && <CustomerRecordCheck orderId={o.id} />}
           </div>
           <div className="space-y-2">
@@ -2747,21 +2747,21 @@ const SellerOrderCard: React.FC<{
               return (
                 <div key={i} className="flex items-start gap-2">
                   {it.image ? (
-                    <img src={it.image} alt="" className="w-10 h-10 rounded-lg object-cover border border-[#E7E5DF] shrink-0" />
+                    <img src={it.image} alt="" className="w-10 h-10 rounded-lg object-cover border border-line shrink-0" />
                   ) : (
-                    <span className="w-10 h-10 rounded-lg bg-[#F2F1EC] flex items-center justify-center shrink-0">
-                      <Package className="w-4 h-4 text-[#8A8780]" />
+                    <span className="w-10 h-10 rounded-lg bg-mist flex items-center justify-center shrink-0">
+                      <Package className="w-4 h-4 text-mute" />
                     </span>
                   )}
                   <div className="min-w-0">
                     <div className="font-semibold leading-snug">
                       {it.quantity} × {it.name}
-                      {it.variant ? <span className="text-[#6B6963]"> ({it.variant})</span> : null}
+                      {it.variant ? <span className="text-mute"> ({it.variant})</span> : null}
                     </div>
                     {/* Kind of product and what the customer chose / wrote (text to print, rental days, job details) */}
                     {it.productType && <ProductTypeBadge type={it.productType} className="mt-0.5" />}
                     {it.optionsText && (
-                      <div className="mt-1 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-[12px] text-amber-950 break-words">{it.optionsText}</div>
+                      <div className="mt-1 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-950 break-words">{it.optionsText}</div>
                     )}
                     <span
                       className={`${ui.chip} mt-0.5 ${
@@ -2775,37 +2775,37 @@ const SellerOrderCard: React.FC<{
               );
             })}
           </div>
-          <div className="space-y-1 md:pl-4 md:border-l md:border-[#EFEDE8]">
+          <div className="space-y-1 md:pl-4 md:border-l md:border-line">
             <div className={ui.label}>Money</div>
             {bundleOff > 0 && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#6B6963] break-words min-w-0">Bundle: {bundleOfOrder(o).names.join(', ')}</span>
+                <span className="text-mute break-words min-w-0">Bundle: {bundleOfOrder(o).names.join(', ')}</span>
                 <span className="whitespace-nowrap">− {formatPKR(bundleOff)}</span>
               </div>
             )}
             {o.couponCode && codeOff > 0 && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#6B6963] break-all">Discount with {o.couponCode}</span>
+                <span className="text-mute break-all">Discount with {o.couponCode}</span>
                 <span className="whitespace-nowrap">− {formatPKR(codeOff)}</span>
               </div>
             )}
             <div className="flex justify-between gap-2">
-              <span className="text-[#6B6963]">Customer pays</span>
+              <span className="text-mute">Customer pays</span>
               <strong>{formatPKR(o.total)}</strong>
             </div>
             {!isHelper && (
             <>
             <div className="flex justify-between gap-2">
-              <span className="text-[#6B6963]">Commission ({o.commissionPercent}%)</span>
+              <span className="text-mute">Commission ({o.commissionPercent}%)</span>
               <span>− {formatPKR(o.commissionAmount)}</span>
             </div>
             {Number(o.supplierCost) > 0 && (
               <div className="flex justify-between gap-2">
-                <span className="text-[#6B6963]">Cost of goods</span>
+                <span className="text-mute">Cost of goods</span>
                 <span>− {formatPKR(Number(o.supplierCost))}</span>
               </div>
             )}
-            <div className="flex justify-between gap-2 pt-1 mt-1 border-t border-dashed border-[#DCD9D2] text-emerald-800 font-bold">
+            <div className="flex justify-between gap-2 pt-1 mt-1 border-t border-dashed border-line-2 text-emerald-800 font-bold">
               <span>{Number(o.supplierCost) > 0 ? 'Your profit' : 'Your earning'}</span>
               <span className={Number(o.supplierCost) > 0 && profit < 0 ? 'text-rose-700' : ''}>
                 {formatPKR(Number(o.supplierCost) > 0 ? profit : earning)}
@@ -2818,7 +2818,7 @@ const SellerOrderCard: React.FC<{
               </div>
             )}
             {!o.cashWithSeller && o.paymentMethod === 'COD' && !o.courierBooking?.trackingNumber && !closed && (
-              <div className="mt-1 text-[11px] text-[#8A8780] leading-snug">
+              <div className="mt-1 text-2xs text-mute leading-snug">
                 Sent with your own courier, the cash comes to you: the store's share is then taken from your Commission balance. With “Book &amp; ship” the store collects it.
               </div>
             )}
@@ -2839,7 +2839,7 @@ const SellerOrderCard: React.FC<{
               const sp = supplierFor(it.productId);
               if (!sp || isDirectSource(sp.supplierName)) return null;
               return (
-                <div key={i} className="text-[#141413]">
+                <div key={i} className="text-ink">
                   {it.quantity} × {it.name}
                   {it.variant ? ` (${it.variant})` : ''} — <strong>{normalizeSource(sp.supplierName)}</strong>
                   {sp.supplierSku ? ` · SKU ${sp.supplierSku}` : ''}
@@ -2872,7 +2872,7 @@ const SellerOrderCard: React.FC<{
               The customer asked to cancel this order: {o.cancelRequest.reason}
               {o.cancelRequest.note ? ` — "${o.cancelRequest.note}"` : ''}
             </div>
-            <div className="text-[#6B6963]">If the parcel is not packed yet, please accept. Decline only when it is already being packed or sent, and say why.</div>
+            <div className="text-mute">If the parcel is not packed yet, please accept. Decline only when it is already being packed or sent, and say why.</div>
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" disabled={busy} onClick={() => act(o, { status: 'CANCELLED' })} className={ui.dangerSolid}>
                 Accept and cancel order <HelpDot id="seller.order.cancelRequest" />
@@ -2911,7 +2911,7 @@ const SellerOrderCard: React.FC<{
 
         {/* ---------------- next step: one main button, the rest in "More" */}
         {!closed && (
-          <div className="pt-3 border-t border-[#EFEDE8] space-y-3">
+          <div className="pt-3 border-t border-line space-y-3">
             {shipped && !returning && <DeliveryProblem order={o} busy={busy} act={act} />}
             <div className="flex flex-wrap items-center gap-2">
               {o.status === 'SHIPPED' && !returning && (
@@ -2960,8 +2960,8 @@ const SellerOrderCard: React.FC<{
           </div>
         )}
         {o.trackingNumber && (
-          <div className="text-[11.5px] text-[#6B6963] flex items-center gap-1.5">
-            <Truck className="w-3.5 h-3.5" /> {o.courierName}: <span className="font-mono font-semibold text-[#2A2A28]">{o.trackingNumber}</span>
+          <div className="text-2xs text-mute flex items-center gap-1.5">
+            <Truck className="w-3.5 h-3.5" /> {o.courierName}: <span className="font-mono font-semibold text-ink-2">{o.trackingNumber}</span>
           </div>
         )}
         {o.trackingNumber && <ParcelHistory order={o} />}
@@ -3340,14 +3340,14 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
     const withVariants = kind.countsStock && editing.variants.length > 0;
     return (
       <div className={`${ui.card} p-4 sm:p-6 space-y-4`}>
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EFEDE8]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line">
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setEditing(null)} className={ui.secondary}>
               ← Back
             </button>
             <div className="min-w-0">
               <h2 className="text-lg font-bold tracking-tight">{editing.id ? 'Edit product' : 'New product'}</h2>
-              {editing.copiedFrom && <p className="text-[12px] text-[#575653] line-clamp-2">Copy of “{editing.copiedFrom}”. Set its stock, then make it live.</p>}
+              {editing.copiedFrom && <p className="text-xs text-soft line-clamp-2">Copy of “{editing.copiedFrom}”. Set its stock, then make it live.</p>}
             </div>
           </div>
           <span className={`${ui.chip} ${editing.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
@@ -3355,7 +3355,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           </span>
         </div>
         {editing.adminHiddenReason && (
-          <div className="px-3.5 py-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-[12.5px]">
+          <div className="px-3.5 py-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs">
             The store has hidden this product: <strong>{editing.adminHiddenReason}</strong>. You can still edit it; please contact the
             store to make it live again.
           </div>
@@ -3392,9 +3392,9 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           <div>
             <label className={labelCls}>Stock * <HelpDot id="seller.product.stock" /></label>
             {!kind.countsStock ? (
-              <div className={`${inputCls} bg-[#F4F3EF] text-[#575653]`}>No stock count needed (sells any number)</div>
+              <div className={`${inputCls} bg-mist text-soft`}>No stock count needed (sells any number)</div>
             ) : withVariants ? (
-              <div className={`${inputCls} bg-[#F4F3EF] text-[#575653]`}>
+              <div className={`${inputCls} bg-mist text-soft`}>
                 {editing.variants.reduce((s, v) => s + Math.max(0, Math.floor(Number(v.stock) || 0)), 0)} (sum of the variants below)
               </div>
             ) : (
@@ -3407,7 +3407,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
             storeCategories={categoryNames}
             suggestions={nameSuggestions}
           />
-          <div className="sm:col-span-2 p-3.5 rounded-xl border border-[#E7E5DF] bg-[#FBFBF9] space-y-2">
+          <div className="sm:col-span-2 p-3.5 rounded-xl border border-line bg-page space-y-2">
             <span className={labelCls}>Brand * <HelpDot id="seller.product.brand" /></span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {(
@@ -3419,7 +3419,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                 <label
                   key={value}
                   className={`p-3 rounded-xl border cursor-pointer flex gap-2.5 transition-colors ${
-                    editing.info.brandType === value ? 'border-[#0E7A43] bg-[#0E7A43]/[0.06] ring-1 ring-[#0E7A43]/30' : 'border-[#DCD9D2] bg-white hover:border-[#A8A59D]'
+                    editing.info.brandType === value ? 'border-brand bg-brand/[0.06] ring-1 ring-brand/30' : 'border-line-2 bg-white hover:border-[#A8A59D]'
                   }`}
                 >
                   <input
@@ -3427,11 +3427,11 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                     name="brandType"
                     checked={editing.info.brandType === value}
                     onChange={() => setEditing((p) => (p ? { ...p, info: { ...p.info, brandType: value } } : p))}
-                    className="mt-0.5 accent-[#0E7A43]"
+                    className="mt-0.5 accent-brand"
                   />
                   <span>
-                    <span className="block text-[13px] font-bold text-[#141413]">{title}</span>
-                    <span className="block text-[11px] text-[#575653]">{hint}</span>
+                    <span className="block text-[13px] font-bold text-ink">{title}</span>
+                    <span className="block text-2xs text-soft">{hint}</span>
                   </span>
                 </label>
               ))}
@@ -3440,7 +3440,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               <input className={inputCls} value={editing.brand} onChange={set('brand')} maxLength={75} placeholder="Brand name, e.g. Dolphin" />
             )}
             {editing.info.brandType === 'NONE' && famousBrandIn(`${editing.name} ${editing.shortDescription}`) && (
-              <p className="text-[11px] font-semibold text-rose-700">
+              <p className="text-2xs font-semibold text-rose-700">
                 The title or short description mentions “{famousBrandIn(`${editing.name} ${editing.shortDescription}`)}”. Remove the brand’s name, or
                 choose “Branded” and upload the purchase invoice.
               </p>
@@ -3462,7 +3462,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
             </>
           )}
           <FormSection n={2} title="Photos & video" hint={kind.ships ? 'The first photo is the main one customers see' : 'A cover picture: book cover, app screen, sample of your work'} />
-          <div className="sm:col-span-2 p-3.5 rounded-xl border border-[#E7E5DF] bg-[#FBFBF9]">
+          <div className="sm:col-span-2 p-3.5 rounded-xl border border-line bg-page">
             <ProductMediaEditor
               images={editing.images}
               videoUrl={editing.videoUrl}
@@ -3478,13 +3478,13 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
             />
             {/* Shop Coach's video maker: an ad made from the saved pictures (needs the product saved once) */}
             {!editing.videoUrl && !isHelper && (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px]">
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-2xs">
                 {editing.id && editing.images.length ? (
                   <button type="button" onClick={() => setVideoFor(true)} className={ui.primary}>
                     ✨ No video? Make one with AI
                   </button>
                 ) : (
-                  <span className="text-[#6B6963]">No video? Add pictures and save once, then the AI can make a video from them.</span>
+                  <span className="text-mute">No video? Add pictures and save once, then the AI can make a video from them.</span>
                 )}
                 <HelpDot id="seller.product.video" />
               </div>
@@ -3509,14 +3509,14 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               onChange={({ title, rows }) => setEditing((p) => (p ? { ...p, variantTitle: title, variants: rows } : p))}
             />
           )}
-          {!kind.countsStock && !editing.id && <p className="sm:col-span-2 text-[11.5px] text-[#6B6963]">A deal price can be set after the first save.</p>}
+          {!kind.countsStock && !editing.id && <p className="sm:col-span-2 text-2xs text-mute">A deal price can be set after the first save.</p>}
           {/* Only branded products need the proof; "No brand" hides it */}
           {editing.info.brandType === 'BRANDED' && (
-          <div className="sm:col-span-2 p-3.5 rounded-xl border border-[#E7E5DF] bg-[#FBFBF9] space-y-2">
-            <span className="text-[12.5px] font-bold text-[#141413] block">
+          <div className="sm:col-span-2 p-3.5 rounded-xl border border-line bg-page space-y-2">
+            <span className="text-xs font-bold text-ink block">
               Purchase invoice or brand approval (needed for branded electronics and well-known brands)
             </span>
-            <p className="text-[11px] text-[#575653]">
+            <p className="text-2xs text-soft">
               Only the store sees this file. Branded electronics and well-known brands without it are saved as drafts.
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -3561,7 +3561,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           <FormSection n={4} title="Description" hint="What it is, and its key features as bullet points" />
           {!isHelper && (
           <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-violet-50/70 border border-violet-200">
-            <span className="text-[11.5px] text-violet-950">Let AI write the description and key features from the name and category. <HelpDot id="seller.product.ai" /></span>
+            <span className="text-2xs text-violet-950">Let AI write the description and key features from the name and category. <HelpDot id="seller.product.ai" /></span>
             <button
               type="button"
               disabled={aiBusy}
@@ -3592,7 +3592,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               onChange={set('description')}
               placeholder={'Bluetooth 5.3, connects in 1 second\n30 hours battery with the case\nWater resistant (IPX5)\nIncluded: earbuds, case, USB-C cable'}
             />
-            <span className="block mt-1 text-[11px] text-[#575653]">Each line is shown as a bullet point on the product page.</span>
+            <span className="block mt-1 text-2xs text-soft">Each line is shown as a bullet point on the product page.</span>
           </div>
           <FormSection n={5} title={kind.ships ? 'Shipping & visibility' : 'Visibility'} hint={kind.ships ? 'Parcel weight for the delivery charge, and Live or Draft' : 'Live or Draft (no courier, no delivery charge)'} />
           {kind.ships && (
@@ -3601,12 +3601,12 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               <input className={inputCls} value={editing.weightKg} onChange={set('weightKg')} inputMode="decimal" />
               {(() => {
                 const w = Number(editing.weightKg);
-                if (!(w > 0)) return <span className="block mt-1 text-[11px] font-semibold text-rose-700">Enter the packed weight of the product.</span>;
-                if (w < 0.1) return <span className="block mt-1 text-[11px] font-semibold text-rose-700">{w} kg is very low. Weigh the product with its box and packing.</span>;
-                if (w > 30) return <span className="block mt-1 text-[11px] font-semibold text-amber-800">{w} kg is very heavy. Check the number (kg, not grams).</span>;
+                if (!(w > 0)) return <span className="block mt-1 text-2xs font-semibold text-rose-700">Enter the packed weight of the product.</span>;
+                if (w < 0.1) return <span className="block mt-1 text-2xs font-semibold text-rose-700">{w} kg is very low. Weigh the product with its box and packing.</span>;
+                if (w > 30) return <span className="block mt-1 text-2xs font-semibold text-amber-800">{w} kg is very heavy. Check the number (kg, not grams).</span>;
                 return null;
               })()}
-              <span className="block mt-1 text-[11px] text-[#575653]">
+              <span className="block mt-1 text-2xs text-soft">
                 Write the real weight with the box. If the courier weighs the parcel heavier, its extra charge is taken from your balance.
               </span>
             </div>
@@ -3630,10 +3630,10 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           {kind.ships && !isHelper && <FormSection n={7} title="Where you get it (private)" hint="Only you and the store team see this" />}
           {/* Private: customers never see where the product comes from (only for things that ship) */}
           {kind.ships && !isHelper && (
-          <div className="sm:col-span-2 p-3 border border-violet-300 bg-violet-50/60 space-y-2">
+          <div className="sm:col-span-2 p-3 border border-violet-300 bg-violet-50/60 space-y-2 rounded-btn">
             <div>
-              <div className="text-xs font-bold text-[#141413]">Product source (only you and the store team see this) <HelpDot id="seller.product.source" /></div>
-              <p className="text-[11px] text-[#575653]">
+              <div className="text-xs font-bold text-ink">Product source (only you and the store team see this) <HelpDot id="seller.product.source" /></div>
+              <p className="text-2xs text-soft">
                 Where you get this product. It is shown on every order of this product, so you know where to order it. Customers never see it.
               </p>
             </div>
@@ -3645,8 +3645,8 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                     key={s}
                     type="button"
                     onClick={() => setEditing((p) => (p ? { ...p, supplierName: s } : p))}
-                    className={`px-2.5 py-1.5 border text-xs font-semibold cursor-pointer ${
-                      on ? 'border-violet-700 bg-violet-700 text-white' : 'border-black/15 bg-white hover:border-black'
+                    className={`px-2.5 py-1.5 border text-xs font-semibold cursor-pointer rounded-btn ${
+                      on ? 'border-violet-700 bg-violet-700 text-white' : 'border-line-2 bg-white hover:border-black'
                     }`}
                   >
                     {s === DIRECT_SOURCE ? 'Direct seller (own stock)' : s}
@@ -3657,14 +3657,14 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                 value={[DIRECT_SOURCE, ...SOURCE_APPS].includes(normalizeSource(editing.supplierName)) ? '' : editing.supplierName}
                 onChange={set('supplierName')}
                 placeholder="other app..."
-                className="w-32 px-2 py-1.5 border border-black/15 bg-white text-xs focus:border-black focus:outline-none"
+                className="w-32 px-2 py-1.5 border border-line-2 bg-white text-xs focus:border-black focus:outline-none"
               />
             </div>
             {isDirectSource(editing.supplierName) ? (
               <div className="sm:w-1/3">
                 <label className={labelCls} htmlFor="product-cost">Cost price per piece (optional)</label>
                 <input id="product-cost" className={inputCls} value={editing.supplierCostPrice} onChange={set('supplierCostPrice')} inputMode="decimal" />
-                <p className="mt-1 text-[11px] text-[#575653]">What one piece costs you. Your profit report uses it.</p>
+                <p className="mt-1 text-2xs text-soft">What one piece costs you. Your profit report uses it.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -3681,8 +3681,8 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           </div>
           )}
         </div>
-        <div className="sticky bottom-[68px] lg:bottom-0 z-20 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 bg-white/95 backdrop-blur border-t border-[#E7E5DF] flex items-center justify-between gap-2 rounded-b-[14px]">
-          <span className="text-[11.5px] text-[#8A8780] hidden sm:block">Fields with * are required.</span>
+        <div className="sticky bottom-[68px] lg:bottom-0 z-20 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 bg-white/95 backdrop-blur border-t border-line flex items-center justify-between gap-2 rounded-b-[14px]">
+          <span className="text-2xs text-mute hidden sm:block">Fields with * are required.</span>
           <div className="flex gap-2 ml-auto">
             <button type="button" onClick={() => setEditing(null)} className={ui.secondary}>
               Cancel
@@ -3708,10 +3708,10 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
     <div className="space-y-4">
       {/* ---------------- toolbar: count + actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] text-[#6B6963]">
+        <span className="text-[13px] text-mute">
           {products ? (
             <>
-              <strong className="text-[#141413]">{counts.ALL}</strong> products
+              <strong className="text-ink">{counts.ALL}</strong> products
             </>
           ) : (
             'Loading products...'
@@ -3745,7 +3745,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
       {products && products.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A8780]" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, SKU or category" className={`${ui.field} w-full pl-9`} />
           </div>
           <SegTabs value={filter} onChange={setFilter} items={filterTabs.map(([id, label]) => ({ id, label, count: counts[id] }))} />
@@ -3754,9 +3754,9 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
 
       {products && products.length === 0 && (
         <div className={`${ui.card} p-10 text-center space-y-2`}>
-          <Package className="w-9 h-9 mx-auto text-[#C9C6BE]" />
+          <Package className="w-9 h-9 mx-auto text-faint" />
           <p className="text-sm font-semibold">No products yet</p>
-          <p className="text-xs text-[#8A8780]">Add your first product, or upload many at once from a CSV file.</p>
+          <p className="text-xs text-mute">Add your first product, or upload many at once from a CSV file.</p>
           <div className="flex justify-center gap-2 pt-1">
             {!isHelper && (
             <button type="button" onClick={() => setBulkOpen(true)} className={ui.secondary}>
@@ -3770,7 +3770,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
         </div>
       )}
       {products && products.length > 0 && filtered.length === 0 && (
-        <div className={`${ui.card} p-8 text-center text-xs text-[#8A8780]`}>No products match this search or filter.</div>
+        <div className={`${ui.card} p-8 text-center text-xs text-mute`}>No products match this search or filter.</div>
       )}
 
       {/* ---------------- product cards */}
@@ -3782,12 +3782,12 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               key={p.id}
               className={`${ui.card} p-3 flex gap-3 text-xs [content-visibility:auto] [contain-intrinsic-size:auto_124px] hover:shadow-md transition-shadow`}
             >
-              <div className="w-[88px] h-[88px] rounded-xl bg-[#F4F3EF] shrink-0 overflow-hidden border border-[#EFEDE8]">
+              <div className="w-[88px] h-[88px] rounded-xl bg-mist shrink-0 overflow-hidden border border-line">
                 {p.primaryImage ? (
                   <img src={p.primaryImage} alt="" width={88} height={88} className="w-full h-full object-cover" loading="lazy" decoding="async" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
-                    <Package className="w-6 h-6 text-[#C9C6BE]" />
+                    <Package className="w-6 h-6 text-faint" />
                   </div>
                 )}
               </div>
@@ -3797,7 +3797,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                 <div className="mt-1 flex items-baseline gap-2">
                   <span className="text-[14px] font-bold">{formatPKR(p.price)}</span>
                   {Number((p as any).compareAtPrice) > Number(p.price) && (
-                    <span className="text-[11px] text-[#8A8780] line-through">{formatPKR(Number((p as any).compareAtPrice))}</span>
+                    <span className="text-2xs text-mute line-through">{formatPKR(Number((p as any).compareAtPrice))}</span>
                   )}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -3814,7 +3814,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                         ? 'bg-rose-50 text-rose-800 border-rose-300'
                         : low
                           ? 'bg-amber-50 text-amber-800 border-amber-300'
-                          : 'bg-white text-[#3A3936] border-[#DCD9D2]'
+                          : 'bg-white text-ink-2 border-line-2'
                     }`}
                   >
                     {Number(p.stock) <= 0 ? 'Out of stock' : `Stock ${p.stock}`}
@@ -3834,7 +3834,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                       productId={p.id}
                       productName={p.name}
                       price={p.price}
-                      className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-[#0E7A43]/40 bg-[#E8F3EC] text-[#0B5E34] text-[12px] font-semibold cursor-pointer hover:bg-[#DCEFE3]"
+                      className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-brand/40 bg-brand-tint text-brand-2 text-xs font-semibold cursor-pointer hover:bg-brand-tint"
                       showToast={showToast}
                     />
                   )}
@@ -4128,8 +4128,8 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
   };
 
   return (
-    <div className={`${ui.card} p-4 sm:p-6 space-y-4 text-[12.5px]`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EFEDE8]">
+    <div className={`${ui.card} p-4 sm:p-6 space-y-4 text-xs`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line">
         <div className="flex items-center gap-2">
           <button type="button" onClick={onClose} className={ui.secondary}>
             ← Back
@@ -4176,12 +4176,12 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
         </p>
       </HowItWorks>
 
-      <label className="block p-8 rounded-2xl border-2 border-dashed border-[#C9C6BE] bg-[#FBFBF9] text-center cursor-pointer transition-colors hover:border-[#0E7A43] hover:bg-emerald-50/40">
-        <span className="w-12 h-12 mx-auto mb-2 rounded-2xl bg-white border border-[#E7E5DF] flex items-center justify-center">
-          <Upload className="w-5 h-5 text-[#0E7A43]" />
+      <label className="block p-8 rounded-2xl border-2 border-dashed border-line-2 bg-page text-center cursor-pointer transition-colors hover:border-brand hover:bg-emerald-50/40">
+        <span className="w-12 h-12 mx-auto mb-2 rounded-2xl bg-white border border-line flex items-center justify-center">
+          <Upload className="w-5 h-5 text-brand" />
         </span>
-        <span className="block font-bold text-[13px] text-[#141413]">{fileName ? fileName : 'Choose a CSV file'}</span>
-        <span className="block text-[11.5px] text-[#8A8780]">{fileName ? 'Tap to choose another file' : 'From Excel, Google Sheets, Daraz or Shopify'}</span>
+        <span className="block font-bold text-[13px] text-ink">{fileName ? fileName : 'Choose a CSV file'}</span>
+        <span className="block text-2xs text-mute">{fileName ? 'Tap to choose another file' : 'From Excel, Google Sheets, Daraz or Shopify'}</span>
         <input
           type="file"
           accept=".csv,.tsv,.txt,text/csv"
@@ -4212,8 +4212,8 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                 ))}
               </datalist>
             </div>
-            <label className="flex items-center gap-2 font-semibold text-[#141413] sm:pt-6">
-              <input type="checkbox" checked={asDraft} onChange={(e) => setAsDraft(e.target.checked)} className="w-4 h-4 accent-[#0E7A43]" />
+            <label className="flex items-center gap-2 font-semibold text-ink sm:pt-6">
+              <input type="checkbox" checked={asDraft} onChange={(e) => setAsDraft(e.target.checked)} className="w-4 h-4 accent-brand" />
               Save all as Draft (I will review them and make them live later)
             </label>
             {rowsWithoutSource > 0 && (
@@ -4230,8 +4230,8 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                         setOtherSource(false);
                         setDefaultSource(s);
                       }}
-                      className={`px-3 py-1.5 rounded-lg border text-[12px] font-semibold cursor-pointer ${
-                        !otherSource && defaultSource === s ? 'border-violet-700 bg-violet-700 text-white' : 'border-[#DCD9D2] bg-white hover:border-violet-400'
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                        !otherSource && defaultSource === s ? 'border-violet-700 bg-violet-700 text-white' : 'border-line-2 bg-white hover:border-violet-400'
                       }`}
                     >
                       {s === DIRECT_SOURCE ? 'Direct seller (own stock)' : s}
@@ -4244,8 +4244,8 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                       setOtherSource(true);
                       setDefaultSource('');
                     }}
-                    className={`px-3 py-1.5 rounded-lg border text-[12px] font-semibold cursor-pointer ${
-                      otherSource ? 'border-violet-700 bg-violet-700 text-white' : 'border-[#DCD9D2] bg-white hover:border-violet-400'
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                      otherSource ? 'border-violet-700 bg-violet-700 text-white' : 'border-line-2 bg-white hover:border-violet-400'
                     }`}
                   >
                     Other…
@@ -4261,7 +4261,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                     placeholder="Type the source name, e.g. BA Elegant"
                   />
                 )}
-                <p className="mt-1.5 text-[11px] text-[#575653]">
+                <p className="mt-1.5 text-2xs text-soft">
                   Used for the new products listed from this file. Lines with their own source keep it, and products already in your shop keep
                   theirs. Only you and the store team see the source.
                 </p>
@@ -4269,11 +4269,11 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
             )}
           </div>
 
-          <div className={`p-3.5 rounded-xl border-2 ${photos.length ? 'border-emerald-300 bg-emerald-50/50' : 'border-dashed border-[#C9C6BE] bg-[#FBFBF9]'}`}>
+          <div className={`p-3.5 rounded-xl border-2 ${photos.length ? 'border-emerald-300 bg-emerald-50/50' : 'border-dashed border-line-2 bg-page'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-bold text-[13px] text-[#141413]">Product photos (optional)</p>
-                <p className="text-[11.5px] text-[#575653]">
+                <p className="font-bold text-[13px] text-ink">Product photos (optional)</p>
+                <p className="text-2xs text-soft">
                   Name each photo like its product's <strong>sku</strong> (BKH-01.jpg), or <strong>1.jpg, 2.jpg</strong> in the file's order. More
                   photos of one product: BKH-01-2.jpg, BKH-01-3.jpg.
                 </p>
@@ -4293,7 +4293,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
               </label>
             </div>
             {(photos.length > 0 || manual.size > 0) && (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span className={`${ui.chip} ${chipTone.green}`}>
                   📷 {rowsWithPhotos} of {ready.length} products have a photo
                 </span>
@@ -4304,7 +4304,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                       {photoMatch.unmatched.length > 3 ? '…' : ''}
                     </span>
                     {rowsWithPhotos < ready.length && (
-                      <button type="button" onClick={placeInOrder} className={`${ui.primary} !py-1 !px-2.5 !text-[11.5px]`}>
+                      <button type="button" onClick={placeInOrder} className={`${ui.primary} !py-1 !px-2.5 !text-2xs`}>
                         Put them in order (1st photo → 1st product)
                       </button>
                     )}
@@ -4316,30 +4316,30 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                     setPhotos([]);
                     setManual(new Map());
                   }}
-                  className="text-[11.5px] font-semibold text-[#575653] underline cursor-pointer"
+                  className="text-2xs font-semibold text-soft underline cursor-pointer"
                 >
                   Remove photos
                 </button>
               </div>
             )}
-            <p className="mt-2 text-[11.5px] text-[#575653]">
+            <p className="mt-2 text-2xs text-soft">
               Names don't match? Tap the <strong>📷</strong> box of a product in the table below and choose its photos there.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <span className={`${ui.chip} ${chipTone.green} !text-[12px] !px-3 !py-1`}>✓ {ready.length} product{ready.length === 1 ? '' : 's'} ready</span>
+            <span className={`${ui.chip} ${chipTone.green} !text-xs !px-3 !py-1`}>✓ {ready.length} product{ready.length === 1 ? '' : 's'} ready</span>
             {draftForPicture > 0 && (
-              <span className={`${ui.chip} ${chipTone.amber} !text-[12px] !px-3 !py-1`} title="Live products need the main picture on a pure white background">
+              <span className={`${ui.chip} ${chipTone.amber} !text-xs !px-3 !py-1`} title="Live products need the main picture on a pure white background">
                 {draftForPicture} will be saved as Draft: main picture not on a white background
               </span>
             )}
-            {skipped > 0 && <span className={`${ui.chip} ${chipTone.red} !text-[12px] !px-3 !py-1`}>{skipped} will be skipped (reason in the table)</span>}
+            {skipped > 0 && <span className={`${ui.chip} ${chipTone.red} !text-xs !px-3 !py-1`}>{skipped} will be skipped (reason in the table)</span>}
           </div>
 
-          <div className="max-h-80 overflow-auto rounded-xl border border-[#E7E5DF]">
+          <div className="max-h-80 overflow-auto rounded-xl border border-line">
             <table className="w-full text-left">
-              <thead className="bg-[#F7F6F2] sticky top-0 text-[11px] uppercase tracking-wider text-[#8A8780]">
+              <thead className="bg-mist sticky top-0 text-2xs text-mute">
                 <tr>
                   <th className="p-2 font-bold">Line</th>
                   <th className="p-2 font-bold">Image</th>
@@ -4352,7 +4352,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
               </thead>
               <tbody>
                 {prepared.slice(0, 300).map((r) => (
-                  <tr key={r.row} className={`border-t border-[#EFEDE8] ${r.problem ? 'bg-rose-50' : ''}`}>
+                  <tr key={r.row} className={`border-t border-line ${r.problem ? 'bg-rose-50' : ''}`}>
                     <td className="p-2 font-mono">{r.row}</td>
                     <td className="p-2">
                       {/* Tap to choose this product's photos (replaces the ones matched by name) */}
@@ -4363,7 +4363,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                           <span className="w-9 h-9 rounded-md border-2 border-dashed border-amber-400 bg-amber-50 flex items-center justify-center text-[14px]">📷</span>
                         )}
                         {(photoMatch.byRow.get(r.row)?.length || r.images?.length || 0) > 1 && (
-                          <span className="absolute -top-1 -right-1 px-1 rounded bg-[#141413] text-white text-[9px] font-bold">
+                          <span className="absolute -top-1 -right-1 px-1 rounded bg-ink text-white text-3xs font-bold">
                             {photoMatch.byRow.get(r.row)?.length || r.images!.length}
                           </span>
                         )}
@@ -4382,7 +4382,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                     <td className="p-2 max-w-[220px]">
                       <span className="block truncate">{r.name || '—'}</span>
                       {r.variants?.length ? (
-                        <span className="block truncate text-[10.5px] text-[#575653]" title={r.variants.map((v) => v.name).join(', ')}>
+                        <span className="block truncate text-3xs text-soft" title={r.variants.map((v) => v.name).join(', ')}>
                           {r.variants.length} choices: {r.variants.slice(0, 4).map((v) => v.name).join(', ')}
                           {r.variants.length > 4 ? '…' : ''}
                         </span>
@@ -4396,7 +4396,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                 ))}
               </tbody>
             </table>
-            {prepared.length > 300 && <p className="p-2 text-[#575653]">…and {prepared.length - 300} more products (all will be uploaded)</p>}
+            {prepared.length > 300 && <p className="p-2 text-soft">…and {prepared.length - 300} more products (all will be uploaded)</p>}
           </div>
 
           <button
@@ -4535,21 +4535,21 @@ const MessagesTab: React.FC<{
             <span className={ui.label}>{NOTICE_FROM[n.source || 'STORE']}</span>
             {n.level === 'URGENT' && <span className={`${ui.chip} ${chipTone.red}`}>Urgent</span>}
             {isNew(n) && <span className={`${ui.chip} ${chipTone.green}`}>New</span>}
-            <span className="ml-auto text-[11px] text-[#8A8780]">{when(n.createdAt)}</span>
+            <span className="ml-auto text-2xs text-mute">{when(n.createdAt)}</span>
           </div>
-          <h3 className="mt-1 text-[13.5px] font-bold text-[#141413]">{n.title}</h3>
-          <p className="mt-1 text-[12.5px] text-[#3A3936] whitespace-pre-line leading-relaxed">{n.body}</p>
+          <h3 className="mt-1 text-[13.5px] font-bold text-ink">{n.title}</h3>
+          <p className="mt-1 text-xs text-ink-2 whitespace-pre-line leading-relaxed">{n.body}</p>
         </article>
       ))
     );
   const linkCard = (icon: string, title: string, text: string, go: () => void) => (
     <button type="button" onClick={go} className={`${ui.card} w-full p-4 text-left flex items-center gap-3 cursor-pointer transition-shadow hover:shadow-md`}>
-      <span className="w-10 h-10 rounded-xl bg-[#F2F1EC] flex items-center justify-center text-lg shrink-0">{icon}</span>
+      <span className="w-10 h-10 rounded-xl bg-mist flex items-center justify-center text-lg shrink-0">{icon}</span>
       <span className="flex-1 min-w-0">
         <strong className="block text-[13px]">{title}</strong>
-        <span className="block text-[12px] text-[#6B6963]">{text}</span>
+        <span className="block text-xs text-mute">{text}</span>
       </span>
-      <span className="text-[#8A8780] text-lg">›</span>
+      <span className="text-mute text-lg">›</span>
     </button>
   );
 
@@ -4571,14 +4571,14 @@ const MessagesTab: React.FC<{
   }
 
   return (
-    <div className="space-y-4 text-[12.5px]">
+    <div className="space-y-4 text-xs">
       <div className="space-y-1.5">
         <SegTabs
           value={shown}
           onChange={setBox}
           items={boxes.map((b) => ({ id: b.id, label: b.label, count: newIn(b.id) || undefined }))}
         />
-        <p className="text-[12px] text-[#6B6963]">{boxes.find((b) => b.id === shown)!.hint}</p>
+        <p className="text-xs text-mute">{boxes.find((b) => b.id === shown)!.hint}</p>
       </div>
 
       {shown === 'CUSTOMER' && (
@@ -4612,13 +4612,13 @@ const MessagesTab: React.FC<{
             {inbox.threads.length === 0 ? (
               <Empty icon="💬" title="No messages from the store team yet" text="Need help? Tap the green Help button at the top: AI Assistant or WhatsApp seller support." />
             ) : (
-              <ul className="divide-y divide-[#EFEDE8]">
+              <ul className="divide-y divide-line">
                 {inbox.threads.map((t) => (
                   <li key={t.id}>
                     <button
                       type="button"
                       onClick={() => setOpenId(t.id)}
-                      className={`w-full px-4 sm:px-5 py-3 text-left flex items-center gap-3 cursor-pointer hover:bg-[#FBFBF9] ${t.unreadForSeller ? 'bg-emerald-50/50' : ''}`}
+                      className={`w-full px-4 sm:px-5 py-3 text-left flex items-center gap-3 cursor-pointer hover:bg-page ${t.unreadForSeller ? 'bg-emerald-50/50' : ''}`}
                     >
                       <span className={`w-2 h-2 rounded-full shrink-0 ${t.unreadForSeller ? 'bg-emerald-600' : 'bg-transparent'}`} />
                       <span className="min-w-0 flex-1">
@@ -4632,12 +4632,12 @@ const MessagesTab: React.FC<{
                             {threadStatusLabel[t.status] || t.status}
                           </span>
                         </span>
-                        <span className="block text-[12px] text-[#6B6963] truncate">
+                        <span className="block text-xs text-mute truncate">
                           {t.lastFrom === 'ADMIN' ? 'Store: ' : 'You: '}
                           {t.lastMessagePreview}
                         </span>
                       </span>
-                      <span className="text-right text-[11px] text-[#8A8780] shrink-0 hidden sm:block">
+                      <span className="text-right text-2xs text-mute shrink-0 hidden sm:block">
                         {THREAD_CATEGORY_LABELS[t.category] || t.category}
                         <br />
                         {when(t.lastMessageAt)}
@@ -4775,16 +4775,16 @@ const ThreadView: React.FC<{ id: string; onBack: () => void; onChanged: () => Pr
       }
       flush
     >
-      <div className="p-4 space-y-2.5 max-h-[55vh] overflow-y-auto bg-[#F7F6F2] text-[12.5px]">
+      <div className="p-4 space-y-2.5 max-h-[55vh] overflow-y-auto bg-mist text-xs">
         {!thread && <Loading rows={2} />}
         {(thread?.messages || []).map((m) => (
           <div key={m.id} className={`flex ${m.from === 'SELLER' ? 'justify-end' : 'justify-start'}`}>
             <div
               className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl whitespace-pre-line ${
-                m.from === 'SELLER' ? 'bg-[#0E7A43] text-white rounded-br-sm' : 'bg-white border border-[#E7E5DF] rounded-bl-sm'
+                m.from === 'SELLER' ? 'bg-brand text-white rounded-br-sm' : 'bg-white border border-line rounded-bl-sm'
               }`}
             >
-              <div className={`text-[10.5px] font-bold mb-0.5 ${m.from === 'SELLER' ? 'text-white/75' : 'text-emerald-800'}`}>
+              <div className={`text-3xs font-bold mb-0.5 ${m.from === 'SELLER' ? 'text-white/75' : 'text-emerald-800'}`}>
                 {m.from === 'SELLER' ? 'You' : 'Store team'} · {when(m.at)}
               </div>
               {m.text}
@@ -4793,7 +4793,7 @@ const ThreadView: React.FC<{ id: string; onBack: () => void; onChanged: () => Pr
         ))}
       </div>
       {thread && (
-        <div className="p-4 space-y-2 border-t border-[#EFEDE8]">
+        <div className="p-4 space-y-2 border-t border-line">
           {thread.status === 'CLOSED' && <Callout tone="neutral">The store closed this conversation. Writing again will reopen it.</Callout>}
           <textarea className={inputCls} rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Write a reply..." />
           <div className="flex justify-end">
@@ -4853,12 +4853,12 @@ const EarningsTab: React.FC = () => {
       <SellerProfitPanel api={api} showToast={showToast} />
 
       <Panel title="Taken off so far" subtitle="All your orders, also those on the way" flush>
-        <ul className="divide-y divide-[#EFEDE8] text-[12.5px]">
+        <ul className="divide-y divide-line text-xs">
           {extra.map(([label, value, hint, cls]) => (
             <li key={label} className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-3">
               <div>
                 <div className="font-semibold">{label}</div>
-                <div className="text-[11.5px] text-[#8A8780]">{hint}</div>
+                <div className="text-2xs text-mute">{hint}</div>
               </div>
               <span className={`font-bold tabular-nums ${cls || ''}`}>
                 {value < 0 ? '− ' : ''}
@@ -4883,11 +4883,11 @@ const EarningsTab: React.FC = () => {
 
       {Array.isArray(data.charges) && data.charges.length > 0 && (
         <Panel title="Return charges (unpaid)" subtitle="Taken off your next payout" flush>
-          <ul className="divide-y divide-[#EFEDE8] text-[12.5px]">
+          <ul className="divide-y divide-line text-xs">
             {data.charges.map((c: any) => (
               <li key={c.id} className="px-4 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono font-semibold">{c.orderNumber}</span>
-                <span className="flex-1 text-[#6B6963] truncate">{c.reason}</span>
+                <span className="flex-1 text-mute truncate">{c.reason}</span>
                 <span className="font-bold tabular-nums text-rose-700">− {formatPKR(c.amount)}</span>
               </li>
             ))}
@@ -4899,12 +4899,12 @@ const EarningsTab: React.FC = () => {
         {data.payouts.length === 0 ? (
           <Empty icon="💸" title="No payouts yet" text="Your first payout comes after your first delivered order clears the return period." />
         ) : (
-          <ul className="divide-y divide-[#EFEDE8] text-[12.5px]">
+          <ul className="divide-y divide-line text-xs">
             {data.payouts.map((p) => (
               <li key={p.id} className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-semibold">{new Date(p.paidAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-                  <div className="text-[11.5px] text-[#8A8780]">
+                  <div className="text-2xs text-mute">
                     {p.orderIds.length} order{p.orderIds.length === 1 ? '' : 's'} · Ref {p.reference}
                   </div>
                 </div>
@@ -4994,7 +4994,7 @@ const ShopNameEditor: React.FC<{ seller: SellerShop; onSaved: () => void }> = ({
           {busy ? 'Changing...' : 'Change name'}
         </button>
       </div>
-      <p className="text-[11px] text-[#8A8780]">
+      <p className="text-2xs text-mute">
         {locked
           ? `You changed the name recently. You can change it again on ${new Date(nextAllowed).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`
           : '3–50 characters, your own name (no brand names like Samsung), not used by another shop. Can be changed once in 30 days; all your products show the new name.'}
@@ -5079,11 +5079,11 @@ const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onS
     >
       <Panel title="Shop" subtitle="How customers see your shop" flush>
        {/* Cover picture: the wide banner on top of the shop page */}
-       <div className="relative aspect-[3/1] max-h-56 w-full bg-gradient-to-r from-[#E8F3EC] via-[#F2F1EC] to-[#FBEFD9] overflow-hidden">
+       <div className="relative aspect-[3/1] max-h-56 w-full bg-gradient-to-r from-brand-tint via-mist to-gold-tint overflow-hidden">
          {cover ? (
            <img src={cover} alt="Shop cover" className="w-full h-full object-cover" />
          ) : (
-           <div className="w-full h-full flex flex-col items-center justify-center text-[#6B6963] text-[12px] gap-1">
+           <div className="w-full h-full flex flex-col items-center justify-center text-mute text-xs gap-1">
              <Camera className="w-6 h-6" />
              Add a cover photo: your shop, products or a sale banner
            </div>
@@ -5122,9 +5122,9 @@ const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onS
       <div className="flex flex-wrap items-start gap-4">
         {/* The profile picture sits half over the cover, like on social media */}
         <SellerAvatar src={photo} name={seller.shopName} size={88} className="border-4 border-white shadow-md relative -mt-12 sm:-mt-14 shrink-0" />
-        <div className="space-y-2 text-[12.5px] text-[#6B6963]">
+        <div className="space-y-2 text-xs text-mute">
           <div>
-            <div className="text-[15px] font-bold text-[#141413]">{seller.shopName}</div>
+            <div className="text-[15px] font-bold text-ink">{seller.shopName}</div>
             {seller.ownerEmail}
           </div>
           {/* Commission, city and followers (shown here instead of on every page) */}
@@ -5199,13 +5199,13 @@ const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onS
           <label className="flex items-start gap-2 text-[13px] cursor-pointer">
             <input
               type="checkbox"
-              className="mt-0.5 w-4 h-4 accent-[#0E7A43]"
+              className="mt-0.5 w-4 h-4 accent-brand"
               checked={form.returnSameAsPickup}
               onChange={(e) => setForm((f) => ({ ...f, returnSameAsPickup: e.target.checked }))}
             />
             <span>
               <strong>Same as my pickup address</strong>
-              <span className="block text-[12px] text-[#6B6963]">Untick to receive returns at another address (another shop, a warehouse or home).</span>
+              <span className="block text-xs text-mute">Untick to receive returns at another address (another shop, a warehouse or home).</span>
             </span>
           </label>
           {!form.returnSameAsPickup && (

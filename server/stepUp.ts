@@ -359,7 +359,7 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
     return undefined;
   };
   const page = (title: string, body: string) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<style>body{font-family:system-ui,sans-serif;background:#FBFBF9;color:#141413;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px}main{max-width:420px;background:#fff;border:1px solid #0002;padding:28px}h1{font-size:20px;margin:0 0 12px}p{font-size:14px;line-height:1.5}button{padding:12px 20px;background:#141413;color:#fff;border:0;font-weight:700;font-size:14px;cursor:pointer}</style></head><body><main>${body}</main></body></html>`;
+<style>body{font-family:system-ui,sans-serif;background:#f7f9f8;color:#12261c;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px}main{max-width:420px;background:#fff;border:1px solid #0002;padding:28px}h1{font-size:20px;margin:0 0 12px}p{font-size:14px;line-height:1.5}button{padding:12px 20px;background:#12261c;color:#fff;border:0;font-weight:700;font-size:14px;cursor:pointer}</style></head><body><main>${body}</main></body></html>`;
 
   app.get('/api/auth/step-up/email', (req, res) => {
     const k = String(req.query.k || '');

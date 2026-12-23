@@ -64,11 +64,11 @@ const when = (iso?: string) => {
   const d = new Date(iso || '');
   return Number.isNaN(d.getTime()) ? 'never' : d.toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' });
 };
-const btn = 'px-3 py-2 min-h-[40px] border border-black/20 bg-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
-const btnDark = 'px-3 py-2 min-h-[40px] border border-[#141413] bg-[#141413] text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+const btn = 'rounded-btn px-3 py-2 min-h-[40px] border border-black/20 bg-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+const btnDark = 'rounded-btn px-3 py-2 min-h-[40px] border border-ink bg-ink text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 const btnRed = btn.replace('border-black/20', 'border-rose-400').concat(' text-rose-800');
 const field = 'w-full min-w-0 border border-black/20 bg-white px-3 py-2 min-h-[40px] text-base sm:text-sm';
-const tag = 'inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded-sm';
+const tag = 'inline-flex items-center gap-1 px-1.5 py-0.5 text-3xs font-bold rounded-sm';
 const icon = 'w-3.5 h-3.5 shrink-0';
 
 /** A question under one platform: what will happen, and for serious steps a word to type */
@@ -87,7 +87,7 @@ const AskBox: React.FC<{ ask: Ask; busy: boolean; onGo: (typed: string) => void;
   const [typed, setTyped] = useState(ask.input?.value || '');
   return (
     <form
-      className="p-3 border border-amber-400 bg-amber-50 space-y-2"
+      className="p-3 border border-amber-400 bg-amber-50 space-y-2 rounded-btn"
       onSubmit={(e) => {
         e.preventDefault();
         onGo(typed.trim());
@@ -168,7 +168,7 @@ const PlatformCard: React.FC<{
           <div className="flex flex-wrap gap-1 mt-1">
             <span className={`${tag} ${STATUS[r.status].color}`}>{STATUS[r.status].label}</span>
             {p.essential && (
-              <span className={`${tag} bg-[#141413] text-white`} title={p.switchNote}>
+              <span className={`${tag} bg-ink text-white`} title={p.switchNote}>
                 <Lock className="w-2.5 h-2.5" /> PROTECTED
               </span>
             )}
@@ -179,7 +179,7 @@ const PlatformCard: React.FC<{
         {p.switch !== 'none' && r.connected && <Switch name={p.name} on={r.on} disabled={!canChange || busy} onPress={flip} />}
       </div>
 
-      <p className="text-[#575653] break-words">{p.does.join('. ')}.</p>
+      <p className="text-soft break-words">{p.does.join('. ')}.</p>
       <p className="break-words">{r.detail}</p>
       {(r.account || r.note || (canChange && r.connected)) && (
         <p className="break-words">
@@ -198,7 +198,7 @@ const PlatformCard: React.FC<{
       )}
       {r.ownerAction && <p className="text-orange-900 break-words">To do: {r.ownerAction}</p>}
       {answer && (
-        <p role="status" className={`p-2 border break-words ${answer.ok ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
+        <p role="status" className={`rounded-lg p-2 border break-words ${answer.ok ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}`}>
           {answer.text}
         </p>
       )}
@@ -258,7 +258,7 @@ const PlatformCard: React.FC<{
         )}
       </div>
 
-      <details className="border border-black/10">
+      <details className="rounded-lg border border-line">
         <summary className="px-3 py-2 min-h-[40px] font-semibold cursor-pointer">Details, limits, errors{r.log.length ? ` (${r.log.length})` : ''}</summary>
         <div className="px-3 pb-3 space-y-3">
           <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
@@ -266,7 +266,7 @@ const PlatformCard: React.FC<{
               ([label, value]) =>
                 value && (
                   <div key={label} className="min-w-0">
-                    <dt className="text-[#575653]">{label}</dt>
+                    <dt className="text-soft">{label}</dt>
                     <dd className="break-words">{value}</dd>
                   </div>
                 )
@@ -278,12 +278,12 @@ const PlatformCard: React.FC<{
               <ul className="space-y-1">
                 {r.log.map((l, i) => (
                   <li key={i} className="break-words">
-                    <span className="text-[#575653]">{when(l.at)}:</span> {l.text}
+                    <span className="text-soft">{when(l.at)}:</span> {l.text}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[#575653]">No error and no change recorded.</p>
+              <p className="text-soft">No error and no change recorded.</p>
             )}
           </div>
           <div>
@@ -367,9 +367,9 @@ export const AdminIntegrationsPanel: React.FC<{ onOpenTab: (tab: AdminTab) => vo
   const shown = items.filter((i) => FILTERS.find(([n]) => n === filter)![1](i) && (!q || `${i.name} ${i.group} ${i.does.join(' ')} ${i.row.account || ''} ${i.row.note}`.toLowerCase().includes(q)));
 
   return (
-    <div className="space-y-4 text-xs text-[#141413]">
+    <div className="space-y-4 text-xs text-ink">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-serif text-lg flex items-center gap-2">
+        <h3 className="font-serif text-lg flex items-center gap-2 font-bold">
           Integrations <HelpDot id="admin.tab.INTEGRATIONS" />
         </h3>
         {part === 'all' && (
@@ -395,14 +395,14 @@ export const AdminIntegrationsPanel: React.FC<{ onOpenTab: (tab: AdminTab) => vo
           </button>
         ))}
       </div>
-      {part !== 'api' && error && <p className="p-3 bg-rose-50 border border-rose-200 text-rose-900">{error}</p>}
+      {part !== 'api' && error && <p className="rounded-lg p-3 bg-rose-50 border border-rose-200 text-rose-900">{error}</p>}
       {part === 'api' && <AdminApiHubPanel api={api} connectFor={connectFor} />}
 
       {part === 'all' && (
         <>
-          {note && <p className="text-[#575653]">{note}</p>}
-          {data && !data.canChange && <p className="p-3 bg-sky-50 border border-sky-200 text-sky-900">You can look here and test connections. Only the store owner can switch, connect or disconnect.</p>}
-          <p className="text-[#575653]">
+          {note && <p className="text-soft">{note}</p>}
+          {data && !data.canChange && <p className="rounded-lg p-3 bg-sky-50 border border-sky-200 text-sky-900">You can look here and test connections. Only the store owner can switch, connect or disconnect.</p>}
+          <p className="text-soft">
             Last check: <strong>{when(data?.checkedAt)}</strong> ({data?.by === 'automatic' ? 'automatic' : 'by hand'}). It runs by itself every {data?.autoEveryHours ?? 6} hours while the store server is running. Live products in the store: {data?.liveProducts ?? '…'}.
           </p>
           {items.length > 0 && (
@@ -426,12 +426,12 @@ export const AdminIntegrationsPanel: React.FC<{ onOpenTab: (tab: AdminTab) => vo
               ))}
             </div>
           </div>
-          {!data && !error && <p className="text-[#575653]">Loading…</p>}
-          {data && !shown.length && <p className="p-3 bg-white border border-black/10">Nothing fits this search.</p>}
+          {!data && !error && <p className="text-soft">Loading…</p>}
+          {data && !shown.length && <p className="p-3 bg-white border border-line">Nothing fits this search.</p>}
           {GROUPS.filter((g) => shown.some((i) => i.group === g)).map((g) => (
-            <section key={g} className="bg-white border border-black/10 rounded-lg overflow-hidden">
-              <h4 className="px-3 py-2 font-bold bg-[#F5F3EE] border-b border-black/10">{g}</h4>
-              <ul className="divide-y divide-black/10 2xl:grid 2xl:grid-cols-2 2xl:divide-y-0 2xl:gap-px 2xl:bg-black/10 2xl:[&>li]:bg-white">
+            <section key={g} className="bg-white border border-line rounded-lg overflow-hidden">
+              <h4 className="px-3 py-2 font-bold bg-mist border-b border-line">{g}</h4>
+              <ul className="divide-y divide-line 2xl:grid 2xl:grid-cols-2 2xl:divide-y-0 2xl:gap-px 2xl:bg-black/10 2xl:[&>li]:bg-white">
                 {shown
                   .filter((i) => i.group === g)
                   .map((i) => (
@@ -461,14 +461,14 @@ export const AdminIntegrationsPanel: React.FC<{ onOpenTab: (tab: AdminTab) => vo
       )}
 
       {part === 'history' && (
-        <section className="bg-white border border-black/10 rounded-lg p-3">
+        <section className="bg-white border border-line rounded-lg p-3">
           <h4 className="font-bold mb-2">Activity history</h4>
-          <p className="text-[#575653] mb-2">Every switch, connection, test result that changed and check. Who did it is also kept in the store's audit log.</p>
+          <p className="text-soft mb-2">Every switch, connection, test result that changed and check. Who did it is also kept in the store's audit log.</p>
           {data?.history?.length ? (
             <ul className="space-y-1">
               {data.history.map((h, i) => (
                 <li key={i} className="flex flex-col sm:flex-row sm:gap-3">
-                  <span className="text-[#575653] sm:w-56 shrink-0">
+                  <span className="text-soft sm:w-56 shrink-0">
                     {when(h.at)} · {h.by}
                   </span>
                   <span className="break-words min-w-0">{h.text}</span>
@@ -476,7 +476,7 @@ export const AdminIntegrationsPanel: React.FC<{ onOpenTab: (tab: AdminTab) => vo
               ))}
             </ul>
           ) : (
-            <p className="text-[#575653]">Nothing yet.</p>
+            <p className="text-soft">Nothing yet.</p>
           )}
         </section>
       )}

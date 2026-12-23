@@ -176,16 +176,16 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
   };
 
   const inputClass =
-    'w-full px-3 py-2.5 bg-white border border-black/20 text-sm text-[#141413] focus:border-black focus:outline-none';
+    'w-full px-3 py-2.5 bg-white border border-black/20 text-sm text-ink focus:border-black focus:outline-none';
 
   return (
     <div data-clarity-mask="true" className="w-full max-w-sm space-y-5">
       <div className="space-y-1">
-        <h2 className="text-xl font-display text-[#141413]">
+        <h2 className="text-xl font-display text-ink font-bold">
           {title ||
             (mode === 'SIGNUP' ? 'Create account' : mode === 'FORGOT' ? 'Password reset' : mode === 'CODE' ? 'Sign in or create account' : 'Sign in')}
         </h2>
-        {subtitle && <p className="text-xs text-[#575653]">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-soft">{subtitle}</p>}
       </div>
 
       {mode !== 'FORGOT' && !codeSent && !(withCode && inAppBrowser()) && (
@@ -194,7 +194,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
             type="button"
             onClick={handleGoogle}
             disabled={busy}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-black/25 bg-white text-sm font-semibold text-[#141413] hover:bg-black/[0.03] cursor-pointer disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-line-2 bg-white text-sm font-semibold text-ink hover:bg-black/[0.03] cursor-pointer disabled:opacity-60 rounded-btn"
           >
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
               <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
@@ -204,7 +204,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
             </svg>
             {mode === 'SIGNUP' ? 'Sign up' : mode === 'CODE' ? 'Continue' : 'Sign in'} with Google
           </button>
-          <div className="flex items-center gap-3 text-[11px] text-[#787774]">
+          <div className="flex items-center gap-3 text-2xs text-mute">
             <span className="flex-1 h-px bg-black/10" />
             {mode === 'CODE' ? 'or with your e-mail' : 'ya email se'}
             <span className="flex-1 h-px bg-black/10" />
@@ -224,7 +224,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
         >
           {!codeSent ? (
             <div>
-              <label className="block text-xs text-[#575653] mb-1" htmlFor="auth-code-email">
+              <label className="block text-xs text-soft mb-1" htmlFor="auth-code-email">
                 E-mail address
               </label>
               <input
@@ -240,10 +240,10 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
             </div>
           ) : (
             <div className="space-y-2">
-              <p className="text-xs text-[#575653]">
-                We sent a 6-digit code to <strong className="text-[#141413] break-all">{codeSent.email}</strong>. It can take a minute; look in spam too.
+              <p className="text-xs text-soft">
+                We sent a 6-digit code to <strong className="text-ink break-all">{codeSent.email}</strong>. It can take a minute; look in spam too.
               </p>
-              <label className="block text-xs text-[#575653]" htmlFor="auth-code">
+              <label className="block text-xs text-soft" htmlFor="auth-code">
                 6-digit code
               </label>
               <input
@@ -264,14 +264,14 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
             </div>
           )}
           {error && (
-            <div role="alert" className="p-2.5 text-xs bg-rose-50 border border-rose-300 text-rose-800">
+            <div role="alert" className="p-2.5 text-xs bg-rose-50 border border-rose-300 text-rose-800 rounded-btn">
               {error}
             </div>
           )}
           <button
             type="submit"
             disabled={busy || (codeSent ? code.length !== 6 : wait > 0)}
-            className="w-full px-4 py-3 bg-[#141413] text-white text-sm font-semibold hover:bg-black cursor-pointer disabled:opacity-60"
+            className="w-full px-4 py-3 bg-brand text-white text-sm font-semibold hover:bg-brand-2 cursor-pointer disabled:opacity-60 rounded-btn"
           >
             {busy ? 'Please wait...' : codeSent ? 'Continue' : wait > 0 ? `Send again in ${wait}s` : 'Send me a code'}
           </button>
@@ -299,13 +299,13 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
       <form onSubmit={handleSubmit} className="space-y-3">
         {mode === 'SIGNUP' && collectDelivery && (
           <div className="space-y-2">
-            <div className="text-xs font-semibold text-[#141413]">Your delivery details (used for your orders, change them any time in My Account)</div>
+            <div className="text-xs font-semibold text-ink">Your delivery details (used for your orders, change them any time in My Account)</div>
             <AddressForm value={delivery} onChange={setDelivery} hideLabel badField={badField} />
           </div>
         )}
         {mode === 'SIGNUP' && !collectDelivery && (
           <div>
-            <label className="block text-xs text-[#575653] mb-1" htmlFor="auth-name">
+            <label className="block text-xs text-soft mb-1" htmlFor="auth-name">
               Poora naam
             </label>
             <input
@@ -320,7 +320,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
           </div>
         )}
         <div>
-          <label className="block text-xs text-[#575653] mb-1" htmlFor="auth-email">
+          <label className="block text-xs text-soft mb-1" htmlFor="auth-email">
             Email
           </label>
           <input
@@ -335,7 +335,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
         </div>
         {mode !== 'FORGOT' && (
           <div>
-            <label className="block text-xs text-[#575653] mb-1" htmlFor="auth-password">
+            <label className="block text-xs text-soft mb-1" htmlFor="auth-password">
               Password
             </label>
             <div className="relative">
@@ -351,7 +351,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[#575653] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-2xs font-semibold text-soft cursor-pointer"
               >
                 {showPassword ? 'Hide' : 'Show'}
               </button>
@@ -369,7 +369,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
                     />
                   ))}
                 </div>
-                <div className="text-[11px] text-[#575653]">
+                <div className="text-2xs text-soft">
                   <strong>{strength.label}</strong>
                   {strength.tips.length > 0 && ` — add ${strength.tips.join(', ')}`}
                 </div>
@@ -379,7 +379,7 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
         )}
         {mode === 'SIGNUP' && (
           <div>
-            <label className="block text-xs text-[#575653] mb-1" htmlFor="auth-password2">
+            <label className="block text-xs text-soft mb-1" htmlFor="auth-password2">
               Confirm password
             </label>
             <input
@@ -395,16 +395,16 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
         )}
 
         {error && (
-          <div role="alert" className="p-2.5 text-xs bg-rose-50 border border-rose-300 text-rose-800">
+          <div role="alert" className="p-2.5 text-xs bg-rose-50 border border-rose-300 text-rose-800 rounded-btn">
             {error}
           </div>
         )}
-        {info && <div className="p-2.5 text-xs bg-emerald-50 border border-emerald-300 text-emerald-800">{info}</div>}
+        {info && <div className="p-2.5 text-xs bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-btn">{info}</div>}
 
         <button
           type="submit"
           disabled={busy}
-          className="w-full px-4 py-2.5 bg-[#141413] text-white text-sm font-semibold hover:bg-black cursor-pointer disabled:opacity-60"
+          className="w-full px-4 py-2.5 bg-brand text-white text-sm font-semibold hover:bg-brand-2 cursor-pointer disabled:opacity-60 rounded-btn"
         >
           {busy
             ? 'Please wait...'
@@ -419,12 +419,12 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ title, subtitle, allowSign
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         {mode === 'CODE' ? (
-          <button type="button" onClick={() => { setCodeSent(null); switchMode('LOGIN'); }} className="py-1 text-[#575653] underline cursor-pointer">
+          <button type="button" onClick={() => { setCodeSent(null); switchMode('LOGIN'); }} className="py-1 text-soft underline cursor-pointer">
             Use a password instead
           </button>
         ) : mode === 'LOGIN' ? (
           <>
-            <button type="button" onClick={() => switchMode('FORGOT')} className="text-[#575653] underline cursor-pointer">
+            <button type="button" onClick={() => switchMode('FORGOT')} className="text-soft underline cursor-pointer">
               Password bhool gaye?
             </button>
             {allowSignup && (
@@ -454,14 +454,14 @@ export const AuthModal: React.FC<{ open: boolean; onClose: () => void; onSuccess
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
       <div
-        className="relative bg-[#FBFBF9] border border-black/15 p-6 sm:p-8 w-full max-w-md max-h-[90vh] overflow-y-auto"
+        className="relative bg-page border border-line-2 p-6 sm:p-8 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-card"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute top-3 right-3 px-2 text-lg text-[#575653] hover:text-[#141413] cursor-pointer"
+          className="absolute top-3 right-3 px-2 text-lg text-soft hover:text-ink cursor-pointer"
         >
           ×
         </button>

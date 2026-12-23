@@ -201,27 +201,27 @@ export const ProductMediaEditor: React.FC<{
     setImages(next);
   };
 
-  const btn = 'px-3 py-1.5 rounded-lg border border-[#DCD9D2] text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-black disabled:opacity-50';
+  const btn = 'px-3 py-1.5 rounded-lg border border-line-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-black disabled:opacity-50';
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-bold text-[#141413]">
+        <span className="text-2xs font-bold text-ink">
           Pictures ({images.length}/{MAX_IMAGES}) · best: all 9, square 2000 × 2000 <HelpDot id="seller.product.pictures9" />
         </span>
-        {busy && <span className="text-[11px] text-[#0E7A43] font-semibold">{busy}</span>}
+        {busy && <span className="text-2xs text-brand font-semibold">{busy}</span>}
       </div>
 
       <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
         {images.map((src, i) => (
           <div key={src} className="space-y-0.5">
-          <div className={`relative aspect-square border ${i === 0 ? 'border-[#0E7A43] border-2' : 'border-[#DCD9D2]'} bg-[#F7F6F2]`} title={IMAGE_SLOTS[i]?.tip}>
+          <div className={`relative aspect-square border rounded-card ${i === 0 ? 'border-brand border-2' : 'border-line-2'} bg-mist`} title={IMAGE_SLOTS[i]?.tip}>
             <img src={src} alt="" className="w-full h-full object-cover" loading="lazy" />
-            <span className={`absolute left-0 top-0 px-1 text-white text-[9px] font-bold ${i === 0 ? 'bg-[#0E7A43]' : 'bg-black/60'}`}>
+            <span className={`absolute left-0 top-0 px-1 text-white text-3xs font-bold ${i === 0 ? 'bg-brand' : 'bg-black/60'}`}>
               {i + 1}
             </span>
             {checks[src] && (!checks[src]!.bigEnough || !checks[src]!.square || (i === 0 && checks[src]!.whiteBackground === false)) && (
-              <span className="absolute left-0 bottom-5 px-1 bg-amber-400 text-black text-[9px] font-bold" title="See the note below the pictures">
+              <span className="absolute left-0 bottom-5 px-1 bg-amber-400 text-black text-3xs font-bold" title="See the note below the pictures">
                 !
               </span>
             )}
@@ -259,7 +259,7 @@ export const ProductMediaEditor: React.FC<{
               </button>
             </div>
           </div>
-          <p className="text-[9.5px] leading-tight text-[#575653] truncate" title={IMAGE_SLOTS[i]?.tip}>
+          <p className="text-3xs leading-tight text-soft truncate" title={IMAGE_SLOTS[i]?.tip}>
             {IMAGE_SLOTS[i]?.title}
           </p>
           </div>
@@ -272,18 +272,18 @@ export const ProductMediaEditor: React.FC<{
               disabled={!!busy}
               onClick={() => photoInput.current?.click()}
               title={slot.tip}
-              className="w-full aspect-square border-2 border-dashed border-black/20 flex flex-col items-center justify-center gap-0.5 px-1 text-center text-[9.5px] leading-tight text-[#575653] hover:border-black cursor-pointer disabled:opacity-50"
+              className="w-full aspect-square border-2 border-dashed border-line-2 flex flex-col items-center justify-center gap-0.5 px-1 text-center text-3xs leading-tight text-soft hover:border-black cursor-pointer disabled:opacity-50"
             >
               <ImagePlus className="w-4 h-4" />
               <span className="font-bold">{images.length + k + 1}</span>
               <span className="line-clamp-3">{slot.tip.split(/[:,(]/)[0]}</span>
             </button>
-            <p className="text-[9.5px] leading-tight text-[#8A8780] truncate">{slot.title}</p>
+            <p className="text-3xs leading-tight text-mute truncate">{slot.title}</p>
           </div>
         ))}
       </div>
       {warnings.length > 0 && (
-        <ul className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-900 space-y-0.5 list-disc pl-6">
+        <ul className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-2xs text-amber-900 space-y-0.5 list-disc pl-6">
           {warnings.map((w) => (
             <li key={w}>{w}</li>
           ))}
@@ -291,7 +291,7 @@ export const ProductMediaEditor: React.FC<{
       )}
       {/* The main picture is not on white (or cannot be checked): AI can put the product on white */}
       {makeWhite && images[0] && main && main.whiteBackground !== true && (
-        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 text-2xs">
           <button
             type="button"
             disabled={!!busy}
@@ -308,11 +308,11 @@ export const ProductMediaEditor: React.FC<{
                 setBusy('');
               }
             }}
-            className="px-3 py-1.5 rounded-lg bg-[#0E7A43] text-white font-semibold cursor-pointer disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg bg-brand text-white font-semibold cursor-pointer disabled:opacity-50"
           >
             ✨ Make white background (AI)
           </button>
-          <span className="text-[#575653]">
+          <span className="text-soft">
             Live products need the main picture on pure white. Free way: the Photoroom or Pixelcut phone app, or remove.bg, then upload.
           </span>
         </div>
@@ -333,21 +333,21 @@ export const ProductMediaEditor: React.FC<{
           value={link}
           onChange={(e) => setLink(e.target.value)}
           placeholder="or paste a picture link (optional)"
-          className="flex-1 min-w-0 px-3 py-1.5 bg-white rounded-lg border border-[#DCD9D2] text-xs focus:border-black focus:outline-none"
+          className="flex-1 min-w-0 px-3 py-1.5 bg-white rounded-lg border border-line-2 text-xs focus:border-black focus:outline-none"
         />
         <button type="button" onClick={addLink} disabled={!link.trim()} className={btn}>
           <Link2 className="w-3.5 h-3.5" /> Add link
         </button>
       </div>
 
-      <div className="pt-2 border-t border-black/10 space-y-2">
-        <span className="text-[11px] font-bold text-[#141413]">Video (optional, 1 video, up to 50 MB) <HelpDot id="seller.product.media" /></span>
+      <div className="pt-2 border-t border-line space-y-2">
+        <span className="text-2xs font-bold text-ink">Video (optional, 1 video, up to 50 MB) <HelpDot id="seller.product.media" /></span>
         {videoUrl ? (
           <div className="flex flex-wrap items-center gap-3">
             {isVideoFile(videoUrl) ? (
               <video src={videoUrl} controls preload="metadata" className="w-48 max-h-32 bg-black" />
             ) : (
-              <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-[#0E7A43] underline break-all">
+              <a href={videoUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-brand underline break-all">
                 {videoUrl}
               </a>
             )}
@@ -364,7 +364,7 @@ export const ProductMediaEditor: React.FC<{
               value={videoLink}
               onChange={(e) => setVideoLink(e.target.value)}
               placeholder="or paste a YouTube / video link (optional)"
-              className="flex-1 min-w-[180px] px-3 py-1.5 bg-white rounded-lg border border-[#DCD9D2] text-xs focus:border-black focus:outline-none"
+              className="flex-1 min-w-[180px] px-3 py-1.5 bg-white rounded-lg border border-line-2 text-xs focus:border-black focus:outline-none"
             />
             <button
               type="button"

@@ -107,16 +107,16 @@ export const AdminCouriersPanel: React.FC = () => {
   const pickupCouriers = COURIER_CATALOG.filter((c) => c.pickupField && connected.some((x) => x.id === c.id));
 
   return (
-    <div className="bg-white border border-black/10">
+    <div className="bg-white border border-line rounded-card">
       <button type="button" onClick={() => setOpen(!open)} className="w-full px-4 py-3 flex items-center justify-between text-left cursor-pointer">
         <span className="font-semibold text-sm inline-flex items-center gap-2">
           <Truck className="w-4 h-4" /> Courier accounts (PostEx, Leopards, Trax) <HelpDot id="admin.couriers" />
         </span>
-        <span className="text-xs text-[#575653]">{open ? 'Close' : 'Open'}</span>
+        <span className="text-xs text-soft">{open ? 'Close' : 'Open'}</span>
       </button>
       {open && (
         <div className="px-4 pb-4 space-y-4 text-xs">
-          <p className="text-[#575653]">
+          <p className="text-soft">
             Paste the API key of your courier account and press <strong>Save &amp; connect</strong>. After that, every order gets a{' '}
             <strong>Book &amp; ship</strong> button (for you and your sellers): the courier books the parcel, the tracking number and the
             label come back by themselves, and the order changes to <strong>Delivered</strong> or <strong>Returned</strong> when the
@@ -124,7 +124,7 @@ export const AdminCouriersPanel: React.FC = () => {
           </p>
           {error && <p className="text-rose-700">{error}</p>}
           {!s ? (
-            <p className="text-[#575653]">Loading...</p>
+            <p className="text-soft">Loading...</p>
           ) : (
             <>
               {COURIER_CATALOG.map((c) => {
@@ -132,7 +132,7 @@ export const AdminCouriersPanel: React.FC = () => {
                 const d = drafts[c.id] || {};
                 const m = msg[c.id];
                 return (
-                  <div key={c.id} className={`p-3 border ${row.enabled ? 'border-emerald-400 bg-emerald-50/40' : 'border-black/15'} space-y-2`}>
+                  <div key={c.id} className={`p-3 border rounded-btn ${row.enabled ? 'border-emerald-400 bg-emerald-50/40' : 'border-line-2'} space-y-2`}>
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-sm">{c.label}</span>
                       {row.enabled && (
@@ -141,9 +141,9 @@ export const AdminCouriersPanel: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <p className="text-[#575653]">Where to find the key: {c.howTo}</p>
+                    <p className="text-soft">Where to find the key: {c.howTo}</p>
                     {[c.fields.filter((f) => !f.group), c.fields.filter((f) => f.group === 'rate')].filter((g) => g.length).map((group, gi) => (
-                    <div key={gi} className={gi ? 'p-2.5 border border-dashed border-black/20 bg-white/60 space-y-2' : ''}>
+                    <div key={gi} className={gi ? 'p-2.5 border border-dashed border-line-2 bg-white/60 space-y-2' : ''}>
                     {gi > 0 && (
                       <p className="font-semibold">
                         Rate card (your {c.name} agreement): checkout shows {c.name}’s charge from these numbers. Prices include tax.
@@ -160,7 +160,7 @@ export const AdminCouriersPanel: React.FC = () => {
                             <select
                               value={d[f.key] || ''}
                               onChange={(e) => setDrafts((x) => ({ ...x, [c.id]: { ...d, [f.key]: e.target.value } }))}
-                              className="w-full px-2 py-1.5 border border-black/20 bg-white"
+                              className="w-full px-2 py-1.5 border border-line-2 bg-white"
                             >
                               <option value="">— choose —</option>
                               {pickups[c.id].map((p) => (
@@ -178,10 +178,10 @@ export const AdminCouriersPanel: React.FC = () => {
                               onChange={(e) => setDrafts((x) => ({ ...x, [c.id]: { ...d, [f.key]: e.target.value } }))}
                               placeholder={f.secret ? 'Paste here' : ''}
                               autoComplete="off"
-                              className="w-full px-2 py-1.5 border border-black/20 bg-white font-mono"
+                              className="w-full px-2 py-1.5 border border-line-2 bg-white font-mono"
                             />
                           )}
-                          {f.hint && <span className="block text-[#575653]">{f.hint}</span>}
+                          {f.hint && <span className="block text-soft">{f.hint}</span>}
                         </label>
                       ))}
                     </div>
@@ -192,7 +192,7 @@ export const AdminCouriersPanel: React.FC = () => {
                         type="button"
                         disabled={busy === c.id}
                         onClick={() => save(c.id, true)}
-                        className="px-3 py-1.5 bg-[#141413] text-white font-semibold cursor-pointer disabled:opacity-50"
+                        className="px-3 py-1.5 bg-brand text-white font-semibold cursor-pointer disabled:opacity-50 rounded-btn"
                       >
                         {busy === c.id ? 'Connecting...' : row.enabled ? 'Save & test again' : 'Save & connect'}
                       </button>
@@ -201,7 +201,7 @@ export const AdminCouriersPanel: React.FC = () => {
                           type="button"
                           disabled={busy === c.id}
                           onClick={() => save(c.id, false)}
-                          className="px-3 py-1.5 border border-black/30 font-semibold cursor-pointer disabled:opacity-50"
+                          className="px-3 py-1.5 border border-black/30 font-semibold cursor-pointer disabled:opacity-50 rounded-btn"
                         >
                           Turn off
                         </button>
@@ -213,7 +213,7 @@ export const AdminCouriersPanel: React.FC = () => {
               })}
 
               {connected.length > 0 && (
-                <div className="p-3 border border-black/15 space-y-3">
+                <div className="p-3 border border-line-2 space-y-3 rounded-lg">
                   <div className="font-bold text-sm">For all orders</div>
                   <label className="flex items-center gap-2">
                     Courier chosen first:
@@ -221,7 +221,7 @@ export const AdminCouriersPanel: React.FC = () => {
                       value={s.defaultCourier || ''}
                       disabled={busy === 'general'}
                       onChange={(e) => saveGeneral({ defaultCourier: e.target.value })}
-                      className="px-2 py-1.5 border border-black/20 bg-white"
+                      className="px-2 py-1.5 border border-line-2 bg-white"
                     >
                       {connected.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -264,10 +264,10 @@ export const AdminCouriersPanel: React.FC = () => {
                           const v = Number(e.target.value);
                           if (Number.isFinite(v) && v !== s.deliveryMarkupPercent) saveGeneral({ deliveryMarkupPercent: v });
                         }}
-                        className="w-20 px-2 py-1.5 border border-black/20 bg-white font-mono"
+                        className="w-20 px-2 py-1.5 border border-line-2 bg-white font-mono"
                       />
                       %
-                      <span className="text-[#575653]">(if a courier does not answer, the fixed charge from Settings is used)</span>
+                      <span className="text-soft">(if a courier does not answer, the fixed charge from Settings is used)</span>
                     </label>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
@@ -275,12 +275,12 @@ export const AdminCouriersPanel: React.FC = () => {
                       type="button"
                       disabled={busy === 'sync'}
                       onClick={syncNow}
-                      className="px-3 py-1.5 border border-black/30 font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="px-3 py-1.5 border border-black/30 font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 rounded-btn"
                     >
                       <RefreshCw className="w-3.5 h-3.5" /> {busy === 'sync' ? 'Checking...' : 'Check deliveries now'}
                     </button>
                     {s.lastSyncAt && (
-                      <span className="text-[#575653]">
+                      <span className="text-soft">
                         Last check {new Date(s.lastSyncAt).toLocaleString('en-PK')}: {s.lastSyncNote}
                       </span>
                     )}
@@ -300,7 +300,7 @@ export const AdminCouriersPanel: React.FC = () => {
                 />
               )}
 
-              <p className="text-[#575653]">
+              <p className="text-soft">
                 Other couriers ({MANUAL_COURIERS.join(', ')}) still work by typing the tracking number on the order. Send me the API
                 details of any of them when you open that account, and it can be connected the same way.
               </p>
@@ -326,16 +326,16 @@ const SellerPickupTable: React.FC<{
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return (
-    <div className="p-3 border border-black/15 space-y-2">
+    <div className="p-3 border border-line-2 space-y-2 rounded-lg">
       <div className="font-bold text-sm">Seller pickup addresses</div>
-      <p className="text-[#575653]">
+      <p className="text-soft">
         PostEx and Trax make each seller's pickup address by themselves at the seller's first booking (from the seller's profile). You only
         need to choose one here to use a different address. "Ships with" is the courier the seller chose in Seller Center.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-left">
           <thead>
-            <tr className="border-b border-black/10">
+            <tr className="border-b border-line">
               <th className="py-1 pr-2">Seller</th>
               <th className="py-1 pr-2">Ships with</th>
               {couriers.map((c) => (
@@ -347,10 +347,10 @@ const SellerPickupTable: React.FC<{
           </thead>
           <tbody>
             {sellers.map((sl) => (
-              <tr key={sl.id} className="border-b border-black/[0.06]">
+              <tr key={sl.id} className="border-b border-line">
                 <td className="py-1 pr-2">{sl.shopName}</td>
                 <td className="py-1 pr-2 whitespace-nowrap">
-                  {shipsWith[sl.id] ? COURIER_CATALOG.find((x) => x.id === shipsWith[sl.id])?.label : <span className="text-[#787774]">Not chosen</span>}
+                  {shipsWith[sl.id] ? COURIER_CATALOG.find((x) => x.id === shipsWith[sl.id])?.label : <span className="text-mute">Not chosen</span>}
                 </td>
                 {couriers.map((c) => {
                   const cur = v[sl.id]?.[c.id] || '';
@@ -358,7 +358,7 @@ const SellerPickupTable: React.FC<{
                   return (
                     <td key={c.id} className="py-1 pr-2">
                       {pickups[c.id]?.length ? (
-                        <select value={cur} onChange={(e) => set(e.target.value)} className="px-2 py-1 border border-black/20 bg-white max-w-[220px]">
+                        <select value={cur} onChange={(e) => set(e.target.value)} className="px-2 py-1 border border-line-2 bg-white max-w-[220px]">
                           <option value="">Default</option>
                           {pickups[c.id].map((p) => (
                             <option key={p.code} value={p.code}>
@@ -367,7 +367,7 @@ const SellerPickupTable: React.FC<{
                           ))}
                         </select>
                       ) : (
-                        <input value={cur} onChange={(e) => set(e.target.value)} placeholder="Default" className="w-28 px-2 py-1 border border-black/20 font-mono" />
+                        <input value={cur} onChange={(e) => set(e.target.value)} placeholder="Default" className="w-28 px-2 py-1 border border-line-2 font-mono" />
                       )}
                     </td>
                   );
@@ -377,7 +377,7 @@ const SellerPickupTable: React.FC<{
           </tbody>
         </table>
       </div>
-      <button type="button" disabled={busy} onClick={() => onSave(v)} className="px-3 py-1.5 bg-[#141413] text-white font-semibold cursor-pointer disabled:opacity-50">
+      <button type="button" disabled={busy} onClick={() => onSave(v)} className="px-3 py-1.5 bg-brand text-white font-semibold cursor-pointer disabled:opacity-50 rounded-btn">
         Save pickup addresses
       </button>
     </div>

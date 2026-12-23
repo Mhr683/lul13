@@ -101,7 +101,7 @@ export const AdminAdsSection: React.FC<{ from: string; to: string }> = ({ from, 
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
-  if (!data) return <div className="p-4 bg-white border border-black/10 rounded-lg text-xs text-[#575653]">{msg || 'Loading ads...'}</div>;
+  if (!data) return <div className="p-4 bg-white border border-line rounded-lg text-xs text-soft">{msg || 'Loading ads...'}</div>;
 
   const anyConnected = data.platforms.some((p) => p.configured);
   const totalSpend = data.platforms.reduce((s, p) => s + p.spend, 0);
@@ -113,30 +113,30 @@ export const AdminAdsSection: React.FC<{ from: string; to: string }> = ({ from, 
   const shareTotal = Math.max(1, share.reduce((s, x) => s + x.value, 0));
 
   return (
-    <div className="p-4 bg-white border border-black/10 rounded-lg space-y-4 text-xs">
+    <div className="p-4 bg-white border border-line rounded-lg space-y-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="font-bold text-sm">Ads & ROAS <HelpDot id="admin.traffic.ads" /></div>
-          <div className="text-[#575653]">
+          <div className="text-soft">
             {data.syncedAt ? `Ad data synced ${new Date(data.syncedAt).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · every 6 hours` : 'Ad data not synced yet'}
             {' · '}ROAS = our revenue from the ad ÷ ad spend · USD spend at PKR {data.usdToPkr}
           </div>
         </div>
         <div className="flex gap-2 no-print">
-          <button type="button" onClick={exportCsv} className="px-3 py-1.5 border border-black/20 font-semibold flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={exportCsv} className="px-3 py-1.5 border border-line-2 font-semibold flex items-center gap-1 cursor-pointer rounded-btn">
             <Download className="w-3.5 h-3.5" /> CSV
           </button>
-          <button type="button" onClick={refresh} disabled={busy || !anyConnected} className="px-3 py-1.5 bg-[#141413] text-white font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer">
+          <button type="button" onClick={refresh} disabled={busy || !anyConnected} className="px-3 py-1.5 bg-brand text-white font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer rounded-btn">
             <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} /> Refresh data
           </button>
         </div>
       </div>
-      {msg && <p className="p-2 bg-[#FBFBF9] border border-black/10">{msg}</p>}
+      {msg && <p className="p-2 bg-page border border-line">{msg}</p>}
 
       {/* Visitors per channel: paid platforms vs organic */}
       <div>
-        <div className="text-[11px] text-[#575653] mb-1">Visitors by channel (paid vs organic)</div>
-        <div className="flex h-5 rounded overflow-hidden bg-[#EEECE6]">
+        <div className="text-2xs text-soft mb-1">Visitors by channel (paid vs organic)</div>
+        <div className="flex h-5 rounded overflow-hidden bg-mist-2">
           {share.map((s) =>
             s.value ? (
               <div key={s.key} title={`${s.label}: ${s.value}`} style={{ width: `${(s.value / shareTotal) * 100}%`, background: COLOR[s.key] }} />
@@ -156,7 +156,7 @@ export const AdminAdsSection: React.FC<{ from: string; to: string }> = ({ from, 
       {/* Per platform */}
       <div className="grid gap-2 md:grid-cols-3">
         {data.platforms.map((p) => (
-          <div key={p.platform} className="p-3 border border-black/10 rounded-lg space-y-1">
+          <div key={p.platform} className="p-3 border border-line rounded-lg space-y-1">
             <div className="flex items-center justify-between gap-2">
               <strong>{NAME[p.platform]}</strong>
               {p.configured ? (
@@ -170,24 +170,24 @@ export const AdminAdsSection: React.FC<{ from: string; to: string }> = ({ from, 
                   </span>
                 )
               ) : (
-                <span className="flex items-center gap-1 text-[#787774]">
+                <span className="flex items-center gap-1 text-mute">
                   <PlugZap className="w-3.5 h-3.5" /> not connected
                 </span>
               )}
             </div>
             <div className="grid grid-cols-2 gap-x-2">
-              <span className="text-[#575653]">Spend</span>
+              <span className="text-soft">Spend</span>
               <span className="font-mono text-right">{p.configured ? formatPKR(p.spend) : '—'}</span>
-              <span className="text-[#575653]">Visitors / orders</span>
+              <span className="text-soft">Visitors / orders</span>
               <span className="font-mono text-right">
                 {num(p.visitors)} / {num(p.orders)}
               </span>
-              <span className="text-[#575653]">Revenue</span>
+              <span className="text-soft">Revenue</span>
               <span className="font-mono text-right">{formatPKR(p.revenue)}</span>
-              <span className="text-[#575653]">ROAS</span>
+              <span className="text-soft">ROAS</span>
               <span className={`font-mono text-right font-bold ${roasColor(p.roas)}`}>{roasText(p.roas)}</span>
             </div>
-            {p.error && <p className="text-[10px] text-amber-800 break-words">{p.error}</p>}
+            {p.error && <p className="text-3xs text-amber-800 break-words">{p.error}</p>}
           </div>
         ))}
       </div>
@@ -202,7 +202,7 @@ export const AdminAdsSection: React.FC<{ from: string; to: string }> = ({ from, 
       <div className="overflow-x-auto">
         <table className="w-full text-left">
           <thead>
-            <tr className="text-[#575653] border-b border-black/10">
+            <tr className="text-soft border-b border-line">
               <th className="py-1.5 pr-2">Platform</th>
               <th className="py-1.5 pr-2">Campaign</th>
               <th className="py-1.5 pr-2 text-right">Spend</th>
@@ -217,7 +217,7 @@ export const AdminAdsSection: React.FC<{ from: string; to: string }> = ({ from, 
           <tbody className="divide-y divide-black/[0.06]">
             {data.campaigns.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-3 text-[#787774]">
+                <td colSpan={9} className="py-3 text-mute">
                   No ad campaigns in this period yet.
                 </td>
               </tr>
@@ -227,12 +227,12 @@ export const AdminAdsSection: React.FC<{ from: string; to: string }> = ({ from, 
                   <td className="py-1.5 pr-2">
                     <span className="inline-block w-2 h-2 rounded-full mr-1" style={{ background: COLOR[c.platform] }} />
                     {SHORT[c.platform]}
-                    {c.channel ? <span className="text-[#787774]"> · {c.channel}</span> : null}
+                    {c.channel ? <span className="text-mute"> · {c.channel}</span> : null}
                   </td>
                   <td className="py-1.5 pr-2 max-w-[220px] truncate" title={c.campaignName}>
                     {c.campaignName}
-                    {c.videoViews ? <span className="text-[#787774]"> · {num(c.videoViews)} video views</span> : null}
-                    {c.installs ? <span className="text-[#787774]"> · {num(c.installs)} installs</span> : null}
+                    {c.videoViews ? <span className="text-mute"> · {num(c.videoViews)} video views</span> : null}
+                    {c.installs ? <span className="text-mute"> · {num(c.installs)} installs</span> : null}
                   </td>
                   <td className="py-1.5 pr-2 text-right font-mono">{c.spend ? formatPKR(c.spend) : '—'}</td>
                   <td className="py-1.5 pr-2 text-right font-mono">{num(c.clicks)}</td>
@@ -252,7 +252,7 @@ export const AdminAdsSection: React.FC<{ from: string; to: string }> = ({ from, 
 
       <details className="no-print">
         <summary className="cursor-pointer font-semibold">How to connect the ad accounts and credit orders to campaigns</summary>
-        <div className="pt-2 space-y-2 text-[#454441]">
+        <div className="pt-2 space-y-2 text-soft">
           <p>
             1. Put each platform's keys in the server's <span className="font-mono">.env</span> file (never in the app), then restart the server. Data then
             syncs every 6 hours, or press Refresh data.

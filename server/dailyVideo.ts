@@ -492,7 +492,7 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
     const js = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
     const share =
       (j.status === 'APPROVED' || j.status === 'POSTED') && j.videoUrl
-        ? `<div class="share"><p style="font-size:13px;color:#575653;margin:16px 0 6px">Khud share karein (caption khud copy ho jati hai):</p>
+        ? `<div class="share"><p style="font-size:13px;color:#42534a;margin:16px 0 6px">Khud share karein (caption khud copy ho jati hai):</p>
 <div class="sbtns"><button type="button" class="wa" onclick="shareTo('WhatsApp')">WhatsApp / Channel</button>
 <button type="button" class="tt" onclick="shareTo('TikTok')">TikTok</button>
 <button type="button" class="xx" onclick="shareTo('X')">X (Twitter)</button></div><p id="sh-msg" class="ok" style="font-size:13px"></p></div>
@@ -520,15 +520,15 @@ function shareTo(app){
         : '';
     return `<!doctype html><html lang="ur"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Aaj ki video</title><style>
-body{margin:0;font-family:system-ui,sans-serif;background:#FBFBF9;color:#141413}main{max-width:520px;margin:0 auto;padding:16px}
-video{width:100%;border-radius:12px;background:#000}pre{white-space:pre-wrap;background:#fff;border:1px solid #E7E5DF;border-radius:10px;padding:10px;font:13px/1.45 system-ui}
+body{margin:0;font-family:system-ui,sans-serif;background:#f7f9f8;color:#12261c}main{max-width:520px;margin:0 auto;padding:16px}
+video{width:100%;border-radius:12px;background:#000}pre{white-space:pre-wrap;background:#fff;border:1px solid #dfe7e2;border-radius:10px;padding:10px;font:13px/1.45 system-ui}
 .btns{display:grid;gap:8px;margin-top:12px}button{font:600 16px system-ui;padding:14px;border-radius:10px;border:0;cursor:pointer}
 .yes{background:#0E7A43;color:#fff}.no{background:#fff;border:1px solid #DCD9D2}.other{background:#F1F0EC}.ok{color:#0E7A43;font-weight:700}.no-t{color:#9F1239}
-.sbtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.sbtns button{font-size:14px;padding:12px 6px;color:#fff}.wa{background:#1FA855}.tt{background:#141413}.xx{background:#3A3A38}
+.sbtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.sbtns button{font-size:14px;padding:12px 6px;color:#fff}.wa{background:#1FA855}.tt{background:#12261c}.xx{background:#3A3A38}
 </style></head><body><main><h1 style="font-size:18px">🎬 Aaj ki video</h1><p>${esc(j.productName)}</p>
 ${note ? `<p class="ok">${esc(note)}</p>` : ''}
 <video src="${esc(j.videoUrl || '')}" controls playsinline autoplay muted loop></video>
-<p style="font-size:13px;color:#575653">Post ke saath yeh likha jayega:</p><pre>${esc(j.caption || '')}</pre>${state}${errs}${share}</main></body></html>`;
+<p style="font-size:13px;color:#42534a">Post ke saath yeh likha jayega:</p><pre>${esc(j.caption || '')}</pre>${state}${errs}${share}</main></body></html>`;
   };
   app.get('/daily-video/:id', (req, res) => {
     const j = job(String(req.params.id));

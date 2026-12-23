@@ -54,7 +54,7 @@ export const CardPaymentStatus: React.FC<{ checkoutId: string; token: string; on
   if (error) return <div className="p-3 border border-amber-200 bg-amber-50 text-xs text-amber-900 rounded">{error}</div>;
   if (!info) {
     return (
-      <div className="p-3 border border-black/10 bg-white text-xs text-[#575653] rounded flex items-center gap-2">
+      <div className="p-3 border border-line bg-white text-xs text-soft rounded flex items-center gap-2">
         <Loader2 className="w-4 h-4 animate-spin" /> Checking your card payment...
       </div>
     );
@@ -84,14 +84,14 @@ export const CardPaymentStatus: React.FC<{ checkoutId: string; token: string; on
     );
   }
   return (
-    <div className="p-3 border border-blue-200 bg-blue-50 text-xs text-[#141413] rounded space-y-2">
+    <div className="p-3 border border-blue-200 bg-blue-50 text-xs text-ink rounded space-y-2">
       <div className="font-bold flex items-center gap-2">
         <CreditCard className="w-4 h-4 text-blue-700" />
         {returned === 'success' ? 'Confirming your payment...' : `Waiting for your card payment (${amount})`}
       </div>
       {info.attemptFailed && <p className="text-rose-800">The last card attempt did not go through. You can try again or use another card.</p>}
-      {returned === 'cancelled' && <p className="text-[#575653]">You left the payment page before paying.</p>}
-      <p className="text-[#575653]">
+      {returned === 'cancelled' && <p className="text-soft">You left the payment page before paying.</p>}
+      <p className="text-soft">
         The order is held for you until {new Date(info.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}; after that it is cancelled.
       </p>
       {info.payUrl && /^https:\/\//i.test(info.payUrl) && (

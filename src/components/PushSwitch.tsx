@@ -35,10 +35,10 @@ export const PushSwitch: React.FC<{ kind: 'CUSTOMER' | 'SELLER'; className?: str
   };
 
   return (
-    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#141413] ${className}`}>
+    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink ${className}`}>
       <div className="flex-1 min-w-[180px]">
         <strong>{kind === 'SELLER' ? 'Notifications on this device' : 'Order updates on this device'}</strong> {children}
-        <p className="text-[#575653]">
+        <p className="text-soft">
           {blocked
             ? 'Notifications are blocked for this site. Allow them in your browser settings (the icon next to the address).'
             : on
@@ -61,7 +61,7 @@ export const PushSwitch: React.FC<{ kind: 'CUSTOMER' | 'SELLER'; className?: str
           onClick={change}
           disabled={busy}
           aria-pressed={on}
-          className={`min-h-[36px] px-3 rounded-lg border font-semibold cursor-pointer disabled:opacity-60 ${on ? 'bg-white border-[#CFCCC4] text-[#141413]' : 'bg-[#141413] border-[#141413] text-white'}`}
+          className={`min-h-[36px] px-3 rounded-lg border font-semibold cursor-pointer disabled:opacity-60 ${on ? 'bg-white border-line-2 text-ink' : 'bg-brand border-brand text-white'}`}
         >
           {busy ? 'Please wait…' : on ? 'Turn off' : 'Turn on'}
         </button>

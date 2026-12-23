@@ -48,15 +48,15 @@ const dayLabel = (iso: string, long = false) =>
 
 /** "▲ 24% vs last 30 days" in green, red or grey */
 const Trend: React.FC<{ t: Total; days: number }> = ({ t, days }) => {
-  if (!t.value && !t.previous) return <span className="text-[#8A8780]">No data yet</span>;
+  if (!t.value && !t.previous) return <span className="text-mute">No data yet</span>;
   const up = t.change > 0;
   const flat = t.change === 0;
   const Icon = flat ? Minus : up ? TrendingUp : TrendingDown;
   return (
-    <span className={`inline-flex items-center gap-1 font-semibold ${flat ? 'text-[#6B6963]' : up ? 'text-emerald-700' : 'text-rose-700'}`}>
+    <span className={`inline-flex items-center gap-1 font-semibold ${flat ? 'text-mute' : up ? 'text-emerald-700' : 'text-rose-700'}`}>
       <Icon className="w-3.5 h-3.5" />
       {flat ? 'Same' : `${up ? '+' : ''}${t.change}%`}
-      <span className="font-normal text-[#8A8780]">vs previous {days} days</span>
+      <span className="font-normal text-mute">vs previous {days} days</span>
     </span>
   );
 };
@@ -85,16 +85,16 @@ const DotChart: React.FC<{ series: Report['series']; metric: (typeof METRICS)[nu
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2 mb-1 px-1">
-        <div className="text-[12px] text-[#6B6963]">{series[shown] ? dayLabel(series[shown].date, true) : ''}</div>
+        <div className="text-xs text-mute">{series[shown] ? dayLabel(series[shown].date, true) : ''}</div>
         <div className="text-[15px] font-bold" style={{ color: metric.color }}>
-          {fmt(vals[shown] || 0, metric.money)} <span className="text-[12px] font-medium text-[#6B6963]">{metric.label.toLowerCase()}</span>
+          {fmt(vals[shown] || 0, metric.money)} <span className="text-xs font-medium text-mute">{metric.label.toLowerCase()}</span>
         </div>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto select-none" role="img" aria-label={`${metric.label} per day`} onMouseLeave={() => setPick(null)}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#EFEDE8" strokeWidth={1} />
-            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#8A8780">
+            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#5b6b62">
               {metric.money && t >= 1000 ? `${Math.round(t / 1000)}k` : t}
             </text>
           </g>
@@ -104,7 +104,7 @@ const DotChart: React.FC<{ series: Report['series']; metric: (typeof METRICS)[nu
         {series.map((s, i) => (
           <g key={s.date}>
             {i % labelEvery === 0 && (
-              <text x={x(i)} y={H - 10} textAnchor="middle" fontSize={11} fill="#8A8780">
+              <text x={x(i)} y={H - 10} textAnchor="middle" fontSize={11} fill="#5b6b62">
                 {dayLabel(s.date)}
               </text>
             )}
@@ -160,37 +160,37 @@ const TopSellerRace: React.FC<{ api: (url: string) => Promise<any> }> = ({ api }
       )}
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
-          <div className="text-[12px] text-[#6B6963]">Your place this month</div>
-          <div className="text-[28px] font-bold text-[#141413] leading-tight">
+          <div className="text-xs text-mute">Your place this month</div>
+          <div className="text-[28px] font-bold text-ink leading-tight">
             {r.me.rank ? `#${r.me.rank}` : '—'}
-            <span className="text-[13px] font-medium text-[#6B6963]"> of {r.sellersInRace || 0} shops</span>
+            <span className="text-[13px] font-medium text-mute"> of {r.sellersInRace || 0} shops</span>
           </div>
-          <div className="text-[12.5px] text-[#2A2A28] mt-1">
+          <div className="text-xs text-ink-2 mt-1">
             <strong>{r.me.score.toLocaleString('en-PK')}</strong> points · {r.me.orders} orders · {r.me.visitors} visitors
           </div>
-          <div className="text-[12.5px] mt-1.5">
+          <div className="text-xs mt-1.5">
             {r.toTop3 === 0 ? (
               <span className="text-emerald-700 font-semibold">You are in the top 3. Keep sharing your shop link!</span>
             ) : (
-              <span className="text-[#55534E]">
+              <span className="text-soft">
                 <strong>{r.toTop3.toLocaleString('en-PK')}</strong> more points to reach the top 3 (about {Math.ceil(r.toTop3 / r.points.order)} orders).
               </span>
             )}
           </div>
-          <p className="text-[11.5px] text-[#8A8780] mt-2">
+          <p className="text-2xs text-mute mt-2">
             Reward next month: #1 pays {r.discounts[0]}% less commission, #2 and #3 pay {r.discounts[1]}% less.
           </p>
         </div>
         <ul className="space-y-1.5">
           {r.top.map((x) => (
-            <li key={x.rank} className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-[12.5px] ${x.isMe ? 'bg-emerald-50 border-emerald-200' : 'bg-[#FAFAF8] border-[#EFEDE8]'}`}>
+            <li key={x.rank} className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs ${x.isMe ? 'bg-emerald-50 border-emerald-200' : 'bg-page border-line'}`}>
               <span className="truncate">
                 {medal[x.rank - 1]} {x.isMe ? 'You' : x.name}
               </span>
               <strong>{x.score.toLocaleString('en-PK')} pts</strong>
             </li>
           ))}
-          {!r.top.length && <li className="text-[12.5px] text-[#8A8780]">No points yet this month. The first order puts you on the board.</li>}
+          {!r.top.length && <li className="text-xs text-mute">No points yet this month. The first order puts you on the board.</li>}
         </ul>
       </div>
     </Panel>
@@ -278,8 +278,8 @@ export const SellerTrafficTab: React.FC<{ api: (url: string, init?: RequestInit)
                   key={x.id}
                   type="button"
                   onClick={() => setMetric(x.id)}
-                  className={`px-2.5 py-1 rounded-full text-[12px] font-semibold border cursor-pointer ${
-                    metric === x.id ? 'text-white border-transparent' : 'bg-white text-[#55534E] border-[#E7E5DF]'
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer ${
+                    metric === x.id ? 'text-white border-transparent' : 'bg-white text-soft border-line'
                   }`}
                   style={metric === x.id ? { background: x.color } : undefined}
                 >
@@ -288,8 +288,8 @@ export const SellerTrafficTab: React.FC<{ api: (url: string, init?: RequestInit)
               ))}
             </div>
             <DotChart series={data.series} metric={m} />
-            <p className="mt-2 text-[12px] text-[#6B6963]">
-              Visitors who ordered: <strong className="text-[#141413]">{data.conversionRate.value}%</strong>
+            <p className="mt-2 text-xs text-mute">
+              Visitors who ordered: <strong className="text-ink">{data.conversionRate.value}%</strong>
               {data.conversionRate.previous ? <> (previous {n} days: {data.conversionRate.previous}%)</> : null}
             </p>
           </Panel>
@@ -306,14 +306,14 @@ export const SellerTrafficTab: React.FC<{ api: (url: string, init?: RequestInit)
                       const pct = sourceTotal ? Math.round((s.visitors / sourceTotal) * 100) : 0;
                       return (
                         <li key={s.source}>
-                          <div className="flex justify-between text-[12.5px]">
-                            <span className="text-[#2A2A28]">{SOURCE_LABEL[s.source] || s.source}</span>
+                          <div className="flex justify-between text-xs">
+                            <span className="text-ink-2">{SOURCE_LABEL[s.source] || s.source}</span>
                             <span className="font-semibold">
-                              {s.visitors.toLocaleString('en-PK')} <span className="text-[#8A8780] font-normal">({pct}%)</span>
+                              {s.visitors.toLocaleString('en-PK')} <span className="text-mute font-normal">({pct}%)</span>
                             </span>
                           </div>
-                          <div className="mt-1 h-2 rounded-full bg-[#F2F1EC] overflow-hidden">
-                            <div className="h-full rounded-full bg-[#0E7A43]" style={{ width: `${Math.max(3, pct)}%` }} />
+                          <div className="mt-1 h-2 rounded-full bg-mist overflow-hidden">
+                            <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(3, pct)}%` }} />
                           </div>
                         </li>
                       );
@@ -327,9 +327,9 @@ export const SellerTrafficTab: React.FC<{ api: (url: string, init?: RequestInit)
                 <Empty icon="👀" title="No product views yet" />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-[12.5px]">
+                  <table className="w-full text-xs">
                     <thead>
-                      <tr className="text-left text-[#8A8780]">
+                      <tr className="text-left text-mute">
                         <th className="px-4 py-2 font-semibold">Product</th>
                         <th className="px-2 py-2 font-semibold text-right">Views</th>
                         <th className="px-2 py-2 font-semibold text-right">Cart</th>
@@ -338,7 +338,7 @@ export const SellerTrafficTab: React.FC<{ api: (url: string, init?: RequestInit)
                     </thead>
                     <tbody>
                       {data.topProducts.map((p) => (
-                        <tr key={p.id} className="border-t border-[#EFEDE8]">
+                        <tr key={p.id} className="border-t border-line">
                           <td className="px-4 py-2 max-w-[220px] truncate" title={p.name}>{p.name}</td>
                           <td className="px-2 py-2 text-right">{p.views}</td>
                           <td className="px-2 py-2 text-right">{p.addToCart}</td>
@@ -354,11 +354,11 @@ export const SellerTrafficTab: React.FC<{ api: (url: string, init?: RequestInit)
 
           {data.lowClick.length > 0 && (
             <Panel title="Seen a lot, opened rarely" subtitle="Customers scroll past these. A clearer main picture, a better title or a sharper price usually helps.">
-              <ul className="space-y-1.5 text-[12.5px]">
+              <ul className="space-y-1.5 text-xs">
                 {data.lowClick.map((p) => (
                   <li key={p.id} className="flex justify-between gap-3">
                     <span className="truncate">{p.name}</span>
-                    <span className="shrink-0 text-[#6B6963]">
+                    <span className="shrink-0 text-mute">
                       shown {p.impressions.toLocaleString('en-PK')} times, opened {p.openRate}%
                     </span>
                   </li>

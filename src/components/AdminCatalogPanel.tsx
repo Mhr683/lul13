@@ -88,10 +88,10 @@ export const AdminCatalogPanel: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-4 text-[#141413]">
+    <div className="space-y-4 text-ink">
       <div>
-        <h1 className="text-2xl font-display">Products (all sellers) <HelpDot id="admin.tab.CATALOG" /></h1>
-        <p className="text-xs text-[#575653]">
+        <h1 className="text-2xl font-display font-bold">Products (all sellers) <HelpDot id="admin.tab.CATALOG" /></h1>
+        <p className="text-xs text-soft">
           Sellers add and edit their products in{' '}
           <a href="/seller" className="underline font-semibold">
             Seller Center
@@ -102,7 +102,7 @@ export const AdminCatalogPanel: React.FC = () => {
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#575653]" />
+          <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-soft" />
           <input
             value={search}
             onChange={(e) => {
@@ -110,7 +110,7 @@ export const AdminCatalogPanel: React.FC = () => {
               setShown(PAGE);
             }}
             placeholder="Search name, SKU, category or seller"
-            className="w-full pl-8 pr-3 py-2 bg-white border border-black/20 text-xs"
+            className="w-full pl-8 pr-3 py-2 bg-white border border-line-2 text-xs"
           />
         </div>
         <select
@@ -119,7 +119,7 @@ export const AdminCatalogPanel: React.FC = () => {
             setSeller(e.target.value);
             setShown(PAGE);
           }}
-          className="px-3 py-2 bg-white border border-black/20 text-xs"
+          className="px-3 py-2 bg-white border border-line-2 text-xs"
         >
           <option value="ALL">All sellers</option>
           {sellers.map((s) => (
@@ -139,8 +139,8 @@ export const AdminCatalogPanel: React.FC = () => {
               setFilter(id);
               setShown(PAGE);
             }}
-            className={`px-3 py-1.5 text-xs font-semibold border cursor-pointer ${
-              filter === id ? 'bg-[#141413] text-white border-[#141413]' : 'bg-white border-black/20 text-[#141413]'
+            className={`px-3 py-1.5 text-xs font-semibold border cursor-pointer rounded-btn ${
+              filter === id ? 'bg-brand text-white border-brand' : 'bg-white border-line-2 text-ink'
             }`}
           >
             {label} ({bySeller.filter((p) => inFilter(p, id)).length})
@@ -149,19 +149,19 @@ export const AdminCatalogPanel: React.FC = () => {
       </div>
 
       {visible.length === 0 ? (
-        <p className="p-6 bg-white border border-black/10 text-xs text-center text-[#575653]">No products in this list.</p>
+        <p className="p-6 bg-white border border-line text-xs text-center text-soft">No products in this list.</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {visible.slice(0, shown).map((p) => (
-            <div key={p.id} className="bg-white border border-black/10 p-3 flex gap-3 text-xs [content-visibility:auto] [contain-intrinsic-size:auto_100px]">
-              <div className="w-16 h-16 bg-[#F4F3EF] shrink-0 overflow-hidden">
+            <div key={p.id} className="bg-white border border-line p-3 flex gap-3 text-xs [content-visibility:auto] [contain-intrinsic-size:auto_100px] rounded-btn">
+              <div className="w-16 h-16 bg-mist shrink-0 overflow-hidden">
                 {p.primaryImage ? (
                   <img src={p.primaryImage} alt="" width={64} height={64} className="w-full h-full object-cover" loading="lazy" decoding="async" />
                 ) : null}
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="font-bold truncate">{p.name}</div>
-                <div className="text-[#454441] truncate">
+                <div className="text-soft truncate">
                   {p.sellerName || 'Store'} · {p.category}
                 </div>
                 <div>
@@ -174,7 +174,7 @@ export const AdminCatalogPanel: React.FC = () => {
                       type="button"
                       disabled={busy === p.id}
                       onClick={() => moderate(p, false)}
-                      className="px-2 py-1 border border-emerald-600 text-emerald-800 font-semibold cursor-pointer disabled:opacity-50"
+                      className="px-2 py-1 border border-emerald-600 text-emerald-800 font-semibold cursor-pointer disabled:opacity-50 rounded-btn"
                     >
                       Put back on store
                     </button>
@@ -183,12 +183,12 @@ export const AdminCatalogPanel: React.FC = () => {
                       type="button"
                       disabled={busy === p.id}
                       onClick={() => moderate(p, true)}
-                      className="px-2 py-1 border border-rose-500 text-rose-800 font-semibold cursor-pointer disabled:opacity-50"
+                      className="px-2 py-1 border border-rose-500 text-rose-800 font-semibold cursor-pointer disabled:opacity-50 rounded-btn"
                     >
                       Take off store
                     </button>
                   ) : (
-                    <span className="text-[#575653]">Draft (not visible to customers)</span>
+                    <span className="text-soft">Draft (not visible to customers)</span>
                   )}
                 </div>
               </div>
@@ -200,7 +200,7 @@ export const AdminCatalogPanel: React.FC = () => {
         <button
           type="button"
           onClick={() => setShown((n) => n + PAGE)}
-          className="w-full py-2.5 bg-white border border-black/20 text-xs font-bold cursor-pointer"
+          className="w-full py-2.5 bg-white border border-line-2 text-xs font-bold cursor-pointer rounded-btn"
         >
           Show more ({visible.length - shown} more)
         </button>

@@ -191,22 +191,22 @@ export const AdminSellersPanel: React.FC = () => {
   }
 
   return (
-    <div className="space-y-5 text-[#141413]">
+    <div className="space-y-5 text-ink">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-display">Sellers &amp; Payouts <HelpDot id="admin.tab.SELLERS" /></h1>
-          <p className="text-xs text-[#575653]">
+          <h1 className="text-2xl font-display font-bold">Sellers &amp; Payouts <HelpDot id="admin.tab.SELLERS" /></h1>
+          <p className="text-xs text-soft">
             Seller Center link: <a href="/seller" className="underline font-mono">{window.location.origin}/seller</a> — sellers
             apply here.
           </p>
         </div>
-        <button type="button" onClick={load} className="px-3 py-2 border border-black/20 bg-white text-xs cursor-pointer">
+        <button type="button" onClick={load} className="px-3 py-2 border border-line-2 bg-white text-xs cursor-pointer rounded-btn">
           <RefreshCw className="w-3.5 h-3.5 inline mr-1" /> Refresh
         </button>
       </div>
 
       {savedAt && (
-        <div className="p-3 bg-amber-50 border-2 border-amber-500 text-amber-950 text-xs flex flex-wrap items-center gap-3">
+        <div className="p-3 bg-amber-50 border-2 border-amber-500 text-amber-950 text-xs flex flex-wrap items-center gap-3 rounded-lg">
           <span className="flex-1 min-w-[200px]">
             <strong>
               {savedAt === 'never'
@@ -215,7 +215,7 @@ export const AdminSellersPanel: React.FC = () => {
             </strong>{' '}
             Reason: {loadError || 'the server did not answer'}.
           </span>
-          <button type="button" onClick={load} className="px-3 py-1.5 bg-amber-600 text-white font-semibold cursor-pointer">
+          <button type="button" onClick={load} className="px-3 py-1.5 bg-amber-600 text-white font-semibold cursor-pointer rounded-btn">
             Try again
           </button>
         </div>
@@ -238,8 +238,8 @@ export const AdminSellersPanel: React.FC = () => {
             ['Sales (all sellers)', formatPKR(totals.sales), ''],
           ] as [string, React.ReactNode, string][]
         ).map(([label, value, cls]) => (
-          <div key={label} className={`p-3 border ${cls || 'bg-white border-black/10'}`}>
-            <div className="text-[11px] text-[#575653]">{label}</div>
+          <div key={label} className={`p-3 border rounded-btn ${cls || 'bg-white border-line'}`}>
+            <div className="text-2xs text-soft">{label}</div>
             <div className="text-lg font-bold font-mono">{value}</div>
           </div>
         ))}
@@ -251,8 +251,8 @@ export const AdminSellersPanel: React.FC = () => {
             key={lvl}
             type="button"
             onClick={() => setHealthFilter(lvl)}
-            className={`px-3 py-1.5 border font-semibold cursor-pointer ${
-              healthFilter === lvl ? 'bg-[#141413] text-white border-[#141413]' : 'bg-white border-black/20'
+            className={`px-3 py-1.5 border font-semibold cursor-pointer rounded-btn ${
+              healthFilter === lvl ? 'bg-brand text-white border-brand' : 'bg-white border-line-2'
             }`}
           >
             {lvl === 'ALL' ? 'All' : `${HEALTH_STYLE[lvl].label} (${healthCount(lvl)})`}
@@ -261,14 +261,14 @@ export const AdminSellersPanel: React.FC = () => {
       </div>
 
       {/* Default commission */}
-      <div className="p-4 bg-white border border-black/10 flex flex-wrap items-end gap-3 text-xs">
+      <div className="p-4 bg-white border border-line flex flex-wrap items-end gap-3 text-xs rounded-btn">
         <div>
           <label className="block font-bold mb-1">Default commission (% of each seller sale) <HelpDot id="admin.sellers.commission" /></label>
           <input
             value={commissionDraft}
             onChange={(e) => setCommissionDraft(e.target.value)}
             inputMode="decimal"
-            className="w-24 px-3 py-2 border border-black/20"
+            className="w-24 px-3 py-2 border border-line-2"
           />
         </div>
         <button
@@ -279,11 +279,11 @@ export const AdminSellersPanel: React.FC = () => {
             await updateStoreSettings({ marketplaceCommissionPercent: pct });
             setDefaultCommission(pct);
           }}
-          className="px-4 py-2 bg-[#141413] text-white font-bold cursor-pointer"
+          className="px-4 py-2 bg-brand text-white font-bold cursor-pointer rounded-btn"
         >
           Save
         </button>
-        <span className="text-[#575653]">
+        <span className="text-soft">
           Current: {settings.marketplaceCommissionPercent ?? defaultCommission}%. Set a different commission for a seller below.
           Applies to new orders.
         </span>
@@ -294,7 +294,7 @@ export const AdminSellersPanel: React.FC = () => {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search a shop by name, owner, email, phone or city (e.g. the shop a complaint is about)"
-        className="w-full px-3 py-2.5 bg-white border border-black/20 text-xs"
+        className="w-full px-3 py-2.5 bg-white border border-line-2 text-xs"
       />
       <div className="flex flex-wrap gap-2">
         {(
@@ -309,8 +309,8 @@ export const AdminSellersPanel: React.FC = () => {
             key={id}
             type="button"
             onClick={() => setFilter(id)}
-            className={`px-3 py-1.5 text-xs font-semibold border cursor-pointer ${
-              filter === id ? 'bg-[#141413] text-white border-[#141413]' : 'bg-white border-black/20'
+            className={`px-3 py-1.5 text-xs font-semibold border cursor-pointer rounded-btn ${
+              filter === id ? 'bg-brand text-white border-brand' : 'bg-white border-line-2'
             } ${id === 'PENDING' && counts.PENDING > 0 && filter !== id ? 'border-amber-500 text-amber-900' : ''}`}
           >
             {label}
@@ -319,13 +319,13 @@ export const AdminSellersPanel: React.FC = () => {
       </div>
 
       {sellers === null ? (
-        <p className="text-xs text-[#575653]">Loading...</p>
+        <p className="text-xs text-soft">Loading...</p>
       ) : visible.length === 0 ? (
-        <p className="p-6 bg-white border border-black/10 text-xs text-center text-[#575653]">No sellers in this list.</p>
+        <p className="p-6 bg-white border border-line text-xs text-center text-soft">No sellers in this list.</p>
       ) : (
         <div className="space-y-3">
           {visible.map((s) => (
-            <div key={s.id} className="p-4 bg-white border border-black/10 text-xs space-y-3">
+            <div key={s.id} className="p-4 bg-white border border-line text-xs space-y-3 rounded-btn">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
@@ -335,17 +335,17 @@ export const AdminSellersPanel: React.FC = () => {
                 >
                   <SellerAvatar src={s.logoUrl} name={s.shopName} size={32} />
                   <strong className="text-sm underline decoration-dotted">{s.shopName}</strong>
-                  <span className={`px-2 py-0.5 border text-[10px] font-bold ${tone[s.status]}`}>{s.status}</span>
+                  <span className={`rounded-full px-2 py-0.5 border text-3xs font-bold ${tone[s.status]}`}>{s.status}</span>
                   {s.overview && (
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${HEALTH_STYLE[s.overview.health.level].badge}`}>
+                    <span className={`px-2 py-0.5 rounded text-3xs font-bold ${HEALTH_STYLE[s.overview.health.level].badge}`}>
                       {HEALTH_STYLE[s.overview.health.level].label} · {s.overview.health.score}
                     </span>
                   )}
                 </button>
-                <span className="text-[#575653]">Apply: {new Date(s.createdAt).toLocaleDateString('en-PK')}</span>
+                <span className="text-soft">Apply: {new Date(s.createdAt).toLocaleDateString('en-PK')}</span>
               </div>
               {s.overview && (
-                <div className="flex flex-wrap gap-x-4 gap-y-1 p-2 bg-[#F4F3EF] border border-black/[0.06]">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 p-2 bg-mist border border-line rounded-btn">
                   <span>To ship: <strong>{s.overview.counts.new + s.overview.counts.toPack + s.overview.counts.packed}</strong></span>
                   <span>In transit: <strong>{s.overview.counts.inTransit}</strong></span>
                   <span>Delivered: <strong>{s.overview.counts.delivered}</strong></span>
@@ -353,7 +353,7 @@ export const AdminSellersPanel: React.FC = () => {
                   <span>Cancelled: <strong>{s.overview.counts.cancelled}</strong></span>
                   <span>Units sold: <strong>{s.overview.unitsSold}</strong></span>
                   {s.overview.lateToShip > 0 && <span className="text-rose-800 font-bold">{s.overview.lateToShip} late to ship</span>}
-                  {s.overview.health.level !== 'GREEN' && <span className="text-[#454441]">· {s.overview.health.reason}</span>}
+                  {s.overview.health.level !== 'GREEN' && <span className="text-soft">· {s.overview.health.reason}</span>}
                   <button type="button" onClick={() => setDetailId(s.id)} className="ml-auto font-bold underline cursor-pointer">
                     Full report →
                   </button>
@@ -364,7 +364,7 @@ export const AdminSellersPanel: React.FC = () => {
                   <div className="font-bold">Owner</div>
                   <div>
                     {s.ownerName}{' '}
-                    <span className="px-1 border border-black/15 text-[10px]">{s.sellerType === 'BUSINESS' ? 'Business' : 'Individual'}</span>
+                    <span className="px-1 border border-line-2 text-3xs rounded">{s.sellerType === 'BUSINESS' ? 'Business' : 'Individual'}</span>
                   </div>
                   {s.businessName && <div className="font-semibold">{s.businessName}</div>}
                   <div>{s.ownerEmail}</div>
@@ -389,9 +389,9 @@ export const AdminSellersPanel: React.FC = () => {
                     Tax ID / VAT: <span className="font-mono">{s.privateData?.taxId || '—'}</span>
                   </div>
                   <div className="break-all">{payoutSummary(s.privateData?.payout, s.privateData || undefined)}</div>
-                  <div className="text-[#454441]">Pickup: {s.privateData?.address || '—'}</div>
+                  <div className="text-soft">Pickup: {s.privateData?.address || '—'}</div>
                   {s.privateData?.returnSameAsPickup === false && s.privateData?.returnAddress && (
-                    <div className="text-[#454441]">
+                    <div className="text-soft">
                       Returns: {[s.privateData.returnAddress, s.privateData.returnCity].filter(Boolean).join(', ')}
                     </div>
                   )}
@@ -413,14 +413,14 @@ export const AdminSellersPanel: React.FC = () => {
                   <div>Paid out so far: {formatPKR(s.summary.paid)}</div>
                 </div>
               </div>
-              {s.statusReason && <div className="text-[#454441]">Note: {s.statusReason}</div>}
-              <div className="flex flex-wrap gap-2 pt-2 border-t border-black/10">
+              {s.statusReason && <div className="text-soft">Note: {s.statusReason}</div>}
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-line">
                 {s.status !== 'APPROVED' && (
                   <button
                     type="button"
                     disabled={busy === s.id}
                     onClick={() => update(s, { status: 'APPROVED', statusReason: '' }, `${s.shopName} approved.`)}
-                    className="px-3 py-1.5 bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50 rounded-btn"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 inline mr-1" /> Approve <HelpDot id="admin.sellers.approve" />
                   </button>
@@ -433,7 +433,7 @@ export const AdminSellersPanel: React.FC = () => {
                       const reason = window.prompt('Reason for rejecting (shown to the seller):');
                       if (reason !== null) update(s, { status: 'REJECTED', statusReason: reason.trim() }, 'Application rejected.');
                     }}
-                    className="px-3 py-1.5 border border-rose-500 text-rose-800 font-semibold cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 border border-rose-500 text-rose-800 font-semibold cursor-pointer disabled:opacity-50 rounded-btn"
                   >
                     <XCircle className="w-3.5 h-3.5 inline mr-1" /> Reject
                   </button>
@@ -446,7 +446,7 @@ export const AdminSellersPanel: React.FC = () => {
                       const reason = window.prompt(`Reason for suspending ${s.shopName}? (all their products will be removed from the store)`);
                       if (reason !== null) update(s, { status: 'SUSPENDED', statusReason: reason.trim() }, `${s.shopName} suspended.`);
                     }}
-                    className="px-3 py-1.5 border border-slate-500 text-slate-900 font-semibold cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 border border-slate-500 text-slate-900 font-semibold cursor-pointer disabled:opacity-50 rounded-btn"
                   >
                     <Ban className="w-3.5 h-3.5 inline mr-1" /> Suspend
                   </button>
@@ -462,7 +462,7 @@ export const AdminSellersPanel: React.FC = () => {
                       );
                       if (v !== null) update(s, { commissionPercent: v.trim() === '' ? null : Number(v) }, 'Commission saved.');
                     }}
-                    className="px-3 py-1.5 border border-black/30 font-semibold cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 border border-black/30 font-semibold cursor-pointer disabled:opacity-50 rounded-btn"
                   >
                     Commission %
                   </button>
@@ -472,7 +472,7 @@ export const AdminSellersPanel: React.FC = () => {
                     type="button"
                     disabled={busy === s.id}
                     onClick={() => payout(s)}
-                    className="px-3 py-1.5 bg-[#141413] text-white font-semibold cursor-pointer disabled:opacity-50 ml-auto"
+                    className="px-3 py-1.5 bg-brand text-white font-semibold cursor-pointer disabled:opacity-50 ml-auto rounded-btn"
                   >
                     <Wallet className="w-3.5 h-3.5 inline mr-1" /> Record payout ({formatPKR(s.summary.available)})
                   </button>
@@ -484,18 +484,18 @@ export const AdminSellersPanel: React.FC = () => {
       )}
 
       {/* Payout history */}
-      <div className="bg-white border border-black/10">
-        <div className="px-4 py-2 border-b border-black/10 text-xs font-bold">Payout history <HelpDot id="admin.sellers.payout" /></div>
+      <div className="bg-white border border-line rounded-card">
+        <div className="px-4 py-2 border-b border-line text-xs font-bold">Payout history <HelpDot id="admin.sellers.payout" /></div>
         {payouts.length === 0 ? (
-          <p className="p-4 text-xs text-[#575653]">No payouts yet.</p>
+          <p className="p-4 text-xs text-soft">No payouts yet.</p>
         ) : (
-          <ul className="divide-y divide-black/[0.06] text-xs">
+          <ul className="divide-y divide-line text-xs">
             {payouts.map((p) => (
               <li key={p.id} className="px-4 py-2 flex flex-wrap justify-between gap-2">
                 <span className="font-semibold">{shopById.get(p.sellerId) || p.sellerId}</span>
                 <span>{new Date(p.paidAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                 <span className="font-mono font-bold">{formatPKR(p.amount)}</span>
-                <span className="text-[#575653]">
+                <span className="text-soft">
                   {p.orderIds.length} orders · Ref {p.reference} · {p.paidBy}
                 </span>
               </li>

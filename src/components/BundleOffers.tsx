@@ -30,26 +30,26 @@ const Offer: React.FC<Omit<Props, 'bundles'> & { bundle: Bundle; parts: Array<Bu
     if (parts.map((x) => onAdd(x.p, x.qty, x.variant || chosen[x.productId] || undefined)).every(Boolean)) onAdded();
   };
   return (
-    <div data-bundle={bundle.id} className="border border-black/[0.1] bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center gap-5">
+    <div data-bundle={bundle.id} className="border border-black/[0.1] bg-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center gap-5 rounded-card">
       <ul className="flex flex-1 flex-wrap items-stretch gap-x-2 gap-y-4 min-w-0">
         {parts.map((x, i) => (
           <React.Fragment key={x.productId}>
             {i > 0 && (
-              <li aria-hidden="true" className="flex items-center text-[#8C6D46]">
+              <li aria-hidden="true" className="flex items-center text-gold-deep">
                 <Plus className="w-4 h-4" />
               </li>
             )}
             <li className="w-[7.5rem] sm:w-36 min-w-0 space-y-1.5">
               <a href={productPath(x.p.id)} onClick={spaClick(() => onSelect(x.p))} className="block cursor-pointer">
-                <span className="block aspect-square bg-[#F7F6F2] overflow-hidden">
+                <span className="block aspect-square bg-mist overflow-hidden">
                   <ProductImage src={x.p.primaryImage} alt={x.p.name} category={x.p.category} className="w-full h-full object-cover" />
                 </span>
-                <span className="mt-1.5 text-xs font-medium text-[#141413] line-clamp-2">
+                <span className="mt-1.5 text-xs font-medium text-ink line-clamp-2">
                   {x.qty > 1 && <strong>{x.qty} × </strong>}
                   {x.p.name}
                 </span>
               </a>
-              {x.variant && <span className="block text-[11px] text-[#575653]">{x.variant}</span>}
+              {x.variant && <span className="block text-2xs text-soft">{x.variant}</span>}
               {hasVariants(x.p) && !x.variant && (
                 <select
                   aria-label={`${x.p.variantTitle || 'Option'} of ${x.p.name}`}
@@ -58,7 +58,7 @@ const Offer: React.FC<Omit<Props, 'bundles'> & { bundle: Bundle; parts: Array<Bu
                     setMissing('');
                     setChosen({ ...chosen, [x.productId]: e.target.value });
                   }}
-                  className={`w-full px-1.5 py-2 bg-white border text-xs text-[#141413] ${missing === x.productId ? 'border-[#991B1B]' : 'border-black/20'}`}
+                  className={`w-full px-1.5 py-2 bg-white border text-xs text-ink ${missing === x.productId ? 'border-[#991B1B]' : 'border-line-2'}`}
                 >
                   <option value="">{x.p.variantTitle || 'Choose'}</option>
                   {(x.p.variants || []).map((v) => (
@@ -69,26 +69,26 @@ const Offer: React.FC<Omit<Props, 'bundles'> & { bundle: Bundle; parts: Array<Bu
                   ))}
                 </select>
               )}
-              {x.productId === product.id && <span className="block text-[11px] text-[#8C6D46]">This product</span>}
+              {x.productId === product.id && <span className="block text-2xs text-gold-deep">This product</span>}
             </li>
           </React.Fragment>
         ))}
       </ul>
       <div className="lg:w-60 shrink-0 space-y-2.5">
-        <h3 className="text-sm font-semibold text-[#141413] break-words">{bundle.name}</h3>
+        <h3 className="text-sm font-semibold text-ink break-words">{bundle.name}</h3>
         <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-xl font-mono tabular-nums font-bold text-[#141413]">{formatMoney(bundle.price)}</span>
-          <span className="text-xs text-[#575653]">
+          <span className="text-xl font-mono tabular-nums font-bold text-ink">{formatMoney(bundle.price)}</span>
+          <span className="text-xs text-soft">
             one by one <s className="font-mono tabular-nums">{formatMoney(separately)}</s>
           </span>
         </p>
-        <p className="text-xs font-semibold text-[#166534]">You save {formatMoney(save)}</p>
+        <p className="text-xs font-semibold text-brand">You save {formatMoney(save)}</p>
         {missing && (
           <p role="alert" className="text-xs text-[#991B1B]">
             Please choose the option first.
           </p>
         )}
-        <button type="button" onClick={add} className="w-full py-3 px-4 bg-[#141413] text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer hover:bg-[#2A2A28]">
+        <button type="button" onClick={add} className="w-full py-3 px-4 bg-brand text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-brand-2 rounded-btn">
           <Package className="w-4 h-4 shrink-0" /> Add all to bag
         </button>
       </div>
@@ -112,7 +112,7 @@ export const BundleOffers: React.FC<Props> = ({ bundles, ...rest }) => {
   if (!offers.length) return null;
   return (
     <section aria-labelledby="bundle-offers" className="space-y-4">
-      <h2 id="bundle-offers" className="text-2xl font-display font-medium text-[#141413]">
+      <h2 id="bundle-offers" className="text-2xl font-display font-bold text-ink">
         Buy together and save
       </h2>
       {offers.map((o) => (

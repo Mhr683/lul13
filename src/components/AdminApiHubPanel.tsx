@@ -31,11 +31,11 @@ const when = (iso?: string) => {
   const d = new Date(iso || '');
   return Number.isNaN(d.getTime()) ? 'never' : d.toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' });
 };
-const btn = 'px-3 py-2 min-h-[40px] border border-black/20 bg-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
-const btnDark = 'px-3 py-2 min-h-[40px] border border-[#141413] bg-[#141413] text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+const btn = 'rounded-btn px-3 py-2 min-h-[40px] border border-black/20 bg-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+const btnDark = 'rounded-btn px-3 py-2 min-h-[40px] border border-ink bg-ink text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 const field = 'w-full min-w-0 border border-black/20 bg-white px-3 py-2 min-h-[40px] text-base sm:text-sm';
 const box = 'bg-white border border-black/10 rounded-lg';
-const tag = 'inline-block px-1.5 py-0.5 text-[10px] font-bold rounded-sm';
+const tag = 'inline-block px-1.5 py-0.5 text-3xs font-bold rounded-sm';
 
 const NewKeyForm: React.FC<{ data: Data; busy: boolean; connectFor: string; onMake: (body: unknown) => void; onClose: () => void }> = ({ data, busy, connectFor, onMake, onClose }) => {
   const [platform, setPlatform] = useState(connectFor || 'other');
@@ -124,10 +124,10 @@ const NewKeyForm: React.FC<{ data: Data; busy: boolean; connectFor: string; onMa
         <legend className="font-semibold mb-1">What it may do (choose only what is needed)</legend>
         <div className="grid gap-1 sm:grid-cols-2">
           {offered.map((s) => (
-            <label key={s.id} className="flex items-start gap-2 p-2 min-h-[40px] border border-black/10 cursor-pointer">
+            <label key={s.id} className="flex items-start gap-2 p-2 min-h-[40px] border border-line cursor-pointer rounded-lg">
               <input type="checkbox" className="mt-0.5 w-4 h-4 shrink-0" checked={chosen.includes(s.id)} onChange={() => toggle(s.id)} />
               <span className="min-w-0">
-                {s.label} <code className="text-[10px] text-[#575653] break-all">{s.id}</code>
+                {s.label} <code className="text-3xs text-soft break-all">{s.id}</code>
                 {s.sensitive && <span className={`${tag} ml-1 bg-orange-100 text-orange-900`}>CAREFUL</span>}
               </span>
             </label>
@@ -157,7 +157,7 @@ const ShownOnce: React.FC<{ title: string; rows: { label: string; value: string 
       {rows.map((r) => (
         <div key={r.label} className="flex flex-col sm:flex-row sm:items-center gap-2">
           <span className="font-semibold sm:w-20 shrink-0">{r.label}</span>
-          <code className="flex-1 min-w-0 break-all bg-white border border-black/10 p-2">{r.value}</code>
+          <code className="flex-1 min-w-0 break-all bg-white border border-line p-2">{r.value}</code>
           <button
             type="button"
             className={btn}
@@ -231,8 +231,8 @@ export const AdminApiHubPanel: React.FC<{ api: Call; connectFor?: string }> = ({
   /** The first press asks, the second does it (no browser pop-up) */
   const sure = (id: string, go: () => Promise<any>) => (confirm === id ? act(go) : setConfirm(id));
 
-  if (error) return <p className="p-3 bg-rose-50 border border-rose-200 text-rose-900">{error}</p>;
-  if (!data) return <p className="text-[#575653]">Loading…</p>;
+  if (error) return <p className="rounded-lg p-3 bg-rose-50 border border-rose-200 text-rose-900">{error}</p>;
+  if (!data) return <p className="text-soft">Loading…</p>;
   const docs = `${data.base}/docs`;
   const h = data.health;
 
@@ -256,13 +256,13 @@ export const AdminApiHubPanel: React.FC<{ api: Call; connectFor?: string }> = ({
           )}
         </div>
       </div>
-      <p className="text-[#575653]">
+      <p className="text-soft">
         Zapier, Make, n8n, an ERP or another program can work with the store through <code className="break-all">{data.base}</code>. Start with a test key: it sees made-up data only. AI agents (MCP) use <code className="break-all">{data.base}/mcp</code>.
       </p>
-      {!data.canChange && <p className="p-3 bg-sky-50 border border-sky-200 text-sky-900">You can look here. Only the store owner can make or stop keys.</p>}
-      {!data.ready && <p className="p-3 bg-amber-50 border border-amber-200 text-amber-900">The list of keys is still loading. Press Refresh in a moment.</p>}
-      {note && <p className="p-3 bg-rose-50 border border-rose-200 text-rose-900">{note}</p>}
-      {good && <p role="status" className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-900">{good}</p>}
+      {!data.canChange && <p className="rounded-lg p-3 bg-sky-50 border border-sky-200 text-sky-900">You can look here. Only the store owner can make or stop keys.</p>}
+      {!data.ready && <p className="rounded-lg p-3 bg-amber-50 border border-amber-200 text-amber-900">The list of keys is still loading. Press Refresh in a moment.</p>}
+      {note && <p className="rounded-lg p-3 bg-rose-50 border border-rose-200 text-rose-900">{note}</p>}
+      {good && <p role="status" className="rounded-lg p-3 bg-emerald-50 border border-emerald-300 text-emerald-900">{good}</p>}
       {once && <ShownOnce title={once.title} rows={once.rows} onClose={() => setOnce(null)} />}
       {form && data.canChange && <NewKeyForm data={data} busy={busy} connectFor={connectFor} onMake={makeKey} onClose={() => setForm(false)} />}
 
@@ -274,15 +274,15 @@ export const AdminApiHubPanel: React.FC<{ api: Call; connectFor?: string }> = ({
           ['Database reads today', `${h.readsToday} of ${h.readsPerDay}`],
         ].map(([label, value]) => (
           <div key={label} className={`${box} p-3 min-w-0`}>
-            <div className="text-[#575653]">{label}</div>
+            <div className="text-soft">{label}</div>
             <div className="font-bold text-sm break-words">{value}</div>
           </div>
         ))}
       </div>
 
       <section className={`${box} overflow-hidden`}>
-        <h5 className="px-3 py-2 font-bold bg-[#F5F3EE] border-b border-black/10">Keys</h5>
-        {!data.keys.length && <p className="p-3 text-[#575653]">No key yet.</p>}
+        <h5 className="px-3 py-2 font-bold bg-mist border-b border-line">Keys</h5>
+        {!data.keys.length && <p className="p-3 text-soft">No key yet.</p>}
         <ul className="divide-y divide-black/5">
           {data.keys.map((k) => (
             <li key={k.id} className="px-3 py-3 flex flex-col lg:flex-row lg:items-start gap-2">
@@ -292,11 +292,11 @@ export const AdminApiHubPanel: React.FC<{ api: Call; connectFor?: string }> = ({
                   <span className={`${tag} ${k.mode === 'live' ? 'bg-rose-100 text-rose-900' : 'bg-sky-100 text-sky-900'}`}>{k.mode === 'live' ? 'LIVE' : 'TEST'}</span>{' '}
                   <span className={`${tag} ${k.state === 'ACTIVE' ? 'bg-emerald-100 text-emerald-900' : k.state === 'PAUSED' ? 'bg-stone-700 text-white' : 'bg-stone-200 text-stone-800'}`}>{k.state === 'PAUSED' ? 'SWITCHED OFF' : k.state}</span>
                 </div>
-                <p className="break-all text-[#575653]">
+                <p className="break-all text-soft">
                   ahk_{k.mode}_{k.id}_…{k.last4} · {k.platform ? `${k.platform} · ` : ''}{k.owner === 'SELLER' ? k.sellerName : 'whole store'} · {k.ratePerMinute}/minute{k.ipAllow.length ? ` · only from ${k.ipAllow.join(', ')}` : ''}
                 </p>
                 <p className="break-words">{k.scopes.join(', ')}</p>
-                <p className="text-[#575653]">
+                <p className="text-soft">
                   Last used: {when(k.lastUsedAt)} · 7 days: {k.requests7d} requests, {k.errors7d} with errors · until {when(k.expiresAt)}
                 </p>
               </div>
@@ -316,8 +316,8 @@ export const AdminApiHubPanel: React.FC<{ api: Call; connectFor?: string }> = ({
       </section>
 
       <section className={`${box} overflow-hidden`}>
-        <h5 className="px-3 py-2 font-bold bg-[#F5F3EE] border-b border-black/10">Webhooks (the other system adds them with its key)</h5>
-        {!data.webhooks.length && <p className="p-3 text-[#575653]">No webhook yet.</p>}
+        <h5 className="px-3 py-2 font-bold bg-mist border-b border-line">Webhooks (the other system adds them with its key)</h5>
+        {!data.webhooks.length && <p className="p-3 text-soft">No webhook yet.</p>}
         <ul className="divide-y divide-black/5">
           {data.webhooks.map((w) => (
             <li key={w.id} className="px-3 py-3 flex flex-col lg:flex-row lg:items-start gap-2">
@@ -326,7 +326,7 @@ export const AdminApiHubPanel: React.FC<{ api: Call; connectFor?: string }> = ({
                   {w.host} <span className={`${tag} ${w.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}`}>{w.status === 'ACTIVE' ? 'ON' : 'OFF'}</span>
                 </div>
                 <p className="break-words">{w.events.join(', ')}</p>
-                <p className="text-[#575653] break-words">
+                <p className="text-soft break-words">
                   Key: {w.keyName} · last delivered: {when(w.lastDeliveredAt)}
                   {w.lastState && w.lastState !== 'DELIVERED' ? ` · newest: ${w.lastState.toLowerCase()} ${w.lastError}` : ''}
                 </p>
@@ -356,7 +356,7 @@ export const AdminApiHubPanel: React.FC<{ api: Call; connectFor?: string }> = ({
 
       {data.failedDeliveries.length > 0 && (
         <section className={`${box} overflow-hidden`}>
-          <h5 className="px-3 py-2 font-bold bg-[#F5F3EE] border-b border-black/10">Events that could not be delivered</h5>
+          <h5 className="px-3 py-2 font-bold bg-mist border-b border-line">Events that could not be delivered</h5>
           <ul className="divide-y divide-black/5">
             {data.failedDeliveries.map((x) => (
               <li key={x.id} className="px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2">
@@ -375,8 +375,8 @@ export const AdminApiHubPanel: React.FC<{ api: Call; connectFor?: string }> = ({
       )}
 
       <section className={`${box} overflow-hidden`}>
-        <h5 className="px-3 py-2 font-bold bg-[#F5F3EE] border-b border-black/10">Requests that were refused or failed (14 days)</h5>
-        {!data.failures.length && <p className="p-3 text-[#575653]">None.</p>}
+        <h5 className="px-3 py-2 font-bold bg-mist border-b border-line">Requests that were refused or failed (14 days)</h5>
+        {!data.failures.length && <p className="p-3 text-soft">None.</p>}
         <ul className="divide-y divide-black/5">
           {data.failures.map((f) => (
             <li key={f.id} className="px-3 py-2 break-words">

@@ -132,10 +132,10 @@ export const SellerShopPage: React.FC<{
   const joined = shop?.joinedAt ? new Date(shop.joinedAt).toLocaleDateString('en-PK', { month: 'long', year: 'numeric' }) : '';
 
   const card = (p: Product) => (
-    <article key={p.id} data-pid={p.id} className="group flex flex-col justify-between border border-black/[0.07] bg-white [content-visibility:auto] [contain-intrinsic-size:auto_340px]">
+    <article key={p.id} data-pid={p.id} className="group flex flex-col justify-between border border-line bg-white [content-visibility:auto] [contain-intrinsic-size:auto_340px] rounded-card">
       <div className="relative">
         <CardShareButton productId={p.id} productName={p.name} price={p.price} showToast={showToast} />
-        <div onClick={() => onSelectProduct(p)} className="aspect-square bg-[#F7F6F2] overflow-hidden cursor-pointer">
+        <div onClick={() => onSelectProduct(p)} className="aspect-square bg-mist overflow-hidden cursor-pointer">
           <ProductImage
             src={p.primaryImage}
             alt={p.name}
@@ -144,7 +144,7 @@ export const SellerShopPage: React.FC<{
           />
         </div>
         <div className="p-3">
-          <div className="text-[11px] font-semibold text-[#575653] truncate">{p.category}</div>
+          <div className="text-2xs font-semibold text-soft truncate">{p.category}</div>
           {/* h2 (the shop name is the page's h1); the name is a real link to the product page */}
           <h2 className="text-sm font-bold text-black line-clamp-2 cursor-pointer group-hover:text-stone-700">
             <a href={productPath(p.id)} onClick={spaClick(() => onSelectProduct(p))}>
@@ -154,18 +154,18 @@ export const SellerShopPage: React.FC<{
           <ProductRatingBadge rating={p.rating} reviewCount={p.reviewCount} className="mt-1" />
         </div>
       </div>
-      <div className="px-3 pb-3 pt-2 border-t border-black/10 flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3 pb-3 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-sm font-extrabold text-black">
           {formatMoney(p.price)}
           {p.compareAtPrice && p.compareAtPrice > p.price ? (
-            <span className="block text-[11px] font-normal text-[#575653] line-through">{formatMoney(p.compareAtPrice)}</span>
+            <span className="block text-2xs font-normal text-soft line-through">{formatMoney(p.compareAtPrice)}</span>
           ) : null}
         </span>
         <button
           type="button"
           disabled={p.stock <= 0}
           onClick={() => onAddToCart(p)}
-          className="px-3 py-1.5 bg-black text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+          className="px-3 py-1.5 bg-brand text-white text-xs font-bold disabled:opacity-40 cursor-pointer rounded-btn"
           style={paint}
         >
           {p.downloadPending ? 'Coming soon' : p.stock > 0 ? 'Add to Bag' : 'Sold out'}
@@ -177,7 +177,7 @@ export const SellerShopPage: React.FC<{
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-6">
       {!inPreview && (
-        <button type="button" onClick={onBack} className="text-xs font-semibold text-[#141413] flex items-center gap-1 cursor-pointer hover:underline">
+        <button type="button" onClick={onBack} className="text-xs font-semibold text-ink flex items-center gap-1 cursor-pointer hover:underline">
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
       )}
@@ -185,14 +185,14 @@ export const SellerShopPage: React.FC<{
       {/* Shop header */}
       {/* Cover picture (Seller Center → Profile) above the shop header */}
       {shop?.coverUrl && (
-        <div className="-mb-6 aspect-[3/1] max-h-72 w-full overflow-hidden bg-[#F2F1EC]">
+        <div className="-mb-6 aspect-[3/1] max-h-72 w-full overflow-hidden bg-mist rounded-t-card">
           <img src={shop.coverUrl} alt={`${name} cover`} className="w-full h-full object-cover" />
         </div>
       )}
-      <div className="p-5 sm:p-6 bg-white border border-black/[0.08] flex flex-wrap items-center gap-4 relative" style={colour ? { borderTop: `4px solid ${colour}` } : undefined}>
-        <SellerAvatar src={shop?.logoUrl} name={name} size={72} className="border border-black/10" />
+      <div className="p-5 sm:p-6 bg-white border border-line flex flex-wrap items-center gap-4 relative rounded-card" style={colour ? { borderTop: `4px solid ${colour}` } : undefined}>
+        <SellerAvatar src={shop?.logoUrl} name={name} size={72} className="border border-line" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#0E7A43]" style={colour ? { color: colour } : undefined}>
+          <div className="flex items-center gap-2 text-2xs font-bold text-brand" style={colour ? { color: colour } : undefined}>
             <Store className="w-3.5 h-3.5" /> Shop
             {shop?.aiPowered && (
               <span
@@ -203,14 +203,14 @@ export const SellerShopPage: React.FC<{
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-display font-medium text-[#141413] truncate">{name}</h1>
-          <p className="text-xs text-[#575653]">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink truncate">{name}</h1>
+          <p className="text-xs text-soft">
             {/* How many products a shop has is not shown to customers */}
             {[shop?.city, joined ? `selling since ${joined}` : ''].filter(Boolean).join(' · ')}
             {shop?.shipsFromCountry && (
               <>
                 {shop?.city || joined ? ' · ' : ''}ships from{' '}
-                <strong className="text-[#141413]">
+                <strong className="text-ink">
                   {(() => {
                     const c = ALL_WORLD_COUNTRIES.find((x) => x.isoCode === shop.shipsFromCountry);
                     return c ? `${c.flag} ${c.name}` : shop.shipsFromCountry;
@@ -232,15 +232,15 @@ export const SellerShopPage: React.FC<{
                 }
               }}
               title="Copy the shop ID"
-              className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#575653] hover:text-[#141413] cursor-pointer"
+              className="mt-1 mr-2 inline-flex items-center gap-1 text-2xs text-soft hover:text-ink cursor-pointer"
             >
-              Shop ID: <strong className="font-mono text-[#141413] tracking-wide">{shopId}</strong>
+              Shop ID: <strong className="font-mono text-ink tracking-wide">{shopId}</strong>
             </button>
           )}
           {/* The shop's own social media pages (Seller Center → Profile → Shop connect to media) */}
           {shop?.socialLinks && shop.socialLinks.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[#575653] mr-0.5">Follow us:</span>
+              <span className="text-2xs text-soft mr-0.5">Follow us:</span>
               {shop.socialLinks.map((l) => (
                 <a
                   key={l.url}
@@ -249,7 +249,7 @@ export const SellerShopPage: React.FC<{
                   rel="noopener noreferrer nofollow ugc"
                   title={socialLabel(l)}
                   aria-label={`${name} on ${socialLabel(l)}`}
-                  className="inline-flex items-center gap-1 pl-0.5 pr-2 py-0.5 rounded-full border border-black/10 bg-white text-[11px] font-semibold text-[#141413] hover:border-black/40"
+                  className="inline-flex items-center gap-1 pl-0.5 pr-2 py-0.5 rounded-full border border-line bg-white text-2xs font-semibold text-ink hover:border-black/40"
                 >
                   <SocialIcon platform={l.platform} size={18} className="!rounded-full" />
                   {socialLabel(l).replace(/ (channel|\(Twitter\))$/i, '')}
@@ -265,7 +265,7 @@ export const SellerShopPage: React.FC<{
           <button
             type="button"
             onClick={share}
-            className="px-4 py-2 border border-black/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-black"
+            className="px-4 py-2 border border-line-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-black rounded-btn"
           >
             <Share2 className="w-4 h-4" /> Share shop
           </button>
@@ -273,13 +273,13 @@ export const SellerShopPage: React.FC<{
       </div>
 
       {(look?.headline || look?.intro) && (
-        <section aria-label={`Welcome to ${name}`} className="p-5 sm:p-6 bg-white border border-black/[0.08]">
+        <section aria-label={`Welcome to ${name}`} className="p-5 sm:p-6 bg-white border border-line rounded-card">
           {look.headline && (
-            <h2 className="text-xl sm:text-2xl font-display font-medium text-[#141413] break-words" style={colour ? { color: colour } : undefined}>
+            <h2 className="text-xl sm:text-2xl font-display font-bold text-ink break-words" style={colour ? { color: colour } : undefined}>
               {look.headline}
             </h2>
           )}
-          {look.intro && <p className={`text-sm leading-relaxed text-[#444340] whitespace-pre-line break-words max-w-3xl ${look.headline ? 'mt-2' : ''}`}>{look.intro}</p>}
+          {look.intro && <p className={`text-sm leading-relaxed text-soft whitespace-pre-line break-words max-w-3xl ${look.headline ? 'mt-2' : ''}`}>{look.intro}</p>}
         </section>
       )}
       {pages.length > 0 && (
@@ -290,7 +290,7 @@ export const SellerShopPage: React.FC<{
               type="button"
               aria-current={(page?.title || '') === t ? 'page' : undefined}
               onClick={() => setOpenPage(t)}
-              className={`min-h-[40px] px-4 py-2 text-xs font-semibold border whitespace-nowrap cursor-pointer ${(page?.title || '') === t ? 'bg-[#141413] text-white border-[#141413]' : 'bg-white border-black/15 text-[#141413]'}`}
+              className={`min-h-[40px] px-4 py-2 text-xs font-semibold border whitespace-nowrap cursor-pointer rounded-btn ${(page?.title || '') === t ? 'bg-brand text-white border-brand' : 'bg-white border-line-2 text-ink'}`}
               style={(page?.title || '') === t ? paint : undefined}
             >
               {t || 'Products'}
@@ -300,9 +300,9 @@ export const SellerShopPage: React.FC<{
       )}
 
       {page ? (
-        <article className="p-5 sm:p-8 bg-white border border-black/[0.08]">
-          <h2 className="text-xl sm:text-2xl font-display font-medium text-[#141413] break-words">{page.title}</h2>
-          <div className="mt-3 max-w-3xl space-y-3 text-sm leading-relaxed text-[#444340] break-words">
+        <article className="p-5 sm:p-8 bg-white border border-line rounded-card">
+          <h2 className="text-xl sm:text-2xl font-display font-bold text-ink break-words">{page.title}</h2>
+          <div className="mt-3 max-w-3xl space-y-3 text-sm leading-relaxed text-soft break-words">
             {textBlocks(page.text).map((b, i) =>
               'list' in b ? (
                 <ul key={i} className="list-disc pl-5 space-y-1">
@@ -319,32 +319,32 @@ export const SellerShopPage: React.FC<{
           </div>
         </article>
       ) : missing && shopProducts.length === 0 ? (
-        <div className="p-10 bg-white border border-black/[0.08] text-center text-sm text-[#575653]">
+        <div className="p-10 bg-white border border-line text-center text-sm text-soft rounded-card">
           This shop is not available right now.
         </div>
       ) : (
         <>
           {first.length > 0 && !search && category === 'ALL' && (
             <section aria-label={look?.featuredTitle || 'Shown first'} className="space-y-3">
-              {look?.featuredTitle && <h2 className="text-lg font-display font-medium text-[#141413] break-words">{look.featuredTitle}</h2>}
+              {look?.featuredTitle && <h2 className="text-lg font-display font-bold text-ink break-words">{look.featuredTitle}</h2>}
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">{first.map(card)}</div>
             </section>
           )}
           {/* Search, categories, sort */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#575653]" />
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-soft" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={`Search in ${name}`}
-                className="w-full pl-9 pr-3 py-2.5 bg-white border border-black/15 text-sm focus:border-black focus:outline-none"
+                className="w-full pl-9 pr-3 py-2.5 bg-white border border-line-2 text-sm focus:border-black focus:outline-none"
               />
             </div>
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value as Sort)}
-              className="px-3 py-2.5 bg-white border border-black/15 text-sm"
+              className="px-3 py-2.5 bg-white border border-line-2 text-sm"
             >
               <option value="NEWEST">Newest first</option>
               <option value="PRICE_ASC">Price: low to high</option>
@@ -360,8 +360,8 @@ export const SellerShopPage: React.FC<{
                   type="button"
                   onClick={() => setCategory(c)}
                   style={category === c ? paint : undefined}
-                  className={`px-3 py-1.5 text-xs font-semibold border whitespace-nowrap cursor-pointer ${
-                    category === c ? 'bg-[#141413] text-white border-[#141413]' : 'bg-white border-black/15 text-[#141413]'
+                  className={`px-3 py-1.5 text-xs font-semibold border whitespace-nowrap cursor-pointer rounded-btn ${
+                    category === c ? 'bg-brand text-white border-brand' : 'bg-white border-line-2 text-ink'
                   }`}
                 >
                   {c === 'ALL' ? 'All' : c}
@@ -372,7 +372,7 @@ export const SellerShopPage: React.FC<{
 
           {/* Products */}
           {visible.length === 0 ? (
-            <div className="p-10 bg-white border border-black/[0.08] text-center text-sm text-[#575653]">
+            <div className="p-10 bg-white border border-line text-center text-sm text-soft rounded-card">
               {shopProducts.length === 0 ? 'This shop has no products right now.' : 'No products match your search.'}
             </div>
           ) : (
@@ -380,12 +380,12 @@ export const SellerShopPage: React.FC<{
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
                 {visible.slice(0, shown).map(card)}
               </div>
-              <div className="flex flex-col items-center gap-2 pt-2 text-xs text-[#575653]">
+              <div className="flex flex-col items-center gap-2 pt-2 text-xs text-soft">
                 {visible.length > shown && (
                   <button
                     type="button"
                     onClick={() => setShown((n) => n + PAGE)}
-                    className="px-6 py-2.5 bg-[#141413] text-white text-xs font-bold cursor-pointer hover:bg-black"
+                    className="px-6 py-2.5 bg-brand text-white text-xs font-bold cursor-pointer hover:bg-brand-2 rounded-btn"
                     style={paint}
                   >
                     Show more products
@@ -396,15 +396,15 @@ export const SellerShopPage: React.FC<{
           )}
 
           {/* What buyers say (from delivered orders) */}
-          <section className={inPreview ? 'hidden' : 'p-5 bg-white border border-black/[0.08] space-y-3'}>
+          <section className={inPreview ? 'hidden' : 'p-5 bg-white border border-line space-y-3'}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-display font-medium text-[#141413]">Customer feedback</h2>
+              <h2 className="text-lg font-display font-bold text-ink">Customer feedback</h2>
               <SellerRatingBadge shop={shop} />
             </div>
             {feedback === null ? (
-              <p className="text-xs text-[#575653]">Loading reviews...</p>
+              <p className="text-xs text-soft">Loading reviews...</p>
             ) : feedback.length === 0 ? (
-              <p className="text-xs text-[#575653]">No reviews yet. Buyers can rate this shop after their order is delivered.</p>
+              <p className="text-xs text-soft">No reviews yet. Buyers can rate this shop after their order is delivered.</p>
             ) : (
               <>
                 <ul className="divide-y divide-black/[0.06]">
@@ -412,19 +412,19 @@ export const SellerShopPage: React.FC<{
                     <li key={f.id} className="py-3 space-y-1 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
                         <Stars value={f.rating} />
-                        <strong className="text-[#141413]">{f.customerName}</strong>
-                        <span className="text-[#575653]">
+                        <strong className="text-ink">{f.customerName}</strong>
+                        <span className="text-soft">
                           {new Date(f.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}
                         </span>
-                        <span className="px-1.5 py-0.5 bg-emerald-50 border border-emerald-300 text-emerald-900 text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 bg-emerald-50 border border-emerald-300 text-emerald-900 text-3xs font-bold rounded">
                           Verified purchase
                         </span>
                       </div>
-                      {f.comment && <p className="text-[#141413] whitespace-pre-line">{f.comment}</p>}
+                      {f.comment && <p className="text-ink whitespace-pre-line">{f.comment}</p>}
                       <ReviewMediaStrip media={f.media} />
-                      {f.productNames?.length > 0 && <p className="text-[#575653] truncate">Bought: {f.productNames.join(', ')}</p>}
+                      {f.productNames?.length > 0 && <p className="text-soft truncate">Bought: {f.productNames.join(', ')}</p>}
                       {f.sellerReply && (
-                        <p className="pl-3 border-l-2 border-[#0E7A43] text-[#454441]">
+                        <p className="pl-3 border-l-2 border-brand text-soft">
                           <strong>Seller reply:</strong> {f.sellerReply}
                         </p>
                       )}
@@ -435,7 +435,7 @@ export const SellerShopPage: React.FC<{
                   <button
                     type="button"
                     onClick={() => setFeedbackShown((n) => n + 10)}
-                    className="px-4 py-2 border border-black/20 text-xs font-semibold cursor-pointer"
+                    className="px-4 py-2 border border-line-2 text-xs font-semibold cursor-pointer rounded-btn"
                   >
                     Show more reviews ({feedback.length - feedbackShown})
                   </button>

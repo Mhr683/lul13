@@ -91,8 +91,8 @@ export const SellerDesignTab: React.FC<{ api: Api; sellerId: string; showToast: 
           Undo my changes
         </button>
       )}
-      <span className="text-[12px] text-[#6B6963]">{changed ? 'Customers do not see your changes yet.' : isPlain(saved.design) ? 'Your shop has the normal look.' : 'This is what customers see.'}</span>
-      {problem && <p role="alert" className="basis-full text-[12px] font-semibold text-rose-700">{problem}</p>}
+      <span className="text-xs text-mute">{changed ? 'Customers do not see your changes yet.' : isPlain(saved.design) ? 'Your shop has the normal look.' : 'This is what customers see.'}</span>
+      {problem && <p role="alert" className="basis-full text-xs font-semibold text-rose-700">{problem}</p>}
     </div>
   );
 
@@ -109,12 +109,12 @@ export const SellerDesignTab: React.FC<{ api: Api; sellerId: string; showToast: 
             <fieldset>
               <legend className={ui.fieldLabel}>Colour of the buttons and lines</legend>
               <div className="flex flex-wrap gap-2">
-                {[{ id: '', name: 'Normal', hex: '#141413' }, ...SHOP_COLOURS].map((c) => {
+                {[{ id: '', name: 'Normal', hex: '#0E7A43' }, ...SHOP_COLOURS].map((c) => {
                   const on = (look.colour || '') === c.id;
                   return (
-                    <label key={c.name} className={`min-h-[40px] inline-flex items-center gap-2 pl-2 pr-3 rounded-lg border text-[12px] font-semibold cursor-pointer focus-within:ring-2 focus-within:ring-[#0E7A43]/40 ${on ? 'border-[#141413] bg-[#F6F5F1]' : 'border-[#DCD9D2] bg-white'}`}>
+                    <label key={c.name} className={`min-h-[40px] inline-flex items-center gap-2 pl-2 pr-3 rounded-lg border text-xs font-semibold cursor-pointer focus-within:ring-2 focus-within:ring-brand/40 ${on ? 'border-ink bg-mist' : 'border-line-2 bg-white'}`}>
                       <input type="radio" name="shop-colour" checked={on} onChange={() => change({ colour: c.id || undefined })} className="sr-only" />
-                      <span aria-hidden="true" className="w-5 h-5 rounded-full border border-black/10 inline-flex items-center justify-center" style={{ backgroundColor: c.hex }}>
+                      <span aria-hidden="true" className="w-5 h-5 rounded-full border border-line inline-flex items-center justify-center" style={{ backgroundColor: c.hex }}>
                         {on && <Check className="w-3 h-3 text-white" />}
                       </span>
                       {c.name}
@@ -142,7 +142,7 @@ export const SellerDesignTab: React.FC<{ api: Api; sellerId: string; showToast: 
                   <label htmlFor="look-featured" className={ui.fieldLabel}>Heading above them</label>
                   <input id="look-featured" value={look.featuredTitle || ''} maxLength={L.featuredTitle} onChange={(e) => change({ featuredTitle: e.target.value })} placeholder="Our best" className={ui.input} />
                 </div>
-                <ul className="divide-y divide-[#EFEDE8] border border-[#E7E5DF] rounded-lg">
+                <ul className="divide-y divide-line border border-line rounded-lg">
                   {featured.map((id, i) => {
                     const name = byId.get(id)?.name || 'A product that is not in your shop any more';
                     const move = (to: number) => {
@@ -154,7 +154,7 @@ export const SellerDesignTab: React.FC<{ api: Api; sellerId: string; showToast: 
                       <li key={id} data-featured={id} className="p-2 flex items-center gap-1">
                         <span className="min-w-0 flex-1 text-[13px] font-semibold leading-snug break-words">
                           {name}
-                          {byId.get(id)?.status !== 'ACTIVE' && <span className="block text-[11px] font-normal text-[#6B6963]">Not for sale now, so customers do not see it here.</span>}
+                          {byId.get(id)?.status !== 'ACTIVE' && <span className="block text-2xs font-normal text-mute">Not for sale now, so customers do not see it here.</span>}
                         </span>
                         <button type="button" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(i - 1)} className="p-2.5 cursor-pointer disabled:opacity-30"><ArrowUp className="w-4 h-4" /></button>
                         <button type="button" aria-label={`Move ${name} down`} disabled={i === featured.length - 1} onClick={() => move(i + 1)} className="p-2.5 cursor-pointer disabled:opacity-30"><ArrowDown className="w-4 h-4" /></button>
@@ -168,19 +168,19 @@ export const SellerDesignTab: React.FC<{ api: Api; sellerId: string; showToast: 
             {featured.length < L.featured && (
               <div>
                 <div className="relative">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#6B6963]" />
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
                   <input aria-label="Find a product" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a product by name or SKU" className={`${ui.input} !pl-9`} />
                 </div>
                 {words.length > 0 && (
-                  <ul className="mt-1.5 divide-y divide-[#EFEDE8] border border-[#E7E5DF] rounded-lg bg-white">
+                  <ul className="mt-1.5 divide-y divide-line border border-line rounded-lg bg-white">
                     {hits.map((p) => (
                       <li key={p.id}>
-                        <button type="button" onClick={() => { change({ featured: [...featured, p.id] }); setFind(''); }} className="w-full min-h-[44px] px-3 py-2 flex items-center gap-2 text-left text-[13px] cursor-pointer hover:bg-[#F6F5F1]">
-                          <Plus className="w-4 h-4 shrink-0 text-[#0E7A43]" /> <span className="min-w-0 break-words">{p.name}</span>
+                        <button type="button" onClick={() => { change({ featured: [...featured, p.id] }); setFind(''); }} className="w-full min-h-[44px] px-3 py-2 flex items-center gap-2 text-left text-[13px] cursor-pointer hover:bg-mist">
+                          <Plus className="w-4 h-4 shrink-0 text-brand" /> <span className="min-w-0 break-words">{p.name}</span>
                         </button>
                       </li>
                     ))}
-                    {!hits.length && <li className="px-3 py-2.5 text-[12px] text-[#6B6963]">No product found.</li>}
+                    {!hits.length && <li className="px-3 py-2.5 text-xs text-mute">No product found.</li>}
                   </ul>
                 )}
               </div>
@@ -192,7 +192,7 @@ export const SellerDesignTab: React.FC<{ api: Api; sellerId: string; showToast: 
       <Panel title={`Your own pages (${pages.length} of ${L.pages})`} subtitle="They open from a line of buttons on your shop page. Leave an empty line between paragraphs; a line that starts with - becomes a list." help={<HelpDot id="seller.tab.DESIGN" />}>
         <div className="space-y-3">
           {pages.map((p, i) => (
-            <div key={i} data-page={i} className="p-3 border border-[#E7E5DF] rounded-lg space-y-2">
+            <div key={i} data-page={i} className="p-3 border border-line rounded-lg space-y-2">
               <div className="flex items-end gap-2">
                 <div className="flex-1 min-w-0">
                   <label htmlFor={`look-page-${i}`} className={ui.fieldLabel}>Name of the page</label>
@@ -206,7 +206,7 @@ export const SellerDesignTab: React.FC<{ api: Api; sellerId: string; showToast: 
           ))}
           {pages.length < L.pages && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[12px] text-[#6B6963]">Add a page:</span>
+              <span className="text-xs text-mute">Add a page:</span>
               {[...PAGE_IDEAS.filter((t) => !pages.some((p) => p.title.trim().toLowerCase() === t.toLowerCase())), ''].map((t) => (
                 <button key={t || 'other'} type="button" onClick={() => change({ pages: [...pages, { title: t, text: '' }] })} className={ui.secondary}>
                   <Plus className="w-3.5 h-3.5" /> {t || 'Another page'}
@@ -220,14 +220,14 @@ export const SellerDesignTab: React.FC<{ api: Api; sellerId: string; showToast: 
       <Panel>{bar}</Panel>
 
       <Panel title="Preview" subtitle="Your shop page as customers will see it after you publish. Orders cannot be made here." icon={<Eye className="w-4 h-4" />}>
-        <div data-preview className="border border-[#E7E5DF] rounded-lg overflow-hidden bg-[#FBFBF9] max-h-[80vh] overflow-y-auto">
+        <div data-preview className="border border-line rounded-lg overflow-hidden bg-page max-h-[80vh] overflow-y-auto">
           <SellerShopPage sellerId={sellerId} products={products} preview={shown} onSelectProduct={() => {}} onAddToCart={() => {}} onBack={() => {}} showToast={showToast} />
         </div>
       </Panel>
 
       {(saved.versions.length > 0 || !isPlain(saved.design)) && (
         <Panel title="Earlier looks" subtitle="Open one to see it in the preview. Customers see it only after you publish." icon={<History className="w-4 h-4" />}>
-          <ul className="divide-y divide-[#EFEDE8]">
+          <ul className="divide-y divide-line">
             {[...saved.versions, { at: '', design: {} as ShopDesign }].map((v) => (
               <li key={v.at || 'normal'} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
                 <span className="flex-1 min-w-[160px]">{v.at ? <>From {when(v.at)}{v.design.headline ? `: "${v.design.headline}"` : ''}</> : 'The normal look, without anything of your own'}</span>

@@ -67,7 +67,7 @@ const KycDocButton: React.FC<{ sellerId: string; kind: string }> = ({ sellerId, 
     }
   };
   return (
-    <button type="button" onClick={open} disabled={busy} className="px-2 py-1 border border-black/20 bg-white text-[11px] font-semibold cursor-pointer disabled:opacity-50">
+    <button type="button" onClick={open} disabled={busy} className="px-2 py-1 border border-line-2 bg-white text-2xs font-semibold cursor-pointer disabled:opacity-50 rounded-btn">
       {busy ? 'Opening…' : `View ${KYC_NAMES[kind] || kind}`}
     </button>
   );
@@ -96,7 +96,7 @@ const ShopLookButton: React.FC<{ sellerId: string }> = ({ sellerId }) => {
     }
   };
   return (
-    <button type="button" onClick={remove} className="px-3 py-1.5 border border-rose-300 text-rose-700 bg-white font-semibold cursor-pointer">
+    <button type="button" onClick={remove} className="px-3 py-1.5 border border-rose-300 text-rose-700 bg-white font-semibold cursor-pointer rounded-btn">
       Take the shop's own look off
     </button>
   );
@@ -123,10 +123,10 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const Stat: React.FC<{ label: string; value: React.ReactNode; hint?: string; strong?: boolean }> = ({ label, value, hint, strong }) => (
-  <div className={`p-3 border ${strong ? 'bg-amber-50 border-amber-400' : 'bg-white border-black/10'}`}>
-    <div className="text-[11px] text-[#575653]">{label}</div>
-    <div className="text-lg font-bold font-mono text-[#141413] mt-0.5">{value}</div>
-    {hint && <div className="text-[10px] text-[#575653] mt-0.5">{hint}</div>}
+  <div className={`p-3 border rounded-btn ${strong ? 'bg-amber-50 border-amber-400' : 'bg-white border-line'}`}>
+    <div className="text-2xs text-soft">{label}</div>
+    <div className="text-lg font-bold font-mono text-ink mt-0.5">{value}</div>
+    {hint && <div className="text-3xs text-soft mt-0.5">{hint}</div>}
   </div>
 );
 
@@ -154,7 +154,7 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
         <button type="button" onClick={onBack} className="font-semibold flex items-center gap-1 cursor-pointer">
           <ArrowLeft className="w-4 h-4" /> All sellers
         </button>
-        <p className="text-[#575653]">Loading the seller report...</p>
+        <p className="text-soft">Loading the seller report...</p>
       </div>
     );
   }
@@ -205,7 +205,7 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
   ];
 
   return (
-    <div className="space-y-5 text-xs text-[#141413]">
+    <div className="space-y-5 text-xs text-ink">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={onBack} className="font-semibold flex items-center gap-1 cursor-pointer hover:underline">
           <ArrowLeft className="w-4 h-4" /> All sellers
@@ -217,22 +217,22 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
             href={`${storeOrigin()}/#shop/${encodeURIComponent(s.id)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3 py-1.5 border border-black/20 bg-white font-semibold flex items-center gap-1"
+            className="px-3 py-1.5 border border-line-2 bg-white font-semibold flex items-center gap-1 rounded-btn"
           >
             <ExternalLink className="w-3.5 h-3.5" /> Open shop page
           </a>
-          <button type="button" onClick={load} className="px-3 py-1.5 border border-black/20 bg-white cursor-pointer">
+          <button type="button" onClick={load} className="px-3 py-1.5 border border-line-2 bg-white cursor-pointer rounded-btn">
             <RefreshCw className="w-3.5 h-3.5 inline mr-1" /> Refresh
           </button>
         </div>
       </div>
 
       {/* Bio */}
-      <div className="p-4 bg-white border border-black/10 flex flex-wrap gap-4">
-        <SellerAvatar src={s.logoUrl} name={s.shopName} size={72} className="border border-black/10" />
+      <div className="p-4 bg-white border border-line flex flex-wrap gap-4 rounded-btn">
+        <SellerAvatar src={s.logoUrl} name={s.shopName} size={72} className="border border-line" />
         <div className="flex-1 min-w-[220px] space-y-1">
-          <h1 className="text-2xl font-display">{s.shopName}</h1>
-          <div className="text-[#454441]">
+          <h1 className="text-2xl font-display font-bold">{s.shopName}</h1>
+          <div className="text-soft">
             {s.status} · joined {joined} · commission {data.commissionPercent}%
             {typeof data.conversations === 'number' ? ` · ${data.conversations} conversations with the store` : ''}
           </div>
@@ -294,7 +294,7 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
           </div>
           {s.statusReason && <div className="text-rose-800">Note: {s.statusReason}</div>}
           {s.reinstatementUsed && (
-            <div className="text-[#454441]">
+            <div className="text-soft">
               Reinstated once on {new Date(s.reinstatedAt).toLocaleDateString('en-PK')} (fee PKR {s.reinstatementFee?.amount ?? '-'},{' '}
               {s.reinstatementFee?.method === 'PAID' ? `paid, ref ${s.reinstatementFee?.reference}` : 'taken off payout'}) · rating before:{' '}
               {s.ratingBeforeReinstatement?.ratingAvg ?? '-'} from {s.ratingBeforeReinstatement?.ratingCount ?? 0} buyers
@@ -306,7 +306,7 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
       {s.status === 'SUSPENDED' && s.suspensionCause === 'RATING' && <ReinstatePanel seller={s} onDone={load} />}
 
       {/* Health */}
-      <div className={`p-4 border-2 ${h.box} space-y-2`}>
+      <div className={`rounded-lg p-4 border-2 ${h.box} space-y-2`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h.Icon className="w-6 h-6" />
@@ -322,7 +322,7 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
             <button
               type="button"
               onClick={() => setWarning(defaultWarning)}
-              className="px-4 py-2 bg-[#141413] text-white font-bold flex items-center gap-1 cursor-pointer"
+              className="px-4 py-2 bg-brand text-white font-bold flex items-center gap-1 cursor-pointer rounded-btn"
             >
               <Send className="w-4 h-4" /> Send warning
             </button>
@@ -340,7 +340,7 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
             </li>
           ))}
         </ul>
-        <div className="text-[11px] opacity-80">
+        <div className="text-2xs opacity-80">
           Rules: green when cancellations and returns stay under 5%, orders ship within 3 days and nothing is hidden by the store;
           yellow (watch) above 5% or 1–2 late orders; red (warn now) above 10%, 3+ late orders, very low ratings or a suspended
           account.
@@ -352,18 +352,18 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
               value={warning}
               onChange={(e) => setWarning(e.target.value)}
               rows={7}
-              className="w-full px-3 py-2 bg-white border border-black/20 text-[#141413]"
+              className="w-full px-3 py-2 bg-white border border-line-2 text-ink"
             />
             <div className="flex gap-2">
               <button
                 type="button"
                 disabled={sending}
                 onClick={sendWarning}
-                className="px-4 py-2 bg-[#141413] text-white font-bold disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 bg-brand text-white font-bold disabled:opacity-50 cursor-pointer rounded-btn"
               >
                 {sending ? 'Sending...' : 'Send'}
               </button>
-              <button type="button" onClick={() => setWarning(null)} className="px-4 py-2 border border-black/30 bg-white cursor-pointer">
+              <button type="button" onClick={() => setWarning(null)} className="px-4 py-2 border border-black/30 bg-white cursor-pointer rounded-btn">
                 Cancel
               </button>
             </div>
@@ -404,8 +404,8 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
                 key={k}
                 type="button"
                 onClick={() => setPeriod(k)}
-                className={`px-3 py-1.5 border font-semibold cursor-pointer ${
-                  period === k ? 'bg-[#141413] text-white border-[#141413]' : 'bg-white border-black/20'
+                className={`px-3 py-1.5 border font-semibold cursor-pointer rounded-btn ${
+                  period === k ? 'bg-brand text-white border-brand' : 'bg-white border-line-2'
                 }`}
               >
                 {label}
@@ -441,10 +441,10 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
           <Stat label="Rating" value={r.products.avgRating ? `${r.products.avgRating}/5` : '–'} hint={`${r.products.reviews} review${r.products.reviews === 1 ? '' : 's'}`} />
         </div>
         {r.topProducts.length > 0 && (
-          <div className="bg-white border border-black/10">
-            <div className="px-3 py-2 border-b border-black/10 font-bold">Best sellers</div>
+          <div className="bg-white border border-line rounded-card">
+            <div className="px-3 py-2 border-b border-line font-bold">Best sellers</div>
             {r.topProducts.map((t) => (
-              <div key={t.productId} className="px-3 py-2 border-b border-black/[0.06] flex justify-between gap-3">
+              <div key={t.productId} className="px-3 py-2 border-b border-line flex justify-between gap-3">
                 <span className="truncate">{t.name}</span>
                 <span className="font-mono shrink-0">
                   {t.units} sold · {formatPKR(t.sales)}
@@ -459,11 +459,11 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
       <section className="space-y-2">
         <h2 className="text-sm font-bold">Recent orders</h2>
         {r.recentOrders.length === 0 ? (
-          <p className="p-4 bg-white border border-black/10 text-[#575653]">No orders yet.</p>
+          <p className="p-4 bg-white border border-line text-soft">No orders yet.</p>
         ) : (
-          <div className="bg-white border border-black/10 overflow-x-auto">
+          <div className="bg-white border border-line overflow-x-auto rounded-card">
             <table className="w-full text-left">
-              <thead className="bg-[#F4F3EF]">
+              <thead className="bg-mist">
                 <tr>
                   <th className="p-2">Order</th>
                   <th className="p-2">Stage</th>
@@ -475,7 +475,7 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
               </thead>
               <tbody>
                 {r.recentOrders.map((o) => (
-                  <tr key={o.id} className="border-t border-black/[0.06]">
+                  <tr key={o.id} className="border-t border-line">
                     <td className="p-2 font-mono font-bold">{o.orderNumber}</td>
                     <td className="p-2">{STATUS_LABEL[o.status] || o.status}</td>
                     <td className="p-2">
@@ -497,14 +497,14 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
       <section className="space-y-2">
         <h2 className="text-sm font-bold">Payouts <HelpDot id="admin.sellers.payout" /></h2>
         {data.payouts.length === 0 ? (
-          <p className="p-4 bg-white border border-black/10 text-[#575653]">No payouts yet.</p>
+          <p className="p-4 bg-white border border-line text-soft">No payouts yet.</p>
         ) : (
-          <div className="bg-white border border-black/10 divide-y divide-black/[0.06]">
+          <div className="bg-white border border-line divide-y divide-line rounded-card">
             {data.payouts.map((po: any) => (
               <div key={po.id} className="px-3 py-2 flex flex-wrap justify-between gap-2">
                 <span>{new Date(po.paidAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                 <span className="font-mono font-bold">{formatPKR(po.amount)}</span>
-                <span className="text-[#575653]">
+                <span className="text-soft">
                   {po.orderIds?.length || 0} orders · Ref {po.reference}
                 </span>
               </div>
@@ -544,7 +544,7 @@ const ReinstatePanel: React.FC<{ seller: any; onDone: () => void }> = ({ seller,
   };
 
   return (
-    <div className="p-4 border-2 border-rose-400 bg-rose-50 text-rose-950 space-y-2">
+    <div className="p-4 border-2 border-rose-400 bg-rose-50 text-rose-950 space-y-2 rounded-lg">
       <div className="text-sm font-bold">
         {used ? 'Permanently suspended (low rating after the one reinstatement)' : 'Suspended for low rating · all payments frozen'}
       </div>
@@ -571,14 +571,14 @@ const ReinstatePanel: React.FC<{ seller: any; onDone: () => void }> = ({ seller,
               value={reference}
               onChange={(e) => setReference(e.target.value)}
               placeholder="Payment reference / TID"
-              className="w-full max-w-xs px-3 py-1.5 border border-black/20 bg-white"
+              className="w-full max-w-xs px-3 py-1.5 border border-line-2 bg-white"
             />
           )}
           <button
             type="button"
             disabled={saving || (method === 'PAID' && reference.trim().length < 3)}
             onClick={reinstate}
-            className="px-4 py-2 bg-[#0E7A43] text-white font-bold disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 bg-brand text-white font-bold disabled:opacity-50 cursor-pointer rounded-btn"
           >
             {saving ? 'Saving...' : `Reinstate (PKR ${REINSTATEMENT_FEE.toLocaleString('en-PK')}, one time)`}
           </button>
@@ -616,14 +616,14 @@ const SellerFeedbackAdmin: React.FC<{ sellerId: string; rating?: any }> = ({ sel
 
   const stars = (n: number) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
   return (
-    <section className="p-4 bg-white border border-black/10 space-y-2 text-xs">
+    <section className="p-4 bg-white border border-line space-y-2 text-xs rounded-btn">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-bold">Customer reviews</h2>
         {rating && (
-          <span className="text-[#575653]">
+          <span className="text-soft">
             {rating.ratingCount ? (
               <>
-                <span className="text-[#F5A524]">{stars(rating.ratingAvg)}</span> {Number(rating.ratingAvg).toFixed(1)} · {rating.ratingCount}{' '}
+                <span className="text-gold">{stars(rating.ratingAvg)}</span> {Number(rating.ratingAvg).toFixed(1)} · {rating.ratingCount}{' '}
                 reviews · {rating.positivePercent}% positive
               </>
             ) : (
@@ -634,32 +634,32 @@ const SellerFeedbackAdmin: React.FC<{ sellerId: string; rating?: any }> = ({ sel
         )}
       </div>
       {list === null ? (
-        <p className="text-[#575653]">Loading reviews...</p>
+        <p className="text-soft">Loading reviews...</p>
       ) : list.length === 0 ? (
-        <p className="text-[#575653]">No customer has reviewed this seller yet.</p>
+        <p className="text-soft">No customer has reviewed this seller yet.</p>
       ) : (
         <ul className="divide-y divide-black/[0.06]">
           {list.map((f) => (
             <li key={f.id} className={`py-2.5 space-y-1 ${f.status === 'HIDDEN' ? 'opacity-60' : ''}`}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[#F5A524] text-sm">{stars(f.rating)}</span>
+                <span className="text-gold text-sm">{stars(f.rating)}</span>
                 <strong>{f.customerName}</strong>
-                <span className="text-[#575653]">
+                <span className="text-soft">
                   Order {f.orderNumber} · {new Date(f.createdAt).toLocaleDateString('en-PK')}
                 </span>
-                {f.status === 'HIDDEN' && <span className="px-1.5 py-0.5 bg-black/5 text-[10px] font-bold">Hidden</span>}
+                {f.status === 'HIDDEN' && <span className="rounded-md px-1.5 py-0.5 bg-black/5 text-3xs font-bold">Hidden</span>}
                 <button
                   type="button"
                   disabled={busy === f.id}
                   onClick={() => toggle(f)}
-                  className="ml-auto px-2 py-1 border border-black/20 font-semibold disabled:opacity-50 cursor-pointer"
+                  className="ml-auto px-2 py-1 border border-line-2 font-semibold disabled:opacity-50 cursor-pointer rounded-btn"
                 >
                   {f.status === 'HIDDEN' ? 'Show again' : 'Hide'}
                 </button>
               </div>
               {f.comment && <p className="whitespace-pre-line">{f.comment}</p>}
               {f.sellerReply && (
-                <p className="pl-3 border-l-2 border-[#0E7A43] text-[#454441]">
+                <p className="pl-3 border-l-2 border-brand text-soft">
                   <strong>Seller reply:</strong> {f.sellerReply}
                 </p>
               )}

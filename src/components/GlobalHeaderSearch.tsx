@@ -202,7 +202,7 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
 
   const field = (ref: React.RefObject<HTMLInputElement | null>, big: boolean) => (
     <form onSubmit={onSubmit} className="relative flex items-center w-full" role="search">
-      <Search className="w-4 h-4 text-[#787774] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <Search className="w-4 h-4 text-mute absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
       <input
         ref={ref}
         type="search"
@@ -217,7 +217,7 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
         onKeyDown={onArrows}
         placeholder="Search products or shops..."
         aria-label="Search products or shops"
-        className={`w-full pl-9 pr-9 ${big ? 'py-2.5 text-[15px]' : 'py-2 text-[13px]'} rounded-full text-[#141413] bg-[#F3F2EE] border border-black/10 placeholder:text-[#8C8A85] focus:outline-none focus:bg-white focus:border-[#141413] focus:ring-2 focus:ring-black/5 transition-colors [&::-webkit-search-cancel-button]:hidden`}
+        className={`w-full pl-9 pr-9 ${big ? 'py-2.5 text-[15px]' : 'py-2 text-[13px]'} rounded-full text-ink bg-mist border border-line placeholder:text-mute focus:outline-none focus:bg-white focus:border-ink focus:ring-2 focus:ring-black/5 transition-colors [&::-webkit-search-cancel-button]:hidden`}
       />
       {query && (
         <button
@@ -226,7 +226,7 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
             setQuery('');
             ref.current?.focus();
           }}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[#787774] hover:text-[#141413] hover:bg-black/5 cursor-pointer"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-mute hover:text-ink hover:bg-black/5 cursor-pointer"
           aria-label="Clear search"
         >
           <X className="w-3.5 h-3.5" />
@@ -238,7 +238,7 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
   const body = (
     <>
       {/* Category chips */}
-      <div className="flex items-center border-b border-black/[0.06]">
+      <div className="flex items-center border-b border-line">
       <div className="flex-1 min-w-0 px-3 py-2.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {[{ id: 'ALL', name: 'All' }, ...categories].map((c) => {
           const on = (c.id === 'ALL' ? 'ALL' : c.name).toLowerCase() === category.toLowerCase();
@@ -247,8 +247,8 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
               key={c.id}
               type="button"
               onClick={() => setCategory(c.id === 'ALL' ? 'ALL' : c.name)}
-              className={`px-3 py-1 rounded-full text-[12px] whitespace-nowrap cursor-pointer transition-colors ${
-                on ? 'bg-[#141413] text-white' : 'bg-[#F3F2EE] text-[#3A3936] hover:bg-[#E9E7E1]'
+              className={`px-3 py-1 rounded-full text-xs whitespace-nowrap cursor-pointer transition-colors ${
+                on ? 'bg-brand text-white' : 'bg-mist text-ink-2 hover:bg-mist-2'
               }`}
             >
               {c.name}
@@ -260,7 +260,7 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
           <button
             type="button"
             onClick={() => close()}
-            className="mr-2 p-1.5 rounded-full text-[#787774] hover:text-[#141413] hover:bg-black/5 cursor-pointer shrink-0"
+            className="mr-2 p-1.5 rounded-full text-mute hover:text-ink hover:bg-black/5 cursor-pointer shrink-0"
             aria-label="Close search"
             title="Close (Esc)"
           >
@@ -272,25 +272,25 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
       <div className={`overflow-y-auto overscroll-contain ${sheet ? 'flex-1' : 'max-h-[min(400px,calc(100vh-220px))]'}`}>
         {shops.length > 0 && (
           <>
-            <div className="px-4 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#8C8A85]">Shops</div>
+            <div className="px-4 pt-2.5 pb-1 text-2xs font-semibold text-mute">Shops</div>
             <ul aria-label="Shops">
               {shops.map((s) => (
                 <li key={s.id}>
                   <button
                     type="button"
                     onClick={() => pickShop(s.id)}
-                    className="w-full px-4 py-2.5 flex items-center gap-3 text-left cursor-pointer hover:bg-[#F5F4F0]"
+                    className="w-full px-4 py-2.5 flex items-center gap-3 text-left cursor-pointer hover:bg-mist"
                   >
-                    <span className="w-12 h-12 rounded-full bg-[#E8F3EC] shrink-0 overflow-hidden border border-black/[0.06] flex items-center justify-center">
-                      <Store className="w-5 h-5 text-[#0E7A43]" />
+                    <span className="w-12 h-12 rounded-full bg-brand-tint shrink-0 overflow-hidden border border-line flex items-center justify-center">
+                      <Store className="w-5 h-5 text-brand" />
                     </span>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[13px] font-bold text-[#141413] truncate">{s.name}</span>
-                      <span className="block text-[11px] text-[#8C8A85] truncate mt-0.5">
+                      <span className="block text-[13px] font-bold text-ink truncate">{s.name}</span>
+                      <span className="block text-2xs text-mute truncate mt-0.5">
                         {s.code ? `Shop ID ${s.code} · ` : ''}{s.count} product{s.count === 1 ? '' : 's'}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[12px] font-semibold text-[#0E7A43] flex items-center gap-1">
+                    <span className="shrink-0 text-xs font-semibold text-brand flex items-center gap-1">
                       Visit shop <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </button>
@@ -299,7 +299,7 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
             </ul>
           </>
         )}
-        <div className="px-4 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#8C8A85]">
+        <div className="px-4 pt-2.5 pb-1 text-2xs font-semibold text-mute">
           {q ? (total ? 'Products' : shops.length ? 'No products with this name' : 'No results') : 'Popular products'}
         </div>
         {results.length > 0 ? (
@@ -310,18 +310,18 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
                   type="button"
                   onClick={() => pick(p)}
                   onMouseEnter={() => setActive(i)}
-                  className={`w-full px-4 py-2.5 flex items-center gap-3 text-left cursor-pointer ${i === active ? 'bg-[#F5F4F0]' : 'hover:bg-[#F5F4F0]'}`}
+                  className={`w-full px-4 py-2.5 flex items-center gap-3 text-left cursor-pointer ${i === active ? 'bg-mist' : 'hover:bg-mist'}`}
                 >
-                  <span className="w-12 h-12 rounded-lg bg-[#F3F2EE] shrink-0 overflow-hidden border border-black/[0.06]">
+                  <span className="w-12 h-12 rounded-lg bg-mist shrink-0 overflow-hidden border border-line">
                     <ProductImage src={p.primaryImage} alt="" category={p.category} className="w-full h-full object-cover" />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[13px] font-medium text-[#141413] leading-snug line-clamp-2">{p.name}</span>
-                    <span className="block text-[11px] text-[#8C8A85] truncate mt-0.5">{p.category}</span>
+                    <span className="block text-[13px] font-medium text-ink leading-snug line-clamp-2">{p.name}</span>
+                    <span className="block text-2xs text-mute truncate mt-0.5">{p.category}</span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="block text-[13px] font-bold text-[#141413]">{formatMoney(p.price)}</span>
-                    {p.stock > 0 && p.stock <= 5 && <span className="block text-[10px] text-[#B42318] font-medium">Only {p.stock} left</span>}
+                    <span className="block text-[13px] font-bold text-ink">{formatMoney(p.price)}</span>
+                    {p.stock > 0 && p.stock <= 5 && <span className="block text-3xs text-[#B42318] font-medium">Only {p.stock} left</span>}
                   </span>
                 </button>
               </li>
@@ -329,18 +329,18 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
           </ul>
         ) : shops.length || !listOpen ? null : (
           <div className="px-6 py-10 text-center">
-            <Search className="w-7 h-7 mx-auto text-[#C9C6BE]" />
-            <p className="mt-2 text-[13px] font-semibold text-[#141413]">Nothing found for &ldquo;{query.trim()}&rdquo;</p>
-            <p className="mt-1 text-[12px] text-[#8C8A85]">Check the spelling, try a shorter word, or choose "All".</p>
+            <Search className="w-7 h-7 mx-auto text-faint" />
+            <p className="mt-2 text-[13px] font-semibold text-ink">Nothing found for &ldquo;{query.trim()}&rdquo;</p>
+            <p className="mt-1 text-xs text-mute">Check the spelling, try a shorter word, or choose "All".</p>
           </div>
         )}
       </div>
 
-      <div className="p-3 border-t border-black/[0.06]">
+      <div className="p-3 border-t border-line">
         <button
           type="button"
           onClick={seeAll}
-          className="w-full py-2.5 rounded-full bg-[#141413] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 hover:bg-[#2A2A28] cursor-pointer"
+          className="w-full py-2.5 rounded-full bg-brand text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 hover:bg-brand-2 cursor-pointer"
         >
           {q ? (total ? 'See all results' : 'Browse all products') : category === 'ALL' ? 'Browse all products' : `See all in ${category}`}
           <ArrowRight className="w-4 h-4" />
@@ -356,7 +356,7 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
       {isOpen && !sheet && (
         <div
           style={{ left: panelPos.left, width: panelPos.width }}
-          className="absolute top-full mt-2 bg-white rounded-2xl border border-black/10 shadow-2xl z-50 overflow-hidden flex flex-col"
+          className="absolute top-full mt-2 bg-white rounded-2xl border border-line shadow-2xl z-50 overflow-hidden flex flex-col"
         >
           {body}
         </div>
@@ -364,8 +364,8 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
 
       {isOpen && sheet && (
         <div className="fixed inset-0 z-[70] bg-white flex flex-col" role="dialog" aria-label="Search">
-          <div className="flex items-center gap-2 px-2 py-2 border-b border-black/[0.08]">
-            <button type="button" onClick={() => close()} className="p-2 rounded-full text-[#141413] hover:bg-black/5 cursor-pointer shrink-0" aria-label="Close search">
+          <div className="flex items-center gap-2 px-2 py-2 border-b border-line">
+            <button type="button" onClick={() => close()} className="p-2 rounded-full text-ink hover:bg-black/5 cursor-pointer shrink-0" aria-label="Close search">
               <ArrowLeft className="w-5 h-5" />
             </button>
             {field(sheetInputRef, true)}

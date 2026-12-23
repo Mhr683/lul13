@@ -75,23 +75,23 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
       aria-label={`Install ${storeName} App`}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150"
     >
-      <div className="bg-[#FBFBF9] text-[#141413] w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl border border-black/15 rounded-xl overflow-hidden animate-in zoom-in-95 duration-150">
+      <div className="bg-page text-ink w-full max-w-xl max-h-[90vh] flex flex-col shadow-2xl border border-line-2 rounded-xl overflow-hidden animate-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="bg-[#141413] text-[#FBFBF9] px-5 py-4 flex items-center justify-between border-b border-white/10 shrink-0">
+        <div className="bg-ink text-white px-5 py-4 flex items-center justify-between border-b border-white/10 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#C5A059]/20 border border-[#C5A059]/40 flex items-center justify-center text-[#EED9A8] shrink-0 font-display font-bold text-base">
+            <div className="w-9 h-9 rounded-lg bg-gold/20 border border-gold/40 flex items-center justify-center text-gold shrink-0 font-display font-bold text-base">
               {logoInitial}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-display font-semibold text-base sm:text-lg tracking-tight">
+                <h3 className="font-display font-bold text-base sm:text-lg tracking-tight">
                   Install {storeName} App
                 </h3>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-medium border border-emerald-500/30">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-3xs font-medium border border-emerald-500/30">
                   Universal PWA
                 </span>
               </div>
-              <p className="text-[11px] text-white/60">
+              <p className="text-2xs text-white/60">
                 Laptop · PC · Android · iPhone · iPad — 1-Tap Offline Ready
               </p>
             </div>
@@ -122,7 +122,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
           </div>
 
           {isInstalled && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
+            <span className="inline-flex items-center gap-1 text-2xs font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
               <CheckCircle2 className="w-3 h-3 text-emerald-600" />
               Installed
             </span>
@@ -136,8 +136,8 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
             onClick={() => setActiveTab('desktop')}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'desktop'
-                ? 'bg-[#141413] text-[#FBFBF9] shadow-xs'
-                : 'text-[#141413]/70 hover:text-[#141413] hover:bg-black/5'
+                ? 'bg-brand text-white shadow-xs'
+                : 'text-ink/70 hover:text-ink hover:bg-black/5'
             }`}
           >
             <Laptop className="w-3.5 h-3.5" />
@@ -151,7 +151,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'android'
                 ? 'bg-emerald-800 text-white shadow-xs'
-                : 'text-[#141413]/70 hover:text-emerald-800 hover:bg-emerald-50'
+                : 'text-ink/70 hover:text-emerald-800 hover:bg-emerald-50'
             }`}
           >
             <Smartphone className="w-3.5 h-3.5" />
@@ -164,8 +164,8 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
             onClick={() => setActiveTab('ios')}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'ios'
-                ? 'bg-[#141413] text-[#FBFBF9] shadow-xs'
-                : 'text-[#141413]/70 hover:text-[#141413] hover:bg-black/5'
+                ? 'bg-brand text-white shadow-xs'
+                : 'text-ink/70 hover:text-ink hover:bg-black/5'
             }`}
           >
             <Apple className="w-3.5 h-3.5" />
@@ -175,13 +175,13 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-[#FBFBF9]">
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-page">
           {installSuccess ? (
             <div className="py-8 text-center space-y-3">
               <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 border border-emerald-300 text-emerald-700 flex items-center justify-center">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <h4 className="text-lg font-display font-semibold text-[#141413]">
+              <h4 className="text-lg font-display font-bold text-ink">
                 App Successfully Installed!
               </h4>
               <p className="text-xs text-black/60 max-w-sm mx-auto">
@@ -197,11 +197,11 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
               {/* TAB 1: LAPTOP & PC */}
               {activeTab === 'desktop' && (
                 <div className="space-y-4">
-                  <div className="p-4 bg-white border border-black/10 rounded-xl space-y-3">
+                  <div className="p-4 bg-white border border-line rounded-xl space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h4 className="font-semibold text-sm text-[#141413] flex items-center gap-2">
-                          <Laptop className="w-4 h-4 text-[#C5A059]" />
+                        <h4 className="font-semibold text-sm text-ink flex items-center gap-2">
+                          <Laptop className="w-4 h-4 text-gold" />
                           <span>Windows PC, Mac &amp; Linux Desktop</span>
                         </h4>
                         <p className="text-xs text-black/60 mt-1">
@@ -217,7 +217,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
                           type="button"
                           onClick={handleInstallClick}
                           disabled={isInstalling}
-                          className="w-full py-3 bg-[#141413] hover:bg-[#2A2A28] text-[#FBFBF9] rounded-lg text-xs font-semibold flex items-center justify-center gap-2 shadow-md cursor-pointer transition-colors"
+                          className="w-full py-3 bg-brand hover:bg-brand-2 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 shadow-md cursor-pointer transition-colors"
                         >
                           <Download className="w-4 h-4 text-emerald-400" />
                           <span>{isInstalling ? 'Installing...' : '1-Click Install on PC / Laptop'}</span>
@@ -225,9 +225,9 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
                       </div>
                     ) : (
                       <div className="pt-1">
-                        <div className="p-3 bg-[#F4F3EE] rounded-lg text-xs space-y-2 border border-black/10">
-                          <div className="font-medium text-[#141413]">How to install on Laptop / Desktop:</div>
-                          <ol className="list-decimal list-inside space-y-1.5 text-black/70 text-[11px] leading-relaxed">
+                        <div className="p-3 bg-mist rounded-lg text-xs space-y-2 border border-line">
+                          <div className="font-medium text-ink">How to install on Laptop / Desktop:</div>
+                          <ol className="list-decimal list-inside space-y-1.5 text-black/70 text-2xs leading-relaxed">
                             <li>
                               In your browser address bar (top right), click the{' '}
                               <strong>Install App icon (⊞ or ⬇)</strong>.
@@ -240,7 +240,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
                               Click <strong>&quot;Install&quot;</strong> to place an icon on your Desktop &amp; Start menu.
                             </li>
                           </ol>
-                          <p className="text-[11px] text-black/60 pt-1 border-t border-black/10">
+                          <p className="text-2xs text-black/60 pt-1 border-t border-line">
                             No install option? The app may already be installed: look for <strong>{storeName}</strong> in
                             your Start menu. Use Chrome or Edge.
                           </p>
@@ -250,18 +250,18 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 bg-white border border-black/10 rounded-lg flex items-center gap-2.5">
+                    <div className="p-3 bg-white border border-line rounded-lg flex items-center gap-2.5">
                       <Zap className="w-4 h-4 text-amber-600 shrink-0" />
                       <div>
-                        <div className="font-semibold text-[#141413]">Instant Startup</div>
-                        <div className="text-[10px] text-black/50">Launches in &lt; 0.5s from desktop</div>
+                        <div className="font-semibold text-ink">Instant Startup</div>
+                        <div className="text-3xs text-black/50">Launches in &lt; 0.5s from desktop</div>
                       </div>
                     </div>
-                    <div className="p-3 bg-white border border-black/10 rounded-lg flex items-center gap-2.5">
+                    <div className="p-3 bg-white border border-line rounded-lg flex items-center gap-2.5">
                       <WifiOff className="w-4 h-4 text-emerald-600 shrink-0" />
                       <div>
-                        <div className="font-semibold text-[#141413]">Offline Resilient</div>
-                        <div className="text-[10px] text-black/50">Cached catalog &amp; assets</div>
+                        <div className="font-semibold text-ink">Offline Resilient</div>
+                        <div className="text-3xs text-black/50">Cached catalog &amp; assets</div>
                       </div>
                     </div>
                   </div>
@@ -271,10 +271,10 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
               {/* TAB 2: ANDROID MOBILE */}
               {activeTab === 'android' && (
                 <div className="space-y-4">
-                  <div className="p-4 bg-white border border-black/10 rounded-xl space-y-3">
+                  <div className="p-4 bg-white border border-line rounded-xl space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h4 className="font-semibold text-sm text-[#141413] flex items-center gap-2">
+                        <h4 className="font-semibold text-sm text-ink flex items-center gap-2">
                           <Smartphone className="w-4 h-4 text-emerald-600" />
                           <span>Android Mobile &amp; Tablet (WebAPK)</span>
                         </h4>
@@ -302,7 +302,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
                         <div className="font-semibold flex items-center gap-1.5">
                           <span>Android Installation Guide:</span>
                         </div>
-                        <ol className="list-decimal list-inside space-y-1.5 text-[11px] leading-relaxed">
+                        <ol className="list-decimal list-inside space-y-1.5 text-2xs leading-relaxed">
                           <li>
                             In Chrome, tap the <strong>3 dots (⋮)</strong> at the top right.
                           </li>
@@ -313,7 +313,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
                             Tap <strong>&quot;Install&quot;</strong>. The app is added to your app drawer!
                           </li>
                         </ol>
-                        <p className="text-[11px] leading-relaxed text-emerald-900/80 pt-1 border-t border-emerald-200">
+                        <p className="text-2xs leading-relaxed text-emerald-900/80 pt-1 border-t border-emerald-200">
                           No &quot;Install app&quot; in the menu? The app is probably already installed: open{' '}
                           <strong>{storeName}</strong> from your home screen. Using Samsung Internet or another
                           browser? Open this page in <strong>Chrome</strong>.
@@ -323,18 +323,18 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 bg-white border border-black/10 rounded-lg flex items-center gap-2.5">
+                    <div className="p-3 bg-white border border-line rounded-lg flex items-center gap-2.5">
                       <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                       <div>
-                        <div className="font-semibold text-[#141413]">Safe &amp; Compact</div>
-                        <div className="text-[10px] text-black/50">Less than 5MB storage used</div>
+                        <div className="font-semibold text-ink">Safe &amp; Compact</div>
+                        <div className="text-3xs text-black/50">Less than 5MB storage used</div>
                       </div>
                     </div>
-                    <div className="p-3 bg-white border border-black/10 rounded-lg flex items-center gap-2.5">
+                    <div className="p-3 bg-white border border-line rounded-lg flex items-center gap-2.5">
                       <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
                       <div>
-                        <div className="font-semibold text-[#141413]">Full Screen View</div>
-                        <div className="text-[10px] text-black/50">No browser address bar</div>
+                        <div className="font-semibold text-ink">Full Screen View</div>
+                        <div className="text-3xs text-black/50">No browser address bar</div>
                       </div>
                     </div>
                   </div>
@@ -344,11 +344,11 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
               {/* TAB 3: IPHONE & IPAD */}
               {activeTab === 'ios' && (
                 <div className="space-y-4">
-                  <div className="p-4 bg-white border border-black/10 rounded-xl space-y-3.5">
+                  <div className="p-4 bg-white border border-line rounded-xl space-y-3.5">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h4 className="font-semibold text-sm text-[#141413] flex items-center gap-2">
-                          <Apple className="w-4 h-4 text-[#141413]" />
+                        <h4 className="font-semibold text-sm text-ink flex items-center gap-2">
+                          <Apple className="w-4 h-4 text-ink" />
                           <span>Apple iPhone &amp; iPad (iOS Safari)</span>
                         </h4>
                         <p className="text-xs text-black/60 mt-1">
@@ -359,32 +359,32 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
 
                     {/* Step-by-step visual Apple Guide */}
                     <div className="space-y-2.5 pt-1">
-                      <div className="p-3 bg-[#FBFBF9] border border-black/10 rounded-lg flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-full bg-[#141413] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                      <div className="p-3 bg-page border border-line rounded-lg flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-full bg-ink text-white flex items-center justify-center font-bold text-xs shrink-0">
                           1
                         </div>
                         <div className="text-xs text-black/80 flex-1">
                           Tap the <strong>Share button</strong> in the Safari toolbar at the bottom (or top):
-                          <span className="inline-flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded bg-black/5 border border-black/10 font-mono text-[10px]">
-                            <Share className="w-3 h-3 text-[#141413] inline" /> Share
+                          <span className="inline-flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded bg-black/5 border border-line font-mono text-3xs">
+                            <Share className="w-3 h-3 text-ink inline" /> Share
                           </span>
                         </div>
                       </div>
 
-                      <div className="p-3 bg-[#FBFBF9] border border-black/10 rounded-lg flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-full bg-[#141413] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                      <div className="p-3 bg-page border border-line rounded-lg flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-full bg-ink text-white flex items-center justify-center font-bold text-xs shrink-0">
                           2
                         </div>
                         <div className="text-xs text-black/80 flex-1">
                           Scroll down and choose <strong>&quot;Add to Home Screen&quot;</strong>:
-                          <span className="inline-flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded bg-black/5 border border-black/10 font-mono text-[10px]">
-                            <PlusSquare className="w-3 h-3 text-[#141413] inline" /> Add to Home Screen
+                          <span className="inline-flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded bg-black/5 border border-line font-mono text-3xs">
+                            <PlusSquare className="w-3 h-3 text-ink inline" /> Add to Home Screen
                           </span>
                         </div>
                       </div>
 
-                      <div className="p-3 bg-[#FBFBF9] border border-black/10 rounded-lg flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-full bg-[#141413] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                      <div className="p-3 bg-page border border-line rounded-lg flex items-center gap-3">
+                        <div className="w-7 h-7 rounded-full bg-ink text-white flex items-center justify-center font-bold text-xs shrink-0">
                           3
                         </div>
                         <div className="text-xs text-black/80 flex-1">
@@ -410,8 +410,8 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="bg-[#F0EFEA] border-t border-black/10 px-5 py-3 flex items-center justify-between shrink-0 text-xs">
-          <div className="flex items-center gap-2 text-black/60 text-[11px]">
+        <div className="bg-mist border-t border-line px-5 py-3 flex items-center justify-between shrink-0 text-xs">
+          <div className="flex items-center gap-2 text-black/60 text-2xs">
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
             <span>Progressive Web App · Auto Sync &amp; Updates</span>
           </div>
@@ -419,7 +419,7 @@ export const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 bg-[#141413] text-[#FBFBF9] rounded text-xs font-medium hover:bg-[#2A2A28] transition-colors cursor-pointer"
+            className="px-4 py-1.5 bg-brand text-white rounded text-xs font-semibold hover:bg-brand-2 transition-colors cursor-pointer"
           >
             Close
           </button>

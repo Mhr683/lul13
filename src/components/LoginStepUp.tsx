@@ -189,20 +189,20 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
   const left = secondsLeft(status?.codeExpiresAt ?? null);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FBFBF9] p-4">
-      <div className="w-full max-w-md bg-white border border-black/10 p-6 sm:p-8 space-y-5 text-sm text-[#141413]">
+    <div className="min-h-screen flex items-center justify-center bg-page p-4">
+      <div className="w-full max-w-md bg-white border border-line p-6 sm:p-8 space-y-5 text-sm text-ink rounded-card">
         <div>
-          <h2 className="text-xl font-display">Login check</h2>
-          <p className="text-xs text-[#575653] mt-1">
+          <h2 className="text-xl font-display font-bold">Login check</h2>
+          <p className="text-xs text-soft mt-1">
             {portal === 'ADMIN' ? 'Super admin' : 'Seller Center'} · {firebaseUser?.email}
           </p>
         </div>
 
-        {error && <div className="p-2.5 bg-rose-50 border border-rose-300 text-rose-800 text-xs">{error}</div>}
+        {error && <div className="p-2.5 bg-rose-50 border border-rose-300 text-rose-800 text-xs rounded-btn">{error}</div>}
 
         {!status && (
           <div className="space-y-3">
-            <p className="text-xs text-[#575653]">Step 1: show that you are a person, not a robot.</p>
+            <p className="text-xs text-soft">Step 1: show that you are a person, not a robot.</p>
             {siteKey === undefined && <div className="text-xs">Loading...</div>}
             {siteKey && <div ref={captchaBox} />}
             {siteKey && (
@@ -210,14 +210,14 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
                 type="button"
                 disabled={!captchaToken || busy}
                 onClick={start}
-                className="w-full px-4 py-2.5 bg-[#141413] text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+                className="w-full px-4 py-2.5 bg-brand text-white text-xs font-bold disabled:opacity-40 cursor-pointer rounded-btn"
               >
                 {busy ? 'Please wait...' : 'Continue'}
               </button>
             )}
             {siteKey === null && busy && <div className="text-xs">Please wait...</div>}
             {siteKey === null && !busy && error && (
-              <button type="button" onClick={start} className="w-full px-4 py-2.5 bg-[#141413] text-white text-xs font-bold cursor-pointer">
+              <button type="button" onClick={start} className="w-full px-4 py-2.5 bg-brand text-white text-xs font-bold cursor-pointer rounded-btn">
                 Try again
               </button>
             )}
@@ -227,11 +227,11 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
         {waitingForLink && (
           <div className="space-y-2">
             <p className="font-semibold">Check your email</p>
-            <p className="text-xs text-[#575653]">
+            <p className="text-xs text-soft">
               We sent a link to <strong>{status!.email}</strong>. Open the email (on your phone or here) and press
               <strong> "Yes, it's me"</strong> within 10 minutes. This page continues by itself.
             </p>
-            <div className="text-xs text-[#575653] animate-pulse">Waiting for the email link...</div>
+            <div className="text-xs text-soft animate-pulse">Waiting for the email link...</div>
           </div>
         )}
 
@@ -240,7 +240,7 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
             <p className="font-semibold">
               {status!.codeChannel === 'TELEGRAM' ? 'Enter the code sent to your Telegram' : `Enter the code sent to ${status!.email}`}
             </p>
-            <p className="text-xs text-[#575653]">6 characters. Capital and small letters matter.</p>
+            <p className="text-xs text-soft">6 characters. Capital and small letters matter.</p>
             <input
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\s/g, '').slice(0, 6))}
@@ -250,15 +250,15 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
               spellCheck={false}
               inputMode="text"
               placeholder="aB3xK9"
-              className="w-full px-3 py-3 border-2 border-black/20 font-mono text-2xl tracking-[0.4em] text-center"
+              className="w-full px-3 py-3 border border-line-2 font-mono text-2xl tracking-[0.4em] text-center"
             />
-            <div className="text-xs text-[#575653]">
+            <div className="text-xs text-soft">
               {left > 0 ? `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'The code has expired.'}
             </div>
             <button
               type="submit"
               disabled={busy || left === 0}
-              className="w-full px-4 py-2.5 bg-[#141413] text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+              className="w-full px-4 py-2.5 bg-brand text-white text-xs font-bold disabled:opacity-40 cursor-pointer rounded-btn"
             >
               {busy ? 'Checking...' : 'Verify'}
             </button>
@@ -268,7 +268,7 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
           </form>
         )}
 
-        <button type="button" onClick={signOut} className="text-xs underline text-[#575653] cursor-pointer">
+        <button type="button" onClick={signOut} className="text-xs underline text-soft cursor-pointer">
           Logout / use another account
         </button>
       </div>

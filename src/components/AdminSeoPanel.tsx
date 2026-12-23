@@ -37,14 +37,14 @@ const downloadCsv = async (type: string) => {
 };
 
 const card = 'p-4 bg-white border border-black/10 rounded-lg';
-const btn = 'px-3 py-1.5 min-h-[36px] border border-black/20 bg-white font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50';
-const btnDark = 'px-3 py-1.5 min-h-[36px] border border-[#141413] bg-[#141413] text-white font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50';
+const btn = 'rounded-btn px-3 py-1.5 min-h-[36px] border border-black/20 bg-white font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50';
+const btnDark = 'rounded-btn px-3 py-1.5 min-h-[36px] border border-ink bg-ink text-white font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50';
 const input = 'w-full px-2 py-1.5 border border-black/20 bg-white';
-const h4 = 'font-sans text-[12px] font-bold mb-1';
+const h4 = 'font-sans text-xs font-bold mb-1';
 const num = (n: number) => Math.round(n || 0).toLocaleString('en-PK');
 const scoreColor = (s: number) => (s >= 80 ? 'bg-emerald-100 text-emerald-900' : s >= 60 ? 'bg-amber-100 text-amber-900' : 'bg-rose-100 text-rose-900');
 const Count: React.FC<{ value: string; max: number }> = ({ value, max }) => (
-  <span className={`text-[10px] ${value.length > max ? 'text-rose-700 font-bold' : 'text-[#575653]'}`}>
+  <span className={`text-3xs ${value.length > max ? 'text-rose-700 font-bold' : 'text-soft'}`}>
     {value.length}/{max}
   </span>
 );
@@ -72,8 +72,8 @@ const Overview: React.FC = () => {
     api('/api/admin/seo/overview').then(setD, (e) => setError(e.message));
   }, []);
   useEffect(load, [load]);
-  if (error) return <p className="p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>;
-  if (!d) return <p className="text-[#575653]">Loading…</p>;
+  if (error) return <p className="rounded-lg p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>;
+  if (!d) return <p className="text-soft">Loading…</p>;
   const a = d.lastAudit;
   return (
     <div className="space-y-3">
@@ -85,7 +85,7 @@ const Overview: React.FC = () => {
           ['Categories', num(d.categories)],
         ].map(([l, v]) => (
           <div key={l} className={card}>
-            <div className="text-[11px] text-[#575653]">{l}</div>
+            <div className="text-2xs text-soft">{l}</div>
             <div className="text-xl font-bold font-mono mt-1">{v}</div>
           </div>
         ))}
@@ -95,9 +95,9 @@ const Overview: React.FC = () => {
         <div className="divide-y divide-black/5">
           {d.connections.map((c: any) => (
             <div key={c.name} className="py-1.5 flex flex-wrap items-start gap-2">
-              <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${statusColor(c.status)}`}>{c.status}</span>
+              <span className={`px-1.5 py-0.5 text-3xs font-bold rounded ${statusColor(c.status)}`}>{c.status}</span>
               <span className="font-semibold">{c.name}</span>
-              <span className="text-[#575653] basis-full sm:basis-auto sm:flex-1">{c.detail}</span>
+              <span className="text-soft basis-full sm:basis-auto sm:flex-1">{c.detail}</span>
             </div>
           ))}
         </div>
@@ -109,7 +109,7 @@ const Overview: React.FC = () => {
             <table className="w-full">
               <tbody>
                 {d.topIssues.map((i: any) => (
-                  <tr key={i.issue} className="border-t border-black/5">
+                  <tr key={i.issue} className="border-t border-line">
                     <td className="py-1 pr-2">{i.issue}</td>
                     <td className="py-1 text-right font-mono">{num(i.count)}</td>
                   </tr>
@@ -117,7 +117,7 @@ const Overview: React.FC = () => {
               </tbody>
             </table>
           ) : (
-            <p className="text-[#575653]">No problems found.</p>
+            <p className="text-soft">No problems found.</p>
           )}
         </div>
         <div className={card}>
@@ -135,7 +135,7 @@ const Overview: React.FC = () => {
               <li>Live products missing from sitemap: {a.productsNotInSitemap?.length || 0}</li>
             </ul>
           ) : (
-            <p className="text-[#575653]">Not run yet. Open "Technical" and press "Run check now".</p>
+            <p className="text-soft">Not run yet. Open "Technical" and press "Run check now".</p>
           )}
         </div>
       </div>
@@ -221,10 +221,10 @@ const Products: React.FC = () => {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative flex-1 min-w-[200px]">
-          <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-[#575653]" />
+          <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-soft" />
           <input value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} placeholder="Search name, id, category, seller" className={`${input} pl-7`} aria-label="Search products" />
         </label>
-        <select value={filter} onChange={(e) => (setFilter(e.target.value), setPage(0))} className="px-2 py-1.5 border border-black/20 bg-white" aria-label="Filter">
+        <select value={filter} onChange={(e) => (setFilter(e.target.value), setPage(0))} className="px-2 py-1.5 border border-line-2 bg-white" aria-label="Filter">
           <option value="all">All (weakest first)</option>
           <option value="poor">Weak (under 60)</option>
           <option value="fair">Fair (60–79)</option>
@@ -237,13 +237,13 @@ const Products: React.FC = () => {
           <Check className="w-3.5 h-3.5" /> Use suggestion ({picked.size})
         </button>
       </div>
-      {msg && <p className="p-2 bg-emerald-50 border border-emerald-300 text-emerald-900">{msg}</p>}
-      {error && <p className="p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      {msg && <p className="rounded-lg p-2 bg-emerald-50 border border-emerald-300 text-emerald-900">{msg}</p>}
+      {error && <p className="rounded-lg p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
       {!d ? (
-        <p className="text-[#575653]">Loading…</p>
+        <p className="text-soft">Loading…</p>
       ) : (
         <>
-          <p className="text-[#575653]">
+          <p className="text-soft">
             {num(d.total)} product(s) · page {d.page + 1} of {Math.max(1, d.pages)}
           </p>
           <div className="space-y-2">
@@ -261,19 +261,19 @@ const Products: React.FC = () => {
                       setPicked(n);
                     }}
                   />
-                  {r.image ? <img src={r.image} alt="" loading="lazy" className="w-12 h-12 object-cover border border-black/10 shrink-0" /> : null}
+                  {r.image ? <img src={r.image} alt="" loading="lazy" className="w-12 h-12 object-cover border border-line shrink-0" /> : null}
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`px-1.5 py-0.5 rounded font-bold font-mono ${scoreColor(r.score)}`}>{r.score}</span>
                       <span className="font-semibold break-words">{r.name}</span>
                     </div>
-                    <div className="text-[#575653]">
+                    <div className="text-soft">
                       {r.category} · {r.seller} · PKR {num(r.price)} {r.seoManual ? '· own SEO text' : r.seoUpdatedBy === 'automation' ? '· filled by automation (review)' : ''}
                     </div>
-                    <div className="mt-1 p-2 bg-[#F7F6F2] border border-black/5">
+                    <div className="mt-1 p-2 bg-mist border border-line rounded-btn">
                       <div className="text-[#1a0dab] break-words">{r.googleTitle}</div>
-                      <div className="text-[#4d5156] break-words">{r.googleDescription}</div>
-                      {r.imageAlt && <div className="mt-1 text-[#575653] break-words">Picture ALT text: {r.imageAlt}</div>}
+                      <div className="text-ink break-words">{r.googleDescription}</div>
+                      {r.imageAlt && <div className="mt-1 text-soft break-words">Picture ALT text: {r.imageAlt}</div>}
                     </div>
                     {r.issues.length > 0 && (
                       <ul className="mt-1 list-disc pl-4 text-[#8a3b12]">
@@ -375,17 +375,17 @@ const Categories: React.FC = () => {
       setBusy(false);
     }
   };
-  if (!d) return error ? <p className="p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p> : <p className="text-[#575653]">Loading…</p>;
+  if (!d) return error ? <p className="rounded-lg p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p> : <p className="text-soft">Loading…</p>;
   return (
     <div className="space-y-2">
-      {msg && <p className="p-2 bg-emerald-50 border border-emerald-300 text-emerald-900">{msg}</p>}
-      {error && <p className="p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      {msg && <p className="rounded-lg p-2 bg-emerald-50 border border-emerald-300 text-emerald-900">{msg}</p>}
+      {error && <p className="rounded-lg p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
       {d.rows.map((c: any) => (
         <div key={c.slug} className={card}>
           <div className="flex flex-wrap items-center gap-2">
             <span className={`px-1.5 py-0.5 rounded font-bold font-mono ${scoreColor(c.score)}`}>{c.score}</span>
             <span className="font-semibold">{c.name}</span>
-            <span className="text-[#575653]">{c.products} products</span>
+            <span className="text-soft">{c.products} products</span>
             <span className="flex-1" />
             <a className={btn} href={c.url} target="_blank" rel="noreferrer">
               Open page
@@ -396,7 +396,7 @@ const Categories: React.FC = () => {
           </div>
           {open === c.slug && form && (
             <div className="mt-3 space-y-2">
-              {!c.saved.seoIntro && <p className="p-2 bg-amber-50 border border-amber-300">A suggested draft is filled in from today's live prices. Check it, change anything, then save.</p>}
+              {!c.saved.seoIntro && <p className="rounded-lg p-2 bg-amber-50 border border-amber-300">A suggested draft is filled in from today's live prices. Check it, change anything, then save.</p>}
               <label className="block">
                 <span className="flex justify-between font-semibold">
                   Google title <Count value={form.seoTitle} max={65} />
@@ -418,7 +418,7 @@ const Categories: React.FC = () => {
               <div className="space-y-1">
                 <span className="font-semibold">Questions & answers (up to 8)</span>
                 {form.seoFaq.map((f: any, i: number) => (
-                  <div key={i} className="grid gap-1 p-2 border border-black/10">
+                  <div key={i} className="grid gap-1 p-2 border border-line rounded-lg">
                     <input className={input} placeholder="Question" maxLength={200} value={f.q} onChange={(e) => setForm({ ...form, seoFaq: form.seoFaq.map((x: any, j: number) => (j === i ? { ...x, q: e.target.value } : x)) })} />
                     <textarea className={input} rows={2} placeholder="Answer" maxLength={600} value={f.a} onChange={(e) => setForm({ ...form, seoFaq: form.seoFaq.map((x: any, j: number) => (j === i ? { ...x, a: e.target.value } : x)) })} />
                     <button type="button" className={`${btn} justify-self-start`} onClick={() => setForm({ ...form, seoFaq: form.seoFaq.filter((_: any, j: number) => j !== i) })}>
@@ -470,7 +470,7 @@ const Keywords: React.FC = () => {
       setError(e.message);
     }
   };
-  if (!d) return error ? <p className="p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p> : <p className="text-[#575653]">Loading…</p>;
+  if (!d) return error ? <p className="rounded-lg p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p> : <p className="text-soft">Loading…</p>;
   const rows = d.rows.filter((r: any) => !q || r.keyword.includes(q.toLowerCase()) || r.url.includes(q));
   return (
     <div className="space-y-3">
@@ -480,10 +480,10 @@ const Keywords: React.FC = () => {
           <br />
           <b>Search Console:</b> {d.searchConsole}
         </p>
-        <p className="mt-1 text-[#575653]">Each keyword points to one page, so two pages do not compete for the same search.</p>
+        <p className="mt-1 text-soft">Each keyword points to one page, so two pages do not compete for the same search.</p>
       </div>
       {d.conflicts.length > 0 && (
-        <div className="p-3 bg-amber-50 border border-amber-300">
+        <div className="p-3 bg-amber-50 border border-amber-300 rounded-btn">
           <b>{d.conflicts.length} keyword(s) point to more than one page:</b>
           <ul className="list-disc pl-4">
             {d.conflicts.slice(0, 20).map((c: any) => (
@@ -507,13 +507,13 @@ const Keywords: React.FC = () => {
         {error && <p className="mt-2 text-rose-800">{error}</p>}
       </div>
       <label className="relative block">
-        <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-[#575653]" />
+        <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-soft" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter keywords" className={`${input} pl-7`} aria-label="Filter keywords" />
       </label>
       <div className={`${card} overflow-x-auto`}>
         <table className="w-full min-w-[480px]">
           <thead>
-            <tr className="text-left text-[#575653]">
+            <tr className="text-left text-soft">
               <th className="py-1 pr-2">Keyword</th>
               <th className="py-1 pr-2">Page</th>
               <th className="py-1 pr-2">Type</th>
@@ -522,7 +522,7 @@ const Keywords: React.FC = () => {
           </thead>
           <tbody>
             {rows.slice(0, 300).map((r: any) => (
-              <tr key={r.keyword} className="border-t border-black/5">
+              <tr key={r.keyword} className="border-t border-line">
                 <td className="py-1 pr-2">{r.keyword}</td>
                 <td className="py-1 pr-2 break-all">
                   <a href={r.url} target="_blank" rel="noreferrer" className="underline">
@@ -541,7 +541,7 @@ const Keywords: React.FC = () => {
             ))}
           </tbody>
         </table>
-        {rows.length > 300 && <p className="mt-1 text-[#575653]">First 300 of {num(rows.length)} shown. Use the filter or the CSV in Reports.</p>}
+        {rows.length > 300 && <p className="mt-1 text-soft">First 300 of {num(rows.length)} shown. Use the filter or the CSV in Reports.</p>}
       </div>
     </div>
   );
@@ -591,7 +591,7 @@ const Blog: React.FC = () => {
       setError(e.message || 'Not a valid JSON file.');
     }
   };
-  if (!posts) return error ? <p className="p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p> : <p className="text-[#575653]">Loading…</p>;
+  if (!posts) return error ? <p className="rounded-lg p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p> : <p className="text-soft">Loading…</p>;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -608,9 +608,9 @@ const Blog: React.FC = () => {
           </a>
         )}
       </div>
-      <p className="text-[#575653]">Drafts are not public. Only "Publish" puts a guide on the store (footer link, sitemap, Google). Write true, helpful text: no fake reviews, no "No.1" or "guaranteed" claims.</p>
-      {msg && <p className="p-2 bg-emerald-50 border border-emerald-300 text-emerald-900">{msg}</p>}
-      {error && <p className="p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      <p className="text-soft">Drafts are not public. Only "Publish" puts a guide on the store (footer link, sitemap, Google). Write true, helpful text: no fake reviews, no "No.1" or "guaranteed" claims.</p>
+      {msg && <p className="rounded-lg p-2 bg-emerald-50 border border-emerald-300 text-emerald-900">{msg}</p>}
+      {error && <p className="rounded-lg p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
       {form && (
         <div className={`${card} space-y-2`}>
           <h3 className="font-sans text-[13px] font-bold">{isNew ? 'New guide' : `Edit: /blog/${form.slug}`}</h3>
@@ -635,7 +635,7 @@ const Blog: React.FC = () => {
           <label className="block">
             <span className="font-semibold">Products shown under the guide: words in the product name (comma separated)</span>
             <input className={input} maxLength={300} placeholder="e.g. power bank" value={form.productMatch || ''} onChange={(e) => setForm({ ...form, productMatch: e.target.value })} />
-            <span className="text-[#575653]">Only products whose name contains one of these words are shown (up to 6). Empty or no match = no product list.</span>
+            <span className="text-soft">Only products whose name contains one of these words are shown (up to 6). Empty or no match = no product list.</span>
           </label>
           <label className="block">
             <span className="font-semibold">Never show products whose name contains (comma separated)</span>
@@ -661,7 +661,7 @@ const Blog: React.FC = () => {
           <div className="space-y-1">
             <span className="font-semibold">Questions & answers (up to 8)</span>
             {form.faq.map((f: any, i: number) => (
-              <div key={i} className="grid gap-1 p-2 border border-black/10">
+              <div key={i} className="grid gap-1 p-2 border border-line rounded-lg">
                 <input className={input} placeholder="Question" maxLength={200} value={f.q} onChange={(e) => setForm({ ...form, faq: form.faq.map((x: any, j: number) => (j === i ? { ...x, q: e.target.value } : x)) })} />
                 <textarea className={input} rows={2} placeholder="Answer" maxLength={800} value={f.a} onChange={(e) => setForm({ ...form, faq: form.faq.map((x: any, j: number) => (j === i ? { ...x, a: e.target.value } : x)) })} />
                 <button type="button" className={`${btn} justify-self-start`} onClick={() => setForm({ ...form, faq: form.faq.filter((_: any, j: number) => j !== i) })}>
@@ -694,13 +694,13 @@ const Blog: React.FC = () => {
         </div>
       )}
       {posts.length === 0 ? (
-        <p className="text-[#575653]">No guides yet.</p>
+        <p className="text-soft">No guides yet.</p>
       ) : (
         posts.map((p) => (
           <div key={p.slug} className={`${card} flex flex-wrap items-center gap-2`}>
-            <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${statusBadge[p.status] || ''}`}>{p.status}</span>
+            <span className={`px-1.5 py-0.5 text-3xs font-bold rounded ${statusBadge[p.status] || ''}`}>{p.status}</span>
             <span className="font-semibold flex-1 min-w-[180px]">{p.title}</span>
-            <span className="text-[#575653]">
+            <span className="text-soft">
               {p.body.length.toLocaleString('en-PK')} chars · {Number(p.productCount) > 0 ? `${p.productCount} matching products` : 'no product list'} · {p.updatedAt?.slice(0, 10)}
             </span>
             {p.status === 'PUBLISHED' && (
@@ -721,12 +721,12 @@ const Blog: React.FC = () => {
 // ---------------------------------------------------------------- technical
 
 const List: React.FC<{ title: string; items?: string[] }> = ({ title, items }) => (
-  <div className="py-1.5 border-t border-black/5">
+  <div className="py-1.5 border-t border-line">
     <div className="flex justify-between">
       <span>{title}</span>
       <span className={`font-mono font-bold ${items?.length ? 'text-rose-700' : 'text-emerald-700'}`}>{items?.length || 0}</span>
     </div>
-    {!!items?.length && <div className="text-[#575653] break-all">{items.slice(0, 10).join(' · ')}</div>}
+    {!!items?.length && <div className="text-soft break-all">{items.slice(0, 10).join(' · ')}</div>}
   </div>
 );
 
@@ -777,13 +777,13 @@ const SearchConsole: React.FC = () => {
           <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} /> {busy ? 'Reading…' : 'Refresh now'}
         </button>
       </div>
-      {error && <p className="p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
-      {!d && !error && <p className="text-[#575653]">Loading…</p>}
+      {error && <p className="rounded-lg p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      {!d && !error && <p className="text-soft">Loading…</p>}
       {d && (d.error || !d.connected) && <NotConnected d={d} what="Search Console" />}
-      {d?.note && <p className="text-[#575653]">{d.note}</p>}
+      {d?.note && <p className="text-soft">{d.note}</p>}
       {d?.connected && d.totals && (
         <div className="space-y-3 mt-2">
-          <p className="text-[#575653]">
+          <p className="text-soft">
             {d.site} · {d.range?.from} to {d.range?.to} (Google data is 2–3 days behind) · read {when(d.fetchedAt)} UTC
           </p>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
@@ -793,17 +793,17 @@ const SearchConsole: React.FC = () => {
               ['CTR', pct(d.totals.ctr), `previous ${pct(d.previous?.ctr)}`],
               ['Average position', d.totals.position ? d.totals.position.toFixed(1) : '—', d.previous?.position ? `previous ${d.previous.position.toFixed(1)}` : ''],
             ].map(([l, v, sub]) => (
-              <div key={l} className="p-3 border border-black/10 rounded-lg">
-                <div className="text-[11px] text-[#575653]">{l}</div>
+              <div key={l} className="p-3 border border-line rounded-lg">
+                <div className="text-2xs text-soft">{l}</div>
                 <div className="text-xl font-bold font-mono mt-1">{v}</div>
-                <div className="text-[10px] text-[#575653]">{sub}</div>
+                <div className="text-3xs text-soft">{sub}</div>
               </div>
             ))}
           </div>
           {hist.length > 0 && (
             <div>
               <h4 className={h4}>Last 90 days (bars = impressions, dark = clicks)</h4>
-              <div className="flex items-end gap-px h-24 border-b border-black/10" role="img" aria-label="Daily impressions and clicks">
+              <div className="flex items-end gap-px h-24 border-b border-line" role="img" aria-label="Daily impressions and clicks">
                 {hist.map((h) => (
                   <div key={h.date} className="flex-1 relative h-full" title={`${h.date}: ${h.clicks} clicks, ${h.impressions} impressions`}>
                     <div className="absolute bottom-0 inset-x-0 bg-sky-200" style={{ height: `${(h.impressions / maxImp) * 100}%` }} />
@@ -811,7 +811,7 @@ const SearchConsole: React.FC = () => {
                   </div>
                 ))}
               </div>
-              <div className="flex justify-between text-[10px] text-[#575653]"><span>{hist[0]?.date}</span><span>{hist[hist.length - 1]?.date}</span></div>
+              <div className="flex justify-between text-3xs text-soft"><span>{hist[0]?.date}</span><span>{hist[hist.length - 1]?.date}</span></div>
             </div>
           )}
           <div className="grid lg:grid-cols-2 gap-3">
@@ -823,10 +823,10 @@ const SearchConsole: React.FC = () => {
                 <h4 className={h4}>{t}</h4>
                 {rows?.length ? (
                   <table className="w-full min-w-[360px]">
-                    <thead className="text-left text-[#575653]"><tr><th className="py-1 pr-2">{t === 'Top pages' ? 'Page' : 'Search'}</th><th className="text-right pr-2">Clicks</th><th className="text-right pr-2">Impr.</th><th className="text-right">Pos.</th></tr></thead>
+                    <thead className="text-left text-soft"><tr><th className="py-1 pr-2">{t === 'Top pages' ? 'Page' : 'Search'}</th><th className="text-right pr-2">Clicks</th><th className="text-right pr-2">Impr.</th><th className="text-right">Pos.</th></tr></thead>
                     <tbody>
                       {rows.map((r: any) => (
-                        <tr key={r.key} className="border-t border-black/5 align-top">
+                        <tr key={r.key} className="border-t border-line align-top">
                           <td className="py-1 pr-2 break-all">{t === 'Top pages' ? r.key.replace(/^https?:\/\/[^/]+/, '') || '/' : r.key}</td>
                           <td className="text-right pr-2 font-mono">{num(r.clicks)}</td>
                           <td className="text-right pr-2 font-mono">{num(r.impressions)}</td>
@@ -836,7 +836,7 @@ const SearchConsole: React.FC = () => {
                     </tbody>
                   </table>
                 ) : (
-                  <p className="text-[#575653]">No data from Google yet.</p>
+                  <p className="text-soft">No data from Google yet.</p>
                 )}
               </div>
             ))}
@@ -847,7 +847,7 @@ const SearchConsole: React.FC = () => {
               <table className="w-full min-w-[420px]">
                 <tbody>
                   {d.sitemaps.map((s: any) => (
-                    <tr key={s.path} className="border-t border-black/5">
+                    <tr key={s.path} className="border-t border-line">
                       <td className="py-1 pr-2 break-all">{s.path}</td>
                       <td className="pr-2">read {when(s.lastDownloaded)}</td>
                       <td className="pr-2">{s.pending ? 'pending' : 'processed'}</td>
@@ -857,12 +857,12 @@ const SearchConsole: React.FC = () => {
                 </tbody>
               </table>
             ) : (
-              <p className="text-[#575653]">No sitemap submitted in Search Console.</p>
+              <p className="text-soft">No sitemap submitted in Search Console.</p>
             )}
           </div>
         </div>
       )}
-      <div className="mt-3 pt-2 border-t border-black/10">
+      <div className="mt-3 pt-2 border-t border-line">
         <h4 className={h4}>Check one page in Google (URL inspection, 30 a day)</h4>
         <div className="flex flex-col sm:flex-row gap-2">
           <input className={input} placeholder="https://anokhashopinghub.shop/p/…" value={url} onChange={(e) => setUrl(e.target.value)} />
@@ -870,14 +870,14 @@ const SearchConsole: React.FC = () => {
             <Search className="w-3.5 h-3.5" /> {insBusy ? 'Checking…' : 'Check'}
           </button>
         </div>
-        {ins?.error && <p className="mt-1 p-2 bg-rose-50 border border-rose-300 text-rose-900">{ins.error}</p>}
+        {ins?.error && <p className="rounded-lg mt-1 p-2 bg-rose-50 border border-rose-300 text-rose-900">{ins.error}</p>}
         {ins && !ins.error && (
           <ul className="mt-2 space-y-0.5 break-words">
             <li><b>{ins.verdict === 'PASS' ? 'On Google' : ins.verdict}</b> · {ins.coverage}</li>
             <li>Last crawl: {when(ins.lastCrawl)} {ins.crawledAs && `(${ins.crawledAs.toLowerCase()})`} · fetch: {ins.fetch || '—'} · robots: {ins.robots || '—'}</li>
             <li>Google's canonical: {ins.googleCanonical || '—'}</li>
             {ins.richResults?.length > 0 && <li>Rich results: {ins.richResults.join(', ')}</li>}
-            <li className="text-[#575653]">{ins.checksLeftToday} checks left today</li>
+            <li className="text-soft">{ins.checksLeftToday} checks left today</li>
           </ul>
         )}
       </div>
@@ -913,13 +913,13 @@ const Technical: React.FC = () => {
         <button type="button" className={btnDark} disabled={busy} onClick={run}>
           <Play className="w-3.5 h-3.5" /> {busy ? 'Checking… (about a minute)' : 'Run check now'}
         </button>
-        <span className="text-[#575653]">Reads the sitemap, robots.txt, every category / policy page and 40 product pages the way Google does.</span>
+        <span className="text-soft">Reads the sitemap, robots.txt, every category / policy page and 40 product pages the way Google does.</span>
       </div>
-      {error && <p className="p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      {error && <p className="rounded-lg p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
       {!list ? (
-        <p className="text-[#575653]">Loading…</p>
+        <p className="text-soft">Loading…</p>
       ) : !a ? (
-        <p className="text-[#575653]">No check yet.</p>
+        <p className="text-soft">No check yet.</p>
       ) : (
         <div className="grid lg:grid-cols-2 gap-3">
           <div className={card}>
@@ -930,7 +930,7 @@ const Technical: React.FC = () => {
               <span>robots.txt with sitemap</span>
               <b className={a.robotsOk ? 'text-emerald-700' : 'text-rose-700'}>{a.robotsOk ? 'OK' : 'Problem'}</b>
             </div>
-            <div className="py-1.5 flex justify-between border-t border-black/5">
+            <div className="py-1.5 flex justify-between border-t border-line">
               <span>Sitemap</span>
               <b>
                 HTTP {a.sitemapStatus} · {num(a.sitemapUrls)} URLs
@@ -956,7 +956,7 @@ const Technical: React.FC = () => {
               ['Not in Google feed', a.notInGoogleFeed],
               ['Pictures hot-linked from other websites', a.hotlinkedPictures],
             ].map(([l, v]) => (
-              <div key={l as string} className="py-1.5 flex justify-between border-t border-black/5">
+              <div key={l as string} className="py-1.5 flex justify-between border-t border-line">
                 <span>{l}</span>
                 <b className="font-mono">{typeof v === 'number' ? num(v) : v}</b>
               </div>
@@ -966,7 +966,7 @@ const Technical: React.FC = () => {
               <table className="w-full min-w-[300px]">
                 <tbody>
                   {list.slice(0, 14).map((x) => (
-                    <tr key={x.day} className="border-t border-black/5">
+                    <tr key={x.day} className="border-t border-line">
                       <td className="py-1">{x.day}</td>
                       <td className="py-1">score {x.avgScore}</td>
                       <td className="py-1">{(x.non200?.length || 0) + (x.noindex?.length || 0) + (x.invalidStructuredData?.length || 0)} page problem(s)</td>
@@ -986,7 +986,7 @@ const Technical: React.FC = () => {
 
 // Google's own answer, read from the Merchant API (read-only); NOT CONNECTED with the reason when it can't
 const NotConnected: React.FC<{ d: any; what: string }> = ({ d, what }) => (
-  <div className="p-2 bg-amber-50 border border-amber-300 text-amber-950">
+  <div className="p-2 bg-amber-50 border border-amber-300 text-amber-950 rounded-btn">
     <b>NOT CONNECTED</b> · {what} could not be read{d?.failedAt ? ` (${String(d.failedAt).slice(0, 16).replace('T', ' ')} UTC)` : ''}.
     {d?.error && <div className="mt-1 break-words">Google said: {d.error}</div>}
     {d?.fix && <div className="mt-1 font-semibold">{d.fix}</div>}
@@ -1021,13 +1021,13 @@ const MerchantGoogle: React.FC = () => {
           <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} /> {busy ? 'Reading…' : 'Refresh now'}
         </button>
       </div>
-      {error && <p className="p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
-      {!d && !error && <p className="text-[#575653]">Loading…</p>}
+      {error && <p className="rounded-lg p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      {!d && !error && <p className="text-soft">Loading…</p>}
       {d && (d.error || !d.connected) && <NotConnected d={d} what="Merchant Center" />}
-      {d?.note && <p className="text-[#575653]">{d.note}</p>}
+      {d?.note && <p className="text-soft">{d.note}</p>}
       {d?.connected && d.counts && (
         <div className="space-y-3 mt-2">
-          <p className="text-[#575653]">
+          <p className="text-soft">
             Last successful read: <b>{when(d.fetchedAt)} UTC</b> ({d.by}) · reads itself every 6 hours{d.merchantId ? ` · account ${d.merchantId}` : ''}
           </p>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
@@ -1037,8 +1037,8 @@ const MerchantGoogle: React.FC = () => {
               ['Under review', d.counts.pending, 'bg-amber-50'],
               ['At Google / in store feed', `${num(d.counts.total)} / ${num(d.storeProductsInFeed)}`, 'bg-white'],
             ].map(([l, v, bg]: any) => (
-              <div key={l} className={`p-3 border border-black/10 rounded-lg ${bg}`}>
-                <div className="text-[11px] text-[#575653]">{l}</div>
+              <div key={l} className={`p-3 border border-line rounded-lg ${bg}`}>
+                <div className="text-2xs text-soft">{l}</div>
                 <div className="text-xl font-bold font-mono mt-1">{typeof v === 'number' ? num(v) : v}</div>
               </div>
             ))}
@@ -1047,12 +1047,12 @@ const MerchantGoogle: React.FC = () => {
             <div className="overflow-x-auto">
               <h4 className={h4}>Feed (data source)</h4>
               <table className="w-full min-w-[520px]">
-                <thead className="text-left text-[#575653]">
+                <thead className="text-left text-soft">
                   <tr><th className="py-1 pr-2">Name</th><th className="pr-2">Last fetch</th><th className="pr-2">State</th><th className="pr-2 text-right">Items</th><th className="text-right">Feed issues</th></tr>
                 </thead>
                 <tbody>
                   {d.dataSources.map((s: any) => (
-                    <tr key={s.name} className="border-t border-black/5 align-top">
+                    <tr key={s.name} className="border-t border-line align-top">
                       <td className="py-1 pr-2">{s.name}</td>
                       <td className="pr-2">{when(s.lastUpload)}</td>
                       <td className="pr-2">{s.state}</td>
@@ -1068,7 +1068,7 @@ const MerchantGoogle: React.FC = () => {
             <div>
               <h4 className={h4}>Account warnings</h4>
               {d.accountIssues.map((x: any, i: number) => (
-                <div key={i} className="py-1 border-t border-black/5"><b>{x.severity}</b> · {x.title}{x.detail ? ` — ${x.detail}` : ''}</div>
+                <div key={i} className="py-1 border-t border-line"><b>{x.severity}</b> · {x.title}{x.detail ? ` — ${x.detail}` : ''}</div>
               ))}
             </div>
           )}
@@ -1078,33 +1078,33 @@ const MerchantGoogle: React.FC = () => {
               <table className="w-full min-w-[520px]">
                 <tbody>
                   {d.issues.map((i: any) => (
-                    <tr key={`${i.code}${i.attribute}`} className="border-t border-black/5 align-top">
+                    <tr key={`${i.code}${i.attribute}`} className="border-t border-line align-top">
                       <td className="py-1 pr-2">{i.description}{i.attribute ? ` (${i.attribute})` : ''}</td>
-                      <td className="pr-2 text-[#575653]">{/DISAPPROVED/i.test(i.severity) ? 'blocks the product' : i.severity.toLowerCase().replace(/_/g, ' ')}</td>
+                      <td className="pr-2 text-soft">{/DISAPPROVED/i.test(i.severity) ? 'blocks the product' : i.severity.toLowerCase().replace(/_/g, ' ')}</td>
                       <td className="text-right font-mono">{num(i.count)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             ) : (
-              <p className="text-[#575653]">None reported.</p>
+              <p className="text-soft">None reported.</p>
             )}
           </div>
           {d.notApproved?.length > 0 && (
             <details>
               <summary className="cursor-pointer font-bold">Not approved products ({d.notApproved.length})</summary>
               {d.notApproved.map((x: any) => (
-                <div key={x.id} className="py-1 border-t border-black/5 break-words">
-                  <span className="font-mono text-[11px]">{x.id}</span> · {x.name} — <span className="text-rose-800">{x.reasons.join('; ') || 'see Merchant Center'}</span>
+                <div key={x.id} className="py-1 border-t border-line break-words">
+                  <span className="font-mono text-2xs">{x.id}</span> · {x.name} — <span className="text-rose-800">{x.reasons.join('; ') || 'see Merchant Center'}</span>
                 </div>
               ))}
             </details>
           )}
           <details>
             <summary className="cursor-pointer font-bold">Price / stock different at Google ({d.mismatchCount || 0})</summary>
-            <p className="text-[#575653] my-1">Google fetches the feed once a day, so a change made today can show here until the next fetch.</p>
+            <p className="text-soft my-1">Google fetches the feed once a day, so a change made today can show here until the next fetch.</p>
             {(d.mismatches || []).map((x: any) => (
-              <div key={`${x.id}${x.field}`} className="py-1 border-t border-black/5 break-words">
+              <div key={`${x.id}${x.field}`} className="py-1 border-t border-line break-words">
                 {x.name} · {x.field}: Google {x.google}, store {x.store}
               </div>
             ))}
@@ -1121,7 +1121,7 @@ const Merchant: React.FC = () => {
   useEffect(() => {
     api('/api/admin/seo/merchant').then(setD, (e) => setError(e.message));
   }, []);
-  if (!d) return error ? <p className="p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p> : <p className="text-[#575653]">Loading…</p>;
+  if (!d) return error ? <p className="rounded-lg p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p> : <p className="text-soft">Loading…</p>;
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1131,7 +1131,7 @@ const Merchant: React.FC = () => {
           ['In Meta (FB / IG) feed', d.inMetaFeed],
         ].map(([l, v]) => (
           <div key={l} className={card}>
-            <div className="text-[11px] text-[#575653]">{l}</div>
+            <div className="text-2xs text-soft">{l}</div>
             <div className="text-xl font-bold font-mono mt-1">{num(v)}</div>
           </div>
         ))}
@@ -1142,7 +1142,7 @@ const Merchant: React.FC = () => {
           <br />
           <b>Meta feed:</b> {d.metaFeedUrl}
         </p>
-        <p className="mt-1 text-[#575653]">{d.merchantCenterApi}</p>
+        <p className="mt-1 text-soft">{d.merchantCenterApi}</p>
       </div>
       <MerchantGoogle />
       <div className="grid lg:grid-cols-2 gap-3">
@@ -1152,7 +1152,7 @@ const Merchant: React.FC = () => {
         ].map(([t, list]: any) => (
           <div key={t} className={card}>
             <h3 className="font-sans text-[13px] font-bold mb-1">{t}</h3>
-            {list.length ? list.map((x: any) => <div key={x.reason} className="flex justify-between py-1 border-t border-black/5"><span>{x.reason}</span><b className="font-mono">{x.count}</b></div>) : <p className="text-[#575653]">None</p>}
+            {list.length ? list.map((x: any) => <div key={x.reason} className="flex justify-between py-1 border-t border-line"><span>{x.reason}</span><b className="font-mono">{x.count}</b></div>) : <p className="text-soft">None</p>}
           </div>
         ))}
       </div>
@@ -1195,12 +1195,12 @@ const Schedules: React.FC = () => {
     }
   };
   const row = (t: string, schedule: string, last: string, err: string, extra?: React.ReactNode) => (
-    <div key={t} className="py-1.5 border-t border-black/5 first:border-t-0">
+    <div key={t} className="py-1.5 border-t border-line first:border-t-0">
       <div className="flex flex-wrap justify-between gap-x-2">
         <b>{t}</b>
-        <span className="text-[#575653]">{schedule}</span>
+        <span className="text-soft">{schedule}</span>
       </div>
-      <div className="text-[#575653] break-words">
+      <div className="text-soft break-words">
         Last run: {pkWhen(last)}
         {extra}
       </div>
@@ -1211,19 +1211,19 @@ const Schedules: React.FC = () => {
   return (
     <div className={card}>
       <h3 className="font-sans text-[13px] font-bold mb-1">Schedules & saved reports</h3>
-      <p className="text-[#575653] mb-2">All of these run inside the store server (not on this browser or the Claude app), in Pakistan time. A run missed while the server was off runs after the next start.</p>
-      {error && <p className="p-2 mb-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      <p className="text-soft mb-2">All of these run inside the store server (not on this browser or the Claude app), in Pakistan time. A run missed while the server was off runs after the next start.</p>
+      {error && <p className="rounded-lg p-2 mb-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
       {!d ? (
-        <p className="text-[#575653]">Loading…</p>
+        <p className="text-soft">Loading…</p>
       ) : (
         <>
           {d.builtIn.map((j: any) => row(j.title, j.schedule, j.lastRunAt, j.lastError))}
           {d.jobs.map((j: any) =>
             row(j.title, j.schedule, j.lastRunAt, j.lastError, <> · next: {pkWhen(j.next)}{j.tries > 1 && ` · try ${j.tries} of 3`}</>)
           )}
-          <div className="mt-2 pt-2 border-t border-black/10 flex flex-wrap items-center gap-2">
+          <div className="mt-2 pt-2 border-t border-line flex flex-wrap items-center gap-2">
             <h4 className={h4 + ' w-full'}>Saved reports</h4>
-            {d.reports.length === 0 && <span className="text-[#575653]">None yet. The first weekly report is made on Monday 04:00, or make one now.</span>}
+            {d.reports.length === 0 && <span className="text-soft">None yet. The first weekly report is made on Monday 04:00, or make one now.</span>}
             {d.reports.map((r: any) => (
               <button key={r.id} type="button" className={btn} onClick={() => view(r.id)}>
                 {r.title} · {r.period}
@@ -1234,7 +1234,7 @@ const Schedules: React.FC = () => {
             </button>
           </div>
           {open && (
-            <div className="mt-2 p-3 bg-[#f5f4ef] border border-black/10 rounded break-words">
+            <div className="mt-2 p-3 bg-mist border border-line rounded break-words">
               <div className="flex flex-wrap justify-between gap-2 mb-1">
                 <b>
                   {open.title} · {open.period}
@@ -1243,14 +1243,14 @@ const Schedules: React.FC = () => {
                   Close
                 </button>
               </div>
-              <div className="text-[#575653] mb-1">
+              <div className="text-soft mb-1">
                 Made {pkWhen(open.createdAt)} ({open.by}) · live products: {num(open.liveProducts)}
               </div>
               <div>
                 <b>Google Search</b>{' '}
                 {s ? `${open.search.range?.from} → ${open.search.range?.to}: ${num(s.clicks)} clicks, ${num(s.impressions)} impressions, CTR ${(s.ctr * 100).toFixed(1)}%, average position ${s.position.toFixed(1)}` : open.search?.notConnected}
               </div>
-              {open.search?.topQueries?.length > 0 && <div className="text-[#575653]">Top searches: {open.search.topQueries.slice(0, 5).map((q: any) => `${q.key} (${q.clicks})`).join(', ')}</div>}
+              {open.search?.topQueries?.length > 0 && <div className="text-soft">Top searches: {open.search.topQueries.slice(0, 5).map((q: any) => `${q.key} (${q.clicks})`).join(', ')}</div>}
               <div>
                 <b>Merchant Center</b>{' '}
                 {open.merchant?.counts ? Object.entries(open.merchant.counts).map(([k, v]) => `${k.toLowerCase()} ${v}`).join(' · ') : open.merchant?.notConnected}
@@ -1262,7 +1262,7 @@ const Schedules: React.FC = () => {
                   : open.site?.notChecked}
               </div>
               {open.comparedWith && (
-                <div className="text-[#575653]">
+                <div className="text-soft">
                   Compared with the first report ({open.comparedWith.createdAt?.slice(0, 10)}):{' '}
                   {open.comparedWith.search ? `${num(open.comparedWith.search.clicks)} clicks, ${num(open.comparedWith.search.impressions)} impressions then` : 'no Search data then'}
                 </div>
@@ -1322,9 +1322,9 @@ const Reports: React.FC = () => {
             <Download className="w-3.5 h-3.5" /> Technical check history
           </button>
         </div>
-        <p className="mt-2 text-[#575653]">Visitors and sales: Traffic & Conversion tab. Google clicks and positions: Google Search Console. Not copied here.</p>
+        <p className="mt-2 text-soft">Visitors and sales: Traffic & Conversion tab. Google clicks and positions: Google Search Console. Not copied here.</p>
       </div>
-      {error && <p className="p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      {error && <p className="rounded-lg p-2 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
       {d && (
         <div className={card}>
           <h3 className="font-sans text-[13px] font-bold mb-2">Automation</h3>
@@ -1334,18 +1334,18 @@ const Reports: React.FC = () => {
               <b>Daily technical check</b> (about 3 AM Pakistan time; one retry after 30 minutes if it fails)
             </span>
           </label>
-          <label className="flex items-start gap-2 py-1.5 border-t border-black/5">
+          <label className="flex items-start gap-2 py-1.5 border-t border-line">
             <input type="checkbox" className="mt-0.5 w-4 h-4" checked={d.autoFillNew} onChange={(e) => set({ autoFillNew: e.target.checked })} />
             <span>
               <b>Fill empty SEO text of new products</b> (products added since this was switched on, oldest first; days missed while the server was off are caught up; only empty fields, with the same suggestion shown in Product SEO; existing text is never replaced). Untick to pause, tick to resume.
             </span>
           </label>
           {d.autoFillNew && (
-            <div className="py-1.5 border-t border-black/5 flex flex-wrap items-center gap-2">
+            <div className="py-1.5 border-t border-line flex flex-wrap items-center gap-2">
               <button type="button" className={btn} disabled={running} onClick={runFill}>
                 <Play className="w-3.5 h-3.5" /> {running ? 'Filling…' : 'Fill new products now'}
               </button>
-              <span className="text-[#575653]">At most 50 per run (more waiting → another run an hour later), free rules only (no paid AI). Review them in Product SEO → "Filled by automation".</span>
+              <span className="text-soft">At most 50 per run (more waiting → another run an hour later), free rules only (no paid AI). Review them in Product SEO → "Filled by automation".</span>
               <span className="w-full">
                 Waiting to be filled: <b>{Number(d.waitingForFill) || 0}</b>
                 {Number(d.gaveUp) > 0 && <span className="text-rose-800"> · {d.gaveUp} skipped after 3 failed tries (see Last error)</span>}
@@ -1353,10 +1353,10 @@ const Reports: React.FC = () => {
               {fillMsg && <span className="text-emerald-800">{fillMsg}</span>}
             </div>
           )}
-          <div className="py-1.5 border-t border-black/5 text-[#575653]">
+          <div className="py-1.5 border-t border-line text-soft">
             Always on: sitemap updates itself · changed products are reported to Bing / Yandex (IndexNow) every 30 minutes, also those changed while the server was off · product feed is rebuilt on every Merchant Center visit. All schedules: below.
           </div>
-          <div className="py-1.5 border-t border-black/5">
+          <div className="py-1.5 border-t border-line">
             Last automatic run: <b>{d.lastAutoRun || 'not yet'}</b>
             {d.lastAutoFill && <> · last fill: {d.lastAutoFill}</>}
             {d.lastAutoError && <div className="text-rose-800">Last error: {d.lastAutoError}</div>}
@@ -1367,24 +1367,24 @@ const Reports: React.FC = () => {
       <div className={card}>
         <h3 className="font-sans text-[13px] font-bold mb-2">SEO change history (last 50)</h3>
         {!history ? (
-          <p className="text-[#575653]">Loading…</p>
+          <p className="text-soft">Loading…</p>
         ) : history.length === 0 ? (
-          <p className="text-[#575653]">No SEO changes yet.</p>
+          <p className="text-soft">No SEO changes yet.</p>
         ) : (
           <div className="max-h-[420px] overflow-y-auto">
             {history.map((h, i) => (
-              <div key={i} className="py-1.5 border-t border-black/5 first:border-t-0">
-                <div className="flex flex-wrap gap-x-2 text-[#575653]">
+              <div key={i} className="py-1.5 border-t border-line first:border-t-0">
+                <div className="flex flex-wrap gap-x-2 text-soft">
                   <span className="font-mono">{h.at.slice(0, 16).replace('T', ' ')}</span>
                   <span>{h.by}</span>
-                  <b className="text-[#141413]">{h.action.replace(/^SEO_/, '').replace(/_/g, ' ').toLowerCase()}</b>
+                  <b className="text-ink">{h.action.replace(/^SEO_/, '').replace(/_/g, ' ').toLowerCase()}</b>
                 </div>
                 <div className="break-words">{h.details}</div>
               </div>
             ))}
           </div>
         )}
-        <p className="mt-2 text-[#575653]">Full log of every change: Security Audit Log.</p>
+        <p className="mt-2 text-soft">Full log of every change: Security Audit Log.</p>
       </div>
     </div>
   );
@@ -1396,13 +1396,13 @@ export const AdminSeoPanel: React.FC = () => {
   const [tab, setTab] = useState<Tab>('OVERVIEW');
   const [key, setKey] = useState(0);
   return (
-    <div className="space-y-4 text-xs text-[#141413]">
+    <div className="space-y-4 text-xs text-ink">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">
             SEO & Google <HelpDot id="admin.tab.SEO" />
           </h2>
-          <p className="text-[#575653]">How products and categories look on Google, from the live store. SEO text is kept apart; names, prices and pictures are not changed here.</p>
+          <p className="text-soft">How products and categories look on Google, from the live store. SEO text is kept apart; names, prices and pictures are not changed here.</p>
         </div>
         <button type="button" onClick={() => setKey(key + 1)} className={btn} aria-label="Refresh">
           <RefreshCw className="w-3.5 h-3.5" />
@@ -1416,7 +1416,7 @@ export const AdminSeoPanel: React.FC = () => {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`px-3 py-1.5 min-h-[36px] border font-semibold cursor-pointer ${tab === t.id ? 'bg-[#141413] text-white border-[#141413]' : 'border-black/15 bg-white'}`}
+            className={`px-3 py-1.5 min-h-[36px] border font-semibold cursor-pointer rounded-btn ${tab === t.id ? 'bg-brand text-white border-brand' : 'border-line-2 bg-white'}`}
           >
             {t.label}
           </button>

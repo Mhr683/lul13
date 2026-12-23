@@ -77,7 +77,7 @@ export const SellerSocialLinks: React.FC<{
     const s = savedValue.trim();
     if (v && v === s)
       return (
-        <span className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 text-[12px] font-bold whitespace-nowrap shrink-0">
+        <span className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold whitespace-nowrap shrink-0">
           ✓ Connected
         </span>
       );
@@ -149,15 +149,15 @@ export const SellerSocialLinks: React.FC<{
                   />
                   {rowButton(p.id, main[p.id] || '', saved.main[p.id] || '', () => connectMain(p.id, p.label), p.label)}
                 </div>
-                {err && <p className="mt-1 text-[11.5px] text-rose-700">{err}</p>}
+                {err && <p className="mt-1 text-2xs text-rose-700">{err}</p>}
               </div>
             );
           })}
         </div>
 
-        <div className="pt-3 border-t border-[#EFEDE8] space-y-2">
-          <div className="text-[12.5px] font-semibold text-[#3A3936]">Other links</div>
-          <p className="text-[11.5px] text-[#8A8780]">Not in the list? Add it with its own name: Pinterest, Snapchat, Threads, LinkedIn, your website...</p>
+        <div className="pt-3 border-t border-line space-y-2">
+          <div className="text-xs font-semibold text-ink-2">Other links</div>
+          <p className="text-2xs text-mute">Not in the list? Add it with its own name: Pinterest, Snapchat, Threads, LinkedIn, your website...</p>
           {extra.map((e) => {
             const err = errorOf({ platform: 'OTHER', url: e.url, label: e.label });
             const savedOne = saved.extra.find((s) => s.id === e.id);
@@ -199,7 +199,7 @@ export const SellerSocialLinks: React.FC<{
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                {err && <p className="text-[11.5px] text-rose-700">{err}</p>}
+                {err && <p className="text-2xs text-rose-700">{err}</p>}
               </div>
             );
           })}
@@ -210,7 +210,7 @@ export const SellerSocialLinks: React.FC<{
           )}
         </div>
 
-        <p className="pt-1 text-[11.5px] text-[#8A8780]">
+        <p className="pt-1 text-2xs text-mute">
           WhatsApp: your number, group or channel link. {filled}/{MAX_SOCIAL_LINKS} links.
         </p>
       </div>

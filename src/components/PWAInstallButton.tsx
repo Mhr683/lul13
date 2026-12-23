@@ -64,9 +64,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       portal === 'SELLER' ? 'manage your shop and orders' : portal === 'ADMIN' ? 'run your store' : 'shop in 1 tap';
     return (
       <>
-        <div className={`bg-[#141413] text-[#FBFBF9] py-2 pl-3 pr-1.5 sm:px-4 flex items-center justify-between gap-2 text-xs border-b border-white/10 ${className}`}>
+        <div className={`bg-ink text-white py-2 pl-3 pr-1.5 sm:px-4 flex items-center justify-between gap-2 text-xs border-b border-white/10 ${className}`}>
           <div className="flex items-center gap-2 min-w-0">
-            <DeviceIcon className="w-4 h-4 text-[#C5A059] shrink-0" />
+            <DeviceIcon className="w-4 h-4 text-gold shrink-0" />
             <span className="leading-snug max-[380px]:hidden">
               Get the <strong>{storeName}</strong> app on your {deviceLabel} to {why}
             </span>
@@ -79,7 +79,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             <button
               type="button"
               onClick={handleClick}
-              className="px-3 py-1.5 bg-[#C5A059] hover:bg-[#D4B36D] text-[#0B0F17] rounded text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3 py-1.5 bg-gold hover:bg-[#ffbe3d] text-ink rounded-md text-2xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Install App</span>
@@ -107,7 +107,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           onClick={handleClick}
           className={`flex items-center gap-1.5 text-xs text-white/70 hover:text-white transition-colors cursor-pointer ${className}`}
         >
-          <DeviceIcon className="w-3.5 h-3.5 text-[#C5A059]" />
+          <DeviceIcon className="w-3.5 h-3.5 text-gold" />
           <span>{isInstalled ? '✓ App Installed' : `Install on ${deviceLabel}`}</span>
         </button>
         <PWAInstallModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />
@@ -126,8 +126,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           title={`Install ${storeName} on ${deviceLabel}`}
           className={
             variant === 'onDark'
-              ? `px-2.5 py-1.5 border border-white/30 text-white text-xs flex items-center gap-1 cursor-pointer hover:bg-white/10 ${className}`
-              : `w-full py-2 bg-[#141413] text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-black ${className}`
+              ? `px-2.5 py-1.5 border border-white/30 text-white text-xs flex items-center gap-1 cursor-pointer hover:bg-white/10 rounded-btn ${className}`
+              : `w-full py-2 rounded-btn bg-brand text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-brand-2 ${className}`
           }
         >
           <Download className="w-3.5 h-3.5" />
@@ -146,17 +146,17 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         onClick={handleClick}
         className={`px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${
           isInstalled
-            ? 'bg-black/5 text-[#141413]/70 hover:bg-black/10 border border-black/10'
-            : 'bg-[#C5A059]/15 hover:bg-[#C5A059]/25 text-[#73541B] border border-[#C5A059]/40'
+            ? 'bg-black/5 text-ink/70 hover:bg-black/10 border border-line'
+            : 'bg-gold/15 hover:bg-gold/25 text-gold-deep border border-gold/40'
         } ${className}`}
         title={`Install ${storeName} on ${deviceLabel}`}
       >
-        <DeviceIcon className="w-3.5 h-3.5 text-[#855B14] shrink-0" />
+        <DeviceIcon className="w-3.5 h-3.5 text-brand shrink-0" />
         <span className="hidden sm:inline">
           {isInstalled ? 'Installed' : 'Install App'}
         </span>
         {!isInstalled && (
-          <span className="w-1.5 h-1.5 rounded-full bg-[#C5A059] animate-pulse"></span>
+          <span className="w-1.5 h-1.5 rounded-full bg-gold animate-pulse"></span>
         )}
       </button>
       <PWAInstallModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />

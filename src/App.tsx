@@ -30,7 +30,7 @@ const AdminGate: React.FC<{ children: React.ReactNode; onBack: () => void }> = (
   // authReady turns true only after the signed-in user's profile/role has been loaded
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FBFBF9] text-sm text-[#575653]">
+      <div className="min-h-screen flex items-center justify-center bg-page text-sm text-soft">
         Loading...
       </div>
     );
@@ -57,8 +57,8 @@ const AdminGate: React.FC<{ children: React.ReactNode; onBack: () => void }> = (
   const usesPassword = firebaseUser?.providerData.some((p) => p.providerId === 'password');
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FBFBF9] p-4">
-      <div className="w-full max-w-md bg-white border border-black/10 p-6 sm:p-8 space-y-5">
+    <div className="min-h-screen flex items-center justify-center bg-page p-4">
+      <div className="w-full max-w-md bg-white border border-line p-6 sm:p-8 space-y-5 rounded-card">
         {!firebaseUser ? (
           <AuthPanel
             title="Admin login"
@@ -66,9 +66,9 @@ const AdminGate: React.FC<{ children: React.ReactNode; onBack: () => void }> = (
             strongPassword
           />
         ) : (
-          <div className="space-y-4 text-sm text-[#141413]">
+          <div className="space-y-4 text-sm text-ink">
             <h2 className="text-xl font-display">No access</h2>
-            <p className="text-xs text-[#575653]">
+            <p className="text-xs text-soft">
               You are signed in as <strong>{firebaseUser.email}</strong>, but this account is not an admin.
             </p>
             {usesPassword && !emailVerified && (
@@ -81,21 +81,21 @@ const AdminGate: React.FC<{ children: React.ReactNode; onBack: () => void }> = (
               <button
                 type="button"
                 onClick={refreshAccount}
-                className="px-4 py-2 border border-black/20 text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 border border-line-2 text-xs font-semibold cursor-pointer rounded-btn"
               >
                 Check again
               </button>
               <button
                 type="button"
                 onClick={signOut}
-                className="px-4 py-2 bg-[#141413] text-white text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 bg-brand text-white text-xs font-semibold cursor-pointer rounded-btn"
               >
                 Logout / sign in with another account
               </button>
             </div>
           </div>
         )}
-        <button type="button" onClick={onBack} className="text-xs underline text-[#575653] cursor-pointer">
+        <button type="button" onClick={onBack} className="text-xs underline text-soft cursor-pointer">
           ← Back to the store
         </button>
       </div>
@@ -155,7 +155,7 @@ const MainRouter: React.FC = () => {
       {mode === 'SELLER' ? (
         <Suspense
           fallback={
-            <div className="min-h-screen flex items-center justify-center bg-[#FBFBF9] text-sm text-[#575653]">
+            <div className="min-h-screen flex items-center justify-center bg-page text-sm text-soft">
               Opening Seller Center...
             </div>
           }
@@ -168,7 +168,7 @@ const MainRouter: React.FC = () => {
         <AdminGate onBack={() => handleSwitchMode('STOREFRONT')}>
           <Suspense
             fallback={
-              <div className="min-h-screen flex items-center justify-center bg-[#FBFBF9] text-sm text-[#575653]">
+              <div className="min-h-screen flex items-center justify-center bg-page text-sm text-soft">
                 Opening the admin panel...
               </div>
             }
@@ -186,7 +186,7 @@ const MainRouter: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 px-5 py-3 bg-[#141413] text-[#FBFBF9] border border-white/15 text-xs font-medium shadow-lg"
+          className="fixed bottom-5 right-5 z-50 px-5 py-3 bg-ink text-white border border-white/15 text-xs font-medium shadow-lg rounded-lg"
         >
           {toastMessage}
         </div>

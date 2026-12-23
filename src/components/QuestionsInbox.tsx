@@ -106,13 +106,13 @@ export const QuestionsInbox: React.FC<{ mode: 'seller' | 'admin'; onWaitingChang
   const visible = mode === 'admin' && !showAll ? waiting : list || [];
 
   return (
-    <div className="bg-white rounded-xl border border-[#E7E5DF] p-4 sm:p-5 space-y-4">
+    <div className="bg-white rounded-xl border border-line p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold tracking-tight flex items-center gap-2">
-            <MessageCircleQuestion className="w-5 h-5 text-[#E8590C]" /> Customer questions
+            <MessageCircleQuestion className="w-5 h-5 text-brand" /> Customer questions
           </h2>
-          <p className="text-xs text-[#575653]">
+          <p className="text-xs text-soft">
             {mode === 'seller'
               ? 'Questions customers asked about your products. Your answer shows on the product page; a quick, clear answer brings more sales.'
               : 'Questions on all products. Sellers answer their own; you can answer any (store products are yours) or hide abusive ones.'}
@@ -124,7 +124,7 @@ export const QuestionsInbox: React.FC<{ mode: 'seller' | 'admin'; onWaitingChang
               <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show answered &amp; hidden
             </label>
           )}
-          <button type="button" onClick={load} className="px-3 py-1.5 rounded-lg border border-[#DCD9D2] text-xs font-semibold flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={load} className="px-3 py-1.5 rounded-lg border border-line-2 text-xs font-semibold flex items-center gap-1 cursor-pointer">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
         </div>
@@ -133,40 +133,40 @@ export const QuestionsInbox: React.FC<{ mode: 'seller' | 'admin'; onWaitingChang
       {error && <p className="p-2.5 bg-rose-50 border border-rose-300 text-rose-900 text-xs font-semibold">{error}</p>}
 
       {list === null ? (
-        <p className="text-xs text-[#575653]">Loading questions...</p>
+        <p className="text-xs text-soft">Loading questions...</p>
       ) : visible.length === 0 ? (
-        <p className="text-sm text-[#575653]">{mode === 'admin' && !showAll ? 'No questions are waiting for an answer.' : 'No questions yet.'}</p>
+        <p className="text-sm text-soft">{mode === 'admin' && !showAll ? 'No questions are waiting for an answer.' : 'No questions yet.'}</p>
       ) : (
         <ul className="space-y-3">
           {visible.map((q) => (
             <li
               key={q.id}
-              className={`p-3 border space-y-2 ${q.status === 'PENDING' ? 'border-amber-300 bg-amber-50/50' : q.status === 'HIDDEN' ? 'border-black/10 bg-black/[0.03] opacity-70' : 'border-black/10'}`}
+              className={`p-3 border space-y-2 rounded-btn ${q.status === 'PENDING' ? 'border-amber-300 bg-amber-50/50' : q.status === 'HIDDEN' ? 'border-line bg-black/[0.03] opacity-70' : 'border-line'}`}
             >
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#575653]">
-                <a href={`${storeOrigin()}/#product/${encodeURIComponent(q.productId)}`} target="_blank" rel="noopener noreferrer" className="font-bold text-[#141413] underline truncate max-w-[60%]">
+              <div className="flex flex-wrap items-center gap-2 text-2xs text-soft">
+                <a href={`${storeOrigin()}/#product/${encodeURIComponent(q.productId)}`} target="_blank" rel="noopener noreferrer" className="font-bold text-ink underline truncate max-w-[60%]">
                   {q.productName}
                 </a>
                 <span>·</span>
                 <span>{q.customerName}</span>
                 <span>·</span>
                 <span>{when(q.createdAt)}</span>
-                {mode === 'admin' && <span className="px-1.5 border border-[#DCD9D2] text-[10px]">{q.sellerId === houseSellerId ? 'Store product' : 'Seller product'}</span>}
+                {mode === 'admin' && <span className="px-1.5 border border-line-2 text-3xs rounded">{q.sellerId === houseSellerId ? 'Store product' : 'Seller product'}</span>}
                 <span
-                  className={`ml-auto px-1.5 py-0.5 text-[10px] font-bold ${
+                  className={`ml-auto px-1.5 py-0.5 text-3xs font-bold ${
                     q.status === 'PENDING' ? 'bg-amber-200 text-amber-950' : q.status === 'HIDDEN' ? 'bg-black/10' : 'bg-emerald-100 text-emerald-900'
                   }`}
                 >
                   {q.status === 'PENDING' ? 'Waiting for answer' : q.status === 'HIDDEN' ? 'Hidden' : 'Answered'}
                 </span>
               </div>
-              <p className="text-sm text-[#141413]">
-                <strong className="text-[#E8590C]">Q:</strong> {q.question}
+              <p className="text-sm text-ink">
+                <strong className="text-brand">Q:</strong> {q.question}
               </p>
               {q.answer && (
-                <p className="pl-3 border-l-2 border-[#0E7A43] text-sm text-[#454441] whitespace-pre-line">
-                  <strong className="text-[#0E7A43]">A:</strong> {q.answer}
-                  <span className="block text-[10px] text-[#787774]">
+                <p className="pl-3 border-l-2 border-brand text-sm text-soft whitespace-pre-line">
+                  <strong className="text-brand">A:</strong> {q.answer}
+                  <span className="block text-3xs text-mute">
                     by {q.answeredBy === 'SELLER' ? 'seller' : 'store'} · {when(q.answeredAt)}
                   </span>
                 </p>
@@ -179,19 +179,19 @@ export const QuestionsInbox: React.FC<{ mode: 'seller' | 'admin'; onWaitingChang
                     value={drafts[q.id] ?? ''}
                     onChange={(e) => setDrafts((d) => ({ ...d, [q.id]: e.target.value }))}
                     placeholder={q.answer ? 'Change the answer...' : 'Write your answer...'}
-                    className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#DCD9D2] bg-white text-sm focus:border-black focus:outline-none"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-line-2 bg-white text-sm focus:border-black focus:outline-none"
                   />
                   <button
                     type="button"
                     disabled={busy === q.id || (drafts[q.id] || '').trim().length < 2}
                     onClick={() => answer(q)}
-                    className="px-3 bg-[#141413] text-white text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    className="px-3 bg-brand text-white text-xs font-bold flex items-center gap-1 disabled:opacity-40 cursor-pointer rounded-btn"
                   >
                     <Send className="w-3.5 h-3.5" /> {q.answer ? 'Update' : 'Answer'}
                   </button>
                 </div>
               )}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#575653]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-soft">
                 <span>{q.willEmail
                     ? q.answer
                       ? 'The customer was emailed the answer and sees a notice in the app.'
@@ -214,7 +214,7 @@ export const QuestionsInbox: React.FC<{ mode: 'seller' | 'admin'; onWaitingChang
         </ul>
       )}
       {mode === 'seller' && waiting.length > 0 && (
-        <p className="text-[11px] text-[#575653]">{waiting.length} waiting. Customers buy more when questions are answered within a day.</p>
+        <p className="text-2xs text-soft">{waiting.length} waiting. Customers buy more when questions are answered within a day.</p>
       )}
     </div>
   );

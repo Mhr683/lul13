@@ -101,7 +101,7 @@ export const SellerWalletPanel: React.FC<{ api: Api; showToast: (m: string) => v
         </button>
       }
     >
-      <div className="space-y-3 text-[12.5px]">
+      <div className="space-y-3 text-xs">
         <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
           <div>
             <div className={ui.label}>{owed ? 'You owe the store' : 'Your advance'}</div>
@@ -133,17 +133,17 @@ export const SellerWalletPanel: React.FC<{ api: Api; showToast: (m: string) => v
         )}
 
         {open && (
-          <div className="p-3 rounded-xl border border-[#E7E5DF] bg-[#FBFBF9] space-y-3">
+          <div className="p-3 rounded-xl border border-line bg-page space-y-3">
             <div className="font-semibold">1. Send the money to the store</div>
             {w.payTo.length === 0 ? (
-              <div className="text-[#6B6963]">The store has not added its bank details yet. Ask the store in Messages.</div>
+              <div className="text-mute">The store has not added its bank details yet. Ask the store in Messages.</div>
             ) : (
               <div className="grid sm:grid-cols-2 gap-2">
                 {w.payTo.map((p) => (
-                  <div key={p.label} className="p-2.5 rounded-lg bg-white border border-[#E7E5DF]">
+                  <div key={p.label} className="p-2.5 rounded-lg bg-white border border-line">
                     <div className="font-bold">{p.label}</div>
                     {p.lines.map((l) => (
-                      <div key={l} className="font-mono text-[12px] select-all">
+                      <div key={l} className="font-mono text-xs select-all">
                         {l}
                       </div>
                     ))}
@@ -172,7 +172,7 @@ export const SellerWalletPanel: React.FC<{ api: Api; showToast: (m: string) => v
               </label>
               <label>
                 <span className={ui.fieldLabel}>Screenshot of the transfer</span>
-                <input type="file" accept="image/*,application/pdf" className="text-[12px]" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} />
+                <input type="file" accept="image/*,application/pdf" className="text-xs" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} />
                 {shot && <span className="block mt-1 text-emerald-800 font-semibold">✓ {shot.name}</span>}
               </label>
             </div>
@@ -189,14 +189,14 @@ export const SellerWalletPanel: React.FC<{ api: Api; showToast: (m: string) => v
         {w.deposits.length > 0 && (
           <div>
             <div className={`${ui.label} mb-1`}>Your deposits</div>
-            <ul className="divide-y divide-[#EFEDE8] border border-[#EFEDE8] rounded-xl">
+            <ul className="divide-y divide-line border border-line rounded-xl">
               {w.deposits.map((d) => (
                 <li key={d.id} className="px-3 py-2 flex flex-wrap items-center gap-2">
                   <span className="font-bold tabular-nums">{formatPKR(d.approvedAmount ?? d.amount)}</span>
-                  <span className="font-mono text-[#6B6963]">TID {d.reference}</span>
+                  <span className="font-mono text-mute">TID {d.reference}</span>
                   <span className={`${ui.chip} ${STATUS_TONE[d.status]}`}>{STATUS_LABEL[d.status]}</span>
-                  {d.decisionNote && <span className="text-[#6B6963]">{d.decisionNote}</span>}
-                  <span className="ml-auto text-[#8A8780]">{date(d.createdAt)}</span>
+                  {d.decisionNote && <span className="text-mute">{d.decisionNote}</span>}
+                  <span className="ml-auto text-mute">{date(d.createdAt)}</span>
                 </li>
               ))}
             </ul>
@@ -206,17 +206,17 @@ export const SellerWalletPanel: React.FC<{ api: Api; showToast: (m: string) => v
         {w.entries.length > 0 && (
           <div>
             <div className={`${ui.label} mb-1`}>History</div>
-            <ul className="divide-y divide-[#EFEDE8] border border-[#EFEDE8] rounded-xl">
+            <ul className="divide-y divide-line border border-line rounded-xl">
               {w.entries.map((e) => (
                 <li key={e.id} className="px-3 py-2 flex flex-wrap items-center gap-2">
                   <span className="font-semibold w-28">{TYPE_LABEL[e.type] || e.type}</span>
-                  <span className="flex-1 min-w-[10rem] text-[#6B6963]">{e.note}</span>
+                  <span className="flex-1 min-w-[10rem] text-mute">{e.note}</span>
                   <span className={`font-bold tabular-nums ${e.amount < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
                     {e.amount < 0 ? '− ' : '+ '}
                     {formatPKR(Math.abs(e.amount))}
                   </span>
-                  <span className="text-[#8A8780] tabular-nums w-24 text-right">= {formatPKR(e.balanceAfter)}</span>
-                  <span className="text-[#8A8780] w-28 text-right">{date(e.createdAt)}</span>
+                  <span className="text-mute tabular-nums w-24 text-right">= {formatPKR(e.balanceAfter)}</span>
+                  <span className="text-mute w-28 text-right">{date(e.createdAt)}</span>
                 </li>
               ))}
             </ul>

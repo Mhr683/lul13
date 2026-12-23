@@ -47,7 +47,7 @@ const SOURCE_LABEL: Record<string, string> = {
   search: 'Search (Google...)',
   other: 'Other websites',
 };
-const SOURCE_COLOR: Record<string, string> = { direct: '#141413', meta: '#1D4ED8', google: '#EA580C', tiktok: '#DB2777', social: '#60A5FA', whatsapp: '#16A34A', search: '#F59E0B', other: '#A8A29E' };
+const SOURCE_COLOR: Record<string, string> = { direct: '#12261c', meta: '#1D4ED8', google: '#EA580C', tiktok: '#DB2777', social: '#60A5FA', whatsapp: '#16A34A', search: '#F59E0B', other: '#A8A29E' };
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const num = (n: number) => Math.round(n || 0).toLocaleString('en-PK');
 const card = 'p-4 bg-white border border-black/10 rounded-lg';
@@ -65,18 +65,18 @@ const DailyChart: React.FC<{ data: Report['series'] }> = ({ data }) => {
   const s = hover !== null ? data[hover] : null;
   return (
     <div>
-      <div className="flex flex-wrap justify-between gap-2 text-[11px] text-[#575653] mb-1">
+      <div className="flex flex-wrap justify-between gap-2 text-2xs text-soft mb-1">
         <span>
-          <span className="inline-block w-2.5 h-2.5 bg-[#0E7A43] mr-1" />Unique visitors (bars) · <span className="inline-block w-2.5 h-0.5 bg-[#E8590C] mx-1 align-middle" />
+          <span className="inline-block w-2.5 h-2.5 bg-brand mr-1" />Unique visitors (bars) · <span className="inline-block w-2.5 h-0.5 bg-[#E8590C] mx-1 align-middle" />
           Orders (line)
         </span>
-        <span className="font-semibold text-[#141413]">
+        <span className="font-semibold text-ink">
           {s ? `${s.date}: ${num(s.visitors)} visitors · ${num(s.pageViews)} page views · ${s.orders} orders · ${formatPKR(s.revenue)}` : 'Tap a day for details'}
         </span>
       </div>
       <svg viewBox={`0 0 ${w} ${h + 18}`} className="w-full h-48" preserveAspectRatio="none" onMouseLeave={() => setHover(null)}>
         {[0.25, 0.5, 0.75].map((f) => (
-          <line key={f} x1="0" x2={w} y1={h - h * f} y2={h - h * f} stroke="#EEECE6" />
+          <line key={f} x1="0" x2={w} y1={h - h * f} y2={h - h * f} stroke="#e5ede8" />
         ))}
         {data.map((d, i) => {
           const bh = (d.visitors / maxV) * (h - 10);
@@ -106,7 +106,7 @@ const Donut: React.FC<{ rows: { label: string; value: number; color: string }[] 
   return (
     <div className="flex flex-wrap items-center gap-4">
       <svg width="120" height="120" viewBox="0 0 120 120" aria-label="Traffic sources">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="#EEECE6" strokeWidth="18" />
+        <circle cx="60" cy="60" r={r} fill="none" stroke="#e5ede8" strokeWidth="18" />
         {total > 0 &&
           rows.map((row) => {
             const len = (row.value / total) * c;
@@ -127,7 +127,7 @@ const Donut: React.FC<{ rows: { label: string; value: number; color: string }[] 
             offset += len;
             return el;
           })}
-        <text x="60" y="64" textAnchor="middle" fontSize="15" fontWeight="700" fill="#141413">
+        <text x="60" y="64" textAnchor="middle" fontSize="15" fontWeight="700" fill="#12261c">
           {num(total)}
         </text>
       </svg>
@@ -137,7 +137,7 @@ const Donut: React.FC<{ rows: { label: string; value: number; color: string }[] 
             <span className="w-3 h-3 rounded-sm" style={{ background: row.color }} />
             <span className="w-40">{row.label}</span>
             <strong className="font-mono">{num(row.value)}</strong>
-            <span className="text-[#787774]">{total ? `${Math.round((row.value / total) * 100)}%` : ''}</span>
+            <span className="text-mute">{total ? `${Math.round((row.value / total) * 100)}%` : ''}</span>
           </li>
         ))}
       </ul>
@@ -147,11 +147,11 @@ const Donut: React.FC<{ rows: { label: string; value: number; color: string }[] 
 
 const Bars: React.FC<{ rows: { label: string; value: number; hint?: string }[]; color: string; empty: string }> = ({ rows, color, empty }) => {
   const max = Math.max(1, ...rows.map((r) => r.value));
-  if (!rows.length) return <p className="text-xs text-[#787774]">{empty}</p>;
+  if (!rows.length) return <p className="text-xs text-mute">{empty}</p>;
   return (
     <div className="space-y-1.5">
       {rows.map((r) => (
-        <div key={r.label} className="text-[11px]">
+        <div key={r.label} className="text-2xs">
           <div className="flex justify-between gap-2">
             <span className="truncate">{r.label}</span>
             <span className="font-mono font-semibold shrink-0">
@@ -159,7 +159,7 @@ const Bars: React.FC<{ rows: { label: string; value: number; hint?: string }[]; 
               {r.hint ? ` · ${r.hint}` : ''}
             </span>
           </div>
-          <div className="h-2 bg-[#EEECE6] rounded">
+          <div className="h-2 bg-mist-2 rounded">
             <div className="h-2 rounded" style={{ width: `${(r.value / max) * 100}%`, background: color }} />
           </div>
         </div>
@@ -307,13 +307,13 @@ export const AdminTrafficPanel: React.FC = () => {
   const latestWeek = report?.sellers.weeks[report.sellers.weeks.length - 1];
 
   return (
-    <div className="space-y-4 text-xs text-[#141413] traffic-print">
+    <div className="space-y-4 text-xs text-ink traffic-print">
       <style>{`@media print { body * { visibility: hidden !important; } .traffic-print, .traffic-print * { visibility: visible !important; } .traffic-print { position: absolute; left: 0; top: 0; width: 100%; } .no-print { display: none !important; } }`}</style>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold">Traffic & Conversion <HelpDot id="admin.tab.TRAFFIC" /></h2>
-          <p className="text-[#575653]">
+          <p className="text-soft">
             {report ? `${report.from} → ${report.to}` : '…'} · Pakistan time · revenue and profit are on the Executive Analytics tab
           </p>
         </div>
@@ -323,19 +323,19 @@ export const AdminTrafficPanel: React.FC = () => {
               key={r}
               type="button"
               onClick={() => setRange(r)}
-              className={`px-3 py-1.5 border font-semibold cursor-pointer ${range === r ? 'bg-[#141413] text-white border-[#141413]' : 'border-black/15 bg-white'}`}
+              className={`px-3 py-1.5 border font-semibold cursor-pointer rounded-btn ${range === r ? 'bg-brand text-white border-brand' : 'border-line-2 bg-white'}`}
             >
               {r === 'TODAY' ? 'Today' : r === '7D' ? 'Last 7 days' : r === '30D' ? 'Last 30 days' : 'Custom'}
             </button>
           ))}
           {range === 'CUSTOM' && (
             <>
-              <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="px-2 py-1 border border-black/20" />
+              <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="px-2 py-1 border border-line-2" />
               <span>→</span>
-              <input type="date" value={to} min={from} max={day(0)} onChange={(e) => setTo(e.target.value)} className="px-2 py-1 border border-black/20" />
+              <input type="date" value={to} min={from} max={day(0)} onChange={(e) => setTo(e.target.value)} className="px-2 py-1 border border-line-2" />
             </>
           )}
-          <button type="button" onClick={load} disabled={busy} className="px-2.5 py-1.5 border border-black/15 bg-white cursor-pointer" aria-label="Refresh">
+          <button type="button" onClick={load} disabled={busy} className="px-2.5 py-1.5 border border-line-2 bg-white cursor-pointer rounded-btn" aria-label="Refresh">
             <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
           </button>
         </div>
@@ -343,27 +343,27 @@ export const AdminTrafficPanel: React.FC = () => {
 
       {report && (
         <div className="flex flex-wrap gap-2 no-print">
-          <button type="button" onClick={() => exportCsv(report)} className="px-3 py-1.5 border border-black/20 bg-white font-semibold flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => exportCsv(report)} className="px-3 py-1.5 border border-line-2 bg-white font-semibold flex items-center gap-1 cursor-pointer rounded-btn">
             <Download className="w-3.5 h-3.5" /> CSV
           </button>
-          <button type="button" onClick={() => exportExcel(report)} className="px-3 py-1.5 border border-black/20 bg-white font-semibold flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => exportExcel(report)} className="px-3 py-1.5 border border-line-2 bg-white font-semibold flex items-center gap-1 cursor-pointer rounded-btn">
             <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
           </button>
-          <button type="button" onClick={() => window.print()} className="px-3 py-1.5 border border-black/20 bg-white font-semibold flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => window.print()} className="px-3 py-1.5 border border-line-2 bg-white font-semibold flex items-center gap-1 cursor-pointer rounded-btn">
             <Printer className="w-3.5 h-3.5" /> PDF (Save as PDF)
           </button>
         </div>
       )}
 
-      {error && <p className="p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
+      {error && <p className="rounded-lg p-3 bg-rose-50 border border-rose-300 text-rose-900">{error}</p>}
       {!report ? (
-        <p className="text-[#575653]">{busy ? 'Loading analytics...' : ''}</p>
+        <p className="text-soft">{busy ? 'Loading analytics...' : ''}</p>
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             {kpis.map(({ label, value, Icon }) => (
               <div key={label} className={card}>
-                <div className="flex items-center gap-1.5 text-[11px] text-[#575653]">
+                <div className="flex items-center gap-1.5 text-2xs text-soft">
                   <Icon className="w-3.5 h-3.5" /> {label}
                 </div>
                 <div className="text-xl font-bold font-mono mt-1">{value}</div>
@@ -379,7 +379,7 @@ export const AdminTrafficPanel: React.FC = () => {
             <div className={`${card} space-y-2`}>
               <div className="font-bold">Traffic sources (new visitors)</div>
               <Donut rows={report.sources.map((s) => ({ label: SOURCE_LABEL[s.source] || s.source, value: s.visitors, color: SOURCE_COLOR[s.source] || '#999' }))} />
-              <p className="text-[10px] text-[#787774]">
+              <p className="text-3xs text-mute">
                 Tip: add <span className="font-mono">?utm_source=facebook</span> or <span className="font-mono">?utm_source=whatsapp</span> to links you share, so
                 each one is counted correctly.
               </p>
@@ -393,14 +393,14 @@ export const AdminTrafficPanel: React.FC = () => {
                 return (
                   <div key={f.key}>
                     {i > 0 && f.dropOff !== null && (
-                      <div className={`text-[10px] pl-2 ${f === biggestDrop ? 'text-rose-700 font-bold' : 'text-[#787774]'}`}>
+                      <div className={`text-3xs pl-2 ${f === biggestDrop ? 'text-rose-700 font-bold' : 'text-mute'}`}>
                         ↓ {f.ofPrevious}% continue · {f.dropOff}% drop off{f === biggestDrop ? ' (biggest leak)' : ''}
                       </div>
                     )}
                     <div className="flex items-center gap-2">
                       <div className="w-28 shrink-0">{f.label}</div>
-                      <div className="flex-1 h-6 bg-[#F4F3EF] rounded">
-                        <div className="h-6 rounded flex items-center px-2 text-white text-[11px] font-bold" style={{ width: `${w}%`, background: `hsl(${150 - i * 22} 70% ${32 + i * 3}%)` }}>
+                      <div className="flex-1 h-6 bg-mist rounded">
+                        <div className="h-6 rounded flex items-center px-2 text-white text-2xs font-bold" style={{ width: `${w}%`, background: `hsl(${150 - i * 22} 70% ${32 + i * 3}%)` }}>
                           {num(f.value)}
                         </div>
                       </div>
@@ -409,8 +409,8 @@ export const AdminTrafficPanel: React.FC = () => {
                 );
               })}
               {report.checkoutLogin && report.checkoutLogin.asked + report.checkoutLogin.byCode > 0 && (
-                <div className="pt-2 border-t border-black/10 text-[#575653]">
-                  <strong className="text-[#141413]">Login at checkout:</strong> {num(report.checkoutLogin.asked)} guests were asked, {num(report.checkoutLogin.done)} logged in and went on ({report.checkoutLogin.rate}%).
+                <div className="pt-2 border-t border-line text-soft">
+                  <strong className="text-ink">Login at checkout:</strong> {num(report.checkoutLogin.asked)} guests were asked, {num(report.checkoutLogin.done)} logged in and went on ({report.checkoutLogin.rate}%).
                   Sign-ins with an e-mail code in the whole store: {num(report.checkoutLogin.byCode)}.
                 </div>
               )}
@@ -424,7 +424,7 @@ export const AdminTrafficPanel: React.FC = () => {
             </div>
             <div className={`${card} space-y-2`}>
               <div className="font-bold">Most sold products (units)</div>
-              <Bars rows={report.mostSold.map((p) => ({ label: p.name, value: p.sold, hint: `${num(p.views)} views` }))} color="#C5A059" empty="No orders in this period." />
+              <Bars rows={report.mostSold.map((p) => ({ label: p.name, value: p.sold, hint: `${num(p.views)} views` }))} color="#f0a81c" empty="No orders in this period." />
             </div>
           </div>
 
@@ -433,15 +433,15 @@ export const AdminTrafficPanel: React.FC = () => {
               <div className="font-bold">Seller activity</div>
               <div className="flex flex-wrap gap-4">
                 <div>
-                  <div className="text-[11px] text-[#575653]">Registered sellers</div>
+                  <div className="text-2xs text-soft">Registered sellers</div>
                   <div className="text-lg font-bold font-mono">{report.sellers.registered ?? '—'}</div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-[#575653]">Active this week (got orders)</div>
+                  <div className="text-2xs text-soft">Active this week (got orders)</div>
                   <div className="text-lg font-bold font-mono">
                     {latestWeek?.activeSellers ?? 0}
                     {report.sellers.registered ? (
-                      <span className="text-xs text-[#575653]"> ({Math.round(((latestWeek?.activeSellers || 0) / report.sellers.registered) * 100)}%)</span>
+                      <span className="text-xs text-soft"> ({Math.round(((latestWeek?.activeSellers || 0) / report.sellers.registered) * 100)}%)</span>
                     ) : null}
                   </div>
                 </div>
@@ -452,7 +452,7 @@ export const AdminTrafficPanel: React.FC = () => {
                 empty="No orders in this period."
               />
               {report.sellers.top.length > 0 && (
-                <div className="pt-1 text-[11px] text-[#454441]">
+                <div className="pt-1 text-2xs text-soft">
                   Top: {report.sellers.top.map((s) => `${s.name} (${s.orders})`).join(' · ')}
                 </div>
               )}
@@ -460,14 +460,14 @@ export const AdminTrafficPanel: React.FC = () => {
 
             <div className={`${card} space-y-3`}>
               <div className="font-bold">
-                Cancellations {t.cancellationRate ?? 0}% · Returns {t.returnRate ?? 0}% <span className="font-normal text-[#575653]">(of orders)</span>
+                Cancellations {t.cancellationRate ?? 0}% · Returns {t.returnRate ?? 0}% <span className="font-normal text-soft">(of orders)</span>
               </div>
               <div>
-                <div className="text-[11px] text-[#575653] mb-1">Cancellation reasons</div>
+                <div className="text-2xs text-soft mb-1">Cancellation reasons</div>
                 <Bars rows={report.cancelReasons.map((c) => ({ label: c.reason, value: c.count }))} color="#BE123C" empty="No cancellations." />
               </div>
               <div>
-                <div className="text-[11px] text-[#575653] mb-1">Return reasons (approved)</div>
+                <div className="text-2xs text-soft mb-1">Return reasons (approved)</div>
                 <Bars rows={report.returnReasons.map((c) => ({ label: c.reason, value: c.count }))} color="#D97706" empty="No returns." />
               </div>
             </div>
@@ -478,12 +478,12 @@ export const AdminTrafficPanel: React.FC = () => {
           <div className={`${card} space-y-2`}>
             <div className="font-bold">When customers visit (page views by day and hour)</div>
             <div className="overflow-x-auto">
-              <table className="text-[9px] border-separate" style={{ borderSpacing: 2 }}>
+              <table className="text-3xs border-separate" style={{ borderSpacing: 2 }}>
                 <thead>
                   <tr>
                     <th />
                     {Array.from({ length: 24 }, (_, h) => (
-                      <th key={h} className="font-normal text-[#787774] w-5">
+                      <th key={h} className="font-normal text-mute w-5">
                         {h % 3 === 0 ? h : ''}
                       </th>
                     ))}
@@ -492,7 +492,7 @@ export const AdminTrafficPanel: React.FC = () => {
                 <tbody>
                   {[1, 2, 3, 4, 5, 6, 0].map((wd) => (
                     <tr key={wd}>
-                      <td className="pr-1 text-[#575653]">{WEEKDAYS[wd]}</td>
+                      <td className="pr-1 text-soft">{WEEKDAYS[wd]}</td>
                       {report.heatmap[wd].map((v, h) => (
                         <td
                           key={h}
@@ -506,10 +506,10 @@ export const AdminTrafficPanel: React.FC = () => {
                 </tbody>
               </table>
             </div>
-            <p className="text-[10px] text-[#787774]">Darker = busier. Run flash deals and ads in the busiest hours.</p>
+            <p className="text-3xs text-mute">Darker = busier. Run flash deals and ads in the busiest hours.</p>
           </div>
 
-          <p className="text-[10px] text-[#787774]">
+          <p className="text-3xs text-mute">
             Counted by the store itself (no third-party trackers): a visitor is a device; impressions count when a product is half on screen. Numbers
             are saved every 5 minutes.
           </p>

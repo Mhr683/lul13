@@ -79,7 +79,7 @@ export const RateSellerCard: React.FC<{
 
   if (rated) {
     return (
-      <div className="p-4 bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2">
+      <div className="p-4 bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2 rounded-btn">
         <span className="text-base">{'★'.repeat(rated)}{'☆'.repeat(5 - rated)}</span>
         Thank you! You rated {isHouse ? 'this order' : `${sellerName || 'the seller'} for this order`}.
       </div>
@@ -110,12 +110,12 @@ export const RateSellerCard: React.FC<{
   };
 
   return (
-    <div className="p-4 sm:p-5 bg-white border-2 border-[#0E7A43]/40 space-y-3 text-xs text-[#141413]">
+    <div className="p-4 sm:p-5 bg-white border-2 border-brand/40 space-y-3 text-xs text-ink rounded-lg">
       <div>
         <h3 className="text-sm font-bold">
           {isHouse ? 'How was your order?' : `How was your order from ${sellerName || 'this seller'}?`}
         </h3>
-        <p className="text-[#575653]">
+        <p className="text-soft">
           {isHouse
             ? 'Your rating is shown on the products you bought and helps other customers choose.'
             : "Your rating helps other customers choose good sellers. It is shown on the products and on the seller's shop page."}
@@ -132,7 +132,7 @@ export const RateSellerCard: React.FC<{
             className="p-0.5 cursor-pointer"
           >
             <Star
-              className={`w-8 h-8 ${(hover || rating) >= i ? 'text-[#F5A524]' : 'text-[#D6D3CC]'}`}
+              className={`w-8 h-8 ${(hover || rating) >= i ? 'text-gold' : 'text-faint'}`}
               fill="currentColor"
               strokeWidth={0}
             />
@@ -146,12 +146,12 @@ export const RateSellerCard: React.FC<{
         maxLength={800}
         rows={3}
         placeholder="Tell others about the product, packing and delivery (optional)"
-        className="w-full px-3 py-2 border border-black/20 focus:border-black focus:outline-none"
+        className="w-full px-3 py-2 border border-line-2 focus:border-black focus:outline-none"
       />
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
           {media.map((u) => (
-            <div key={u} className="relative w-16 h-16 border border-black/15 bg-[#F7F6F2] overflow-hidden">
+            <div key={u} className="relative w-16 h-16 border border-line-2 bg-mist overflow-hidden rounded-card">
               {isVideoUrl(u) ? (
                 <video src={`${u}#t=0.5`} muted preload="metadata" className="w-full h-full object-cover" />
               ) : (
@@ -161,14 +161,14 @@ export const RateSellerCard: React.FC<{
                 type="button"
                 onClick={() => setMedia((m) => m.filter((x) => x !== u))}
                 aria-label="Remove"
-                className="absolute top-0 right-0 w-5 h-5 bg-black/70 text-white text-[11px] leading-5 cursor-pointer"
+                className="absolute top-0 right-0 w-5 h-5 bg-black/70 text-white text-2xs leading-5 cursor-pointer"
               >
                 ×
               </button>
             </div>
           ))}
           {media.length < 4 && (
-            <label className="w-16 h-16 border border-dashed border-black/30 flex flex-col items-center justify-center text-[10px] text-[#575653] cursor-pointer hover:border-black">
+            <label className="rounded-lg w-16 h-16 border border-dashed border-black/30 flex flex-col items-center justify-center text-3xs text-soft cursor-pointer hover:border-black">
               <Camera className="w-4 h-4" />
               {uploading ? '...' : 'Add'}
               <input
@@ -185,14 +185,14 @@ export const RateSellerCard: React.FC<{
             </label>
           )}
         </div>
-        <p className="text-[11px] text-[#575653]">Add up to 4 photos or a short video of the product (optional). They are shown with your review.</p>
+        <p className="text-2xs text-soft">Add up to 4 photos or a short video of the product (optional). They are shown with your review.</p>
       </div>
       {error && <p className="text-rose-700 font-semibold">{error}</p>}
       <button
         type="button"
         disabled={sending || uploading || !rating}
         onClick={send}
-        className="px-5 py-2 bg-[#0E7A43] text-white font-bold disabled:opacity-50 cursor-pointer"
+        className="px-5 py-2 bg-brand text-white font-bold disabled:opacity-50 cursor-pointer rounded-btn"
       >
         {sending ? 'Sending...' : 'Submit review'}
       </button>

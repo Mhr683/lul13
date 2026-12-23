@@ -47,13 +47,13 @@ export const OrderDownloads: React.FC<{ order: any }> = ({ order }) => {
       {list.length === 0 && <p className="text-xs text-emerald-900">The seller will send your files shortly.</p>}
       {list.map((d) => (
         <div key={d.productId} className="bg-white rounded-lg border border-emerald-200 p-3 space-y-2">
-          <div className="text-[13px] font-semibold text-[#141413]">{d.name}</div>
+          <div className="text-[13px] font-semibold text-ink">{d.name}</div>
           {d.link && (
             <a
               href={d.link}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0E7A43] text-white text-xs font-bold"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-brand text-white text-xs font-bold"
             >
               <Download className="w-3.5 h-3.5" /> Download
             </a>
@@ -61,14 +61,14 @@ export const OrderDownloads: React.FC<{ order: any }> = ({ order }) => {
           {d.keys?.map((k) => (
             <div key={k} className="flex items-center gap-2">
               <KeyRound className="w-3.5 h-3.5 text-[#6D28D9] shrink-0" />
-              <code className="flex-1 min-w-0 px-2 py-1 rounded bg-[#F1EAFE] text-[12px] text-[#3B1D7A] break-all select-all">{k}</code>
-              <button type="button" onClick={() => copy(k)} className="p-1.5 rounded border border-black/10 cursor-pointer" aria-label="Copy key">
-                {copied === k ? <span className="text-[10px] font-bold text-emerald-700">Copied</span> : <Copy className="w-3.5 h-3.5" />}
+              <code className="flex-1 min-w-0 px-2 py-1 rounded bg-[#F1EAFE] text-xs text-[#3B1D7A] break-all select-all">{k}</code>
+              <button type="button" onClick={() => copy(k)} className="p-1.5 rounded border border-line cursor-pointer" aria-label="Copy key">
+                {copied === k ? <span className="text-3xs font-bold text-emerald-700">Copied</span> : <Copy className="w-3.5 h-3.5" />}
               </button>
             </div>
           ))}
-          {d.note && <p className="text-[12px] text-[#3A3936] whitespace-pre-line">{d.note}</p>}
-          {!d.link && !d.keys?.length && !d.note && <p className="text-[12px] text-[#575653]">The seller will send this to you shortly.</p>}
+          {d.note && <p className="text-xs text-ink-2 whitespace-pre-line">{d.note}</p>}
+          {!d.link && !d.keys?.length && !d.note && <p className="text-xs text-soft">The seller will send this to you shortly.</p>}
         </div>
       ))}
     </div>

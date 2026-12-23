@@ -17,7 +17,7 @@ export const PORTAL_BRANDING: Record<Portal, PortalBranding> = {
     manifest: '/manifest.webmanifest',
     appleIcon: '/apple-touch-icon.png',
     appleTitle: 'Anokha',
-    themeColor: '#141413',
+    themeColor: '#0a3a24',
     title: '',
   },
   SELLER: {

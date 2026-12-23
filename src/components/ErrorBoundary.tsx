@@ -49,13 +49,13 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (!this.state.error) return this.props.children;
     if (this.props.inline) {
       return (
-        <div className="p-4 my-3 bg-amber-50 border border-amber-300 text-amber-950 text-sm space-y-2">
+        <div className="p-4 my-3 bg-amber-50 border border-amber-300 text-amber-950 text-sm space-y-2 rounded-btn">
           <p className="font-semibold">This part could not be shown.</p>
           <div className="flex gap-2">
-            <button type="button" onClick={this.retry} className="px-3 py-1.5 bg-[#141413] text-white text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={this.retry} className="px-3 py-1.5 bg-brand text-white text-xs font-semibold cursor-pointer rounded-btn">
               Try again
             </button>
-            <button type="button" onClick={() => window.location.reload()} className="px-3 py-1.5 border border-black/30 text-xs font-semibold cursor-pointer">
+            <button type="button" onClick={() => window.location.reload()} className="px-3 py-1.5 border border-black/30 text-xs font-semibold cursor-pointer rounded-btn">
               Reload page
             </button>
           </div>
@@ -63,12 +63,12 @@ export class ErrorBoundary extends React.Component<Props, State> {
       );
     }
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FBFBF9] p-6">
-        <div className="max-w-sm w-full bg-white border border-black/10 p-6 text-center space-y-4">
-          <p className="text-lg font-semibold text-[#141413]">Something went wrong on this page</p>
-          <p className="text-sm text-[#575653]">Please try again. Your cart and orders are safe.</p>
+      <div className="min-h-screen flex items-center justify-center bg-page p-6">
+        <div className="max-w-sm w-full bg-white border border-line p-6 text-center space-y-4 rounded-card">
+          <p className="text-lg font-semibold text-ink">Something went wrong on this page</p>
+          <p className="text-sm text-soft">Please try again. Your cart and orders are safe.</p>
           <div className="flex gap-2 justify-center">
-            <button type="button" onClick={() => window.location.reload()} className="px-4 py-2 bg-[#1a7f4b] text-white text-sm font-semibold rounded cursor-pointer">
+            <button type="button" onClick={() => window.location.reload()} className="px-4 py-2 bg-brand text-white text-sm font-semibold rounded cursor-pointer">
               Reload
             </button>
             <button
@@ -77,7 +77,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
                 this.retry();
                 window.location.href = '/';
               }}
-              className="px-4 py-2 border border-black/20 text-sm font-semibold rounded cursor-pointer"
+              className="px-4 py-2 border border-line-2 text-sm font-semibold rounded cursor-pointer"
             >
               Home
             </button>

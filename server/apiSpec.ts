@@ -551,13 +551,13 @@ function isFromAnokha(rawBody, header, secret) {
     .some((m) => crypto.timingSafeEqual(Buffer.from(m[1], 'hex'), want));
 }`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Anokha Shopping Hub API</title><style>
-*{box-sizing:border-box}body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#141413;background:#faf9f5}
+*{box-sizing:border-box}body{margin:0;font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:#12261c;background:#f7f9f8}
 main{max-width:1000px;margin:0 auto;padding:24px 16px 80px}h1{font-size:28px;margin:0 0 8px}h2{font-size:20px;margin:36px 0 10px}h4{margin:14px 0 4px}
-nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}nav a{padding:8px 12px;border:1px solid #d8d5cc;background:#fff;color:#141413;text-decoration:none;border-radius:6px}
-code,pre{font-family:ui-monospace,Consolas,monospace;font-size:13px}code{overflow-wrap:anywhere}pre{background:#141413;color:#faf9f5;padding:14px;border-radius:8px;overflow-x:auto}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}nav a{padding:8px 12px;border:1px solid #d8d5cc;background:#fff;color:#12261c;text-decoration:none;border-radius:6px}
+code,pre{font-family:ui-monospace,Consolas,monospace;font-size:13px}code{overflow-wrap:anywhere}pre{background:#12261c;color:#f7f9f8;padding:14px;border-radius:8px;overflow-x:auto}
 details{background:#fff;border:1px solid #e3e0d7;border-radius:8px;margin:8px 0;padding:0 14px}summary{cursor:pointer;padding:12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-summary span:last-child{color:#575653}.m{font-weight:700;font-size:11px;padding:3px 7px;border-radius:4px;color:#fff;background:#1d4ed8}.post{background:#15803d}.patch{background:#b45309}.delete{background:#b91c1c}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff}td{border-top:1px solid #eeebe2;padding:6px 8px;vertical-align:top;min-width:90px}small{color:#575653}
+summary span:last-child{color:#42534a}.m{font-weight:700;font-size:11px;padding:3px 7px;border-radius:4px;color:#fff;background:#1d4ed8}.post{background:#15803d}.patch{background:#b45309}.delete{background:#b91c1c}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#fff}td{border-top:1px solid #eeebe2;padding:6px 8px;vertical-align:top;min-width:90px}small{color:#42534a}
 </style></head><body><main><h1>Anokha Shopping Hub API</h1><p>Version ${API_VERSION}. Base address <code>${esc(origin)}/api/v1</code>. Machine-readable: <a href="/api/v1/openapi.json">openapi.json</a> (OpenAPI 3.0, can be imported into Postman, n8n, Make and AI agents).</p>
 <nav><a href="#start">Start</a><a href="#limits">Limits</a><a href="#webhooks">Webhooks</a><a href="#incoming">Incoming webhooks</a><a href="#agents">AI agents (MCP)</a>${tags.map((t) => `<a href="#${slug(t)}">${esc(t)}</a>`).join('')}</nav>
 <section id="start"><h2>Start</h2><p>The store owner makes keys in <b>Admin → Integrations → API &amp; webhooks</b>. A test key (<code>ahk_test_…</code>) works on made-up sandbox data and can never reach the real store; build with it first. A live key (<code>ahk_live_…</code>) works on the real store. Keep keys on your server: never in a web page, app or shared file.</p>

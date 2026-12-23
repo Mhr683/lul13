@@ -30,13 +30,13 @@ export const shopShareUrl = (sellerId: string) => `${storeOrigin()}/s/${encodeUR
  * can open below the picture. Clicks on it do not open the product.
  */
 export const CardShareButton: React.FC<{ productId: string; productName: string; price?: number; showToast?: (msg: string) => void }> = (props) => (
-  <div className="absolute top-1 left-1 sm:top-3 sm:left-3 z-20" onClick={(e) => e.stopPropagation()}>
+  <div className="absolute top-2 left-2 z-20" onClick={(e) => e.stopPropagation()}>
     <ShareProductButton
       {...props}
       variant="icon"
       align="left"
-      iconClassName="w-3.5 h-3.5 sm:w-4 sm:h-4"
-      className="p-1 sm:p-2 bg-white/90 text-[#141413] hover:bg-[#141413] hover:text-white transition-colors cursor-pointer shadow-sm"
+      iconClassName="w-4 h-4"
+      className="w-8 h-8 flex items-center justify-center rounded-full bg-white/95 text-ink hover:text-brand transition-colors cursor-pointer shadow-card"
     />
   </div>
 );
@@ -152,7 +152,7 @@ export const ShareProductButton: React.FC<{
           title="Share this product"
           className={
             className ||
-            'w-10 h-10 rounded-full bg-white/95 border border-black/10 shadow-md flex items-center justify-center text-[#141413] hover:bg-white hover:scale-105 transition-transform cursor-pointer'
+            'w-10 h-10 rounded-full bg-white/95 border border-line shadow-md flex items-center justify-center text-ink hover:bg-white hover:scale-105 transition-transform cursor-pointer'
           }
         >
           <Share2 className={iconClassName} />
@@ -163,7 +163,7 @@ export const ShareProductButton: React.FC<{
           onClick={toggle}
           aria-haspopup="menu"
           aria-expanded={open}
-          className={className || 'px-3 py-1.5 border border-black/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-black bg-white'}
+          className={className || 'px-3 py-1.5 border border-line-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:border-black bg-white rounded-btn'}
         >
           <Share2 className="w-3.5 h-3.5" /> {label}
         </button>
@@ -174,7 +174,7 @@ export const ShareProductButton: React.FC<{
           role="menu"
           style={menuPos}
           onClick={(e) => e.stopPropagation()}
-          className="fixed z-[120] bg-white border border-black/15 rounded-lg shadow-xl py-1 max-h-[70vh] overflow-y-auto"
+          className="fixed z-[120] bg-white border border-line-2 rounded-lg shadow-xl py-1 max-h-[70vh] overflow-y-auto"
         >
           <a
             role="menuitem"

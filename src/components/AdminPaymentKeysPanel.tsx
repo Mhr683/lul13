@@ -61,7 +61,7 @@ export const AdminPaymentKeysPanel: React.FC = () => {
   >;
 
   return (
-    <div className="p-4 sm:p-5 bg-[#F9F9F7] border-2 border-black/20 space-y-3 rounded-xs text-xs text-[#141413]">
+    <div className="p-4 sm:p-5 bg-page border border-line space-y-3 rounded-lg text-xs text-ink">
       <div className="flex items-center gap-2 font-bold">
         <KeyRound className="w-4 h-4" /> JazzCash / Easypaisa merchant keys <HelpDot id="admin.settings.paymentKeys" />
       </div>
@@ -100,7 +100,7 @@ export const AdminPaymentKeysPanel: React.FC = () => {
                   value={draft[key] || ''}
                   onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
                   placeholder={status.fields[key] ? '•••••••• (enter a new value to replace)' : ''}
-                  className="w-full px-3 py-2 border-2 border-black/20 bg-white font-mono focus:border-black focus:outline-none"
+                  className="w-full px-3 py-2 border border-line-2 bg-white font-mono focus:border-black focus:outline-none"
                 />
               </label>
             ))}
@@ -109,7 +109,7 @@ export const AdminPaymentKeysPanel: React.FC = () => {
             type="button"
             disabled={saving || !Object.keys(changed).length}
             onClick={() => save(changed)}
-            className="px-4 py-2 bg-black text-white font-bold disabled:opacity-40"
+            className="px-4 py-2 bg-brand text-white font-bold disabled:opacity-40 rounded-btn"
           >
             {saving ? 'Saving…' : 'Save keys'}
           </button>

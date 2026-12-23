@@ -54,14 +54,14 @@ export const ProductTypePanel: React.FC<{
           <div className="text-[13px] font-bold" style={{ color: t.color }}>
             {t.label}
           </div>
-          <div className="text-[11.5px] text-[#575653]">{t.customerLine}</div>
+          <div className="text-2xs text-soft">{t.customerLine}</div>
         </div>
       </div>
 
       {facts.length > 0 && (
         <ul className="space-y-1.5">
           {facts.map((f, i) => (
-            <li key={i} className="flex items-start gap-2 text-[12px] text-[#3A3936]">
+            <li key={i} className="flex items-start gap-2 text-xs text-ink-2">
               <span className="mt-0.5 shrink-0" style={{ color: t.color }}>
                 {f.icon}
               </span>
@@ -73,11 +73,11 @@ export const ProductTypePanel: React.FC<{
 
       {includes.length > 0 && (
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B6963] mb-1">What you get</div>
+          <div className="text-2xs font-bold text-mute mb-1">What you get</div>
           <ul className="space-y-1">
             {includes.slice(0, 12).map((s, i) => (
-              <li key={i} className="flex items-start gap-2 text-[12px] text-[#3A3936]">
-                <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#0E7A43]" />
+              <li key={i} className="flex items-start gap-2 text-xs text-ink-2">
+                <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0 text-brand" />
                 <span>{s}</span>
               </li>
             ))}
@@ -87,12 +87,12 @@ export const ProductTypePanel: React.FC<{
 
       {type === 'WHOLESALE' && (
         <div className="space-y-1.5">
-          <div className="text-[12px] text-[#3A3936]">
+          <div className="text-xs text-ink-2">
             Minimum order: <strong>{d.minOrderQty || 1} pieces</strong>
           </div>
-          <table className="w-full text-[12px] bg-white rounded-lg overflow-hidden border border-black/10">
+          <table className="w-full text-xs bg-white rounded-lg overflow-hidden border border-line">
             <thead>
-              <tr className="bg-black/[0.03] text-[#6B6963]">
+              <tr className="bg-black/[0.03] text-mute">
                 <th className="text-left font-semibold px-2.5 py-1.5">Quantity</th>
                 <th className="text-right font-semibold px-2.5 py-1.5">Price per piece</th>
               </tr>
@@ -109,7 +109,7 @@ export const ProductTypePanel: React.FC<{
               })}
             </tbody>
           </table>
-          <div className="text-[12px] text-[#3A3936]">
+          <div className="text-xs text-ink-2">
             {qty} pieces × {formatMoney(wholesaleUnitPrice(basePrice, qty, d))} ={' '}
             <strong>{formatMoney(wholesaleUnitPrice(basePrice, qty, d) * qty)}</strong>
           </div>
@@ -118,17 +118,17 @@ export const ProductTypePanel: React.FC<{
 
       {type === 'RENTAL' && (
         <div className="grid grid-cols-2 gap-2">
-          <label className="text-[11.5px] font-semibold text-[#3A3936] space-y-1">
+          <label className="text-2xs font-semibold text-ink-2 space-y-1">
             <span>First day</span>
             <input
               type="date"
               min={today()}
               value={options.startDate || ''}
               onChange={(e) => onChange({ ...options, startDate: e.target.value })}
-              className="w-full px-2 py-2 rounded-lg border border-black/15 bg-white text-[13px] font-normal"
+              className="w-full px-2 py-2 rounded-lg border border-line-2 bg-white text-[13px] font-normal"
             />
           </label>
-          <label className="text-[11.5px] font-semibold text-[#3A3936] space-y-1">
+          <label className="text-2xs font-semibold text-ink-2 space-y-1">
             <span>
               Days ({d.minDays || 1}–{d.maxDays || 30})
             </span>
@@ -138,10 +138,10 @@ export const ProductTypePanel: React.FC<{
               max={d.maxDays || 30}
               value={days}
               onChange={(e) => onChange({ ...options, days: Math.max(1, Math.floor(Number(e.target.value)) || 1) })}
-              className="w-full px-2 py-2 rounded-lg border border-black/15 bg-white text-[13px] font-normal"
+              className="w-full px-2 py-2 rounded-lg border border-line-2 bg-white text-[13px] font-normal"
             />
           </label>
-          <div className="col-span-2 text-[12px] text-[#3A3936]">
+          <div className="col-span-2 text-xs text-ink-2">
             {formatMoney(basePrice)} × {days} day{days === 1 ? '' : 's'}
             {d.deposit ? ` + deposit ${formatMoney(d.deposit)}` : ''} ={' '}
             <strong>{formatMoney(basePrice * days + (d.deposit || 0))}</strong>
@@ -151,7 +151,7 @@ export const ProductTypePanel: React.FC<{
 
       {(type === 'SERVICE' || type === 'CUSTOM') && (
         <label className="block space-y-1">
-          <span className="text-[12px] font-bold text-[#3A3936]">
+          <span className="text-xs font-bold text-ink-2">
             {d.askNote || (type === 'CUSTOM' ? 'Name / text to print' : 'Tell the seller what you need')} <span className="text-rose-600">*</span>
           </span>
           <textarea
@@ -160,9 +160,9 @@ export const ProductTypePanel: React.FC<{
             value={options.note || ''}
             onChange={(e) => onChange({ ...options, note: e.target.value })}
             placeholder={type === 'CUSTOM' ? 'e.g. "Ali & Sara · 14 Feb"' : 'e.g. business name, colours you like, pages you need'}
-            className="w-full px-3 py-2 rounded-lg border border-black/15 bg-white text-[13px]"
+            className="w-full px-3 py-2 rounded-lg border border-line-2 bg-white text-[13px]"
           />
-          <span className="text-[11px] text-[#6B6963]">The seller sees this with your order.</span>
+          <span className="text-2xs text-mute">The seller sees this with your order.</span>
         </label>
       )}
     </div>

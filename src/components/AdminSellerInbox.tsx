@@ -68,8 +68,8 @@ const LEVEL_TONE: Record<string, string> = {
 };
 const when = (iso: string) => new Date(iso).toLocaleString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-const inputCls = 'w-full px-3 py-2 bg-white border border-black/20 text-xs text-[#141413] focus:border-black focus:outline-none';
-const labelCls = 'block text-[11px] font-bold text-[#141413] mb-1';
+const inputCls = 'w-full px-3 py-2 bg-white border border-black/20 text-xs text-ink focus:border-black focus:outline-none';
+const labelCls = 'block text-2xs font-bold text-ink mb-1';
 
 export const AdminSellerInbox: React.FC<{ onUnreadChange?: (n: number) => void }> = ({ onUnreadChange }) => {
   const { showToast } = useStore();
@@ -119,11 +119,11 @@ export const AdminSellerInbox: React.FC<{ onUnreadChange?: (n: number) => void }
     );
 
   return (
-    <div className="space-y-4 text-[#141413] text-xs">
+    <div className="space-y-4 text-ink text-xs">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-display">Seller Messages <HelpDot id="admin.tab.SELLER_INBOX" /></h1>
-          <p className="text-[#575653]">
+          <h1 className="text-2xl font-display font-bold">Seller Messages <HelpDot id="admin.tab.SELLER_INBOX" /></h1>
+          <p className="text-soft">
             Complaints and questions from sellers, and notices you send them. Customer inquiries stay in the Customer Inbox.
           </p>
         </div>
@@ -131,8 +131,8 @@ export const AdminSellerInbox: React.FC<{ onUnreadChange?: (n: number) => void }
           <button
             type="button"
             onClick={() => setView('THREADS')}
-            className={`px-3 py-2 border font-semibold flex items-center gap-1 cursor-pointer ${
-              view === 'THREADS' ? 'bg-[#141413] text-white border-[#141413]' : 'bg-white border-black/20'
+            className={`px-3 py-2 border font-semibold flex items-center gap-1 cursor-pointer rounded-btn ${
+              view === 'THREADS' ? 'bg-brand text-white border-brand' : 'bg-white border-line-2'
             }`}
           >
             <MessageSquare className="w-4 h-4" /> Complaint box
@@ -140,8 +140,8 @@ export const AdminSellerInbox: React.FC<{ onUnreadChange?: (n: number) => void }
           <button
             type="button"
             onClick={() => setView('NOTICES')}
-            className={`px-3 py-2 border font-semibold flex items-center gap-1 cursor-pointer ${
-              view === 'NOTICES' ? 'bg-[#141413] text-white border-[#141413]' : 'bg-white border-black/20'
+            className={`px-3 py-2 border font-semibold flex items-center gap-1 cursor-pointer rounded-btn ${
+              view === 'NOTICES' ? 'bg-brand text-white border-brand' : 'bg-white border-line-2'
             }`}
           >
             <Megaphone className="w-4 h-4" /> Notices to sellers
@@ -159,31 +159,31 @@ export const AdminSellerInbox: React.FC<{ onUnreadChange?: (n: number) => void }
                 key={s}
                 type="button"
                 onClick={() => setFilter(s)}
-                className={`px-3 py-1.5 font-semibold border cursor-pointer ${
-                  filter === s ? 'bg-[#141413] text-white border-[#141413]' : 'bg-white border-black/20'
+                className={`px-3 py-1.5 font-semibold border cursor-pointer rounded-btn ${
+                  filter === s ? 'bg-brand text-white border-brand' : 'bg-white border-line-2'
                 }`}
               >
                 {s === 'ALL' ? 'All' : STATUS_LABEL[s]} ({count(s)})
               </button>
             ))}
-            <button type="button" onClick={load} className="ml-auto px-3 py-1.5 border border-black/20 bg-white cursor-pointer">
+            <button type="button" onClick={load} className="ml-auto px-3 py-1.5 border border-line-2 bg-white cursor-pointer rounded-btn">
               <RefreshCw className="w-3.5 h-3.5 inline mr-1" /> Refresh
             </button>
             <button
               type="button"
               onClick={() => setComposing(true)}
-              className="px-3 py-1.5 bg-[#141413] text-white font-bold flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1.5 bg-brand text-white font-bold flex items-center gap-1 cursor-pointer rounded-btn"
             >
               <Plus className="w-4 h-4" /> Message a seller
             </button>
           </div>
 
           {threads === null ? (
-            <p className="text-[#575653]">Loading...</p>
+            <p className="text-soft">Loading...</p>
           ) : visible.length === 0 ? (
-            <p className="p-6 bg-white border border-black/10 text-center text-[#575653]">No conversations in this list.</p>
+            <p className="p-6 bg-white border border-line text-center text-soft">No conversations in this list.</p>
           ) : (
-            <div className="bg-white border border-black/10 divide-y divide-black/[0.06]">
+            <div className="bg-white border border-line divide-y divide-line rounded-card">
               {visible.map((t) => (
                 <button
                   key={t.id}
@@ -198,16 +198,16 @@ export const AdminSellerInbox: React.FC<{ onUnreadChange?: (n: number) => void }
                       {t.unreadForAdmin && <span className="w-2 h-2 rounded-full bg-amber-600 shrink-0" />}
                       <strong className="text-[13px] truncate">{t.subject}</strong>
                     </span>
-                    <span className="block text-[#575653] truncate">
-                      <strong className="text-[#141413]">{t.sellerName}</strong> · {t.lastFrom === 'ADMIN' ? 'You: ' : ''}
+                    <span className="block text-soft truncate">
+                      <strong className="text-ink">{t.sellerName}</strong> · {t.lastFrom === 'ADMIN' ? 'You: ' : ''}
                       {t.lastMessagePreview}
                     </span>
                   </span>
                   <span className="text-right shrink-0">
-                    <span className={`inline-block px-2 py-0.5 border text-[10px] font-bold ${STATUS_TONE[t.status]}`}>
+                    <span className={`rounded-full inline-block px-2 py-0.5 border text-3xs font-bold ${STATUS_TONE[t.status]}`}>
                       {STATUS_LABEL[t.status]}
                     </span>
-                    <span className="block text-[#575653] mt-0.5">
+                    <span className="block text-soft mt-0.5">
                       {CATEGORY[t.category] || t.category}
                       {t.orderNumber ? ` · ${t.orderNumber}` : ''} · {when(t.lastMessageAt)}
                     </span>
@@ -269,22 +269,22 @@ const AdminThreadView: React.FC<{ id: string; onBack: () => void; onChanged: () 
   };
 
   return (
-    <div className="bg-white border border-black/10 p-4 space-y-4 text-xs text-[#141413]">
+    <div className="bg-white border border-line p-4 space-y-4 text-xs text-ink rounded-btn">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-lg font-display">{thread?.subject || 'Loading...'}</h2>
+          <h2 className="text-lg font-display font-bold">{thread?.subject || 'Loading...'}</h2>
           {thread && (
-            <p className="text-[#575653]">
-              <strong className="text-[#141413]">{thread.sellerName}</strong> · {CATEGORY[thread.category] || thread.category}
+            <p className="text-soft">
+              <strong className="text-ink">{thread.sellerName}</strong> · {CATEGORY[thread.category] || thread.category}
               {thread.orderNumber ? ` · Order ${thread.orderNumber}` : ''} · started {when(thread.createdAt)}
             </p>
           )}
         </div>
         <div className="flex gap-2">
           {thread && (
-            <span className={`px-2 py-1 border text-[10px] font-bold ${STATUS_TONE[thread.status]}`}>{STATUS_LABEL[thread.status]}</span>
+            <span className={`rounded-full px-2 py-1 border text-3xs font-bold ${STATUS_TONE[thread.status]}`}>{STATUS_LABEL[thread.status]}</span>
           )}
-          <button type="button" onClick={onBack} className="px-4 py-1.5 border border-black/20 cursor-pointer">
+          <button type="button" onClick={onBack} className="px-4 py-1.5 border border-line-2 cursor-pointer rounded-btn">
             Back
           </button>
         </div>
@@ -293,11 +293,11 @@ const AdminThreadView: React.FC<{ id: string; onBack: () => void; onChanged: () 
         {(thread?.messages || []).map((m) => (
           <div key={m.id} className={`flex ${m.from === 'ADMIN' ? 'justify-end' : 'justify-start'}`}>
             <div
-              className={`max-w-[85%] px-3 py-2 border whitespace-pre-line ${
-                m.from === 'ADMIN' ? 'bg-[#141413] text-white border-[#141413]' : 'bg-amber-50 border-amber-300'
+              className={`max-w-[85%] px-3 py-2 border whitespace-pre-line rounded-card ${
+                m.from === 'ADMIN' ? 'bg-ink text-white border-ink' : 'bg-amber-50 border-amber-300'
               }`}
             >
-              <div className={`text-[10px] font-bold mb-0.5 ${m.from === 'ADMIN' ? 'text-white/70' : 'text-amber-900'}`}>
+              <div className={`text-3xs font-bold mb-0.5 ${m.from === 'ADMIN' ? 'text-white/70' : 'text-amber-900'}`}>
                 {m.from === 'ADMIN' ? 'You (store team)' : m.author} · {when(m.at)}
               </div>
               {m.text}
@@ -306,14 +306,14 @@ const AdminThreadView: React.FC<{ id: string; onBack: () => void; onChanged: () 
         ))}
       </div>
       {thread && (
-        <div className="space-y-2 pt-2 border-t border-black/10">
+        <div className="space-y-2 pt-2 border-t border-line">
           <textarea className={inputCls} rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Write a reply to the seller..." />
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={busy || !reply.trim()}
               onClick={() => send(false)}
-              className="px-4 py-2 bg-[#141413] text-white font-bold flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 bg-brand text-white font-bold flex items-center gap-1 disabled:opacity-50 cursor-pointer rounded-btn"
             >
               <Send className="w-3.5 h-3.5" /> Send reply
             </button>
@@ -322,12 +322,12 @@ const AdminThreadView: React.FC<{ id: string; onBack: () => void; onChanged: () 
                 type="button"
                 disabled={busy}
                 onClick={() => send(true)}
-                className="px-4 py-2 border border-black/30 font-semibold disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 border border-black/30 font-semibold disabled:opacity-50 cursor-pointer rounded-btn"
               >
                 {reply.trim() ? 'Send and close' : 'Close (solved)'}
               </button>
             ) : (
-              <button type="button" disabled={busy} onClick={reopen} className="px-4 py-2 border border-black/30 font-semibold disabled:opacity-50 cursor-pointer">
+              <button type="button" disabled={busy} onClick={reopen} className="px-4 py-2 border border-black/30 font-semibold disabled:opacity-50 cursor-pointer rounded-btn">
                 Reopen
               </button>
             )}
@@ -350,7 +350,7 @@ const AdminNewThread: React.FC<{ sellers: SellerOption[]; onCancel: () => void; 
     setForm((f) => ({ ...f, [k]: e.target.value }));
   return (
     <form
-      className="bg-white border border-black/10 p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-[#141413]"
+      className="bg-white border border-line p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-ink rounded-card"
       onSubmit={async (e) => {
         e.preventDefault();
         setSending(true);
@@ -365,7 +365,7 @@ const AdminNewThread: React.FC<{ sellers: SellerOption[]; onCancel: () => void; 
         }
       }}
     >
-      <h2 className="sm:col-span-2 text-lg font-display">Message a seller</h2>
+      <h2 className="sm:col-span-2 text-lg font-display font-bold">Message a seller</h2>
       <div>
         <label className={labelCls}>Seller *</label>
         <select className={inputCls} value={form.sellerId} onChange={set('sellerId')} required>
@@ -400,10 +400,10 @@ const AdminNewThread: React.FC<{ sellers: SellerOption[]; onCancel: () => void; 
         <textarea className={inputCls} rows={6} value={form.text} onChange={set('text')} required />
       </div>
       <div className="sm:col-span-2 flex gap-2">
-        <button type="submit" disabled={sending} className="px-5 py-2 bg-[#141413] text-white font-bold disabled:opacity-50 cursor-pointer">
+        <button type="submit" disabled={sending} className="px-5 py-2 bg-brand text-white font-bold disabled:opacity-50 cursor-pointer rounded-btn">
           {sending ? 'Sending...' : 'Send'}
         </button>
-        <button type="button" onClick={onCancel} className="px-5 py-2 border border-black/20 cursor-pointer">
+        <button type="button" onClick={onCancel} className="px-5 py-2 border border-line-2 cursor-pointer rounded-btn">
           Back
         </button>
       </div>
@@ -434,7 +434,7 @@ const NoticesPanel: React.FC<{ sellers: SellerOption[] }> = ({ sellers }) => {
   return (
     <div className="space-y-4">
       <form
-        className="bg-white border border-black/10 p-5 grid grid-cols-1 sm:grid-cols-2 gap-4"
+        className="bg-white border border-line p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-card"
         onSubmit={async (e) => {
           e.preventDefault();
           setSending(true);
@@ -450,7 +450,7 @@ const NoticesPanel: React.FC<{ sellers: SellerOption[] }> = ({ sellers }) => {
           }
         }}
       >
-        <h2 className="sm:col-span-2 text-lg font-display">Send a notice / alert <HelpDot id="admin.sellerNotice" /></h2>
+        <h2 className="sm:col-span-2 text-lg font-display font-bold">Send a notice / alert <HelpDot id="admin.sellerNotice" /></h2>
         <div>
           <label className={labelCls}>Send to</label>
           <select className={inputCls} value={form.audience} onChange={set('audience')}>
@@ -479,7 +479,7 @@ const NoticesPanel: React.FC<{ sellers: SellerOption[] }> = ({ sellers }) => {
           <textarea className={inputCls} rows={5} value={form.body} onChange={set('body')} required />
         </div>
         <div className="sm:col-span-2">
-          <button type="submit" disabled={sending} className="px-5 py-2 bg-[#141413] text-white font-bold flex items-center gap-1 disabled:opacity-50 cursor-pointer">
+          <button type="submit" disabled={sending} className="px-5 py-2 bg-brand text-white font-bold flex items-center gap-1 disabled:opacity-50 cursor-pointer rounded-btn">
             <Megaphone className="w-4 h-4" /> {sending ? 'Sending...' : 'Send notice'}
           </button>
         </div>
@@ -488,15 +488,15 @@ const NoticesPanel: React.FC<{ sellers: SellerOption[] }> = ({ sellers }) => {
       <div className="space-y-2">
         <h2 className="text-sm font-bold">Sent notices</h2>
         {notices === null ? (
-          <p className="text-[#575653]">Loading...</p>
+          <p className="text-soft">Loading...</p>
         ) : notices.length === 0 ? (
-          <p className="p-4 bg-white border border-black/10 text-[#575653]">No notices sent yet.</p>
+          <p className="p-4 bg-white border border-line text-soft">No notices sent yet.</p>
         ) : (
           notices.map((n) => (
-            <div key={n.id} className={`p-3 border ${LEVEL_TONE[n.level] || LEVEL_TONE.INFO}`}>
+            <div key={n.id} className={`rounded-lg p-3 border ${LEVEL_TONE[n.level] || LEVEL_TONE.INFO}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-[13px]">{n.title}</strong>
-                <span className="flex items-center gap-2 text-[#454441]">
+                <span className="flex items-center gap-2 text-soft">
                   {n.audienceName} · {when(n.createdAt)}
                   <button
                     type="button"
@@ -510,7 +510,7 @@ const NoticesPanel: React.FC<{ sellers: SellerOption[] }> = ({ sellers }) => {
                         showToast(err.message);
                       }
                     }}
-                    className="p-1 border border-rose-400 text-rose-800 cursor-pointer"
+                    className="p-1 border border-rose-400 text-rose-800 cursor-pointer rounded-btn"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

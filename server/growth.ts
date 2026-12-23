@@ -167,7 +167,7 @@ export function registerGrowthRoutes(app: express.Express, d: GrowthDeps) {
         .status(200)
         .type('html')
         .send(
-          `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cart reminders</title><body style="font-family:system-ui,sans-serif;max-width:480px;margin:60px auto;padding:0 16px;color:#141413"><h1 style="font-size:20px">${msg}</h1><p><a href="/">Back to the store</a></p></body>`
+          `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cart reminders</title><body style="font-family:system-ui,sans-serif;max-width:480px;margin:60px auto;padding:0 16px;color:#12261c"><h1 style="font-size:20px">${msg}</h1><p><a href="/">Back to the store</a></p></body>`
         );
     if (!/^[a-f0-9]{32}$/.test(token)) return page('This link is not valid.');
     try {

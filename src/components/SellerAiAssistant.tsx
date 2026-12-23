@@ -155,25 +155,25 @@ export const SellerAiAssistant: React.FC<{
   };
 
   return (
-    <div className="bg-white rounded-xl border border-[#E7E5DF] flex flex-col h-[70vh] min-h-[420px]">
-      <div className="px-4 py-3 border-b border-black/10 flex items-center justify-between gap-2">
+    <div className="bg-white rounded-xl border border-line flex flex-col h-[70vh] min-h-[420px]">
+      <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Bot className="w-5 h-5 text-[#0E7A43]" />
+          <Bot className="w-5 h-5 text-brand" />
           <div>
             <div className="text-sm font-bold">AI Assistant · {shopName}</div>
-            <div className="text-[10px] text-[#575653]">Works only on your own shop. Changes need your “Apply”.</div>
+            <div className="text-3xs text-soft">Works only on your own shop. Changes need your “Apply”.</div>
           </div>
         </div>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setPriceSync((v) => !v)}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer border ${priceSync ? 'bg-[#0E7A43] text-white border-[#0E7A43]' : 'border-[#0E7A43] text-[#0E7A43] hover:bg-emerald-50'}`}
+            className={`px-2.5 py-1.5 rounded-lg text-2xs font-bold flex items-center gap-1 cursor-pointer border ${priceSync ? 'bg-brand text-white border-brand' : 'border-brand text-brand hover:bg-emerald-50'}`}
           >
             <Tags className="w-3.5 h-3.5" /> Supplier prices
           </button>
           {messages.length > 0 && !priceSync && (
-            <button type="button" onClick={() => setMessages([])} className="text-[11px] text-[#575653] underline cursor-pointer">
+            <button type="button" onClick={() => setMessages([])} className="text-2xs text-soft underline cursor-pointer">
               New chat
             </button>
           )}
@@ -187,7 +187,7 @@ export const SellerAiAssistant: React.FC<{
       <div className="flex-1 overflow-y-auto p-4 space-y-3 text-sm">
         {messages.length === 0 && (
           <div className="space-y-3">
-            <p className="text-xs text-[#575653]">
+            <p className="text-xs text-soft">
               Ask in English, Urdu or Roman Urdu. For example “sab products ki price 100 rupay barha do” or “aaj kaun se orders ship karne hain?”.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -196,9 +196,9 @@ export const SellerAiAssistant: React.FC<{
                   key={s}
                   type="button"
                   onClick={() => send(s)}
-                  className="px-3 py-1.5 border border-[#DCD9D2] rounded-full text-xs hover:border-[#0E7A43] flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 border border-line-2 rounded-full text-xs hover:border-brand flex items-center gap-1 cursor-pointer"
                 >
-                  <Sparkles className="w-3 h-3 text-[#0E7A43]" /> {s}
+                  <Sparkles className="w-3 h-3 text-brand" /> {s}
                 </button>
               ))}
             </div>
@@ -206,7 +206,7 @@ export const SellerAiAssistant: React.FC<{
         )}
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[88%] space-y-2 ${m.role === 'user' ? 'bg-[#141413] text-white' : 'bg-[#F4F3EF] text-[#141413]'} px-3 py-2 rounded-lg`}>
+            <div className={`max-w-[88%] space-y-2 ${m.role === 'user' ? 'bg-ink text-white' : 'bg-mist text-ink'} px-3 py-2 rounded-lg`}>
               {!!m.thumbs?.length && (
                 <div className="flex flex-wrap gap-1.5">
                   {m.thumbs.map((t, k) => (
@@ -214,7 +214,7 @@ export const SellerAiAssistant: React.FC<{
                   ))}
                 </div>
               )}
-              {!!m.files?.length && <p className="text-[11px] opacity-75">📎 {m.files.join(', ')}</p>}
+              {!!m.files?.length && <p className="text-2xs opacity-75">📎 {m.files.join(', ')}</p>}
               <p className="whitespace-pre-line">{m.text}</p>
               {m.reports?.map((r, k) => (
                 <div key={k} className="bg-white rounded p-2 -mx-1">
@@ -222,11 +222,11 @@ export const SellerAiAssistant: React.FC<{
                 </div>
               ))}
               {m.actions?.map((a) => (
-                <div key={a.actionId} className="bg-white text-[#141413] border border-[#DCD9D2] rounded p-2.5 space-y-2 text-xs">
+                <div key={a.actionId} className="bg-white text-ink border border-line-2 rounded p-2.5 space-y-2 text-xs">
                   <div className="font-bold">{a.title}</div>
                   <ul className="space-y-0.5 max-h-40 overflow-y-auto">
                     {a.changes.map((c, k) => (
-                      <li key={k} className="text-[#454441]">
+                      <li key={k} className="text-soft">
                         <strong>{c.name}</strong>
                         {c.price ? ` · price ${c.price}` : ''}
                         {c.stock ? ` · stock ${c.stock}` : ''}
@@ -234,7 +234,7 @@ export const SellerAiAssistant: React.FC<{
                         {c.shortDescription ? ` — ${c.shortDescription}` : ''}
                       </li>
                     ))}
-                    {a.total > a.changes.length && <li className="text-[#575653]">…and {a.total - a.changes.length} more</li>}
+                    {a.total > a.changes.length && <li className="text-soft">…and {a.total - a.changes.length} more</li>}
                   </ul>
                   {a.result && <p className={a.state === 'applied' ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>{a.result}</p>}
                   {a.state !== 'applied' && a.state !== 'cancelled' && (
@@ -243,14 +243,14 @@ export const SellerAiAssistant: React.FC<{
                         type="button"
                         disabled={a.state === 'busy'}
                         onClick={() => apply(a)}
-                        className="px-3 py-1.5 bg-[#0E7A43] text-white rounded-lg font-bold flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                        className="px-3 py-1.5 bg-brand text-white rounded-lg font-bold flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" /> {a.state === 'busy' ? 'Applying...' : 'Apply'}
                       </button>
                       <button
                         type="button"
                         onClick={() => updateAction(a.actionId, { state: 'cancelled', result: 'Cancelled.' })}
-                        className="px-3 py-1.5 rounded-lg border border-[#DCD9D2] flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-line-2 flex items-center gap-1 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" /> Cancel
                       </button>
@@ -261,7 +261,7 @@ export const SellerAiAssistant: React.FC<{
             </div>
           </div>
         ))}
-        {busy && <p className="text-xs text-[#575653]">Thinking...</p>}
+        {busy && <p className="text-xs text-soft">Thinking...</p>}
         <div ref={endRef} />
       </div>
 
@@ -270,35 +270,35 @@ export const SellerAiAssistant: React.FC<{
           e.preventDefault();
           send(input);
         }}
-        className="p-3 border-t border-black/10 space-y-2"
+        className="p-3 border-t border-line space-y-2"
       >
         {(files.length > 0 || fileNote) && (
           <div className="flex flex-wrap items-center gap-2">
             {files.map((f) => (
-              <span key={f.id} className="relative inline-flex items-center gap-1.5 pl-1 pr-6 py-1 rounded-lg border border-[#DCD9D2] bg-[#FBFBF9] text-[11px] max-w-[180px]">
+              <span key={f.id} className="relative inline-flex items-center gap-1.5 pl-1 pr-6 py-1 rounded-lg border border-line-2 bg-page text-2xs max-w-[180px]">
                 {f.preview ? (
                   <img src={f.preview} alt="" className="w-8 h-8 rounded object-cover" />
                 ) : (
-                  <FileText className="w-4 h-4 text-[#575653] shrink-0" />
+                  <FileText className="w-4 h-4 text-soft shrink-0" />
                 )}
                 <span className="truncate">{f.name}</span>
                 <button
                   type="button"
                   onClick={() => removeFile(f.id)}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 text-[#575653] hover:text-black cursor-pointer"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 text-soft hover:text-black cursor-pointer"
                   aria-label={`Remove ${f.name}`}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </span>
             ))}
-            {fileNote && <span className="text-[11px] text-rose-700">{fileNote}</span>}
+            {fileNote && <span className="text-2xs text-rose-700">{fileNote}</span>}
           </div>
         )}
         <div className="flex gap-2">
           {/* Picture, screenshot, PDF or text file from the phone / computer */}
           <label
-            className={`px-3 py-2 rounded-lg border border-[#DCD9D2] flex items-center cursor-pointer hover:border-black ${files.length >= MAX_FILES ? 'opacity-40 pointer-events-none' : ''}`}
+            className={`px-3 py-2 rounded-lg border border-line-2 flex items-center cursor-pointer hover:border-black ${files.length >= MAX_FILES ? 'opacity-40 pointer-events-none' : ''}`}
             title="Attach a picture, screenshot, PDF or text file"
             aria-label="Attach a file"
           >
@@ -320,18 +320,18 @@ export const SellerAiAssistant: React.FC<{
             onPaste={onPaste}
             maxLength={2000}
             placeholder={files.length ? 'What do you want to know about it?' : 'Ask your assistant...'}
-            className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#DCD9D2] text-sm focus:border-black focus:outline-none"
+            className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-line-2 text-sm focus:border-black focus:outline-none"
           />
           <button
             type="submit"
             disabled={busy || (!input.trim() && !files.length)}
-            className="px-4 py-2 bg-[#141413] text-white rounded-lg disabled:opacity-40 cursor-pointer"
+            className="px-4 py-2 bg-brand text-white rounded-lg disabled:opacity-40 cursor-pointer"
             aria-label="Send"
           >
             <Send className="w-4 h-4" />
           </button>
         </div>
-        <p className="text-[10px] text-[#8A8780]">📎 Picture, screenshot, PDF or text file (up to 3). Only the assistant reads them for this answer; they are not saved or shared.</p>
+        <p className="text-3xs text-mute">📎 Picture, screenshot, PDF or text file (up to 3). Only the assistant reads them for this answer; they are not saved or shared.</p>
       </form>
       </>
       )}

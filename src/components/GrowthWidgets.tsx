@@ -45,18 +45,18 @@ export const WelcomeOfferPopup: React.FC<{ settings: StoreSettings; onApply: (co
         <button type="button" onClick={close} aria-label="Close" className="absolute top-3 right-3 cursor-pointer">
           <X className="w-5 h-5" />
         </button>
-        <Gift className="w-10 h-10 mx-auto text-[#0E7A43]" />
-        <h2 className="text-2xl font-display font-medium">Welcome! {w.percent}% off</h2>
-        <p className="text-sm text-[#575653]">
+        <Gift className="w-10 h-10 mx-auto text-brand" />
+        <h2 className="text-2xl font-display font-bold">Welcome! {w.percent}% off</h2>
+        <p className="text-sm text-soft">
           Your first order gets {w.percent}% off{w.maxDiscount ? ` (up to ${formatMoney(w.maxDiscount)})` : ''}. Use this code at checkout:
         </p>
         <div className="flex items-center justify-center gap-2">
-          <span className="px-4 py-2 border-2 border-dashed border-[#0E7A43] font-mono text-lg font-bold tracking-widest">{w.code}</span>
+          <span className="px-4 py-2 border-2 border-dashed border-brand font-mono text-lg font-bold tracking-widest rounded">{w.code}</span>
           <button
             type="button"
             onClick={() => navigator.clipboard?.writeText(w.code).catch(() => {})}
             aria-label="Copy code"
-            className="p-2 border border-black/20 cursor-pointer"
+            className="p-2 border border-line-2 cursor-pointer rounded-btn"
           >
             <Copy className="w-4 h-4" />
           </button>
@@ -67,11 +67,11 @@ export const WelcomeOfferPopup: React.FC<{ settings: StoreSettings; onApply: (co
             onApply(w.code);
             close();
           }}
-          className="w-full py-3 bg-[#0E7A43] text-white font-bold cursor-pointer"
+          className="w-full py-3 bg-brand text-white font-bold cursor-pointer rounded-btn"
         >
           Use it on my first order
         </button>
-        <p className="text-[10px] text-[#787774]">For new customers only, one order per phone number.</p>
+        <p className="text-3xs text-mute">For new customers only, one order per phone number.</p>
       </div>
     </div>
   );
@@ -115,9 +115,9 @@ export const DailyDeals: React.FC<{
   const soonest = deals[0].flashEndsAt!;
   return (
     <section className="max-w-[1400px] mx-auto px-4 sm:px-6 py-8">
-      <div className="rounded-xl bg-gradient-to-r from-[#B91C1C] to-[#E8590C] text-white p-4 sm:p-6 space-y-4">
+      <div className="rounded-xl bg-gradient-to-r from-[#B91C1C] to-brand text-white p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xl sm:text-2xl font-display font-medium flex items-center gap-2">
+          <h2 className="text-xl sm:text-2xl font-display font-bold flex items-center gap-2">
             <Zap className="w-6 h-6" fill="currentColor" /> Anokhi Daily Deals
           </h2>
           <span className="px-3 py-1 bg-black/25 rounded-full text-sm">
@@ -128,17 +128,17 @@ export const DailyDeals: React.FC<{
           {deals.map((p) => {
             const off = p.compareAtPrice ? Math.round((1 - p.price / p.compareAtPrice) * 100) : 0;
             return (
-              <div key={p.id} data-pid={p.id} className="shrink-0 w-40 sm:w-48 bg-white text-[#141413] rounded-lg overflow-hidden">
-                <button type="button" onClick={() => onSelect(p)} className="block w-full aspect-square bg-[#F7F6F2] relative cursor-pointer">
+              <div key={p.id} data-pid={p.id} className="shrink-0 w-40 sm:w-48 bg-white text-ink rounded-lg overflow-hidden">
+                <button type="button" onClick={() => onSelect(p)} className="block w-full aspect-square bg-mist relative cursor-pointer">
                   <Image src={p.primaryImage} alt={p.name} />
-                  {off > 0 && <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-[#B91C1C] text-white text-[10px] font-bold rounded">-{off}%</span>}
+                  {off > 0 && <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-[#B91C1C] text-white text-3xs font-bold rounded">-{off}%</span>}
                 </button>
                 <div className="p-2 space-y-1">
                   <p className="text-xs font-semibold line-clamp-2 min-h-[2rem]">{p.name}</p>
                   <div className="text-sm font-bold text-[#B91C1C]">{formatMoney(p.price)}</div>
-                  {p.compareAtPrice ? <div className="text-[11px] text-[#787774] line-through">{formatMoney(p.compareAtPrice)}</div> : null}
-                  <Countdown endsAt={p.flashEndsAt!} className="text-[10px] text-[#B91C1C]" />
-                  <button type="button" onClick={() => onAdd(p)} className="w-full mt-1 py-1.5 bg-[#141413] text-white text-[11px] font-bold cursor-pointer">
+                  {p.compareAtPrice ? <div className="text-2xs text-mute line-through">{formatMoney(p.compareAtPrice)}</div> : null}
+                  <Countdown endsAt={p.flashEndsAt!} className="text-3xs text-[#B91C1C]" />
+                  <button type="button" onClick={() => onAdd(p)} className="w-full mt-1 py-1.5 bg-brand text-white text-2xs font-bold cursor-pointer rounded-btn">
                     Add to bag
                   </button>
                 </div>
@@ -193,16 +193,16 @@ export const SocialProofToast: React.FC<{ enabled: boolean; onOpen: (productId: 
   if (i < 0 || !list[i] || stopped) return null;
   const p = list[i];
   return (
-    <div className="fixed bottom-4 left-4 z-[70] max-w-[300px] bg-white border border-black/10 shadow-xl rounded-lg p-2.5 flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-2">
+    <div className="fixed bottom-4 left-4 z-[70] max-w-[300px] bg-white border border-line shadow-xl rounded-lg p-2.5 flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-2">
       <button type="button" onClick={() => onOpen(p.productId)} className="flex items-center gap-2.5 text-left cursor-pointer">
-        {p.image ? <img src={p.image} alt="" className="w-12 h-12 object-cover rounded" /> : <ShoppingBag className="w-8 h-8 text-[#0E7A43]" />}
-        <span className="text-[11px] leading-snug">
+        {p.image ? <img src={p.image} alt="" className="w-12 h-12 object-cover rounded" /> : <ShoppingBag className="w-8 h-8 text-brand" />}
+        <span className="text-2xs leading-snug">
           <strong>
             {p.name}
             {p.city ? ` (${p.city})` : ''}
           </strong>{' '}
           bought <span className="font-semibold">{p.productName}</span>
-          <span className="block text-[10px] text-[#787774]">{ago(p.at)} · verified order</span>
+          <span className="block text-3xs text-mute">{ago(p.at)} · verified order</span>
         </span>
       </button>
       <button
@@ -216,7 +216,7 @@ export const SocialProofToast: React.FC<{ enabled: boolean; onOpen: (productId: 
         }}
         className="self-start cursor-pointer"
       >
-        <X className="w-3.5 h-3.5 text-[#787774]" />
+        <X className="w-3.5 h-3.5 text-mute" />
       </button>
     </div>
   );
@@ -235,14 +235,14 @@ export const CampaignBanners: React.FC<{ campaigns: Campaign[]; onOpen: (c: Camp
           key={c.id}
           type="button"
           onClick={() => onOpen(c)}
-          className="relative overflow-hidden rounded-xl text-left min-h-[120px] p-5 text-white cursor-pointer bg-gradient-to-r from-[#0E7A43] to-[#14532D]"
+          className="relative overflow-hidden rounded-xl text-left min-h-[120px] p-5 text-white cursor-pointer bg-gradient-to-r from-brand to-brand-night"
           style={c.bannerUrl ? { backgroundImage: `linear-gradient(90deg, rgba(0,0,0,.65), rgba(0,0,0,.15)), url(${c.bannerUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
         >
-          {c.badge && <span className="inline-block px-2 py-0.5 bg-[#C5A059] text-black text-[10px] font-bold rounded mb-1">{c.badge}</span>}
-          <div className="text-xl font-display font-medium">{c.title}</div>
+          {c.badge && <span className="inline-block px-2 py-0.5 bg-gold text-black text-3xs font-bold rounded mb-1">{c.badge}</span>}
+          <div className="text-xl font-display font-bold">{c.title}</div>
           {c.subtitle && <div className="text-xs opacity-90">{c.subtitle}</div>}
           {c.endsAt && (
-            <div className="mt-2 text-[11px]">
+            <div className="mt-2 text-2xs">
               Ends in <Countdown endsAt={c.endsAt} />
             </div>
           )}
@@ -266,11 +266,11 @@ export const CampaignPage: React.FC<{
       ← Back
     </button>
     <div
-      className="rounded-xl p-6 sm:p-10 text-white bg-gradient-to-r from-[#0E7A43] to-[#14532D]"
+      className="rounded-xl p-6 sm:p-10 text-white bg-gradient-to-r from-brand to-brand-night"
       style={campaign.bannerUrl ? { backgroundImage: `linear-gradient(90deg, rgba(0,0,0,.7), rgba(0,0,0,.2)), url(${campaign.bannerUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
     >
-      {campaign.badge && <span className="inline-block px-2 py-0.5 bg-[#C5A059] text-black text-xs font-bold rounded mb-2">{campaign.badge}</span>}
-      <h1 className="text-3xl sm:text-4xl font-display font-medium">{campaign.title}</h1>
+      {campaign.badge && <span className="inline-block px-2 py-0.5 bg-gold text-black text-xs font-bold rounded mb-2">{campaign.badge}</span>}
+      <h1 className="text-3xl sm:text-4xl font-display font-bold">{campaign.title}</h1>
       {campaign.subtitle && <p className="mt-1 opacity-90">{campaign.subtitle}</p>}
       {campaign.endsAt && (
         <p className="mt-3 text-sm">
@@ -279,19 +279,19 @@ export const CampaignPage: React.FC<{
       )}
     </div>
     {products.length === 0 ? (
-      <p className="text-sm text-[#575653]">Products for this event are coming soon.</p>
+      <p className="text-sm text-soft">Products for this event are coming soon.</p>
     ) : (
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {products.map((p) => (
-          <div key={p.id} data-pid={p.id} className="bg-white border border-black/[0.08] rounded-lg overflow-hidden flex flex-col">
-            <button type="button" onClick={() => onSelect(p)} className="aspect-square bg-[#F7F6F2] cursor-pointer">
+          <div key={p.id} data-pid={p.id} className="bg-white border border-line rounded-lg overflow-hidden flex flex-col">
+            <button type="button" onClick={() => onSelect(p)} className="aspect-square bg-mist cursor-pointer">
               <Image src={p.primaryImage} alt={p.name} />
             </button>
             <div className="p-2.5 flex-1 flex flex-col gap-1">
               <p className="text-xs font-semibold line-clamp-2 min-h-[2rem]">{p.name}</p>
               <div className="text-sm font-bold">{formatMoney(p.price)}</div>
-              {p.compareAtPrice && p.compareAtPrice > p.price ? <div className="text-[11px] text-[#787774] line-through">{formatMoney(p.compareAtPrice)}</div> : null}
-              <button type="button" onClick={() => onAdd(p)} disabled={p.stock <= 0} className="mt-auto py-1.5 bg-[#141413] text-white text-[11px] font-bold disabled:opacity-40 cursor-pointer">
+              {p.compareAtPrice && p.compareAtPrice > p.price ? <div className="text-2xs text-mute line-through">{formatMoney(p.compareAtPrice)}</div> : null}
+              <button type="button" onClick={() => onAdd(p)} disabled={p.stock <= 0} className="mt-auto py-1.5 bg-brand text-white text-2xs font-bold disabled:opacity-40 cursor-pointer rounded-btn">
                 {p.stock > 0 ? 'Add to bag' : 'Out of stock'}
               </button>
             </div>
@@ -334,39 +334,39 @@ export const ReferAndEarnCard: React.FC<{ signedIn: boolean; onSignIn: () => voi
   return (
     <div className="p-5 bg-gradient-to-br from-emerald-50 to-white border border-emerald-200 rounded-lg space-y-3">
       <div className="flex items-center gap-2">
-        <Users className="w-5 h-5 text-[#0E7A43]" />
+        <Users className="w-5 h-5 text-brand" />
         <strong className="text-sm">Refer & Earn</strong>
       </div>
-      <p className="text-xs text-[#454441]">
+      <p className="text-xs text-soft">
         Share your link. When a friend places their first order and it is delivered, you get{' '}
         <strong>{formatMoney(info?.rewardPkr ?? 200)}</strong> off your next purchase.
       </p>
       {!signedIn ? (
-        <button type="button" onClick={onSignIn} className="px-4 py-2 bg-[#141413] text-white text-xs font-bold cursor-pointer">
+        <button type="button" onClick={onSignIn} className="px-4 py-2 bg-brand text-white text-xs font-bold cursor-pointer rounded-btn">
           Sign in to get your link
         </button>
       ) : !info ? (
-        <p className="text-xs text-[#575653]">Loading...</p>
+        <p className="text-xs text-soft">Loading...</p>
       ) : (
         <>
           <div className="flex gap-2">
-            <input readOnly value={link} className="flex-1 min-w-0 px-3 py-2 border border-black/15 text-xs bg-white" onFocus={(e) => e.target.select()} />
-            <button type="button" onClick={share} className="px-3 py-2 bg-[#0E7A43] text-white text-xs font-bold flex items-center gap-1 cursor-pointer">
+            <input readOnly value={link} className="flex-1 min-w-0 px-3 py-2 border border-line-2 text-xs bg-white" onFocus={(e) => e.target.select()} />
+            <button type="button" onClick={share} className="px-3 py-2 bg-brand text-white text-xs font-bold flex items-center gap-1 cursor-pointer rounded-btn">
               <Share2 className="w-3.5 h-3.5" /> Share
             </button>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 bg-white border border-black/10 rounded">
+            <div className="p-2 bg-white border border-line rounded">
               <div className="text-lg font-bold">{info.friends}</div>
-              <div className="text-[10px] text-[#575653]">friends ordered</div>
+              <div className="text-3xs text-soft">friends ordered</div>
             </div>
-            <div className="p-2 bg-white border border-black/10 rounded">
+            <div className="p-2 bg-white border border-line rounded">
               <div className="text-lg font-bold">{formatMoney(info.earned)}</div>
-              <div className="text-[10px] text-[#575653]">earned</div>
+              <div className="text-3xs text-soft">earned</div>
             </div>
             <div className="p-2 bg-white border border-emerald-300 rounded">
-              <div className="text-lg font-bold text-[#0E7A43]">{formatMoney(info.available)}</div>
-              <div className="text-[10px] text-[#575653]">to use at checkout</div>
+              <div className="text-lg font-bold text-brand">{formatMoney(info.available)}</div>
+              <div className="text-3xs text-soft">to use at checkout</div>
             </div>
           </div>
         </>

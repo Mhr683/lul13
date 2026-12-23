@@ -25,10 +25,10 @@ const readLater = () => {
 };
 
 export const AiKeySteps: React.FC = () => (
-  <ol className="list-decimal pl-5 space-y-1 text-xs text-[#33322F]">
+  <ol className="list-decimal pl-5 space-y-1 text-xs text-ink-2">
     <li>
       Open{' '}
-      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-[#0E7A43] font-semibold underline">
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-brand font-semibold underline">
         aistudio.google.com/apikey
       </a>{' '}
       and sign in with your Gmail.
@@ -85,29 +85,29 @@ export const AiKeyNudge: React.FC<{ onAddKey: () => void }> = ({ onAddKey }) => 
 
   return (
     <div className="fixed inset-0 z-[140] bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Add your free AI key">
-      <div className="bg-white w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4 space-y-3 text-[#141413]">
+      <div className="bg-white w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4 space-y-3 text-ink">
         <div className="flex items-start gap-2">
           <div className="w-9 h-9 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
-            <KeyRound className="w-5 h-5 text-[#0E7A43]" />
+            <KeyRound className="w-5 h-5 text-brand" />
           </div>
           <div className="flex-1">
             <div className="font-bold text-sm">{open.welcome ? 'One step: add your free AI key' : "Today's free AI uses are finished"}</div>
-            <div className="text-[11px] text-[#575653]">2 minutes · free · no card needed</div>
+            <div className="text-2xs text-soft">2 minutes · free · no card needed</div>
           </div>
           <button type="button" onClick={later} aria-label="Close" className="p-1 cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
-        <p className="text-xs text-[#33322F]">
+        <p className="text-xs text-ink-2">
           {open.welcome
             ? `Your shop gets only ${perDay} AI uses a day from the store. With your own free Google AI key you get 150 a day: AI videos, AI descriptions and the AI Assistant whenever you need them.`
             : open.reason || `Without your own key you get ${perDay} AI uses a day. Add your free key to keep using AI videos, descriptions and the AI Assistant today.`}
         </p>
-        <div className="p-3 bg-[#FBFBF9] rounded-xl border border-[#E7E5DF] rounded-lg space-y-2">
+        <div className="p-3 bg-page rounded-xl border border-line rounded-lg space-y-2">
           <div className="text-xs font-bold">How to get it</div>
           <AiKeySteps />
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded p-2">
+        <div className="flex items-center gap-2 text-2xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded p-2">
           <Sparkles className="w-4 h-4 shrink-0" /> Shops with their own key get the <strong>"AI Powered Shop ✨"</strong> badge on their shop page.
         </div>
         <button
@@ -116,11 +116,11 @@ export const AiKeyNudge: React.FC<{ onAddKey: () => void }> = ({ onAddKey }) => 
             setOpen(null);
             onAddKey();
           }}
-          className="w-full py-2.5 bg-[#0E7A43] text-white font-bold text-sm rounded cursor-pointer"
+          className="w-full py-2.5 bg-brand text-white font-bold text-sm rounded cursor-pointer"
         >
           Add my free key now
         </button>
-        <button type="button" onClick={later} className="w-full py-2 text-xs text-[#575653] underline cursor-pointer">
+        <button type="button" onClick={later} className="w-full py-2 text-xs text-soft underline cursor-pointer">
           Later
         </button>
       </div>

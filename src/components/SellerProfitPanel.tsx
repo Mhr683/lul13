@@ -181,7 +181,7 @@ export const SellerProfitPanel: React.FC<{ api: Api; showToast: (m: string) => v
       <div className="space-y-4" data-profit>
         <SegTabs value={period} onChange={pick} items={PERIODS} />
         {period === 'CUSTOM' && (
-          <div className="flex flex-wrap items-end gap-3 text-[12px]">
+          <div className="flex flex-wrap items-end gap-3 text-xs">
             <label>
               <span className={ui.fieldLabel}>From</span>
               <input type="date" value={from} max={to || undefined} onChange={(e) => setDays((d) => ({ ...d, from: e.target.value }))} className={ui.field} />
@@ -190,7 +190,7 @@ export const SellerProfitPanel: React.FC<{ api: Api; showToast: (m: string) => v
               <span className={ui.fieldLabel}>To</span>
               <input type="date" value={to} min={from || undefined} onChange={(e) => setDays((d) => ({ ...d, to: e.target.value }))} className={ui.field} />
             </label>
-            {!daysOk && <span className="pb-2 text-[#6B6963]">Choose the first and the last day.</span>}
+            {!daysOk && <span className="pb-2 text-mute">Choose the first and the last day.</span>}
           </div>
         )}
 
@@ -209,7 +209,7 @@ export const SellerProfitPanel: React.FC<{ api: Api; showToast: (m: string) => v
           <Loading text="Working out your profit..." rows={2} />
         ) : (
           <>
-            <p className="text-[12px] text-[#6B6963]">
+            <p className="text-xs text-mute">
               Orders placed from {niceDay(r.from)} to {niceDay(r.to)}.
               {r.orders.onTheWay > 0 && ` ${count(r.orders.onTheWay, 'order')} still open: about ${formatPKR(r.expected)} more once delivered (not in the profit).`}
               {r.orders.cameBack > 0 && ` ${r.orders.cameBack} came back.`}
@@ -225,12 +225,12 @@ export const SellerProfitPanel: React.FC<{ api: Api; showToast: (m: string) => v
               <Empty icon="📦" title="No delivered orders in these days" text="Your profit shows here as soon as an order is delivered." />
             ) : (
               <>
-                <ul className="rounded-xl border border-[#E7E5DF] divide-y divide-[#EFEDE8] text-[12.5px]" data-profit-lines>
+                <ul className="rounded-xl border border-line divide-y divide-line text-xs" data-profit-lines>
                   {linesOf(r).map((l) => (
-                    <li key={l.label} className={`px-3.5 py-2.5 flex items-start justify-between gap-3 ${l.total ? 'bg-[#FBFBF9]' : ''}`}>
+                    <li key={l.label} className={`px-3.5 py-2.5 flex items-start justify-between gap-3 ${l.total ? 'bg-page' : ''}`}>
                       <div className="min-w-0">
                         <div className={l.total ? 'font-bold' : 'font-semibold'}>{l.label}</div>
-                        {l.hint && <div className="text-[11.5px] text-[#8A8780] leading-snug">{l.hint}</div>}
+                        {l.hint && <div className="text-2xs text-mute leading-snug">{l.hint}</div>}
                       </div>
                       <span className="font-bold tabular-nums whitespace-nowrap">{signed(l.value)}</span>
                     </li>
@@ -238,7 +238,7 @@ export const SellerProfitPanel: React.FC<{ api: Api; showToast: (m: string) => v
                   <li className={`px-3.5 py-3 flex items-center justify-between gap-3 rounded-b-xl ${missing ? 'bg-amber-50' : r.profit < 0 ? 'bg-rose-50' : 'bg-emerald-50'}`}>
                     <div>
                       <div className="text-[14px] font-bold">{missing ? 'Profit without the missing costs' : r.profit < 0 ? 'Loss' : 'Your profit'}</div>
-                      {missing > 0 && <div className="text-[11.5px] text-amber-900">Your real profit is lower. Add the cost prices below.</div>}
+                      {missing > 0 && <div className="text-2xs text-amber-900">Your real profit is lower. Add the cost prices below.</div>}
                     </div>
                     <span
                       data-profit-total
@@ -253,8 +253,8 @@ export const SellerProfitPanel: React.FC<{ api: Api; showToast: (m: string) => v
                   <div className={ui.label}>Where your earning is now</div>
                   <div className="mt-1.5 grid grid-cols-2 lg:grid-cols-4 gap-2">
                     {places.map((p) => (
-                      <div key={p.label} className="px-3 py-2 rounded-xl border border-[#E7E5DF]">
-                        <div className="text-[11.5px] text-[#6B6963]">{p.label}</div>
+                      <div key={p.label} className="px-3 py-2 rounded-xl border border-line">
+                        <div className="text-2xs text-mute">{p.label}</div>
                         <div className="text-[14px] font-bold tabular-nums">{formatPKR(p.value)}</div>
                       </div>
                     ))}
@@ -263,13 +263,13 @@ export const SellerProfitPanel: React.FC<{ api: Api; showToast: (m: string) => v
 
                 <div>
                   <div className={ui.label}>Profit of each product</div>
-                  <p className="text-[11.5px] text-[#8A8780]">Sales − commission − cost of goods. Charges and delivery fees are not split over products.</p>
-                  <ul className="mt-1.5 rounded-xl border border-[#E7E5DF] divide-y divide-[#EFEDE8] text-[12.5px]">
+                  <p className="text-2xs text-mute">Sales − commission − cost of goods. Charges and delivery fees are not split over products.</p>
+                  <ul className="mt-1.5 rounded-xl border border-line divide-y divide-line text-xs">
                     {shown.map((p) => (
                       <li key={p.productId || p.name} className="px-3.5 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5" data-profit-product={p.productId}>
                         <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                           <div className="font-semibold line-clamp-2">{p.name}</div>
-                          <div className="text-[11.5px] text-[#8A8780]">
+                          <div className="text-2xs text-mute">
                             {count(p.pieces, 'piece')} · sales {formatPKR(p.sales)}
                             {p.goodsCost !== null && ` · cost ${formatPKR(p.goodsCost)}`}
                           </div>

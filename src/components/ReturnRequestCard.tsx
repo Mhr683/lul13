@@ -69,7 +69,7 @@ export const ReturnRequestCard: React.FC<{ order: Order; token: string; onPolicy
         ? 'bg-rose-50 border-rose-300 text-rose-950'
         : 'bg-amber-50 border-amber-300 text-amber-950';
     return (
-      <div className={`p-4 border text-xs space-y-1 ${tone}`}>
+      <div className={`rounded-lg p-4 border text-xs space-y-1 ${tone}`}>
         <div className="flex items-center gap-2 font-bold text-sm">
           <RotateCcw className="w-4 h-4" />
           {request.resolution === 'REPLACEMENT' ? 'Replacement' : 'Return'} request:{' '}
@@ -129,12 +129,12 @@ export const ReturnRequestCard: React.FC<{ order: Order; token: string; onPolicy
 
   if (!open) {
     return (
-      <div className="p-4 bg-white border border-black/15 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="p-4 bg-white border border-line-2 flex flex-wrap items-center justify-between gap-3 text-xs rounded-btn">
         <div className="flex items-start gap-2">
-          <ShieldCheck className="w-5 h-5 text-[#0E7A43] shrink-0" />
+          <ShieldCheck className="w-5 h-5 text-brand shrink-0" />
           <div>
-            <strong className="text-sm text-[#141413]">Problem with your order?</strong>
-            <p className="text-[#575653]">
+            <strong className="text-sm text-ink">Problem with your order?</strong>
+            <p className="text-soft">
               Damaged, wrong or fake item? You can ask for a return or replacement for {daysLeft} more {daysLeft === 1 ? 'day' : 'days'}.{' '}
               <button type="button" onClick={onPolicy} className="underline cursor-pointer">
                 Customer Protection Policy
@@ -142,7 +142,7 @@ export const ReturnRequestCard: React.FC<{ order: Order; token: string; onPolicy
             </p>
           </div>
         </div>
-        <button type="button" onClick={() => setOpen(true)} className="px-4 py-2 bg-[#141413] text-white font-bold cursor-pointer">
+        <button type="button" onClick={() => setOpen(true)} className="px-4 py-2 bg-brand text-white font-bold cursor-pointer rounded-btn">
           Return or replace
         </button>
       </div>
@@ -150,7 +150,7 @@ export const ReturnRequestCard: React.FC<{ order: Order; token: string; onPolicy
   }
 
   return (
-    <div className="p-4 sm:p-5 bg-white border-2 border-[#141413] space-y-4 text-xs text-[#141413]">
+    <div className="p-4 sm:p-5 bg-white border-2 border-ink space-y-4 text-xs text-ink rounded-lg">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold">Return or replacement — order {order.orderNumber}</h3>
         <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="cursor-pointer">
@@ -190,7 +190,7 @@ export const ReturnRequestCard: React.FC<{ order: Order; token: string; onPolicy
           rows={3}
           maxLength={1500}
           placeholder="e.g. The screen is cracked / I ordered black but received blue"
-          className="w-full px-3 py-2 border border-black/20 focus:border-black focus:outline-none"
+          className="w-full px-3 py-2 border border-line-2 focus:border-black focus:outline-none"
         />
       </div>
 
@@ -198,13 +198,13 @@ export const ReturnRequestCard: React.FC<{ order: Order; token: string; onPolicy
         <p className="font-bold">Pictures of the problem (up to 4)</p>
         <div className="flex flex-wrap gap-2">
           {photos.map((src) => (
-            <div key={src} className="relative w-16 h-16 border border-black/15">
+            <div key={src} className="rounded-lg relative w-16 h-16 border border-line-2">
               <img src={src} alt="" className="w-full h-full object-cover" />
               <button
                 type="button"
                 onClick={() => setPhotos((p) => p.filter((x) => x !== src))}
                 aria-label="Remove picture"
-                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black text-white flex items-center justify-center cursor-pointer"
+                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-brand text-white flex items-center justify-center cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -215,7 +215,7 @@ export const ReturnRequestCard: React.FC<{ order: Order; token: string; onPolicy
               type="button"
               disabled={!!busy}
               onClick={() => fileInput.current?.click()}
-              className="w-16 h-16 border-2 border-dashed border-black/25 flex flex-col items-center justify-center text-[10px] text-[#575653] cursor-pointer disabled:opacity-50"
+              className="w-16 h-16 border-2 border-dashed border-line-2 flex flex-col items-center justify-center text-3xs text-soft cursor-pointer disabled:opacity-50"
             >
               <ImagePlus className="w-5 h-5" /> Add
             </button>
@@ -234,9 +234,9 @@ export const ReturnRequestCard: React.FC<{ order: Order; token: string; onPolicy
         />
       </div>
 
-      <p className="text-[#575653]">Please keep the product with its packing and tags. Return shipping is free when the mistake was the seller’s.</p>
+      <p className="text-soft">Please keep the product with its packing and tags. Return shipping is free when the mistake was the seller’s.</p>
       {error && <p className="text-rose-700 font-semibold">{error}</p>}
-      <button type="button" disabled={!!busy} onClick={submit} className="px-5 py-2 bg-[#0E7A43] text-white font-bold disabled:opacity-50 cursor-pointer">
+      <button type="button" disabled={!!busy} onClick={submit} className="px-5 py-2 bg-brand text-white font-bold disabled:opacity-50 cursor-pointer rounded-btn">
         {busy || 'Send request'}
       </button>
     </div>

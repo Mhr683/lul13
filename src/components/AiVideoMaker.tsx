@@ -191,12 +191,12 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
 
   return (
     <div className="fixed inset-0 z-[130] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Make a product video">
-      <div className="bg-white w-full sm:max-w-lg max-h-[95vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4 space-y-3 text-[#141413]">
+      <div className="bg-white w-full sm:max-w-lg max-h-[95vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4 space-y-3 text-ink">
         <div className="flex items-start gap-2">
-          <Film className="w-5 h-5 text-[#0E7A43] shrink-0 mt-0.5" />
+          <Film className="w-5 h-5 text-brand shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
             <div className="font-bold text-sm">Make a video with AI</div>
-            <div className="text-[11px] text-[#575653] truncate">{product.name}</div>
+            <div className="text-2xs text-soft truncate">{product.name}</div>
           </div>
           <button type="button" onClick={close} aria-label="Close" className="p-1 cursor-pointer">
             <X className="w-5 h-5" />
@@ -204,26 +204,26 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
         </div>
 
         {(step === 'ask' || mode === 'PRO') && (
-          <div className="grid grid-cols-2 gap-1 p-1 bg-[#F1F0EC] rounded-lg text-xs font-semibold" role="tablist">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-mist rounded-lg text-xs font-semibold" role="tablist">
             <button
               type="button"
               role="tab"
               aria-selected={mode === 'FREE'}
               onClick={() => setMode('FREE')}
-              className={`py-2 rounded-md cursor-pointer ${mode === 'FREE' ? 'bg-white shadow-sm' : 'text-[#575653]'}`}
+              className={`py-2 rounded-md cursor-pointer ${mode === 'FREE' ? 'bg-white shadow-sm' : 'text-soft'}`}
             >
               Free video
-              <span className="block text-[10px] font-normal text-[#575653]">your pictures, animated</span>
+              <span className="block text-3xs font-normal text-soft">your pictures, animated</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={mode === 'PRO'}
               onClick={() => setMode('PRO')}
-              className={`py-2 rounded-md cursor-pointer ${mode === 'PRO' ? 'bg-white shadow-sm' : 'text-[#575653]'}`}
+              className={`py-2 rounded-md cursor-pointer ${mode === 'PRO' ? 'bg-white shadow-sm' : 'text-soft'}`}
             >
               Pro AI video ✨
-              <span className="block text-[10px] font-normal text-[#575653]">really moves · paid by you</span>
+              <span className="block text-3xs font-normal text-soft">really moves · paid by you</span>
             </button>
           </div>
         )}
@@ -243,7 +243,7 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
               ref={canvasRef}
               width={SIZE}
               height={SIZE}
-              className={`w-full aspect-square rounded-xl bg-[#141413] ${step === 'making' ? '' : 'hidden'}`}
+              className={`w-full aspect-square rounded-xl bg-ink ${step === 'making' ? '' : 'hidden'}`}
             />
             {step === 'ask' && (
               <div className="space-y-2">
@@ -257,7 +257,7 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
                   rows={3}
                   maxLength={600}
                   placeholder="e.g. Eid sale video, golden colours, show that it is soft and comfortable"
-                  className="w-full px-3 py-2 rounded-lg border border-[#DCD9D2] rounded text-sm focus:border-black focus:outline-none"
+                  className="w-full px-3 py-2 rounded-lg border border-line-2 rounded text-sm focus:border-black focus:outline-none"
                 />
                 <div className="flex flex-wrap gap-1.5">
                   {IDEAS.map((idea) => (
@@ -265,7 +265,7 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
                       key={idea}
                       type="button"
                       onClick={() => setPrompt((p) => (p ? `${p}, ${idea.toLowerCase()}` : idea))}
-                      className="px-2 py-1 text-[11px] border border-[#DCD9D2] rounded-full bg-[#FBFBF9] cursor-pointer hover:border-black"
+                      className="px-2 py-1 text-2xs border border-line-2 rounded-full bg-page cursor-pointer hover:border-black"
                     >
                       + {idea}
                     </button>
@@ -274,7 +274,7 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <label className="space-y-1">
                     <span className="font-semibold">Voice telling the features</span>
-                    <select value={voice} onChange={(e) => setVoice(e.target.value as any)} className="w-full px-2 py-1.5 rounded-lg border border-[#DCD9D2] rounded bg-white">
+                    <select value={voice} onChange={(e) => setVoice(e.target.value as any)} className="w-full px-2 py-1.5 rounded-lg border border-line-2 rounded bg-white">
                       <option value="MALE">Man's voice</option>
                       <option value="FEMALE">Woman's voice</option>
                       <option value="NONE">No voice</option>
@@ -282,7 +282,7 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
                   </label>
                   <label className="space-y-1">
                     <span className="font-semibold">Language</span>
-                    <select value={lang} disabled={voice === 'NONE'} onChange={(e) => setLang(e.target.value as any)} className="w-full px-2 py-1.5 rounded-lg border border-[#DCD9D2] rounded bg-white disabled:opacity-50">
+                    <select value={lang} disabled={voice === 'NONE'} onChange={(e) => setLang(e.target.value as any)} className="w-full px-2 py-1.5 rounded-lg border border-line-2 rounded bg-white disabled:opacity-50">
                       <option value="UR">Urdu</option>
                       <option value="EN">English</option>
                     </select>
@@ -291,11 +291,11 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
                 <label className="flex items-center gap-2 text-xs">
                   <input type="checkbox" checked={music} onChange={(e) => setMusic(e.target.checked)} /> Add background music
                 </label>
-                <p className="text-[11px] text-[#575653]">
+                <p className="text-2xs text-soft">
                   The video (about 15 seconds) is made from this product's own pictures, with moving words, the price and music. It is free: no paid video service is used.
                 </p>
                 {error && <p className="text-xs text-rose-700">{error}</p>}
-                <button type="button" onClick={make} className="w-full py-2.5 bg-[#0E7A43] text-white font-bold text-sm rounded cursor-pointer flex items-center justify-center gap-2">
+                <button type="button" onClick={make} className="w-full py-2.5 bg-brand text-white font-bold text-sm rounded cursor-pointer flex items-center justify-center gap-2">
                   <Sparkles className="w-4 h-4" /> Make my video
                 </button>
               </div>
@@ -303,21 +303,21 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
             {step === 'making' && (
               <div className="space-y-1.5">
                 <div className="text-xs font-semibold">{status}</div>
-                <div className="h-2 bg-[#EEECE6] rounded">
-                  <div className="h-2 bg-[#0E7A43] rounded transition-all" style={{ width: `${progress}%` }} />
+                <div className="h-2 bg-mist-2 rounded">
+                  <div className="h-2 bg-brand rounded transition-all" style={{ width: `${progress}%` }} />
                 </div>
               </div>
             )}
             {(step === 'done' || step === 'saving') && video && (
               <div className="space-y-2">
                 <video src={video.url} controls autoPlay loop playsInline className="w-full aspect-square rounded-xl bg-black" />
-                {voiceNote && <p className="text-[11px] p-2 bg-amber-50 border border-amber-300 rounded">{voiceNote}</p>}
+                {voiceNote && <p className="text-2xs p-2 bg-amber-50 border border-amber-300 rounded">{voiceNote}</p>}
                 {keyNote && (
-                  <div className="text-[11px] p-2 bg-amber-50 border border-amber-300 rounded flex flex-wrap items-center gap-2">
+                  <div className="text-2xs p-2 bg-amber-50 border border-amber-300 rounded flex flex-wrap items-center gap-2">
                     <span className="flex-1 min-w-[180px]">
                       Made with the ready-made design: today's free AI uses are finished. Add your own free AI key and the AI designs every video from your words.
                     </span>
-                    <button type="button" onClick={() => askForAiKey()} className="px-2 py-1 bg-[#0E7A43] text-white font-bold rounded cursor-pointer">
+                    <button type="button" onClick={() => askForAiKey()} className="px-2 py-1 bg-brand text-white font-bold rounded cursor-pointer">
                       Add my free key
                     </button>
                   </div>
@@ -327,7 +327,7 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
                   type="button"
                   disabled={step === 'saving'}
                   onClick={addToListing}
-                  className="w-full py-2.5 bg-[#0E7A43] text-white font-bold text-sm rounded cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
+                  className="w-full py-2.5 bg-brand text-white font-bold text-sm rounded cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
                 >
                   <Check className="w-4 h-4" /> {step === 'saving' ? 'Adding to the listing...' : 'Add to my listing'}
                 </button>
@@ -340,14 +340,14 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
                       setVideo(null);
                       setStep('ask');
                     }}
-                    className="py-2 border border-[#DCD9D2] text-xs font-semibold rounded cursor-pointer flex items-center justify-center gap-1.5"
+                    className="py-2 border border-line-2 text-xs font-semibold rounded cursor-pointer flex items-center justify-center gap-1.5"
                   >
                     <RefreshCw className="w-3.5 h-3.5" /> Change and make again
                   </button>
                   <a
                     href={video.url}
                     download={`${product.name.slice(0, 40).replace(/[^\w\- ]+/g, '') || 'product'}-video.${video.blob.type.includes('mp4') ? 'mp4' : 'webm'}`}
-                    className="py-2 border border-[#DCD9D2] text-xs font-semibold rounded flex items-center justify-center gap-1.5"
+                    className="py-2 border border-line-2 text-xs font-semibold rounded flex items-center justify-center gap-1.5"
                   >
                     <Download className="w-3.5 h-3.5" /> Save to phone
                   </a>
@@ -373,19 +373,19 @@ export const VideoFixActions: React.FC<{ products: VideoProduct[]; onDone: () =>
         <button
           type="button"
           onClick={() => (left.length === 1 ? setMaking(left[0]) : setListOpen(true))}
-          className="mt-1 px-3 py-1.5 bg-[#0E7A43] text-white rounded-lg font-bold cursor-pointer"
+          className="mt-1 px-3 py-1.5 bg-brand text-white rounded-lg font-bold cursor-pointer"
         >
           ✨ Self fix (make a video with AI)
         </button>
-        <button type="button" onClick={() => setListOpen((o) => !o)} className="mt-1 px-3 py-1.5 bg-white border border-[#DCD9D2] font-semibold cursor-pointer">
+        <button type="button" onClick={() => setListOpen((o) => !o)} className="mt-1 px-3 py-1.5 bg-white border border-line-2 font-semibold cursor-pointer rounded-btn">
           {listOpen ? 'Hide list' : `Upload my own video (${left.length})`}
         </button>
       </div>
       {listOpen && (
-        <ul className="bg-white rounded-xl border border-[#E7E5DF] divide-y divide-black/[0.06] max-h-80 overflow-y-auto">
+        <ul className="bg-white rounded-xl border border-line divide-y divide-line max-h-80 overflow-y-auto">
           {products.map((p) => (
             <li key={p.id} className="px-3 py-2 flex items-center gap-2">
-              {p.image ? <img src={p.image} alt="" loading="lazy" className="w-9 h-9 object-cover rounded shrink-0 bg-[#EEECE6]" /> : null}
+              {p.image ? <img src={p.image} alt="" loading="lazy" className="w-9 h-9 object-cover rounded shrink-0 bg-mist-2" /> : null}
               <span className="flex-1 min-w-0 truncate" title={p.name}>
                 {p.name}
               </span>
@@ -395,10 +395,10 @@ export const VideoFixActions: React.FC<{ products: VideoProduct[]; onDone: () =>
                 </span>
               ) : (
                 <>
-                  <button type="button" onClick={() => setMaking(p)} className="shrink-0 px-2 py-1 bg-[#0E7A43] text-white rounded-lg font-semibold cursor-pointer">
+                  <button type="button" onClick={() => setMaking(p)} className="shrink-0 px-2 py-1 bg-brand text-white rounded-lg font-semibold cursor-pointer">
                     ✨ AI video
                   </button>
-                  <button type="button" onClick={() => onEdit(p.id)} title="Open the product and upload your own video" className="shrink-0 px-2 py-1 border border-[#DCD9D2] font-semibold cursor-pointer flex items-center gap-1">
+                  <button type="button" onClick={() => onEdit(p.id)} title="Open the product and upload your own video" className="shrink-0 px-2 py-1 border border-line-2 font-semibold cursor-pointer flex items-center gap-1 rounded-btn">
                     <Upload className="w-3 h-3" /> Upload
                   </button>
                 </>

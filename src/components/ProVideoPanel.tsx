@@ -169,17 +169,17 @@ export const ProVideoPanel: React.FC<{ product: { id: string; name: string }; on
         <p className="p-3 bg-amber-50 border border-amber-300 rounded">
           Pro AI video is made by Google's video AI and <strong>Google charges your own card</strong> for it (about PKR {Math.round(8 * PER_SECOND_USD * PKR_PER_USD)} for 8 seconds). So it runs only on <strong>your own AI key</strong>, with billing turned on for that key's Google project.
         </p>
-        <ol className="list-decimal pl-5 space-y-1 text-[#33322F]">
+        <ol className="list-decimal pl-5 space-y-1 text-ink-2">
           <li>Add your free AI key in "My AI keys" (top of the AI Assistant page).</li>
           <li>
             In Google AI Studio, open the key's project and press <strong>"Set up billing"</strong> (add your card there yourself).
           </li>
           <li>Come back here and make your Pro video.</li>
         </ol>
-        <button type="button" onClick={() => askForAiKey()} className="w-full py-2.5 bg-[#0E7A43] text-white font-bold rounded cursor-pointer flex items-center justify-center gap-2">
+        <button type="button" onClick={() => askForAiKey()} className="w-full py-2.5 bg-brand text-white font-bold rounded cursor-pointer flex items-center justify-center gap-2">
           <KeyRound className="w-4 h-4" /> Add my AI key
         </button>
-        <p className="text-[11px] text-[#575653]">The free video (first tab) works without any of this.</p>
+        <p className="text-2xs text-soft">The free video (first tab) works without any of this.</p>
       </div>
     );
   }
@@ -187,8 +187,8 @@ export const ProVideoPanel: React.FC<{ product: { id: string; name: string }; on
   if (job?.status === 'RUNNING') {
     return (
       <div className="space-y-2 text-xs">
-        <div className="p-4 rounded-xl bg-[#141413] text-white text-center space-y-2">
-          <Clapperboard className="w-8 h-8 mx-auto animate-pulse text-[#C5A059]" />
+        <div className="p-4 rounded-xl bg-ink text-white text-center space-y-2">
+          <Clapperboard className="w-8 h-8 mx-auto animate-pulse text-gold" />
           <div className="font-bold text-sm">Google's AI is filming your product...</div>
           <div className="text-white/70">This takes 1 to 3 minutes{elapsed ? ` (${elapsed} s so far)` : ''}. You can close this window: the video keeps being made, open it again later from the same product.</div>
         </div>
@@ -201,10 +201,10 @@ export const ProVideoPanel: React.FC<{ product: { id: string; name: string }; on
       <div className="space-y-2">
         <video src={job.url} controls autoPlay loop playsInline className="w-full rounded-xl bg-black" />
         {error && <p className="text-xs text-rose-700">{error}</p>}
-        <button type="button" disabled={busy} onClick={add} className="w-full py-2.5 bg-[#0E7A43] text-white font-bold text-sm rounded cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2">
+        <button type="button" disabled={busy} onClick={add} className="w-full py-2.5 bg-brand text-white font-bold text-sm rounded cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2">
           <Check className="w-4 h-4" /> {busy ? 'Adding to the listing...' : 'Add to my listing'}
         </button>
-        <button type="button" onClick={again} className="w-full py-2 border border-[#DCD9D2] text-xs font-semibold rounded cursor-pointer flex items-center justify-center gap-1.5">
+        <button type="button" onClick={again} className="w-full py-2 border border-line-2 text-xs font-semibold rounded cursor-pointer flex items-center justify-center gap-1.5">
           <RefreshCw className="w-3.5 h-3.5" /> Make another (charged again)
         </button>
       </div>
@@ -224,11 +224,11 @@ export const ProVideoPanel: React.FC<{ product: { id: string; name: string }; on
         rows={3}
         maxLength={600}
         placeholder="e.g. The car drives fast on a highway at sunset, camera follows it"
-        className="w-full px-3 py-2 rounded-lg border border-[#DCD9D2] rounded text-sm focus:border-black focus:outline-none"
+        className="w-full px-3 py-2 rounded-lg border border-line-2 rounded text-sm focus:border-black focus:outline-none"
       />
       <div className="flex flex-wrap gap-1.5">
         {PRO_IDEAS.map((idea) => (
-          <button key={idea} type="button" onClick={() => setPrompt(idea)} className="px-2 py-1 text-[11px] border border-[#DCD9D2] rounded-full bg-[#FBFBF9] cursor-pointer hover:border-black">
+          <button key={idea} type="button" onClick={() => setPrompt(idea)} className="px-2 py-1 text-2xs border border-line-2 rounded-full bg-page cursor-pointer hover:border-black">
             {idea}
           </button>
         ))}
@@ -236,7 +236,7 @@ export const ProVideoPanel: React.FC<{ product: { id: string; name: string }; on
       <div className="grid grid-cols-2 gap-2 text-xs">
         <label className="space-y-1">
           <span className="font-semibold">Length</span>
-          <select value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="w-full px-2 py-1.5 rounded-lg border border-[#DCD9D2] rounded bg-white">
+          <select value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="w-full px-2 py-1.5 rounded-lg border border-line-2 rounded bg-white">
             {[4, 6, 8, 10, 12, 15].map((s) => (
               <option key={s} value={s}>
                 {s} seconds
@@ -246,7 +246,7 @@ export const ProVideoPanel: React.FC<{ product: { id: string; name: string }; on
         </label>
         <label className="space-y-1">
           <span className="font-semibold">Shape</span>
-          <select value={shape} onChange={(e) => setShape(e.target.value as any)} className="w-full px-2 py-1.5 rounded-lg border border-[#DCD9D2] rounded bg-white">
+          <select value={shape} onChange={(e) => setShape(e.target.value as any)} className="w-full px-2 py-1.5 rounded-lg border border-line-2 rounded bg-white">
             <option value="16:9">Wide (product page, Facebook)</option>
             <option value="9:16">Tall (WhatsApp status, TikTok)</option>
           </select>
@@ -255,7 +255,7 @@ export const ProVideoPanel: React.FC<{ product: { id: string; name: string }; on
       <div className="grid grid-cols-2 gap-2 text-xs">
         <label className="space-y-1">
           <span className="font-semibold">Someone talking about it</span>
-          <select value={presenter} onChange={(e) => setPresenter(e.target.value as any)} className="w-full px-2 py-1.5 rounded-lg border border-[#DCD9D2] rounded bg-white">
+          <select value={presenter} onChange={(e) => setPresenter(e.target.value as any)} className="w-full px-2 py-1.5 rounded-lg border border-line-2 rounded bg-white">
             <option value="NONE">No one (music only)</option>
             <option value="AI_WOMAN">AI woman</option>
             <option value="AI_MAN">AI man</option>
@@ -264,27 +264,27 @@ export const ProVideoPanel: React.FC<{ product: { id: string; name: string }; on
         </label>
         <label className="space-y-1">
           <span className="font-semibold">They speak</span>
-          <select value={lang} disabled={presenter === 'NONE'} onChange={(e) => setLang(e.target.value as any)} className="w-full px-2 py-1.5 rounded-lg border border-[#DCD9D2] rounded bg-white disabled:opacity-50">
+          <select value={lang} disabled={presenter === 'NONE'} onChange={(e) => setLang(e.target.value as any)} className="w-full px-2 py-1.5 rounded-lg border border-line-2 rounded bg-white disabled:opacity-50">
             <option value="UR">Urdu</option>
             <option value="EN">English</option>
           </select>
         </label>
       </div>
       {presenter !== 'NONE' && (
-        <p className="text-[11px] text-[#575653]">
+        <p className="text-2xs text-soft">
           They hold the product, look at the camera and tell its features and price, with natural lips, eyes and hand movement. Choose 8 seconds or more so they have time to talk.
         </p>
       )}
       {presenter === 'PHOTO' && (
-        <div className="p-2.5 border border-[#DCD9D2] rounded space-y-2 text-xs">
+        <div className="p-2.5 border border-line-2 rounded space-y-2 text-xs">
           <div className="flex items-center gap-3">
-            {photo ? <img src={photo.preview} alt="Presenter" className="w-16 h-16 object-cover rounded-full rounded-xl border border-[#E7E5DF]" /> : null}
-            <label className="px-3 py-1.5 border border-[#DCD9D2] rounded font-semibold cursor-pointer">
+            {photo ? <img src={photo.preview} alt="Presenter" className="w-16 h-16 object-cover rounded-full rounded-xl border border-line" /> : null}
+            <label className="px-3 py-1.5 border border-line-2 rounded font-semibold cursor-pointer">
               {photo ? 'Change photo' : 'Choose a photo'}
               <input type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
             </label>
           </div>
-          <p className="text-[11px] text-[#575653]">A clear, front-facing photo of one adult, face well lit. The photo is used only to make this video and is not saved.</p>
+          <p className="text-2xs text-soft">A clear, front-facing photo of one adult, face well lit. The photo is used only to make this video and is not saved.</p>
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5" />
             <span>This is me, or this person has allowed me to use their photo for this advert. (Never use a famous person or someone without permission.)</span>
@@ -300,13 +300,13 @@ export const ProVideoPanel: React.FC<{ product: { id: string; name: string }; on
           <span>I understand Google will charge my card for this video.</span>
         </label>
       </div>
-      <p className="text-[11px] text-[#575653]">Made from this product's main picture. Pictures with people or children may be refused by Google's safety rules.</p>
+      <p className="text-2xs text-soft">Made from this product's main picture. Pictures with people or children may be refused by Google's safety rules.</p>
       {error && <p className="text-xs text-rose-700">{error}</p>}
       <button
         type="button"
         disabled={!agree || busy || hasKey === null || (presenter === 'PHOTO' && (!photo || !consent))}
         onClick={start}
-        className="w-full py-2.5 bg-[#0E7A43] text-white font-bold text-sm rounded cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+        className="w-full py-2.5 bg-brand text-white font-bold text-sm rounded cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
       >
         <Clapperboard className="w-4 h-4" /> {busy ? 'Starting...' : 'Make my Pro video'}
       </button>

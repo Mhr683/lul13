@@ -68,7 +68,7 @@ const StatusPill: React.FC<{ status: string; small?: boolean }> = ({ status, sma
   const s = statusOf(status);
   const Icon = s.tone === 'green' ? CheckCircle2 : s.tone === 'red' ? XCircle : s.tone === 'blue' ? Truck : Clock3;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full ring-1 font-semibold whitespace-nowrap ${small ? 'px-2 py-0.5 text-[11px]' : 'px-3 py-1 text-xs'} ${TONE[s.tone]}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full ring-1 font-semibold whitespace-nowrap ${small ? 'px-2 py-0.5 text-2xs' : 'px-3 py-1 text-xs'} ${TONE[s.tone]}`}>
       <Icon className={small ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
       {s.label}
     </span>
@@ -82,11 +82,11 @@ const Card: React.FC<{ title?: string; icon?: React.ReactNode; right?: React.Rea
   children,
   className = '',
 }) => (
-  <section className={`bg-white border border-black/[0.08] rounded-2xl ${className}`}>
+  <section className={`bg-white border border-line rounded-2xl ${className}`}>
     {title && (
-      <div className="px-4 sm:px-5 pt-4 pb-3 flex items-center gap-2 border-b border-black/[0.06]">
-        {icon && <span className="text-[#6B6963]">{icon}</span>}
-        <h3 className="flex-1 text-sm font-semibold text-[#141413]">{title}</h3>
+      <div className="px-4 sm:px-5 pt-4 pb-3 flex items-center gap-2 border-b border-line">
+        {icon && <span className="text-mute">{icon}</span>}
+        <h3 className="flex-1 text-sm font-semibold text-ink">{title}</h3>
         {right}
       </div>
     )}
@@ -217,20 +217,20 @@ export const OrderTrackingPage: React.FC<{
       className="flex flex-col sm:flex-row gap-3 sm:items-end"
     >
       <label className="block flex-1">
-        <span className="block text-xs font-medium text-[#444340] mb-1">Order number</span>
+        <span className="block text-xs font-medium text-soft mb-1">Order number</span>
         <input
           type="text"
           required
           value={orderInput}
           onChange={(e) => setOrderInput(e.target.value.toUpperCase())}
           placeholder="ORD-104928"
-          className="w-full h-11 px-3.5 bg-white border border-black/20 rounded-xl text-sm font-mono uppercase focus:border-[#141413] focus:outline-none"
+          className="w-full h-11 px-3.5 bg-white border border-line-2 rounded-xl text-sm font-mono uppercase focus:border-ink focus:outline-none"
         />
       </label>
       <button
         type="submit"
         disabled={loading || !orderInput.trim()}
-        className="w-full sm:w-auto h-11 px-6 bg-[#141413] hover:bg-[#2A2A28] disabled:opacity-40 text-white font-semibold text-sm rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
+        className="w-full sm:w-auto h-11 px-6 bg-brand hover:bg-brand-2 disabled:opacity-40 text-white font-semibold text-sm rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
       >
         <Search className="w-4 h-4" />
         {loading ? 'Finding your order...' : 'Track order'}
@@ -260,7 +260,7 @@ export const OrderTrackingPage: React.FC<{
     .slice(0, 20);
 
   const orderList = (list: typeof otherOrders) => (
-    <ul className="divide-y divide-black/[0.06] -my-2">
+    <ul className="divide-y divide-line -my-2">
       {list.map((o) => (
         <li key={o.orderNumber}>
           <button
@@ -268,18 +268,18 @@ export const OrderTrackingPage: React.FC<{
             onClick={() => openOther(o.orderNumber)}
             className="w-full py-3 flex items-center gap-3 text-left cursor-pointer group"
           >
-            <span className="w-9 h-9 rounded-lg bg-[#F3F2EE] flex items-center justify-center shrink-0">
-              <Package className="w-4 h-4 text-[#6B6963]" />
+            <span className="w-9 h-9 rounded-lg bg-mist flex items-center justify-center shrink-0">
+              <Package className="w-4 h-4 text-mute" />
             </span>
             <span className="flex-1 min-w-0">
-              <span className="block font-mono text-sm font-semibold text-[#141413]">{o.orderNumber}</span>
-              <span className="block text-xs text-[#6B6963]">
+              <span className="block font-mono text-sm font-semibold text-ink">{o.orderNumber}</span>
+              <span className="block text-xs text-mute">
                 {new Date(o.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}
                 {o.total > 0 && ` · PKR ${Math.round(o.total).toLocaleString('en-PK')}`}
               </span>
             </span>
             {o.status && <StatusPill status={o.status} small />}
-            <ChevronRight className="w-4 h-4 text-[#9A9893] group-hover:text-[#141413] shrink-0" />
+            <ChevronRight className="w-4 h-4 text-mute group-hover:text-ink shrink-0" />
           </button>
         </li>
       ))}
@@ -297,22 +297,22 @@ export const OrderTrackingPage: React.FC<{
       : undefined;
 
   return (
-    <div data-clarity-mask="true" className="min-h-screen bg-[#F5F4F0] text-[#141413]">
+    <div data-clarity-mask="true" className="min-h-screen bg-mist text-ink">
       {/* Slim page bar */}
-      <div className="bg-white border-b border-black/[0.08]">
+      <div className="bg-white border-b border-line">
         <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-3 flex items-center gap-3 text-xs">
-          <nav className="flex-1 min-w-0 flex items-center gap-1.5 text-[#787774]">
-            <button onClick={() => onNavigate('HOME')} className="hover:text-[#141413] cursor-pointer">
+          <nav className="flex-1 min-w-0 flex items-center gap-1.5 text-mute">
+            <button onClick={() => onNavigate('HOME')} className="hover:text-ink cursor-pointer">
               Home
             </button>
             <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-            <span className="text-[#141413] font-semibold truncate">Track order</span>
+            <span className="text-ink font-semibold truncate">Track order</span>
           </nav>
           <a
             href={waHelp(order)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-black/15 text-[#141413] font-medium hover:border-[#141413]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-line-2 text-ink font-medium hover:border-ink"
           >
             <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
             <span className="hidden sm:inline">Help on WhatsApp</span>
@@ -325,20 +325,20 @@ export const OrderTrackingPage: React.FC<{
         {authReady && !uid ? (
           /* ---------- Signed out: orders are only shown inside the buyer's own account ---------- */
           <div className="max-w-md mx-auto">
-            <section className="bg-white border border-black/[0.08] rounded-2xl p-6 sm:p-8 text-center space-y-4">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#141413] text-white flex items-center justify-center">
+            <section className="bg-white border border-line rounded-2xl p-6 sm:p-8 text-center space-y-4">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-ink text-white flex items-center justify-center">
                 <Lock className="w-7 h-7" />
               </div>
               <div className="space-y-1.5">
-                <h1 className="text-2xl font-display font-medium">Log in to see your orders</h1>
-                <p className="text-sm text-[#6B6963]">
+                <h1 className="text-2xl font-display font-bold">Log in to see your orders</h1>
+                <p className="text-sm text-mute">
                   Your orders, tracking and seller chat are kept private in your account. Log in with the account you ordered with.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setLoginOpen(true)}
-                className="w-full h-11 bg-[#141413] hover:bg-[#2A2A28] text-white font-semibold text-sm rounded-xl cursor-pointer"
+                className="w-full h-11 bg-brand hover:bg-brand-2 text-white font-semibold text-sm rounded-xl cursor-pointer"
               >
                 Log in / Sign up
               </button>
@@ -348,20 +348,20 @@ export const OrderTrackingPage: React.FC<{
           /* ---------- No order open: pick one of this account's orders ---------- */
           <div className="max-w-xl mx-auto space-y-4">
             <div className="text-center space-y-1.5 pb-2">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#141413] text-white flex items-center justify-center">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-ink text-white flex items-center justify-center">
                 <Truck className="w-7 h-7" />
               </div>
-              <h1 className="text-2xl sm:text-3xl font-display font-medium">Track your order</h1>
-              <p className="text-sm text-[#6B6963]">See where your parcel is, chat with the seller and get help.</p>
+              <h1 className="text-2xl sm:text-3xl font-display font-bold">Track your order</h1>
+              <p className="text-sm text-mute">See where your parcel is, chat with the seller and get help.</p>
             </div>
-            {loading && <p className="text-center text-sm text-[#6B6963]">Opening your order...</p>}
+            {loading && <p className="text-center text-sm text-mute">Opening your order...</p>}
             {otherOrders.length > 0 && (
               <Card title="Your orders" icon={<Package className="w-4 h-4" />}>
                 {orderList(otherOrders)}
               </Card>
             )}
             {otherOrders.length === 0 && !loading && (
-              <p className="text-center text-sm text-[#6B6963]">No orders in this account yet.</p>
+              <p className="text-center text-sm text-mute">No orders in this account yet.</p>
             )}
             <Card title="Find an order by number" icon={<Search className="w-4 h-4" />}>
               {lookupForm}
@@ -375,25 +375,25 @@ export const OrderTrackingPage: React.FC<{
               <OrderPriceQuestion key={(order as any).priceQuestion.at} orderNumber={order.orderNumber} token={lastRef.current?.token || ''} question={(order as any).priceQuestion} onAnswered={refresh} />
             )}
             {/* Order header */}
-            <section className="bg-white border border-black/[0.08] rounded-2xl p-4 sm:p-6">
+            <section className="bg-white border border-line rounded-2xl p-4 sm:p-6">
               <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-6">
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-lg sm:text-2xl font-semibold font-mono tracking-tight">#{order.orderNumber}</h1>
                     <StatusPill status={order.status} />
                   </div>
-                  <p className="text-xs sm:text-sm text-[#6B6963]">
+                  <p className="text-xs sm:text-sm text-mute">
                     Placed on {new Date(order.createdAt).toLocaleDateString('en-PK', { day: 'numeric', month: 'long', year: 'numeric' })}
                     {order.sellerName && (
                       <>
                         {' · '}
-                        <Store className="inline w-3.5 h-3.5 -mt-0.5" /> Sold by <strong className="text-[#141413] font-medium">{order.sellerName}</strong>
+                        <Store className="inline w-3.5 h-3.5 -mt-0.5" /> Sold by <strong className="text-ink font-medium">{order.sellerName}</strong>
                       </>
                     )}
                   </p>
                 </div>
-                <div className="flex sm:flex-col items-baseline sm:items-end justify-between gap-1 pt-1 sm:pt-0 border-t sm:border-0 border-black/[0.06]">
-                  <span className="text-xs text-[#6B6963]">Order total</span>
+                <div className="flex sm:flex-col items-baseline sm:items-end justify-between gap-1 pt-1 sm:pt-0 border-t sm:border-0 border-line">
+                  <span className="text-xs text-mute">Order total</span>
                   <span className="text-lg sm:text-xl font-semibold tabular-nums">{money(order.total)}</span>
                 </div>
               </div>
@@ -403,19 +403,19 @@ export const OrderTrackingPage: React.FC<{
                 <button
                   type="button"
                   onClick={() => setShowLookup((v) => !v)}
-                  className="h-11 md:h-auto px-4 rounded-xl border border-black/15 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer hover:border-[#141413]"
+                  className="h-11 md:h-auto px-4 rounded-xl border border-line-2 text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer hover:border-ink"
                 >
                   <Search className="w-4 h-4" /> Track another order
                   <ChevronDown className={`w-4 h-4 transition-transform ${showLookup ? 'rotate-180' : ''}`} />
                 </button>
               </div>
               {showLookup && (
-                <div className="mt-4 pt-4 border-t border-black/[0.06] space-y-3">
+                <div className="mt-4 pt-4 border-t border-line space-y-3">
                   {lookupForm}
                   {errorBox}
                   {otherOrders.length > 0 && (
                     <div className="pt-2">
-                      <div className="text-xs font-medium text-[#6B6963] mb-2">Or pick one of your orders</div>
+                      <div className="text-xs font-medium text-mute mb-2">Or pick one of your orders</div>
                       {orderList(otherOrders)}
                     </div>
                   )}
@@ -460,19 +460,19 @@ export const OrderTrackingPage: React.FC<{
 
                 {Array.isArray(order.items) && order.items.length > 0 && (
                   <Card title={`Items (${order.items.reduce((n, i) => n + (Number(i.quantity) || 0), 0)})`} icon={<Package className="w-4 h-4" />}>
-                    <ul className="divide-y divide-black/[0.06] -my-3">
+                    <ul className="divide-y divide-line -my-3">
                       {order.items.map((item, idx) => (
                         <li key={idx} className="py-3 flex items-center gap-3">
-                          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-[#F3F2EE] overflow-hidden shrink-0 flex items-center justify-center">
+                          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-mist overflow-hidden shrink-0 flex items-center justify-center">
                             {item.image ? (
                               <img src={item.image} alt={item.name} loading="lazy" className="w-full h-full object-cover" />
                             ) : (
-                              <Package className="w-6 h-6 text-[#B5B3AD]" />
+                              <Package className="w-6 h-6 text-faint" />
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium text-[#141413] line-clamp-2">{item.name}</div>
-                            <div className="text-xs text-[#6B6963] mt-0.5">
+                            <div className="text-sm font-medium text-ink line-clamp-2">{item.name}</div>
+                            <div className="text-xs text-mute mt-0.5">
                               {item.variant ? `${item.variant} · ` : ''}
                               {item.quantity} × {money(item.price)}
                             </div>
@@ -490,25 +490,25 @@ export const OrderTrackingPage: React.FC<{
                 <Card title="Shipment" icon={<Truck className="w-4 h-4" />}>
                   <div className="space-y-3 text-sm">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-[#6B6963]">Courier</span>
+                      <span className="text-mute">Courier</span>
                       <span className="font-medium text-right">{order.courierName || 'Not assigned yet'}</span>
                     </div>
                     <div className="space-y-1">
-                      <span className="text-[#6B6963]">Tracking number</span>
+                      <span className="text-mute">Tracking number</span>
                       {order.trackingNumber ? (
-                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#F5F4F0] border border-black/[0.06]">
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-mist border border-line">
                           <span className="flex-1 font-mono font-semibold break-all">{order.trackingNumber}</span>
                           <button
                             type="button"
                             onClick={() => copy(order.trackingNumber || '')}
-                            className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[#141413] hover:text-emerald-700 cursor-pointer"
+                            className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-ink hover:text-emerald-700 cursor-pointer"
                           >
                             {copied ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                             {copied ? 'Copied' : 'Copy'}
                           </button>
                         </div>
                       ) : (
-                        <p className="text-xs text-[#6B6963]">You get it as soon as the seller hands the parcel to the courier.</p>
+                        <p className="text-xs text-mute">You get it as soon as the seller hands the parcel to the courier.</p>
                       )}
                     </div>
                     {['SHIPPED', 'OUT_FOR_DELIVERY'].includes(order.status) && (
@@ -520,7 +520,7 @@ export const OrderTrackingPage: React.FC<{
                 </Card>
 
                 <Card title="Delivery address" icon={<MapPin className="w-4 h-4" />}>
-                  <p className="text-sm text-[#141413] leading-relaxed break-words">
+                  <p className="text-sm text-ink leading-relaxed break-words">
                     {order.customerName && <strong className="block font-medium">{order.customerName}</strong>}
                     {order.shippingAddressSummary || 'Delivery address on file.'}
                   </p>
@@ -530,13 +530,13 @@ export const OrderTrackingPage: React.FC<{
                   <dl className="space-y-1.5 text-sm">
                     {Number(order.subtotal) > 0 && (
                       <div className="flex justify-between gap-3">
-                        <dt className="text-[#6B6963]">Subtotal</dt>
+                        <dt className="text-mute">Subtotal</dt>
                         <dd className="tabular-nums">{money(order.subtotal)}</dd>
                       </div>
                     )}
                     {order.shippingFee !== undefined && (
                       <div className="flex justify-between gap-3">
-                        <dt className="text-[#6B6963]">Delivery</dt>
+                        <dt className="text-mute">Delivery</dt>
                         <dd className="tabular-nums">{Number(order.shippingFee) > 0 ? money(order.shippingFee) : 'Free'}</dd>
                       </div>
                     )}
@@ -548,20 +548,20 @@ export const OrderTrackingPage: React.FC<{
                     )}
                     {Number(order.tax) > 0 && (
                       <div className="flex justify-between gap-3">
-                        <dt className="text-[#6B6963]">Tax</dt>
+                        <dt className="text-mute">Tax</dt>
                         <dd className="tabular-nums">{money(order.tax)}</dd>
                       </div>
                     )}
-                    <div className="flex justify-between gap-3 pt-2 mt-1 border-t border-black/[0.06] font-semibold">
+                    <div className="flex justify-between gap-3 pt-2 mt-1 border-t border-line font-semibold">
                       <dt>Total</dt>
                       <dd className="tabular-nums">{money(order.total)}</dd>
                     </div>
                     <div className="flex justify-between gap-3 pt-1">
-                      <dt className="text-[#6B6963]">Method</dt>
+                      <dt className="text-mute">Method</dt>
                       <dd>{order.paymentMethod === 'COD' ? 'Cash on delivery' : String(order.paymentMethod || 'COD').replace(/_/g, ' ')}</dd>
                     </div>
                     <div className="flex justify-between gap-3">
-                      <dt className="text-[#6B6963]">Status</dt>
+                      <dt className="text-mute">Status</dt>
                       <dd className={`font-medium ${order.paymentStatus === 'PAID' ? 'text-emerald-700' : 'text-amber-700'}`}>
                         {order.paymentStatus === 'PAID'
                           ? 'Paid'
@@ -577,16 +577,16 @@ export const OrderTrackingPage: React.FC<{
                   href={waHelp(order)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-3 p-4 bg-white border border-black/[0.08] rounded-2xl hover:border-emerald-600 transition"
+                  className="flex items-center gap-3 p-4 bg-white border border-line rounded-2xl hover:border-emerald-600 transition"
                 >
                   <span className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                     <MessageCircle className="w-5 h-5" />
                   </span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-semibold">Need help with this order?</span>
-                    <span className="block text-xs text-[#6B6963]">Our support team on WhatsApp</span>
+                    <span className="block text-xs text-mute">Our support team on WhatsApp</span>
                   </span>
-                  <ChevronRight className="w-4 h-4 text-[#9A9893] shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-mute shrink-0" />
                 </a>
               </aside>
             </div>

@@ -25,14 +25,14 @@ const Card: React.FC<{ s: TopSeller; onOpen: (id: string) => void }> = ({ s, onO
         {MEDAL[s.rank - 1] || '🏅'}
       </span>
       {shop?.logoUrl ? (
-        <img src={shop.logoUrl} alt="" className="w-11 h-11 rounded-full object-cover border border-black/10 shrink-0" loading="lazy" />
+        <img src={shop.logoUrl} alt="" className="w-11 h-11 rounded-full object-cover border border-line shrink-0" loading="lazy" />
       ) : (
         <span className="w-11 h-11 rounded-full bg-amber-100 text-amber-900 font-bold flex items-center justify-center shrink-0">{initials}</span>
       )}
       <span className="min-w-0">
-        <span className="block font-bold text-[14px] text-[#141413] truncate">{s.name}</span>
+        <span className="block font-bold text-[14px] text-ink truncate">{s.name}</span>
         <SellerRatingBadge shop={shop} className="mt-0.5" />
-        <span className="block text-[11px] text-[#787774] mt-0.5">Visit shop →</span>
+        <span className="block text-2xs text-mute mt-0.5">Visit shop →</span>
       </span>
     </button>
   );
@@ -54,10 +54,10 @@ export const TopSellersStrip: React.FC<{ onOpenShop: (sellerId: string) => void 
   return (
     <section className="max-w-[1400px] mx-auto px-4 sm:px-6 pt-8">
       <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-white border border-amber-100 p-4 sm:p-5">
-        <h2 className="flex items-center gap-2 text-[17px] font-bold text-[#141413]">
+        <h2 className="flex items-center gap-2 text-[17px] font-bold text-ink">
           <Trophy className="w-5 h-5 text-amber-600" /> Top Sellers of {data.monthName}
         </h2>
-        <p className="text-[12px] text-[#575653] mt-0.5">The shops customers loved most last month.</p>
+        <p className="text-xs text-soft mt-0.5">The shops customers loved most last month.</p>
         <div className="mt-3 grid sm:grid-cols-3 gap-3">
           {data.list.map((s) => (
             <Card key={s.id} s={s} onOpen={onOpenShop} />

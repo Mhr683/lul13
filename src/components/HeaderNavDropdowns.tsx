@@ -72,7 +72,7 @@ export const HeaderNavDropdowns: React.FC<HeaderNavDropdownsProps> = ({
         onClick={onNavigateHome}
         className={`px-1 py-2 text-sm transition-colors whitespace-nowrap cursor-pointer hover:text-black ${
           subView === 'HOME'
-            ? 'text-black font-semibold border-b-2 border-black -mb-[2px]'
+            ? 'text-brand font-semibold border-b-2 border-brand -mb-[2px]'
             : 'text-neutral-700'
         }`}
       >
@@ -107,7 +107,7 @@ export const HeaderNavDropdowns: React.FC<HeaderNavDropdownsProps> = ({
               }}
               className={`flex items-center gap-1 px-1 py-2 text-sm transition-colors whitespace-nowrap cursor-pointer hover:text-black group ${
                 isSectionActive
-                  ? 'text-black font-semibold border-b-2 border-black -mb-[2px]'
+                  ? 'text-brand font-semibold border-b-2 border-brand -mb-[2px]'
                   : 'text-neutral-700'
               }`}
               aria-expanded={isOpen}
@@ -123,7 +123,7 @@ export const HeaderNavDropdowns: React.FC<HeaderNavDropdownsProps> = ({
             {/* Video-matched Floating Dropdown Menu Card */}
             {isOpen && (
               <div
-                className="absolute top-full left-0 mt-1 min-w-[210px] sm:min-w-[230px] bg-white rounded-lg shadow-xl border border-neutral-100 py-2.5 px-1 z-50 animate-in fade-in slide-in-from-top-1 duration-150"
+                className="absolute top-full left-0 mt-1 min-w-[210px] sm:min-w-[230px] bg-white rounded-card shadow-xl border border-line py-2.5 px-1 z-50 animate-in fade-in slide-in-from-top-1 duration-150"
                 style={{
                   boxShadow: '0 10px 25px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
                 }}
@@ -142,7 +142,7 @@ export const HeaderNavDropdowns: React.FC<HeaderNavDropdownsProps> = ({
                         onClick={() => handleItemClick(item)}
                         className={`w-full text-left px-3.5 py-2 text-xs sm:text-sm rounded transition-colors flex items-center justify-between cursor-pointer group/item ${
                           isSelected
-                            ? 'bg-neutral-100 font-semibold text-black'
+                            ? 'bg-brand-tint font-semibold text-brand-2'
                             : 'text-neutral-600 hover:text-black hover:bg-neutral-50'
                         }`}
                       >
@@ -163,12 +163,12 @@ export const HeaderNavDropdowns: React.FC<HeaderNavDropdownsProps> = ({
         onClick={onNavigateOffers}
         className={`px-1 py-2 text-sm transition-colors whitespace-nowrap cursor-pointer hover:text-black flex items-center gap-1 ${
           activeCollection === 'OFFERS'
-            ? 'text-black font-semibold border-b-2 border-black -mb-[2px]'
+            ? 'text-brand font-semibold border-b-2 border-brand -mb-[2px]'
             : 'text-neutral-700'
         }`}
       >
         <span>Offers</span>
-        <span className="text-[10px] font-mono px-1.5 py-0.2 bg-red-100 text-red-700 rounded font-semibold">SALE</span>
+        <span className="text-3xs font-mono px-1.5 py-0.5 bg-sale text-white rounded font-bold leading-none">SALE</span>
       </button>
 
       {/* 4. About Us Link */}

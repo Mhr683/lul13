@@ -142,7 +142,7 @@ export function heroSlides<T extends HeroProduct>(products: T[], campaigns: Camp
       price: p.price,
       oldPrice: p.compareAtPrice,
       cta: 'Shop now',
-      accent: 'from-[#064E3B] to-[#0E7A43]',
+      accent: 'from-brand-night to-brand',
       product: p,
     });
   }
@@ -173,7 +173,7 @@ export function heroSlides<T extends HeroProduct>(products: T[], campaigns: Camp
     subtitle: settings.heroSubtitle || 'Quality products at fair prices, delivered to your door. Order now and pay when your parcel arrives.',
     image: settings.heroImageUrl || undefined,
     cta: 'Shop all products',
-    accent: 'from-[#141413] to-[#3F3F3A]',
+    accent: 'from-ink to-ink-2',
   });
   return s.slice(0, 9);
 }

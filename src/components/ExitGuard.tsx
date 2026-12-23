@@ -56,21 +56,21 @@ export const ExitGuard: React.FC<{ appName: string }> = ({ appName }) => {
         className="bg-white max-w-sm w-full p-6 rounded-xl shadow-2xl text-center space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <p className="text-lg font-semibold text-[#141413]">Leave {appName}?</p>
-        <p className="text-sm text-[#575653]">Kya aap waqai bahar jana chahte hain?</p>
+        <p className="text-lg font-semibold text-ink">Leave {appName}?</p>
+        <p className="text-sm text-soft">Kya aap waqai bahar jana chahte hain?</p>
         <div className="flex gap-3 pt-1">
           <button
             type="button"
             autoFocus
             onClick={stay}
-            className="flex-1 py-3 rounded-lg bg-[#1a7f4b] text-white text-sm font-semibold cursor-pointer"
+            className="flex-1 py-3 rounded-lg bg-brand text-white text-sm font-semibold cursor-pointer"
           >
             Stay
           </button>
           <button
             type="button"
             onClick={leave}
-            className="flex-1 py-3 rounded-lg border border-black/20 text-[#141413] text-sm font-semibold cursor-pointer"
+            className="flex-1 py-3 rounded-lg border border-line-2 text-ink text-sm font-semibold cursor-pointer"
           >
             Exit
           </button>

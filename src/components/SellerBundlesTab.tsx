@@ -113,17 +113,17 @@ export const SellerBundlesTab: React.FC<{ api: Api; showToast: (text: string) =>
               1. Choose the products ({parts.length} of {MAX_BUNDLE_PARTS})
             </label>
             {parts.length > 0 && (
-              <ul className="mb-2 divide-y divide-[#EFEDE8] border border-[#E7E5DF] rounded-lg">
+              <ul className="mb-2 divide-y divide-line border border-line rounded-lg">
                 {parts.map((x) => {
                   const p = byId.get(x.productId);
                   return (
                     <li key={x.productId} data-part={x.productId} className="p-2.5 flex flex-wrap items-start gap-x-3 gap-y-2">
-                      {p?.primaryImage ? <img src={p.primaryImage} alt="" className="w-10 h-10 rounded-lg object-cover border border-[#E7E5DF] shrink-0" /> : <Package className="w-5 h-5 text-[#8A8780] shrink-0" />}
+                      {p?.primaryImage ? <img src={p.primaryImage} alt="" className="w-10 h-10 rounded-lg object-cover border border-line shrink-0" /> : <Package className="w-5 h-5 text-mute shrink-0" />}
                       <div className="min-w-0 flex-1">
                         <span className="block text-[13px] font-semibold leading-snug break-words">{p?.name}</span>
-                        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#6B6963]">
+                        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mute">
                           {formatPKR(priceOf(x))}
-                          <span className="inline-flex items-center border border-[#DCD9D2] rounded-lg text-[#141413]">
+                          <span className="inline-flex items-center border border-line-2 rounded-lg text-ink">
                             <button type="button" aria-label={`One less ${p?.name || ''}`} disabled={x.qty <= 1} onClick={() => change(x.productId, { qty: x.qty - 1 })} className="p-2.5 cursor-pointer disabled:opacity-40">
                               <Minus className="w-3.5 h-3.5" />
                             </button>
@@ -155,13 +155,13 @@ export const SellerBundlesTab: React.FC<{ api: Api; showToast: (text: string) =>
             {parts.length < MAX_BUNDLE_PARTS && (
               <>
                 <span className="relative block">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A8780]" />
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
                   <input id="bundle-find" type="search" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or SKU of your product" className={`${ui.input} !pl-9`} />
                 </span>
                 {parts.length > 1 && !words.length ? null : !usable.length ? (
-                  <p className="mt-2 text-[12px] text-[#6B6963]">You have no products on sale that go by courier.</p>
+                  <p className="mt-2 text-xs text-mute">You have no products on sale that go by courier.</p>
                 ) : !hits.length ? (
-                  <p className="mt-2 text-[12px] text-[#6B6963]">No product found. Only products on sale, in stock and sent by courier can be chosen.</p>
+                  <p className="mt-2 text-xs text-mute">No product found. Only products on sale, in stock and sent by courier can be chosen.</p>
                 ) : (
                   <ul className="mt-2 grid sm:grid-cols-2 gap-1.5">
                     {hits.map((p) => (
@@ -174,12 +174,12 @@ export const SellerBundlesTab: React.FC<{ api: Api; showToast: (text: string) =>
                             setParts([...parts, { productId: p.id, qty: 1 }]);
                             setFind('');
                           }}
-                          className="w-full p-2 flex items-center gap-2.5 text-left rounded-lg border border-[#E7E5DF] hover:border-[#0E7A43] cursor-pointer"
+                          className="w-full p-2 flex items-center gap-2.5 text-left rounded-lg border border-line hover:border-brand cursor-pointer"
                         >
-                          {p.primaryImage ? <img src={p.primaryImage} alt="" loading="lazy" className="w-9 h-9 rounded-md object-cover shrink-0" /> : <Package className="w-5 h-5 text-[#8A8780] shrink-0" />}
+                          {p.primaryImage ? <img src={p.primaryImage} alt="" loading="lazy" className="w-9 h-9 rounded-md object-cover shrink-0" /> : <Package className="w-5 h-5 text-mute shrink-0" />}
                           <span className="min-w-0">
-                            <span className="text-[12px] font-semibold leading-snug line-clamp-2">{p.name}</span>
-                            <span className="text-[12px] text-[#6B6963]">{formatPKR(Number(p.price) || 0)}</span>
+                            <span className="text-xs font-semibold leading-snug line-clamp-2">{p.name}</span>
+                            <span className="text-xs text-mute">{formatPKR(Number(p.price) || 0)}</span>
                           </span>
                         </button>
                       </li>
@@ -204,7 +204,7 @@ export const SellerBundlesTab: React.FC<{ api: Api; showToast: (text: string) =>
             </div>
           </div>
           {separately > 0 && (
-            <p className="px-3 py-2 rounded-lg bg-[#F6F5F1] text-[12px] text-[#3A3936]">
+            <p className="px-3 py-2 rounded-lg bg-mist text-xs text-ink-2">
               One by one: <strong>{formatPKR(separately)}</strong>.{' '}
               {!wanted ? (
                 <>The bundle must cost between {formatPKR(Math.ceil(separately * (1 - MAX_BUNDLE_OFF)))} and {formatPKR(Math.ceil(separately) - 1)}.</>
@@ -218,7 +218,7 @@ export const SellerBundlesTab: React.FC<{ api: Api; showToast: (text: string) =>
             </p>
           )}
           {problem && (
-            <p role="alert" className="px-3 py-2 rounded-lg border bg-amber-50 border-amber-300 text-amber-950 text-[12px]">
+            <p role="alert" className="px-3 py-2 rounded-lg border bg-amber-50 border-amber-300 text-amber-950 text-xs">
               {problem}
             </p>
           )}
@@ -232,24 +232,24 @@ export const SellerBundlesTab: React.FC<{ api: Api; showToast: (text: string) =>
         {!bundles.length ? (
           <Empty icon="🎁" title="No bundles yet" text="Put two or more products together at a lower price, so customers buy more at once." />
         ) : (
-          <ul className="divide-y divide-[#EFEDE8]">
+          <ul className="divide-y divide-line">
             {bundles.map((b) => {
               const chip = bundleChip(b);
               return (
                 <li key={b.id} data-bundle={b.id} className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                   <div className="min-w-0 flex-1 basis-56">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[14px] font-bold text-[#141413] break-words">{b.name}</span>
+                      <span className="text-[14px] font-bold text-ink break-words">{b.name}</span>
                       <span className={`${ui.chip} ${chipTone[chip.tone]}`}>{chip.text}</span>
                     </div>
-                    <p className="mt-1 text-[12px] text-[#6B6963] leading-snug break-words">
+                    <p className="mt-1 text-xs text-mute leading-snug break-words">
                       {b.parts.map((x) => `${x.qty} × ${byId.get(x.productId)?.name || 'a product no longer in your shop'}${x.variant ? ` (${x.variant})` : ''}`).join(' + ')}
                     </p>
-                    <p className="text-[12px] text-[#6B6963] leading-snug">
-                      <strong className="text-[#141413]">{formatPKR(b.price)}</strong>
+                    <p className="text-xs text-mute leading-snug">
+                      <strong className="text-ink">{formatPKR(b.price)}</strong>
                       {b.state.separately > b.price ? ` instead of ${formatPKR(b.state.separately)}` : ''} · in {b.usedCount || 0} {b.usedCount === 1 ? 'order' : 'orders'}
                     </p>
-                    {chip.tone === 'amber' && <p className="mt-1 text-[12px] text-amber-900">{b.state.text}.</p>}
+                    {chip.tone === 'amber' && <p className="mt-1 text-xs text-amber-900">{b.state.text}.</p>}
                   </div>
                   <div className="flex items-center gap-2">
                     {!b.stoppedByStore && (

@@ -32,7 +32,7 @@ export const ShipsBadge: React.FC<{ product: Pick<Product, 'shipsFromCountry' | 
     : '';
   if (visitor && score === 0) {
     return (
-      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-stone-100 border border-stone-200 text-[10px] font-bold text-stone-600 ${className}`}>
+      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-stone-100 border border-stone-200 text-3xs font-bold text-stone-600 ${className}`}>
         Does not ship to {label(visitor)}
       </span>
     );
@@ -40,14 +40,14 @@ export const ShipsBadge: React.FC<{ product: Pick<Product, 'shipsFromCountry' | 
   if (visitor && score === 2) {
     if (visitor === 'PK' && origin === 'PK' && !extra) return null;
     return (
-      <span className={`inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-800 ${className}`}>
+      <span className={`inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-3xs font-bold text-emerald-800 ${className}`}>
         Ships from {label(origin)} · local delivery{extra ? ` · ${extra}` : ''}
       </span>
     );
   }
   if (!visitor && origin === 'PK' && !extra) return null;
   return (
-    <span className={`inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-[10px] font-bold text-sky-800 ${className}`}>
+    <span className={`inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-3xs font-bold text-sky-800 ${className}`}>
       {visitor ? `✈ Ships to ${label(visitor)} from ${label(origin)}` : `Ships from ${label(origin)}`}
       {extra ? ` · ${extra}` : ''}
     </span>
