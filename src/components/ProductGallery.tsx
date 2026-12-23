@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { smallImage, smallImageSet } from '../services/imageUrl';
 
-// Product page gallery: the big picture (zooms where the mouse points, tap opens full screen),
-// a row of thumbnails for every picture, and the product video (YouTube, Vimeo or MP4) when the
-// seller added one.
+// Product page gallery: the big picture (zooms where the mouse points, tap opens full screen, a swipe
+// shows the next one), a row of thumbnails for every picture, and the product video (YouTube, Vimeo or
+// MP4) when the seller added one. A picture is always shown whole: the frame is never higher than the
+// screen (.gallery-frame in index.css).
 
 const youTubeId = (url: string) => {
   const m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/);
@@ -52,7 +53,7 @@ export const ProductGallery: React.FC<{
   videoAi?: boolean;
 }> = ({ images, primaryImage, videoUrl, alt, fallback, overlay, videoAi }) => {
   const slides = useMemo<Slide[]>(() => {
-    const pics = Array.from(new Set([...(images || []), ...(primaryImage ? [primaryImage] : [])].filter(Boolean))).slice(0, 9);
+    const pics = Array.from(new Set([...(images || []), ...(primaryImage ? [primaryImage] : [])].filter(Boolean)));
     const list: Slide[] = pics.map((src) => ({ kind: 'image', src }));
     if (isPlayableVideo(videoUrl)) list.push({ kind: 'video', src: videoUrl!, youTube: youTubeId(videoUrl!) });
     return list;
@@ -62,8 +63,22 @@ export const ProductGallery: React.FC<{
   const [full, setFull] = useState(false);
   const [broken, setBroken] = useState<Record<string, boolean>>({});
   const [plain, setPlain] = useState<Record<string, boolean>>({});
+  const touch = useRef<{ x: number; y: number } | null>(null);
 
-  useEffect(() => setIndex(0), [slides]);
+  // The first picture again when another product opens, not when the same product is loaded afresh
+  const slidesKey = slides.map((s) => s.src).join('|');
+  useEffect(() => setIndex(0), [slidesKey]);
+  // Another picture, or full screen: the mouse zoom starts anew
+  useEffect(() => setZoom(null), [index, full, slidesKey]);
+  // The chosen thumbnail is brought into view inside its own row; the page itself does not move
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const r = row.current, t = r?.children[index] as HTMLElement | undefined;
+    if (!r || !t) return;
+    const a = r.getBoundingClientRect(), b = t.getBoundingClientRect();
+    if (b.left < a.left) r.scrollLeft -= a.left - b.left + 8;
+    else if (b.right > a.right) r.scrollLeft += b.right - a.right + 8;
+  }, [index, slidesKey]);
   useEffect(() => {
     if (!full) return;
     const onKey = (e: KeyboardEvent) => {
@@ -78,7 +93,7 @@ export const ProductGallery: React.FC<{
   const current = slides[Math.min(index, slides.length - 1)];
   if (!current || (current.kind === 'image' && slides.length === 1 && broken[current.src])) {
     return (
-      <div className="relative aspect-[4/3] w-full bg-white border border-line overflow-hidden rounded-card">
+      <div className="relative aspect-[4/3] gallery-frame w-full bg-white border border-line overflow-hidden rounded-card">
         {fallback}
         {overlay && <div className="absolute top-3 left-3 z-10">{overlay}</div>}
       </div>
@@ -88,12 +103,28 @@ export const ProductGallery: React.FC<{
   const video = (s: Extract<Slide, { kind: 'video' }>, _big = false) => <VideoEmbed url={s.src} title={`${alt} video`} />;
 
   const step = (dir: 1 | -1) => setIndex((i) => (i + dir + slides.length) % slides.length);
+  // A sideways swipe with one finger over a picture (a video keeps its own controls)
+  const swipe =
+    slides.length > 1 && current.kind === 'image'
+      ? {
+          onTouchStart: (e: React.TouchEvent) => {
+            touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+          },
+          onTouchEnd: (e: React.TouchEvent) => {
+            const from = touch.current, to = e.changedTouches[0];
+            touch.current = null;
+            if (!from || !to || e.touches.length) return;
+            const dx = to.clientX - from.x, dy = to.clientY - from.y;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
+          },
+        }
+      : {};
   // small WebP copies for the big picture and the thumbnails (full screen keeps the original)
   const mainSet = current.kind === 'image' && !plain[current.src] ? smallImageSet(current.src, [480, 800, 1200]) : undefined;
 
   return (
-    <div className="space-y-3">
-      <div className="relative aspect-[4/3] w-full bg-white border border-line overflow-hidden rounded-card">
+    <div className="space-y-3 min-w-0">
+      <div {...swipe} className="relative aspect-[4/3] gallery-frame w-full bg-white border border-line overflow-hidden rounded-card [touch-action:pan-y_pinch-zoom]">
         {current.kind === 'image' ? (
           <img
             key={`${current.src}|${plain[current.src] ? 1 : 0}`}
@@ -106,11 +137,15 @@ export const ProductGallery: React.FC<{
               // the small copy failed: the original picture is tried before giving up
               mainSet ? setPlain((p) => ({ ...p, [current.src]: true })) : setBroken((b) => ({ ...b, [current.src]: true }))
             }
-            onMouseMove={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
+            onPointerMove={(e) => {
+              // Only a real mouse zooms: after a tap a phone sends one mouse move and never a "mouse left",
+              // so the picture would stay twice as big and cut off
+              if (e.pointerType !== 'mouse') return;
+              // (the frame is measured, not the picture, which is bigger while it is zoomed)
+              const r = e.currentTarget.parentElement!.getBoundingClientRect();
               setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
             }}
-            onMouseLeave={() => setZoom(null)}
+            onPointerLeave={() => setZoom(null)}
             onClick={() => setFull(true)}
             style={zoom ? { transform: 'scale(2)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
             className="w-full h-full object-contain cursor-zoom-in transition-transform duration-150"
@@ -150,7 +185,7 @@ export const ProductGallery: React.FC<{
       </div>
 
       {slides.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div ref={row} className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1">
           {slides.map((s, i) => (
             <button
               key={`${s.kind}-${s.src}`}
@@ -170,7 +205,7 @@ export const ProductGallery: React.FC<{
                   alt=""
                   loading="lazy"
                   decoding="async"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain bg-white"
                 />
               ) : (
                 <>
@@ -222,7 +257,7 @@ export const ProductGallery: React.FC<{
               </button>
             </>
           )}
-          <div className="w-[92vw] h-[82vh]" onClick={(e) => e.stopPropagation()}>
+          <div {...swipe} className="w-[92vw] h-[82vh] supports-[height:1dvh]:h-[82dvh] [touch-action:pan-y_pinch-zoom]" onClick={(e) => e.stopPropagation()}>
             {current.kind === 'image' ? <img src={current.src} alt={alt} className="w-full h-full object-contain" /> : video(current, true)}
           </div>
         </div>

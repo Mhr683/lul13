@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import {
   Search,
   ShoppingBag,
@@ -593,20 +593,44 @@ export const StorefrontView: React.FC = () => {
   // The scroll position is kept in the current history entry, so going back lands at the same place
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
+    const keep = () => {
+      clearTimeout(t);
+      t = undefined;
+      try {
+        window.history.replaceState({ ...(window.history.state || {}), y: window.scrollY }, '');
+      } catch {
+        /* some browsers limit how often this may be called */
+      }
+    };
     const onScroll = () => {
       clearTimeout(t);
-      t = setTimeout(() => {
-        try {
-          window.history.replaceState({ ...(window.history.state || {}), y: window.scrollY }, '');
-        } catch {
-          /* some browsers limit how often this may be called */
-        }
-      }, 300);
+      t = setTimeout(keep, 300);
     };
+    // Who puts the page back at its place after back / forward: inside the store the page itself (above), as the
+    // browser remembers the place only once the next screen is drawn. A page that is left or refreshed: the browser
+    const placeBy = (who: ScrollRestoration) => {
+      try {
+        if (window.history.scrollRestoration !== who) window.history.scrollRestoration = who;
+      } catch {
+        /* an old browser without this setting */
+      }
+    };
+    // A click may open another screen: the place is kept before, also right after scrolling
+    const onClick = () => {
+      if (t) keep();
+      placeBy('manual');
+    };
+    const onLeave = () => placeBy('auto');
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('click', onClick, true);
+    window.addEventListener('pagehide', onLeave);
+    document.addEventListener('visibilitychange', onLeave);
     return () => {
       clearTimeout(t);
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('pagehide', onLeave);
+      document.removeEventListener('visibilitychange', onLeave);
     };
   }, []);
 
@@ -1756,6 +1780,21 @@ export const StorefrontView: React.FC = () => {
       track.productView({ id: selectedProduct.id, name: selectedProduct.name, category: selectedProduct.category, price: selectedProduct.price });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subView, selectedProduct?.id]);
+  // A newly opened screen starts at the top, at once: a list opened from far down the home page would
+  // otherwise begin at the old position, at its footer. After back / forward the address is this screen's
+  // already, and its history entry knows where the customer was. Another category on the open list is left
+  // to its own button, and checkout has its own rule below.
+  const opened = subView === 'CATALOG' || subView === 'CHECKOUT' ? subView : screen;
+  const openedBefore = useRef(opened);
+  useLayoutEffect(() => {
+    if (openedBefore.current === opened) return;
+    openedBefore.current = opened;
+    if (subView === 'CHECKOUT') return;
+    const now = parseStoreRoute();
+    const there = now.view === subView && now.arg.toLowerCase() === routeArg.toLowerCase();
+    window.scrollTo(0, there ? Number(window.history.state?.y) || 0 : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened]);
   // Each checkout step (summary, address, payment) opens at the top of the page
   // Not when the page was loaded on checkout (a refresh keeps the browser's own scroll position)
   const skipCheckoutScroll = useRef(firstRoute.view === 'CHECKOUT');
@@ -2451,6 +2490,7 @@ export const StorefrontView: React.FC = () => {
                   setActiveCollection('OFFERS');
                   setSubView('CATALOG');
                   setMobileMenuOpen(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 className="w-full text-left py-2 px-3 rounded hover:bg-neutral-50 text-sm font-semibold text-red-600 flex items-center justify-between"
               >
@@ -2853,7 +2893,13 @@ export const StorefrontView: React.FC = () => {
 
               <div className="mt-12 text-center">
                 <button
-                  onClick={() => setSubView('CATALOG')}
+                  onClick={() => {
+                    // the whole catalog: nothing left over from filters used before
+                    setActiveBrand('ALL');
+                    setPriceCeiling(500000);
+                    setInStockOnly(false);
+                    openType('ALL');
+                  }}
                   className="px-7 py-3 rounded-btn border border-brand text-sm font-semibold text-brand hover:bg-brand hover:text-white transition-colors cursor-pointer"
                 >
                   See all products
@@ -3497,7 +3543,7 @@ export const StorefrontView: React.FC = () => {
                         eager
                         sizes="(min-width: 1024px) 50vw, 100vw"
                         widths={[480, 800, 1200]}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                       />
                     }
                   />

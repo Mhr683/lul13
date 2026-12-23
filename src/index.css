@@ -168,6 +168,11 @@
   .bands {
     background: linear-gradient(112deg, var(--color-brand-night) 0 66%, var(--color-brand-2) 66% 80%, var(--color-brand-night) 80% 84%, var(--color-brand) 84%);
   }
+  /* The big product picture: 4:3, but never higher than the screen leaves room for (a laptop, a phone held
+     sideways). --bars: the header that stays at the top and, on phones, the bar at the bottom edge */
+  .gallery-frame { --bars: 11.25rem; --high: 100vh; max-height: max(min(20rem, calc(var(--high) - var(--bars))), calc(var(--high) - 18rem)); }
+  @supports (height: 1svh) { .gallery-frame { --high: 100svh; } }
+  @media (min-width: 768px) { .gallery-frame { --bars: 7.75rem; } }
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
 }
