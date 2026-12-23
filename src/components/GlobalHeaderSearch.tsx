@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useLayoutEffect, useDeferredValue } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, X, ArrowRight, ArrowLeft, Store } from 'lucide-react';
 import { Product } from '../types/store';
 import { useStore } from '../context/StoreContext';
@@ -362,7 +363,9 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
         </div>
       )}
 
-      {isOpen && sheet && (
+      {/* Beside the page, not inside the header: the header is blurred, and a blurred element holds "fixed" children
+          within its own size, so the list of products had no room on phones */}
+      {isOpen && sheet && createPortal(
         <div className="fixed inset-0 z-[70] bg-white flex flex-col" role="dialog" aria-label="Search">
           <div className="flex items-center gap-2 px-2 py-2 border-b border-line">
             <button type="button" onClick={() => close()} className="p-2 rounded-full text-ink hover:bg-black/5 cursor-pointer shrink-0" aria-label="Close search">
@@ -371,7 +374,8 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
             {field(sheetInputRef, true)}
           </div>
           {listOpen && body}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
