@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef, useMemo, useLayoutEffect, useDeferredValue } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useLayoutEffect, useDeferredValue, startTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, X, ArrowRight, ArrowLeft, Store } from 'lucide-react';
 import { Product } from '../types/store';
-import { useStore } from '../context/StoreContext';
+import { loadDescriptions, withDescriptions } from '../services/catalogTexts';
 import { ProductImage } from './ProductImage';
 import { formatMoney } from '../services/currency';
 import { findShops, listShops } from '../services/shopCode';
@@ -52,12 +52,21 @@ export const searchPage = { open: false };
 
 export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products, categories, onSelectProduct, onViewAllResults, onSelectShop, fullWidth = false }) => {
   const [isOpen, setIsOpen] = useState(false);
-  // The words of the descriptions are searched too: they are fetched when the search is opened
-  const { loadDescriptions } = useStore();
+  // The words of the descriptions are searched too: they are fetched when the search is opened. They stay in this box: given to
+  // the whole store, the page behind was drawn again in one go and a slow phone stood still for almost a second
+  const [textsCame, setTextsCame] = useState(0);
+  const listHere = products.length > 0;
   useEffect(() => {
-    if (isOpen) loadDescriptions();
+    if (!isOpen || !listHere) return;
+    let gone = false;
+    void loadDescriptions(products).then((news) => {
+      if (news && !gone) startTransition(() => setTextsCame((n) => n + 1));
+    });
+    return () => {
+      gone = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [isOpen, listHere]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('ALL');
   const [active, setActive] = useState(-1);
@@ -165,7 +174,8 @@ export const GlobalHeaderSearch: React.FC<GlobalHeaderSearchProps> = ({ products
   const typedQ = query.trim().toLowerCase();
   const q = useDeferredValue(typedQ);
   const listOpen = useDeferredValue(isOpen);
-  const index = useMemo(() => (listOpen ? buildIndex(products) : []), [products, listOpen]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const index = useMemo(() => (listOpen ? buildIndex(withDescriptions(products)) : []), [products, listOpen, textsCame]);
   const { results, total } = useMemo(() => {
     const cat = category.toLowerCase();
     const live = index.filter((e) => category === 'ALL' || e.cat === cat);
