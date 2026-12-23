@@ -56,7 +56,7 @@ import { CustomerNotificationsBell } from './CustomerNotificationsBell';
 import { OrderChat } from './OrderChat';
 import { rememberOrder, tokenForOrder } from '../services/myOrders';
 import { linkOrderToken, takeLinkCartKey } from '../services/linkSecrets';
-import { GlobalHeaderSearch } from './GlobalHeaderSearch';
+import { GlobalHeaderSearch, searchPage } from './GlobalHeaderSearch';
 import { HeaderNavDropdowns } from './HeaderNavDropdowns';
 import { buildNavSections, productMatchesNav } from '../data/navMatch';
 import type { DetectedAddressPayload } from './GoogleMapsAddressDetector';
@@ -526,6 +526,7 @@ export const StorefrontView: React.FC = () => {
 
     const handleUrlRoute = (e?: Event) => {
       if (typeof window === 'undefined') return;
+      if (e?.type === 'popstate' && searchPage.open) return; // only the search page was closed
       if (window.history.state?.exitMarker) {
         if (e?.type !== 'popstate' || leavingRef.current) return;
         // Back pressed on the first screen: the home page is shown with the "Leave?" question.
