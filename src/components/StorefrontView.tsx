@@ -6270,9 +6270,10 @@ export const StorefrontView: React.FC = () => {
         </div>
       </footer>
 
-      {subView !== 'CHECKOUT' && <StoreTabs active={activeTab} bag={cartCount} saved={wishlist.length} onGo={goTab} />}
+      {subView !== 'CHECKOUT' && <StoreTabs active={activeTab} bag={cartCount} saved={wishlist.length} onGo={goTab} covered={cartDrawerOpen} />}
 
       <ConsentNotice
+        waiting={cartDrawerOpen}
         onPrivacy={() => {
           setSubView('PRIVACY_POLICY');
           window.history.pushState({ inSite: true, y: 0 }, '', '/privacy-policy');

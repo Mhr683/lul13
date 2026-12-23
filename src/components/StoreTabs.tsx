@@ -21,11 +21,13 @@ export const StoreTabs: React.FC<{
   bag: number;
   saved: number;
   onGo: (tab: StoreTab) => void;
-}> = ({ active, bag, saved, onGo }) => {
+  covered: boolean; // the bag lies over the bar: it takes no room then
+}> = ({ active, bag, saved, onGo, covered }) => {
   useEffect(() => {
+    if (covered) return;
     document.documentElement.classList.add('has-tabs');
     return () => document.documentElement.classList.remove('has-tabs');
-  }, []);
+  }, [covered]);
   return (
   <nav
     aria-label="Main places"
