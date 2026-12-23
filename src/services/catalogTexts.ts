@@ -23,7 +23,10 @@ let running: Promise<boolean> | null = null;
 /** Gets the descriptions of the whole list; true when there is something new to show */
 export function loadDescriptions(list: Product[]): Promise<boolean> {
   if (running) return running;
-  if (!list.some(missing)) return Promise.resolve(false);
+  const without = list.filter(missing);
+  if (!without.length) return Promise.resolve(false);
+  // Here already (the search box in the header asked for them): nothing to download, only to show
+  if (without.every((p) => texts.has(p.id) && texts.get(p.id)!.at === p.updatedAt)) return Promise.resolve(true);
   running = fetch('/api/catalog/texts', { cache: 'no-cache' })
     .then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
