@@ -115,9 +115,9 @@ export const ProductSkeleton: React.FC = () => (
 );
 
 /** Seller Center or the admin panel is being opened: the app's mark, what is happening, a moving line */
-export const AppOpening: React.FC<{ text: string; icon: string }> = ({ text, icon }) => (
+export const AppOpening: React.FC<{ text: string }> = ({ text }) => (
   <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-page" role="status">
-    <img src={icon} alt="" width={64} height={64} className="w-16 h-16 rounded-2xl shadow-card" />
+    <span className="bands w-16 h-16 rounded-2xl shadow-card flex items-center justify-center font-display text-3xl font-bold text-white" aria-hidden="true">A</span>
     <p className="text-sm font-semibold text-soft">{text}</p>
     <span className="block w-40 h-1 rounded-full bg-mist-2 overflow-hidden" aria-hidden="true">
       <span className="block h-full w-1/3 rounded-full bg-brand animate-[opening_1.1s_ease-in-out_infinite_alternate]" />

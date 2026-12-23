@@ -155,7 +155,7 @@ const MainRouter: React.FC = () => {
       <ErrorBoundary key={mode} label={mode}>
       {mode === 'SELLER' ? (
         <Suspense
-          fallback={<AppOpening text="Opening Seller Center..." icon="/seller-192x192.png" />}
+          fallback={<AppOpening text="Opening Seller Center..." />}
         >
           <SellerCenterView />
         </Suspense>
@@ -164,7 +164,7 @@ const MainRouter: React.FC = () => {
       ) : (
         <AdminGate onBack={() => handleSwitchMode('STOREFRONT')}>
           <Suspense
-            fallback={<AppOpening text="Opening the admin panel..." icon="/admin-192x192.png" />}
+            fallback={<AppOpening text="Opening the admin panel..." />}
           >
             <AdminDashboardView
               initialTab={adminInitialTab as any}
