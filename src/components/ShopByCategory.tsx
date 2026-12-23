@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { Product } from '../types/store';
 import { ADULT_ITEM } from '../services/adultItems';
@@ -32,7 +32,15 @@ export const ShopByCategory: React.FC<{
       .sort((a, b) => b.count - a.count)
       .slice(0, MOST);
   }, [products, categories]);
-  if (tiles.length < 3) return null;
+  // While the products are on their way the place is kept with empty tiles, so nothing below jumps down when they come
+  const waiting = products.length === 0;
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setTimeout(() => setGaveUp(true), 12_000);
+    return () => clearTimeout(t);
+  }, [waiting]);
+  if (waiting ? gaveUp : tiles.length < 3) return null;
   return (
     <section className="max-w-[1400px] mx-auto px-3 sm:px-6 pt-6 sm:pt-9 pb-6 sm:pb-8">
       <div className="flex items-center justify-between gap-3 mb-3 sm:mb-5">
@@ -42,6 +50,16 @@ export const ShopByCategory: React.FC<{
         </a>
       </div>
       <div className="grid grid-cols-4 lg:grid-cols-8 gap-x-2 gap-y-3.5 sm:gap-4">
+        {waiting &&
+          Array.from({ length: MOST }, (_, i) => (
+            <span key={i} className="min-w-0 text-center" aria-hidden="true">
+              <span className="block aspect-square rounded-2xl bg-mist border border-line" />
+              <span className="mt-1.5 sm:mt-2 block text-2xs sm:text-xs leading-tight">
+                <span className="inline-block w-3/4 h-2 rounded bg-mist-2 align-middle" />
+                <br />&nbsp;
+              </span>
+            </span>
+          ))}
         {tiles.map((c) => (
           <a key={c.id} href={categoryPath(c.name)} onClick={spaClick(() => onOpen(c.name))} className="group min-w-0 text-center">
             <span className="block aspect-square rounded-2xl overflow-hidden bg-white border border-line group-hover:border-brand group-hover:shadow-lift transition-all">
