@@ -6154,6 +6154,7 @@ export const StorefrontView: React.FC = () => {
       </footer>
 
       <ConsentNotice
+        waiting={cartDrawerOpen}
         onPrivacy={() => {
           setSubView('PRIVACY_POLICY');
           window.history.pushState({ inSite: true, y: 0 }, '', '/privacy-policy');

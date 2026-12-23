@@ -6,7 +6,9 @@ import { consent } from '../services/consent';
 // yet; it names the tools that are on. "Cookie settings" in the footer opens it again (event
 // 'open-consent'), where "No thanks" withdraws an earlier OK. Nothing is sent to any of them before the
 // matching choice (src/services/ga4.ts, clarity.ts, metaPixel.ts, tiktokPixel.ts).
-export default function ConsentNotice({ onPrivacy }: { onPrivacy?: () => void }) {
+// `waiting`: the bag is open. On phones the question would lie over its promo code, total and checkout button; it comes
+// back as soon as the bag is closed, and until then nothing is measured, as before any choice.
+export default function ConsentNotice({ onPrivacy, waiting = false }: { onPrivacy?: () => void; waiting?: boolean }) {
   const [open, setOpen] = useState(false);
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -23,7 +25,7 @@ export default function ConsentNotice({ onPrivacy }: { onPrivacy?: () => void })
       window.removeEventListener('open-consent', reopen);
     };
   }, []);
-  if (!open) return null;
+  if (!open || waiting) return null;
   const ga = consent.isActive('analytics');
   const fb = consent.isActive('marketing');
   const choose = (analytics: boolean, marketing: boolean) => {
