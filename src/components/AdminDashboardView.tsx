@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   LayoutDashboard,
   Package,
@@ -262,10 +262,13 @@ export const AdminDashboardView: React.FC<{
   const [editingShipment, setEditingShipment] = useState<Partial<OrderShipment> | null>(null);
   const [customTrackingUrlOverride, setCustomTrackingUrlOverride] = useState<boolean>(false);
 
+  // Only when another section is asked for later: the first one is already the start value, and setting it
+  // again after the first picture would undo a press on the menu made in that moment
+  const askedTab = useRef(initialTab);
   useEffect(() => {
-    if (initialTab) {
-      setActiveTab(validTab(initialTab));
-    }
+    if (initialTab === askedTab.current) return;
+    askedTab.current = initialTab;
+    if (initialTab) setActiveTab(validTab(initialTab));
   }, [initialTab]);
 
   // Floating AI Copilot Drawer Toggle (available on non-AI tabs)
