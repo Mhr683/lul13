@@ -17,8 +17,8 @@ $rt = Join-Path $env:USERPROFILE 'anokha-runtime'
 $repo = Join-Path $rt 'live'
 if (-not (Test-Path (Join-Path $repo 'server.ts'))) { throw "no live folder at $repo" }
 $node = Join-Path $rt 'node\node.exe'
-$git = Join-Path $env:LOCALAPPDATA 'GitHubDesktop\app-3.6.10\resources\app\git\cmd\git.exe'
-if (-not (Test-Path $git)) { $git = 'git' }
+$git = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'GitHubDesktop\app-*\resources\app\git\cmd\git.exe') -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 -ExpandProperty FullName
+if (-not $git) { $git = 'git' }
 $out = Join-Path $env:USERPROFILE 'anokha-transfer'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 

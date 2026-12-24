@@ -17,7 +17,7 @@ NODE_VERSION=24.22.0
 PLAYWRIGHT=1.49.1
 GO_LIVE=0; [ "${1:-}" = "--go-live" ] && GO_LIVE=1
 [ "$(id -u)" = 0 ] || { echo "Run with sudo"; exit 1; }
-as_app() { sudo -u anokha -H env PATH=/usr/local/bin:/usr/bin:/bin bash -c "$1"; }
+as_app() { sudo -u anokha -H env PATH=/usr/local/bin:/usr/bin:/bin bash -c "cd '$BASE' && $1"; }
 
 echo "== System packages"
 timedatectl set-timezone Asia/Karachi || true
