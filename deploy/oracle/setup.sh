@@ -75,6 +75,9 @@ if [ -d "$SRC/secrets" ]; then
   install -m 644 "$SRC/secrets/tunnel-id.txt" "$BASE/secrets/tunnel-id.txt"
 fi
 chown -R anokha:anokha "$BASE"
+# Files packed on Windows come with every right for everyone
+for d in "$APP/.private" "$BASE/marketing-data" "$BASE/secrets"; do if [ -d "$d" ]; then chmod -R u=rwX,go= "$d"; fi; done
+for d in "$APP/.media" "$APP/.cache"; do if [ -d "$d" ]; then chmod -R u=rwX,go=rX "$d"; fi; done
 
 echo "== Install packages and build the apps"
 as_app "cd '$APP' && (npm ci --legacy-peer-deps --no-audit --no-fund || npm install --legacy-peer-deps --no-audit --no-fund)"
