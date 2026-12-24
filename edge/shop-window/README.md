@@ -20,6 +20,7 @@ a page is asked for once more; an order or any other change is never sent twice.
   on every run; crawler pages and descriptions take a few hours to go round. Copies older than 7 days are not shown.
 - Free limits it stays under: 100,000 requests and 1,000 KV writes a day (it stops itself at 900), 50 requests per
   run. When the daily requests are used up, a route set to "fail open" goes straight to the store.
+- Never saved: bank, IBAN and wallet details of the shop (they are in the public settings, for the checkout only).
 - Not saved: the second and later pictures of a product, reviews, questions and "bought together".
 
 ## Before it goes live

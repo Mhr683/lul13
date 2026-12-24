@@ -34,6 +34,16 @@ const isCrawler = (ua) => {
 
 const API_COPIES = ['/api/catalog/list', '/api/catalog/bootstrap', '/api/catalog/texts'];
 const TEXT_COPIES = ['/robots.txt', '/sitemap.xml'];
+/** Where the shop receives money (account numbers, names, instructions) is in the public settings for the checkout. The
+ *  checkout is shut while the store is closed, so it is never saved; the app asks the store again when it opens. */
+const MONEY_SETTING = /^(?:bank|raast|nayapay|sadapay|easypaisa|jazzcash|card)|iban|account/i;
+const withoutMoney = (text) => {
+  const all = JSON.parse(text);
+  const settings = Object.entries(all.settings || {}).filter(([name]) => !MONEY_SETTING.test(name) || name.endsWith('Enabled'));
+  return JSON.stringify({ ...all, settings: Object.fromEntries(settings) });
+};
+/** Raised when copies are made in another way than before: the ones concerned are made again */
+const COPY_SHAPE = 2;
 /** Public pages that may be kept. Everything else is never saved. */
 const PAGE = /^\/(?:(?:p|c|s|blog)\/[\w.%~-]{1,200}|blog|sell|privacy-policy|terms|refund-policy|shipping-policy|contact)$/;
 /** Pages that are the same plain page for people and crawlers */
@@ -206,6 +216,10 @@ async function refresh(env) {
   const state = (await env.COPIES.get('state', 'json')) || { tags: {}, files: [], pictures: [], buckets: {}, turn: 0 };
   const today = new Date().toISOString().slice(0, 10);
   if (state.day !== today) Object.assign(state, { day: today, writes: 0 });
+  if (state.shape !== COPY_SHAPE) {
+    delete state.tags['/api/catalog/bootstrap'];
+    state.shape = COPY_SHAPE;
+  }
   const did = [];
   const put = async (key, body, type, keepBack = 0) => {
     if (state.writes >= WRITES_PER_DAY - 1 - keepBack) return false;
@@ -236,7 +250,8 @@ async function refresh(env) {
     const tag = etag || shortHash(new TextDecoder().decode(body));
     if (path === '/') state.headers = Object.fromEntries(Object.keys(SAFE_HEADERS).map((k) => [k, res.headers.get(k)]).filter(([, v]) => v));
     if (state.tags[path] === tag) return true;
-    if (!(await put(`doc:${path}`, body, typeOf(res)))) return false;
+    const copy = path === '/api/catalog/bootstrap' ? withoutMoney(new TextDecoder().decode(body)) : body;
+    if (!(await put(`doc:${path}`, copy, typeOf(res)))) return false;
     state.tags[path] = tag;
     return true;
   };
