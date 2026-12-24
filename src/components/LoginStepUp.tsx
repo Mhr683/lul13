@@ -53,14 +53,15 @@ const api = async (path: string, body?: object) => {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { code: data.code });
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { code: data.code, retryAfter: Number(data.retryAfter) || 0 });
   return data;
 };
 
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 const secondsLeft = (until: number | null) => (until ? Math.max(0, Math.round((until - Date.now()) / 1000)) : 0);
 
 export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
-  const { firebaseUser, refreshStepUp, signOut } = useStore();
+  const { firebaseUser, refreshStepUp, signOut, signInWithGoogle } = useStore();
   const [siteKey, setSiteKey] = useState<string | null | undefined>(undefined);
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaRound, setCaptchaRound] = useState(0);
@@ -69,6 +70,9 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, setTick] = useState(0);
+  // The owner's Gmail account opens only with Google; and after too many tries: when the next one is allowed
+  const [googleNeeded, setGoogleNeeded] = useState(false);
+  const [waitUntil, setWaitUntil] = useState<number | null>(null);
   const captchaBox = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
 
@@ -82,6 +86,22 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
       .then((r) => r.json())
       .then((c) => setSiteKey(c.captchaSiteKey || null))
       .catch(() => setSiteKey(null));
+  }, []);
+
+  // A check that is already running goes on where it was: on a phone this page is often loaded anew after the e-mail was read
+  useEffect(() => {
+    let gone = false;
+    api('/api/auth/step-up/status')
+      .then((d) => {
+        if (gone) return;
+        if (d.done) finish();
+        else if (d.status) setStatus((now) => now || d.status);
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Captcha widget
@@ -113,14 +133,28 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
       const data = await api('/api/auth/step-up/start', { portal, captchaToken });
       if (data.done) return await finish();
       setStatus(data.status);
+      setCaptchaToken(''); // used up: "start again" needs a new one
     } catch (e: any) {
+      // Refused before the captcha was looked at: it stays good for the try with Google
+      if (e.code === 'GOOGLE_REQUIRED') return setGoogleNeeded(true);
       setError(e.message);
+      if (e.retryAfter) setWaitUntil(Date.now() + e.retryAfter * 1000);
       // A captcha answer works once: show a fresh one
       setCaptchaToken('');
       setCaptchaRound((n) => n + 1);
     } finally {
       setBusy(false);
     }
+  };
+
+  const withGoogle = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await signInWithGoogle();
+    setBusy(false);
+    if (!r.ok) return setError(r.message || 'Google sign-in failed. Please try again.');
+    setGoogleNeeded(false);
+    if (captchaToken || siteKey === null) await start();
   };
 
   // No captcha on the server: start at once
@@ -148,12 +182,18 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status?.emailOk, status?.codeChannel]);
 
-  // Countdown for the code
+  // Countdown for the code, and for the next try
   useEffect(() => {
-    if (!status?.codeExpiresAt) return;
-    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    if (!status?.codeExpiresAt && !waitUntil) return;
+    const t = setInterval(() => {
+      setTick((n) => n + 1);
+      if (waitUntil && Date.now() >= waitUntil) {
+        setWaitUntil(null);
+        setError(null);
+      }
+    }, 1000);
     return () => clearInterval(t);
-  }, [status?.codeExpiresAt]);
+  }, [status?.codeExpiresAt, waitUntil]);
 
   const submitCode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -187,6 +227,7 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
   const waitingForLink = status?.steps.includes('EMAIL_LINK') && !status.emailOk;
   const waitingForCode = status && !waitingForLink && status.codeChannel;
   const left = secondsLeft(status?.codeExpiresAt ?? null);
+  const waiting = secondsLeft(waitUntil);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-page p-4">
@@ -200,25 +241,43 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
 
         {error && <div className="p-2.5 bg-rose-50 border border-rose-300 text-rose-800 text-xs rounded-btn">{error}</div>}
 
-        {!status && (
+        {!status && googleNeeded && (
           <div className="space-y-3">
+            <p className="font-semibold">Use "Sign in with Google"</p>
+            <p className="text-xs text-soft">
+              This is the store owner's account. To keep the store safe it opens only with Google, not with a password or an emailed code. Choose <strong>{firebaseUser?.email}</strong> in the Google window.
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={withGoogle}
+              className="w-full px-4 py-2.5 bg-brand text-white text-xs font-bold disabled:opacity-40 cursor-pointer rounded-btn"
+            >
+              {busy ? 'Please wait...' : 'Sign in with Google'}
+            </button>
+          </div>
+        )}
+
+        {/* (kept on the page while Google is asked, so that the finished captcha is not lost) */}
+        {!status && (
+          <div className={googleNeeded ? 'hidden' : 'space-y-3'}>
             <p className="text-xs text-soft">Step 1: show that you are a person, not a robot.</p>
             {siteKey === undefined && <div className="text-xs">Loading...</div>}
             {siteKey && <div ref={captchaBox} />}
             {siteKey && (
               <button
                 type="button"
-                disabled={!captchaToken || busy}
+                disabled={!captchaToken || busy || waiting > 0}
                 onClick={start}
                 className="w-full px-4 py-2.5 bg-brand text-white text-xs font-bold disabled:opacity-40 cursor-pointer rounded-btn"
               >
-                {busy ? 'Please wait...' : 'Continue'}
+                {busy ? 'Please wait...' : waiting > 0 ? `Try again in ${clock(waiting)}` : 'Continue'}
               </button>
             )}
             {siteKey === null && busy && <div className="text-xs">Please wait...</div>}
             {siteKey === null && !busy && error && (
-              <button type="button" onClick={start} className="w-full px-4 py-2.5 bg-brand text-white text-xs font-bold cursor-pointer rounded-btn">
-                Try again
+              <button type="button" disabled={waiting > 0} onClick={start} className="w-full px-4 py-2.5 bg-brand text-white text-xs font-bold disabled:opacity-40 cursor-pointer rounded-btn">
+                {waiting > 0 ? `Try again in ${clock(waiting)}` : 'Try again'}
               </button>
             )}
           </div>
@@ -232,6 +291,13 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
               <strong> "Yes, it's me"</strong> within 10 minutes. This page continues by itself.
             </p>
             <div className="text-xs text-soft animate-pulse">Waiting for the email link...</div>
+            <p className="text-xs text-soft">
+              No email? Look in Spam too, or{' '}
+              <button type="button" onClick={() => setStatus(null)} className="underline cursor-pointer">
+                start again
+              </button>
+              .
+            </p>
           </div>
         )}
 
@@ -253,7 +319,7 @@ export const LoginStepUp: React.FC<{ portal: Portal }> = ({ portal }) => {
               className="w-full px-3 py-3 border border-line-2 font-mono text-2xl tracking-[0.4em] text-center"
             />
             <div className="text-xs text-soft">
-              {left > 0 ? `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'The code has expired.'}
+              {left > 0 ? `Expires in ${clock(left)}` : 'The code has expired.'}
             </div>
             <button
               type="submit"

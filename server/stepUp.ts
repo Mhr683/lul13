@@ -45,6 +45,10 @@ const SESSION_TTL_MS = 20 * 60 * 1000;
 const MAX_CODE_TRIES = 5;
 const MAX_CODE_SENDS = 5;
 const MAX_CLAIMED_SIGNINS = 5;
+// Tries of one account within TRY_WINDOW_MS: checks that were started (each sends a message), and captcha answers that were refused
+const TRY_WINDOW_MS = 15 * 60 * 1000;
+const MAX_STARTS = 5;
+const MAX_CAPTCHA_REFUSED = 15;
 
 const env = (name: string) => (process.env[name] || '').trim();
 const isOff = (name: string) => /^(off|false|0|no)$/i.test(env(name));
@@ -147,12 +151,17 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
   const { adminDb, adminAuth } = deps;
   const pending = new Map<string, Pending>();
   const startsByUid = new Map<string, number[]>();
+  const refusedByUid = new Map<string, number[]>();
   const keyOf = (uid: string, authTime: number) => `${uid}:${authTime}`;
 
   const sweep = () => {
     const now = Date.now();
     for (const [k, p] of pending) if (now - p.createdAt > SESSION_TTL_MS) pending.delete(k);
+    for (const tries of [startsByUid, refusedByUid]) for (const [uid, at] of tries) if (now - at[at.length - 1] > TRY_WINDOW_MS) tries.delete(uid);
   };
+  // A check nobody can finish any more (it took too long, or the emailed link ran out): the page starts again
+  const stillOpen = (p: Pending | undefined) =>
+    p && Date.now() - p.createdAt <= SESSION_TTL_MS && !(p.steps.includes('EMAIL_LINK') && !p.emailOk && Date.now() > (p.linkExpiresAt || 0)) ? p : undefined;
 
   // ---------- Telegram ----------
   const securityRef = adminDb.collection('admin_config').doc('security');
@@ -286,25 +295,39 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
       return res.status(403).json({ error: 'Verify your email address first (open the link we emailed you).' });
     }
 
-    // At most 5 starts per account in 15 minutes
+    // A Gmail owner must sign in with Google, so Google's own checks (2-Step Verification, "Yes, it's me" on the phone)
+    // protect the login. Said before anything is counted or sent: the same sign-in can never pass, however often it is tried
+    if (superAdmin && /@gmail\.com$/.test(email) && decoded.firebase?.sign_in_provider !== 'google.com') {
+      console.warn('[step-up] refused: the owner signed in without Google');
+      return res.status(403).json({ error: 'This is the store owner\'s account. It opens only with "Sign in with Google", not with a password or a code.', code: 'GOOGLE_REQUIRED' });
+    }
+
     const now = Date.now();
-    const recent = (startsByUid.get(decoded.uid) || []).filter((t) => now - t < 15 * 60 * 1000);
-    if (recent.length >= 5) return res.status(429).json({ error: 'Too many tries. Wait 15 minutes and try again.' });
+    const within = (tries: Map<string, number[]>) => (tries.get(decoded.uid) || []).filter((t) => now - t < TRY_WINDOW_MS);
+    const recent = within(startsByUid);
+    const refused = within(refusedByUid);
+    if (recent.length >= MAX_STARTS || refused.length >= MAX_CAPTCHA_REFUSED) {
+      const free = Math.max(recent[recent.length - MAX_STARTS] || 0, refused[refused.length - MAX_CAPTCHA_REFUSED] || 0) + TRY_WINDOW_MS;
+      const wait = Math.max(1, Math.ceil((free - now) / 1000));
+      const minutes = Math.ceil(wait / 60);
+      res.setHeader('Retry-After', String(wait));
+      return res.status(429).json({ error: `Too many tries. Please wait ${minutes} minute${minutes === 1 ? '' : 's'}, then try again.`, code: 'TOO_MANY_TRIES', retryAfter: wait });
+    }
     startsByUid.set(decoded.uid, [...recent, now]);
 
     const ip = String(req.headers['cf-connecting-ip'] || req.ip || '');
     if (!(await captchaPassed(String(req.body?.captchaToken || ''), ip))) {
+      // Nothing was sent: not one of the starts, it has its own limit
+      const starts = startsByUid.get(decoded.uid) || [];
+      const mine = starts.indexOf(now);
+      startsByUid.set(decoded.uid, mine < 0 ? starts : [...starts.slice(0, mine), ...starts.slice(mine + 1)]);
+      refusedByUid.set(decoded.uid, [...(refusedByUid.get(decoded.uid) || []), now].slice(-MAX_CAPTCHA_REFUSED));
       return res.status(400).json({ error: 'Captcha check failed. Please try again.', code: 'CAPTCHA_FAILED' });
     }
 
     let steps: Step[] = [];
     if (strict) {
       if (!superAdmin) return res.status(403).json({ error: 'This account is not the super admin.' });
-      // A Gmail owner must sign in with Google, so Google's own checks (2-Step Verification,
-      // "Yes, it's me" on the phone) protect the login
-      if (/@gmail\.com$/.test(email) && decoded.firebase?.sign_in_provider !== 'google.com') {
-        return res.status(403).json({ error: 'Sign in with the "Sign in with Google" button.', code: 'GOOGLE_REQUIRED' });
-      }
       if (adminStepUpRequired()) {
         steps = ['EMAIL_LINK'];
         if (await telegramChatId()) steps.push('TELEGRAM_CODE');
@@ -340,7 +363,7 @@ export function registerStepUpRoutes(app: express.Express, deps: StepUpDeps) {
   app.get('/api/auth/step-up/status', withToken, async (req, res) => {
     const decoded = decodedOf(req);
     const authTime = Number(decoded.auth_time);
-    const p = pending.get(keyOf(decoded.uid, authTime));
+    const p = stillOpen(pending.get(keyOf(decoded.uid, authTime)));
     let done = hasStepUp(decoded);
     // The emailed link finished the checks: the claim is on the account but not yet in this token
     if (!done && !p) {

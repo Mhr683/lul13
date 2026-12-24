@@ -246,6 +246,8 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       '• Admin aur Super Admin: sab kuch. Seller approve / suspend, payouts aur wallet ki tabdeeli sirf inhi ke paas.',
       'Kisi ka account band (disable) ya delete ho to us ka purana login foran kaam karna chhor deta hai, doosre server par bhi.',
       'Owner (malik) ka email badalna ho (sirf Super Admin): "New owner email" likh kar "Owner badlein".',
+      'Malik ka Gmail account Admin aur Seller Center dono mein sirf "Sign in with Google" se khulta hai, password ya code se nahi. Ghalat tareeqe se aayein to login screen khud Google ka button dikhati hai.',
+      'Phir store ki email mein "Yes, it\'s me" dabana hota hai. "Too many tries" likha aaye to screen par bacha hua waqt chalta hai; us ke baad dobara karein.',
     ],
     tips: [
       'Admin sirf tasdeeq-shuda (verified) email ko banaya ja sakta hai.',
