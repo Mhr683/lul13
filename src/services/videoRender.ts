@@ -764,14 +764,49 @@ export async function decodeVoice(bytes: ArrayBuffer, mime = 'audio/wav'): Promi
   }
 }
 
-/** The video's sound: music made here (optional) and the voice-over (optional, music goes quiet under it) */
-export function startMusic(plan: Plan, seconds: number, opts: { music?: boolean; voice?: AudioBuffer | null } = {}) {
+type SoundOpts = { music?: boolean; voice?: AudioBuffer | null };
+
+/** The video's sound while it plays: music made here (optional) and the voice-over (optional, music goes quiet under it) */
+export function startMusic(plan: Plan, seconds: number, opts: SoundOpts = {}) {
   const AC: typeof AudioContext | undefined = (window as any).AudioContext || (window as any).webkitAudioContext;
   if (!AC) return null;
-  const music = opts.music !== false;
-  if (!music && !opts.voice) return null;
+  if (opts.music === false && !opts.voice) return null;
   const ac = new AC();
   const dest = ac.createMediaStreamDestination();
+  playSound(ac, dest, plan, seconds, opts);
+  return { ac, track: dest.stream.getAudioTracks()[0] };
+}
+
+/** The same sound as a WAV file, made without playing it */
+export async function soundOf(plan: Plan, seconds: number, opts: SoundOpts = {}): Promise<ArrayBuffer> {
+  const rate = 48000;
+  const ac = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
+  playSound(ac, ac.destination, plan, seconds, opts);
+  const buf = await ac.startRendering();
+  const [left, right] = [buf.getChannelData(0), buf.getChannelData(1)];
+  const wav = new DataView(new ArrayBuffer(44 + buf.length * 4));
+  const word = (at: number, s: string) => [...s].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+  word(0, 'RIFF');
+  wav.setUint32(4, 36 + buf.length * 4, true);
+  word(8, 'WAVEfmt ');
+  wav.setUint32(16, 16, true);
+  wav.setUint16(20, 1, true); // plain numbers
+  wav.setUint16(22, 2, true); // left and right
+  wav.setUint32(24, rate, true);
+  wav.setUint32(28, rate * 4, true);
+  wav.setUint16(32, 4, true);
+  wav.setUint16(34, 16, true); // bits
+  word(36, 'data');
+  wav.setUint32(40, buf.length * 4, true);
+  const whole = (x: number) => Math.round(Math.max(-1, Math.min(1, x)) * 32767);
+  for (let i = 0; i < buf.length; i++) {
+    wav.setInt16(44 + i * 4, whole(left[i]), true);
+    wav.setInt16(46 + i * 4, whole(right[i]), true);
+  }
+  return wav.buffer as ArrayBuffer;
+}
+
+function playSound(ac: BaseAudioContext, dest: AudioNode, plan: Plan, seconds: number, opts: SoundOpts) {
   const t0 = ac.currentTime + 0.05;
   if (opts.voice) {
     const src = ac.createBufferSource();
@@ -781,7 +816,7 @@ export function startMusic(plan: Plan, seconds: number, opts: { music?: boolean;
     src.connect(vg).connect(dest);
     src.start(t0 + VOICE_START);
   }
-  if (!music) return { ac, track: dest.stream.getAudioTracks()[0] };
+  if (opts.music === false) return;
   const master = ac.createGain();
   master.gain.value = 0.0001;
   master.connect(dest);
@@ -840,13 +875,15 @@ export function startMusic(plan: Plan, seconds: number, opts: { music?: boolean;
       }
     }
   }
-  return { ac, track: dest.stream.getAudioTracks()[0] };
 }
+
+/** H.264 with AAC: plays everywhere */
+export const RECORDS_MP4 = 'video/mp4;codecs=avc1.42E01E,mp4a.40.2';
 
 export function pickMime() {
   const MR: any = (window as any).MediaRecorder;
   if (!MR) return '';
-  for (const m of ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']) {
+  for (const m of [RECORDS_MP4, 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']) {
     if (MR.isTypeSupported?.(m)) return m;
   }
   return '';

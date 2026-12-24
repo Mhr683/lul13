@@ -4014,7 +4014,9 @@ app.get('/api/maps/ip-location', limitPerIp('ip-location', 20), async (req, res)
       }
     }
 
-    if (!geoData || !geoData.city) {
+    // Without a visitor's address the service tells where this computer is: good for a look on the shop's own
+    // computer, wrong for a visitor (the server stands in another country)
+    if (isLocal && !geoData?.city) {
       try {
         const fallbackResp = await fetch('https://ipapi.co/json/', {
           headers: { 'User-Agent': 'aistudio-build' },

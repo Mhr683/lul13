@@ -13,12 +13,14 @@
 import express from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
 import { isOn } from './integrationSwitches';
 import { famousBrandIn } from '../src/services/brandRules';
 import { DEFAULT_NEW_SELLER_FREE_DAYS } from '../src/services/promotions';
 import { BLOCKED, GRAPH, LOCAL_BRANDS, graph, loadPicture, pageAccess, pkDate, pkHour } from './socialShared';
+import { hasFfmpeg, joinVideo } from './videoJoin';
 
 type Plan = any;
 type Job = {
@@ -170,7 +172,8 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
       '/usr/bin/chromium',
     ].find((f) => f && fs.existsSync(f));
 
-  const waiting = new Map<string, { resolve: (url: string) => void; reject: (e: Error) => void }>();
+  // pictures: where the single pictures of a video are gathered (server/videoJoin.ts)
+  const waiting = new Map<string, { resolve: (url: string) => void; reject: (e: Error) => void; pictures: string }>();
   const recordInBrowser = (id: string) =>
     new Promise<string>((resolve, reject) => {
       const exe = findBrowser();
@@ -181,6 +184,7 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
       const done = (err: Error | null, out?: string) => {
         clearTimeout(timer);
         waiting.delete(id);
+        fs.rm(pictures, { force: true }, () => {});
         try {
           proc?.kill();
         } catch {
@@ -188,8 +192,9 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
         }
         err ? reject(err) : resolve(out!);
       };
-      const timer = setTimeout(() => done(new Error('The video took too long to make.')), 4 * 60_000);
-      waiting.set(id, { resolve: (u) => done(null, u), reject: (e) => done(e) });
+      const timer = setTimeout(() => done(new Error('The video took too long to make.')), 10 * 60_000);
+      const pictures = path.join(os.tmpdir(), `anokha-video-${crypto.randomBytes(8).toString('hex')}.mjpeg`);
+      waiting.set(id, { resolve: (u) => done(null, u), reject: (e) => done(e), pictures });
       proc = spawn(
         exe,
         [
@@ -434,11 +439,11 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
 
   // ------------------------------------------------------------------ routes
   // The hidden recording window: what to draw, and where the finished video goes
-  app.get('/api/daily-video/render/:id', (req, res) => {
+  app.get('/api/daily-video/render/:id', async (req, res) => {
     const id = String(req.params.id);
     const input = jobInput.get(id);
     if (!okSig(id, req.query.k) || !input) return res.status(404).json({ error: 'Not found' });
-    res.json(input);
+    res.json({ ...input, canJoin: await hasFfmpeg() });
   });
   app.post('/api/daily-video/render/:id', express.raw({ type: () => true, limit: '60mb' }), async (req, res) => {
     const id = String(req.params.id);
@@ -449,11 +454,21 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
       w.reject(new Error(String(req.query.error).slice(0, 200)));
       return res.json({ success: true });
     }
-    if (!Buffer.isBuffer(buf) || buf.length < 20_000) {
+    const part = String(req.query.part || '');
+    if (!Buffer.isBuffer(buf) || (part !== 'pictures' && buf.length < 20_000)) {
       w.reject(new Error('The video did not record properly.'));
       return res.status(400).json({ error: 'Too small' });
     }
     try {
+      // One picture after another, then the sound: joined here
+      if (part === 'pictures') {
+        await fs.promises.appendFile(w.pictures, buf, { mode: 0o600 });
+        return res.json({ success: true });
+      }
+      if (part === 'sound') {
+        w.resolve(await d.storeMedia(await joinVideo(w.pictures, Number(req.query.fps) || 30, buf), 'mp4', 'video/mp4'));
+        return res.json({ success: true });
+      }
       const mp4 = String(req.headers['content-type'] || '').includes('mp4');
       w.resolve(await d.storeMedia(buf, mp4 ? 'mp4' : 'webm', mp4 ? 'video/mp4' : 'video/webm'));
       res.json({ success: true });

@@ -30,7 +30,7 @@ Everything now runs on the owner's laptop. That covers the store, Seller Center 
    ```powershell
    scp -i <key> -r "$env:USERPROFILE\anokha-transfer" ubuntu@<server-ip>:~/
    ```
-3. **Server: install.** This installs Node 24.22.0, fonts, the Chromium used for the daily video, cloudflared, systemd services and the daily backup. It **starts nothing**: two copies running at once would post the daily video and Autopilot twice.
+3. **Server: install.** This installs Node 24.22.0, fonts, the Chromium and ffmpeg used for the daily video, cloudflared, systemd services, a check every minute and the daily backup (and a 2 GB swap file when the server has less than 4 GB of memory). It **starts nothing**: two copies running at once would post the daily video and Autopilot twice.
    ```bash
    cd ~/anokha-transfer && sudo bash setup.sh
    ```
@@ -61,6 +61,7 @@ Everything now runs on the owner's laptop. That covers the store, Seller Center 
 |---|---|
 | Status | `systemctl status anokha-store anokha-marketing anokha-marketing-worker anokha-tunnel` |
 | Logs | `journalctl -u anokha-store -f` (or `-u anokha-marketing`, `-u anokha-marketing-worker`, `-u anokha-tunnel`) |
+| Watchdog | every minute it asks whether the store answers, and restarts the store or the tunnel after 3 silent minutes: `journalctl -t anokha-watchdog` |
 | New code | on the laptop `git bundle create code.bundle --all`, copy it, then `sudo /opt/anokha/update.sh ~/code.bundle` (or set a GitHub deploy key and run `sudo /opt/anokha/update.sh` to `git pull`) |
 | Backups | `/opt/anokha/backups`, daily at 03:30, last 7 kept: files (`files-<date>.tar.gz`) and the Firestore database (`firestore/firestore-<time>.json.gz`, read back and checked after each backup). Copy one off the server now and then: `scp ubuntu@<ip>:/opt/anokha/backups/files-<date>.tar.gz .` |
 | Restore one collection | `cd /opt/anokha/app && sudo -u anokha /usr/local/bin/node --import tsx scripts/firestore-backup.ts restore <backup file> <collection> --yes` (overwrites those live documents) |

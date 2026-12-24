@@ -23,7 +23,13 @@ echo "== System packages"
 timedatectl set-timezone Asia/Karachi || true
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y git curl ca-certificates xz-utils sqlite3 tar fonts-noto-core fonts-noto-color-emoji fontconfig
+# ffmpeg: the browser here cannot record H.264, the daily video needs it (server/videoJoin.ts)
+apt-get install -y git curl ca-certificates xz-utils sqlite3 tar fonts-noto-core fonts-noto-color-emoji fontconfig ffmpeg
+# A small server gets a swap file: the build and the daily video need more than 2 GB for a moment
+if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 4000000 ] && [ -z "$(swapon --show --noheadings)" ]; then
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
 id anokha >/dev/null 2>&1 || useradd --system --create-home --home-dir "$BASE" --shell /usr/sbin/nologin anokha
 mkdir -p "$BASE" && chown anokha:anokha "$BASE"
 
@@ -145,6 +151,24 @@ unit anokha-tunnel "Cloudflare tunnel for anokhashopinghub.shop" "/usr/bin/cloud
 echo "== Daily backup (03:30, last 7 kept in $BASE/backups)"
 install -m 755 "$SRC/backup.sh" "$BASE/backup.sh"
 [ -f "$SRC/update.sh" ] && install -m 755 "$SRC/update.sh" "$BASE/update.sh"
+install -m 755 "$SRC/watchdog.sh" "$BASE/watchdog.sh"
+cat > /etc/systemd/system/anokha-watchdog.service <<EOF
+[Unit]
+Description=Anokha: does the store still answer?
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $BASE/watchdog.sh
+EOF
+cat > /etc/systemd/system/anokha-watchdog.timer <<EOF
+[Unit]
+Description=Anokha: look every minute
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=60
+AccuracySec=5
+[Install]
+WantedBy=timers.target
+EOF
 cat > /etc/systemd/system/anokha-backup.service <<EOF
 [Unit]
 Description=Anokha daily backup
@@ -166,7 +190,7 @@ EOF
 systemctl daemon-reload
 SERVICES="anokha-store anokha-marketing anokha-marketing-worker anokha-tunnel"
 if [ $GO_LIVE = 1 ] || [ $LIVE = 1 ]; then
-  systemctl enable --now anokha-backup.timer
+  systemctl enable --now anokha-backup.timer anokha-watchdog.timer
   systemctl enable $SERVICES
   systemctl restart $SERVICES
   touch "$BASE/.live"

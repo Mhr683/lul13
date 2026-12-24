@@ -3,7 +3,7 @@
 #   data.tar.gz            store files kept on disk: .media (seller uploads), .cache, .private (ID cards)
 #   marketing-data.tar.gz  AI Marketing app: marketing.db (consistent copy) + uploads
 #   secrets\               store.env, marketing.env (paths changed for Linux), firebase.json, tunnel files
-#   setup.sh, backup.sh, update.sh
+#   setup.sh, backup.sh, update.sh, watchdog.sh
 # The folder is outside OneDrive on purpose (it holds keys). Nothing secret is printed.
 #
 #   powershell -ExecutionPolicy Bypass -File deploy\oracle\pack-laptop.ps1           test copy, laptop keeps running
@@ -56,7 +56,7 @@ Write-Host 'Code...'
 & $git -C $repo bundle create (Join-Path $out 'code.bundle') --all
 if ($LASTEXITCODE) { throw 'git bundle failed' }
 if (Test-Path (Join-Path $repo 'package-lock.json')) { Copy-Item (Join-Path $repo 'package-lock.json') $out }
-foreach ($f in 'setup.sh', 'backup.sh', 'update.sh') {
+foreach ($f in 'setup.sh', 'backup.sh', 'update.sh', 'watchdog.sh') {
   # LF line endings, or bash on Linux refuses the scripts
   $t = [IO.File]::ReadAllText((Join-Path $PSScriptRoot $f)) -replace "`r`n", "`n"
   [IO.File]::WriteAllText((Join-Path $out $f), $t, $utf8)

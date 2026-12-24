@@ -17,5 +17,8 @@ find "$OUT" -name 'files-*.tar.gz' -mtime +6 -delete
 echo "backup $DAY: $(du -h "$OUT/files-$DAY.tar.gz" | cut -f1)"
 # Firestore (products, orders, sellers, wallet): full copy in $OUT/firestore, last 7 kept, then read back
 cd "$BASE/app"
-/usr/local/bin/node --import tsx scripts/firestore-backup.ts backup "$OUT/firestore"
+# The store makes one a day by itself (server/dailyBackup.ts). Only when there is none of the last day: every copy reads the whole database
+if [ -z "$(find "$OUT/firestore" -name 'firestore-*.json.gz' -mmin -1440 2>/dev/null | head -n 1)" ]; then
+  /usr/local/bin/node --import tsx scripts/firestore-backup.ts backup "$OUT/firestore"
+fi
 /usr/local/bin/node --import tsx scripts/firestore-backup.ts verify "$(ls -1 "$OUT"/firestore/firestore-*.json.gz | tail -n 1)"
