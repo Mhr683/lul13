@@ -22,7 +22,8 @@ a page is asked for once more; an order or any other change is never sent twice.
   run. When the daily requests are used up, a route set to "fail open" goes straight to the store.
 - Never saved: bank, IBAN and wallet details of the shop (they are in the public settings, for the checkout only).
 - Pictures: the shop's logo and the others named in the saved home page first, then the first one of each product.
-  A picture the store does not have is asked for once a day.
+  A picture the store does not have is asked for once a day. `.avif` pictures are kept as they are (up to 300 KB): the
+  store makes no small copies of them.
 - Not saved: the second and later pictures of a product, reviews, questions and "bought together".
 
 ## Before it goes live

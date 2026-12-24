@@ -22,6 +22,7 @@ const WRITES_PER_DAY = 900; // KV free plan: 1,000
 const LAST_WRITE = 990; // the time of each look (288 a day) also stops here, before Cloudflare refuses
 const KEEP_FOR_CORE = 350; // writes that pictures may not use up (state, product list, pages)
 const PICTURE_WIDTH = 480;
+const LARGEST_ORIGINAL = 300_000; // bytes; the store makes no small copies of .avif pictures, so the original is kept
 
 // The same rules as server.ts (SEARCH_BOT, PREVIEW_OR_CRAWLER): crawlers get the plain page they get from the store
 const SEARCH_BOT = /googlebot|google-inspectiontool|bingbot|yandex|duckduckbot|baiduspider|applebot|slurp/i;
@@ -52,7 +53,7 @@ const PLAIN_PAGE = /^\/(?:sell|blog(?:\/[^/]+)?)$/;
 const PRIVATE_APP = /^\/(?:admin|seller|vendor)(?:\/|$)/i;
 const FILE = /^\/(?:assets\/[\w.-]+|[\w.-]+\.(?:svg|png|ico|jpg|webmanifest))$/;
 const PICTURE = /^\/img\/w\d+\/([\w-]{4,400})\.webp$/;
-const ORIGINAL_PICTURE = /^\/media\/[\w.-]+\.(?:jpe?g|png|webp)$/i;
+const ORIGINAL_PICTURE = /^\/media\/[\w.-]+\.(?:jpe?g|png|webp|avif)$/i;
 /** The admin panel's and Seller Center's own files (public code, but nothing to do in a shop window) */
 const NOT_FOR_SHOPPERS = /^(?:admin|seller)-|^assets\/(?:Admin|SellerCenter|SellerCodes)|^index\.html$|^sw-/;
 
@@ -300,6 +301,7 @@ async function keepPagesOrPictures(env, state, ask, put, typeOf) {
   if (state.turn % 2) {
     const ids = [];
     const none = (state.noPicture ||= []); // the store has no such picture: not asked for again today
+    const avif = new Map(); // these are asked for by their own address, and the store does not name their type
     const want = (id) => state.pictures.includes(shortHash(id)) || none.includes(shortHash(id)) || ids.includes(id) || ids.push(id);
     // part of the home page: the shop's logo and the large picture at the top
     const home = (await env.COPIES.get('doc:/', 'text')) || '';
@@ -307,14 +309,18 @@ async function keepPagesOrPictures(env, state, ask, put, typeOf) {
     const onHome = ids.length;
     // the first picture of each product, while today's writes allow it
     if (state.writes < WRITES_PER_DAY - 1 - KEEP_FOR_CORE) for (const m of sitemap.matchAll(/<loc>[^<]*\/p\/[^<]*<\/loc>[^\n]*?<image:loc>https?:\/\/[^/<]+(\/media\/[\w.-]+)<\/image:loc>/g)) {
-      want(btoa(m[1]).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+      const id = btoa(m[1]).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      if (/\.avif$/i.test(m[1])) avif.set(id, m[1]);
+      want(id);
     }
     if (ids.length) {
       const failed = [];
       await inGroups(ids.slice(0, PICTURES_PER_RUN), async (id) => {
-        const res = await ask(`/img/w${PICTURE_WIDTH}/${id}.webp`);
-        if (!res || !/^image\//.test(typeOf(res))) failed.push(shortHash(id));
-        else if (await put(`img:${id}`, await res.arrayBuffer(), typeOf(res), ids.indexOf(id) < onHome ? 0 : KEEP_FOR_CORE)) state.pictures.push(shortHash(id));
+        const res = await ask(avif.get(id) || `/img/w${PICTURE_WIDTH}/${id}.webp`);
+        const type = res && (avif.has(id) ? 'image/avif' : typeOf(res));
+        const body = res && /^image\//.test(type) ? await res.arrayBuffer() : null;
+        if (!body || (avif.has(id) && body.byteLength > LARGEST_ORIGINAL)) failed.push(shortHash(id));
+        else if (await put(`img:${id}`, body, type, ids.indexOf(id) < onHome ? 0 : KEEP_FOR_CORE)) state.pictures.push(shortHash(id));
       });
       // not when the store went off in the middle
       if (failed.length && (await isOpen(env.ORIGIN))) none.push(...failed);
