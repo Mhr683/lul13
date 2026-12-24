@@ -18,9 +18,11 @@ a page is asked for once more; an order or any other change is never sent twice.
 - The app side is `src/services/storeOpen.ts` and `src/components/StoreClosedNotice.tsx` (notice, checkout shut).
 - Copies: made every 5 minutes, a few files at a time. The product list, prices and the home page are looked at
   on every run; crawler pages and descriptions take a few hours to go round. Copies older than 7 days are not shown.
-- Free limits it stays under: 100,000 requests and 1,000 KV writes a day (it stops itself at 900), 50 requests per
+- Free limits it stays under: 100,000 requests and 1,000 KV writes a day (copies stop at 900, the time of each look at 990), 50 requests per
   run. When the daily requests are used up, a route set to "fail open" goes straight to the store.
 - Never saved: bank, IBAN and wallet details of the shop (they are in the public settings, for the checkout only).
+- Pictures: the shop's logo and the others named in the saved home page first, then the first one of each product.
+  A picture the store does not have is asked for once a day.
 - Not saved: the second and later pictures of a product, reviews, questions and "bought together".
 
 ## Before it goes live

@@ -5,7 +5,7 @@
 // bought from a copy: orders are made only by the server, which checks price and stock itself.
 //
 // Saved: the home page, product / category / shop / policy / guide pages, the public product list, the store's
-// own scripts and one picture per product. Never saved and never answered from here: admin, Seller Center,
+// own scripts, its logo and one picture per product. Never saved and never answered from here: admin, Seller Center,
 // accounts, orders, anything that is not a plain GET, any answer with a cookie or marked private / no-store.
 //
 // Copies are made by the cron trigger (every 5 minutes, a few files each time), never by a visitor's request,
@@ -17,8 +17,9 @@ const FIRST_ANSWER_MS = 8_000;
 const HEALTH_MS = 4_000;
 const BUCKETS = 96; // saved files the pages are spread over: about 8 pages each now; use more above 2,000 products
 const PAGES_PER_RUN = 24; // a run may make 50 requests in all, KV included
-const PICTURES_PER_RUN = 16;
+const PICTURES_PER_RUN = 15;
 const WRITES_PER_DAY = 900; // KV free plan: 1,000
+const LAST_WRITE = 990; // the time of each look (288 a day) also stops here, before Cloudflare refuses
 const KEEP_FOR_CORE = 350; // writes that pictures may not use up (state, product list, pages)
 const PICTURE_WIDTH = 480;
 
@@ -215,7 +216,7 @@ async function refresh(env) {
   if (!(await isOpen(origin))) return { closed: true };
   const state = (await env.COPIES.get('state', 'json')) || { tags: {}, files: [], pictures: [], buckets: {}, turn: 0 };
   const today = new Date().toISOString().slice(0, 10);
-  if (state.day !== today) Object.assign(state, { day: today, writes: 0 });
+  if (state.day !== today) Object.assign(state, { day: today, writes: 0, noPicture: [] });
   if (state.shape !== COPY_SHAPE) {
     delete state.tags['/api/catalog/bootstrap'];
     state.shape = COPY_SHAPE;
@@ -287,8 +288,10 @@ async function refresh(env) {
 
   // The time of this look at the store: "prices and stock from ..."
   if (state.ready && coreDone) state.seen = Date.now();
-  state.writes++;
-  await env.COPIES.put('state', JSON.stringify(state));
+  if (state.writes < LAST_WRITE) {
+    state.writes++;
+    await env.COPIES.put('state', JSON.stringify(state));
+  }
   return { did, ready: !!state.ready, missingFiles: missing.length, pictures: state.pictures.length, buckets: Object.keys(state.buckets).length, writes: state.writes };
 }
 
@@ -296,16 +299,25 @@ async function keepPagesOrPictures(env, state, ask, put, typeOf) {
   const sitemap = (await env.COPIES.get('doc:/sitemap.xml', 'text')) || '';
   if (state.turn % 2) {
     const ids = [];
-    // the first picture of each product
-    for (const m of sitemap.matchAll(/<loc>[^<]*\/p\/[^<]*<\/loc>[^\n]*?<image:loc>https?:\/\/[^/<]+(\/media\/[\w.-]+)<\/image:loc>/g)) {
-      const id = btoa(m[1]).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      if (!state.pictures.includes(shortHash(id))) ids.push(id);
+    const none = (state.noPicture ||= []); // the store has no such picture: not asked for again today
+    const want = (id) => state.pictures.includes(shortHash(id)) || none.includes(shortHash(id)) || ids.includes(id) || ids.push(id);
+    // part of the home page: the shop's logo and the large picture at the top
+    const home = (await env.COPIES.get('doc:/', 'text')) || '';
+    for (const m of home.matchAll(/\/img\/w\d+\/([\w-]{4,400})\.webp/g)) want(m[1]);
+    const onHome = ids.length;
+    // the first picture of each product, while today's writes allow it
+    if (state.writes < WRITES_PER_DAY - 1 - KEEP_FOR_CORE) for (const m of sitemap.matchAll(/<loc>[^<]*\/p\/[^<]*<\/loc>[^\n]*?<image:loc>https?:\/\/[^/<]+(\/media\/[\w.-]+)<\/image:loc>/g)) {
+      want(btoa(m[1]).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
     }
     if (ids.length) {
+      const failed = [];
       await inGroups(ids.slice(0, PICTURES_PER_RUN), async (id) => {
         const res = await ask(`/img/w${PICTURE_WIDTH}/${id}.webp`);
-        if (res && /^image\//.test(typeOf(res)) && (await put(`img:${id}`, await res.arrayBuffer(), typeOf(res), KEEP_FOR_CORE))) state.pictures.push(shortHash(id));
+        if (!res || !/^image\//.test(typeOf(res))) failed.push(shortHash(id));
+        else if (await put(`img:${id}`, await res.arrayBuffer(), typeOf(res), ids.indexOf(id) < onHome ? 0 : KEEP_FOR_CORE)) state.pictures.push(shortHash(id));
       });
+      // not when the store went off in the middle
+      if (failed.length && (await isOpen(env.ORIGIN))) none.push(...failed);
       return;
     }
   }
