@@ -76,13 +76,16 @@ export function withKeyPool(clients: Array<{ key: string; client: GoogleGenAI }>
     // A light (fast) model was asked for: when it is busy the other light models come first, so a quick
     // answer (helpline chat) does not end up waiting on a big slow model
     const rest = CHAIN.filter((m) => m !== asked);
-    const models = /lite/.test(asked) ? [asked, ...rest.filter((m) => /lite/.test(m)), ...rest.filter((m) => !/lite/.test(m))] : [asked, ...rest];
+    // A picture or a voice can only be made by the model that was asked for, never by a text model
+    const special = [params?.config?.responseModalities || []].flat().some((m: any) => /IMAGE|AUDIO/i.test(String(m)));
+    const models = special ? [asked] : /lite/.test(asked) ? [asked, ...rest.filter((m) => /lite/.test(m)), ...rest.filter((m) => !/lite/.test(m))] : [asked, ...rest];
     const now = Date.now();
     const resting = (c: { key: string }) =>
       (keyRestUntil.get(tail(c.key)) || 0) > now || (modelRestUntil.get(restId(tail(c.key), asked)) || 0) > now;
     const keysReady = calls.filter((c) => !resting(c));
     const keysResting = calls.filter((c) => resting(c));
     let lastErr: any;
+    let limitErr: any;
     // At most this many tries per question, so a busy Google answers quickly instead of trying every
     // model on every key (the store's own answers are used then)
     let attempts = 0;
@@ -115,8 +118,10 @@ export function withKeyPool(clients: Array<{ key: string; client: GoogleGenAI }>
           if (isKeyProblem(err)) {
             keyUsedUp = true;
             // A used-up limit rests only this model on this key; a wrong / blocked key rests entirely
-            if (isLimitHit(err)) modelRestUntil.set(restId(id, model), Date.now() + KEY_REST_MS);
-            else keyRestUntil.set(id, Date.now() + KEY_REST_MS);
+            if (isLimitHit(err)) {
+              limitErr = err;
+              modelRestUntil.set(restId(id, model), Date.now() + KEY_REST_MS);
+            } else keyRestUntil.set(id, Date.now() + KEY_REST_MS);
             if (modelRestUntil.size > 2000) modelRestUntil.clear();
             keyStats.set(id, { ...keyStats.get(id), lastError: String(err?.message || err).slice(0, 160), lastErrorAt: Date.now() });
             console.warn(`[ai] key ••••${k.key.slice(-4)} used up or refused, trying the next key`);
@@ -129,7 +134,8 @@ export function withKeyPool(clients: Array<{ key: string; client: GoogleGenAI }>
       }
       if (!keyUsedUp && calls.length > 1) continue;
     }
-    throw lastErr;
+    // One wrong key among good ones must not hide the real reason (the free limit): the page tells the person what to do by it
+    throw limitErr && isKeyProblem(lastErr) ? limitErr : lastErr;
   };
   return primary;
 }

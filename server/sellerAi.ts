@@ -1361,10 +1361,11 @@ Rules: exactly ${n} scenes, one per picture in order, each with a short punchy c
           const stored = await d.storeMedia(buf, png ? 'png' : 'jpg', png ? 'image/png' : 'image/jpeg');
           return res.json({ success: true, url: stored });
         } catch (err: any) {
-          lastErr = String(err?.message || '');
+          // Both reasons stay: a second model that does not exist must not hide the first one's "needs billing"
+          lastErr = [lastErr, String(err?.message || '')].filter(Boolean).join(' | ');
         }
       }
-      console.warn('[white background] failed:', lastErr.slice(0, 200));
+      console.warn('[white background] failed:', lastErr.slice(0, 400));
       if (/429|quota|billing|RESOURCE_EXHAUSTED|free tier/i.test(lastErr))
         return res.status(402).json({
           code: 'IMAGE_AI_NEEDS_BILLING',
