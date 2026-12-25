@@ -60,6 +60,11 @@ const countTargets = (ws: string, where: string, since: string) =>
 const youtubeThisWeek = (ws: string) => countTargets(ws, "a.platform = 'YOUTUBE'", new Date(Date.now() - 7 * 86400_000).toISOString());
 /** Upload-Post uploads still free this month (one kept for the owner) */
 const uploadPostLeft = (ws: string, ap: Autopilot) => Math.max(0, ap.uploadPostMonthly - 1 - countTargets(ws, "a.external_id LIKE 'up:%'", monthStart()));
+/** "... limited to 1 video every 30 days ..." → 30 */
+const daysSaid = (error: string | null) => {
+  const rest = String(error || '').split('1 video every ')[1] || '';
+  return rest.includes(' days') ? parseInt(rest, 10) || 0 : 0;
+};
 /** Upload-Post's free plan may take one YouTube video in so many days ("limited to 1 video every 30 days").
  *  Once it has said so, the next daily video waits until those days are over, instead of being refused (and
  *  mailed about) every few days. A YouTube post that works again takes the note away. */
@@ -69,11 +74,10 @@ export function youtubeWaits(ws: string, at = Date.now()) {
      WHERE t.workspace_id = ? AND a.platform = 'YOUTUBE' AND a.external_id LIKE 'up:%' AND t.status IN ('PUBLISHED','NEEDS_USER','FAILED') ORDER BY p.created_at DESC LIMIT 40`,
     ws
   );
-  const said = rows.findIndex((r) => /1 video every \d+ days/i.test(r.error || ''));
+  const said = rows.findIndex((r) => daysSaid(r.error) > 0);
   const last = rows.findIndex((r) => r.status === 'PUBLISHED' && r.published_at);
   if (said < 0 || last < 0 || last < said) return false;
-  const days = Number(/1 video every (\d+) days/i.exec(rows[said].error || '')![1]);
-  return at - Date.parse(rows[last].published_at!) < days * 86400_000;
+  return at - Date.parse(rows[last].published_at!) < daysSaid(rows[said].error) * 86400_000;
 }
 const viaUploadPost = (accountId: string) =>
   String(q.get<{ e: string }>('SELECT external_id e FROM social_accounts WHERE id = ?', accountId)?.e || '').startsWith('up:');
