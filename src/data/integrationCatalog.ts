@@ -261,12 +261,12 @@ export const PLATFORMS: Platform[] = [
   },
   {
     id: 'n8n', name: 'n8n', group: 'Automation platforms', site: 'https://n8n.io/', switch: 'api', switchNote: PAUSE, backOn: BACK_API,
-    tested: 'December 2026, on this computer with made-up orders: new orders, signed events and the WooCommerce stock.',
+    tested: 'December 2026, on a test computer with made-up orders: new orders, signed events and the WooCommerce stock.',
     does: ['The same as Make and Zapier, on your own computer or server', 'Three ready workflows are in the docs/api folder'],
     cost: 'Free on your own computer.', limits: 'It needs a computer that is always on and about 1 GB of free memory.',
     help: ['n8n Make aur Zapier jaisa hai magar apne computer ya server par chalta hai, is liye mahana fees nahi.', ...KEY_STEPS('n8n'), 'Tayyar namoone (naye orders, dastakhat-shuda events, WooCommerce ka stock) GitHub ke docs/api folder mein hain.'],
     fix: KEY_FIX('n8n'),
-    tips: ['Is laptop ki memory n8n ko dukaan ke saath hamesha chalane ke liye kam hai; alag server par lagayein.'],
+    tips: ['Dukaan ke server ki memory (2 GB) n8n ko dukaan ke saath chalane ke liye kam hai; alag server par lagayein.'],
   },
   {
     id: 'other', name: 'Another program (own API key)', group: 'Automation platforms', switch: 'api', switchNote: PAUSE, backOn: BACK_API,
@@ -306,7 +306,7 @@ export const PLATFORMS: Platform[] = [
   },
   {
     id: 'woocommerce', name: 'WooCommerce', group: 'Marketplaces', site: 'https://woocommerce.com/', switch: 'api', switchNote: PAUSE, backOn: BACK_API,
-    tested: 'December 2026, on this computer: a stock change in WooCommerce changed the stock of a made-up product here.',
+    tested: 'December 2026, on a test computer: a stock change in WooCommerce changed the stock of a made-up product here.',
     does: ['A WordPress shop can send its stock to this store (through n8n)', 'WooCommerce product files can be imported in Seller Center'],
     cost: 'The plugin is free. The WordPress hosting costs money.', limits: 'Stock goes one way (WooCommerce to here), simple products only.',
     help: ['Agar kisi seller ki WordPress dukaan hai to us ka stock khud yahan aa sakta hai. Rasta: WooCommerce → n8n → dukaan ki API.', ...KEY_STEPS('WooCommerce wale program')],
@@ -418,18 +418,18 @@ export const PLATFORMS: Platform[] = [
   },
   // ---------------------------------------------------------------- Hosting and infrastructure
   {
-    id: 'hosting', name: 'Store server (this computer)', group: 'Hosting and infrastructure', switch: 'none', essential: true,
+    id: 'hosting', name: 'Store server', group: 'Hosting and infrastructure', switch: 'none', essential: true,
     switchNote: 'Protected: the website, Admin and Seller Center run on it.',
-    does: ['Runs the website, Admin, Seller Center and the API'], cost: 'No hosting fee; electricity and internet only.', limits: 'The store is offline when this computer is off or has no internet.',
-    help: ['Poori dukaan isi computer par chalti hai. Computer band ya internet band ho to website bhi band hoti hai.', 'Hamesha on rehne wale server ke liye neeche "Cloud server" dekhein.'],
-    fix: ['Memory kam likhi ho: faltu programs aur browser ke tabs band karein.', 'Disk kam ho: Downloads aur Recycle Bin khali karein.'],
+    does: ['Runs the website, Admin, Seller Center and the API'], cost: 'See "Cloud server" below.', limits: '2 GB of memory; free memory and disk are shown above.',
+    help: ['Website, Admin aur Seller Center ek cloud server par chalte hain jo 24 ghante on rehta hai. Aap ka laptop band ho to bhi dukaan chalti hai.', 'Server har minute khud dekhta hai ke dukaan jawab de rahi hai; na de to khud dobara chala deta hai.'],
+    fix: ['Memory ya disk kam likhi ho: Claude ko kahein ke server dekhe.', 'Dukaan na khule: 5 minute intezar karein; phir Desktop wale control panel se server dobara chalayein.'],
   },
   {
     id: 'cloudflare', name: 'Cloudflare (website address and protection)', group: 'Hosting and infrastructure', site: 'https://dash.cloudflare.com/', switch: 'none', essential: true,
     switchNote: 'Protected: without it nobody can open the website.',
     does: ['Brings visitors to the store and keeps attacks away'], cost: 'Free plan.',
-    help: ['Cloudflare website ke address ko is computer se jorta hai aur hamlon se bachata hai.', '"Test connection" website ko bahar se khol kar dekhta hai, jaise customer dekhta hai.'],
-    fix: ['ERROR: internet ya Cloudflare ka chhota program (tunnel) band hai. Internet dekhein, phir computer restart karein.'],
+    help: ['Cloudflare website ke address ko dukaan ke server se jorta hai aur hamlon se bachata hai.', '"Test connection" website ko bahar se khol kar dekhta hai, jaise customer dekhta hai.'],
+    fix: ['ERROR: server par Cloudflare ka chhota program (tunnel) band hai. Woh khud dobara chalta hai; 5 minute mein theek na ho to Desktop wale control panel se server dobara chalayein.'],
   },
   {
     id: 'turnstile', name: 'Cloudflare Turnstile (bot check)', group: 'Hosting and infrastructure', site: 'https://dash.cloudflare.com/?to=/:account/turnstile', switch: 'none', essential: true,
@@ -442,7 +442,7 @@ export const PLATFORMS: Platform[] = [
     id: 'firebase', name: 'Firebase (database and customer login)', group: 'Hosting and infrastructure', site: 'https://console.firebase.google.com/', switch: 'none', essential: true,
     switchNote: 'Protected: products, orders and accounts are kept there.',
     does: ['Keeps products, orders and accounts', 'Customer login with Google or e-mail'], cost: 'Free plan (Spark).', limits: 'Free plan: 50,000 reads and 40,000 writes a day (counted in parts of 4 KB and 1 KB); it starts again between noon and 1 pm Pakistan time.',
-    help: ['Dukaan ka database: products, orders, customers. Login bhi isi se hota hai.', 'Muft plan ki roz ki had hai; khatam ho jaye to dukaan apni copy se chalti rehti hai aur naye orders qataar mein rakhti hai.', '"Use" mein aaj ka andaza likha hota hai: dukaan khud ginti hai, thora zyada ginti hai, kam nahi. Google apna asal number sirf apni website par dikhata hai: Google Cloud Console → APIs & Services → Cloud Firestore API → Quotas → "Free daily read units".', 'Had ke qareeb: 60 % par aap ko e-mail aati hai. 75 % par woh kaam ruk jate hain jin ka koi intezar nahi karta (yaad-dihani ki e-mails, khud wale checks), taake login, checkout aur orders ke liye jagah bachi rahe.', 'Database ka backup roz khud banta hai aur is computer par rakha jata hai (aakhri 7). "Last backup" mein us ka waqt likha hota hai; teen din na bane to e-mail aati hai.'],
+    help: ['Dukaan ka database: products, orders, customers. Login bhi isi se hota hai.', 'Muft plan ki roz ki had hai; khatam ho jaye to dukaan apni copy se chalti rehti hai aur naye orders qataar mein rakhti hai.', '"Use" mein aaj ka andaza likha hota hai: dukaan khud ginti hai, thora zyada ginti hai, kam nahi. Google apna asal number sirf apni website par dikhata hai: Google Cloud Console → APIs & Services → Cloud Firestore API → Quotas → "Free daily read units".', 'Had ke qareeb: 60 % par aap ko e-mail aati hai. 75 % par woh kaam ruk jate hain jin ka koi intezar nahi karta (yaad-dihani ki e-mails, khud wale checks), taake login, checkout aur orders ke liye jagah bachi rahe.', 'Database ka backup roz khud banta hai aur dukaan ke server par rakha jata hai (aakhri 7); laptop on ho to us ki ek copy wahan bhi aati hai. "Last backup" mein us ka waqt likha hota hai; teen din na bane to e-mail aati hai.'],
     fix: ['"Daily free limit reached": kuch karne ki zaroorat nahi, dopahar 12 se 1 baje ke darmiyan had khud nayi hoti hai. Bar bar ho to Claude ko batayein.', '"Jobs that can wait are resting": dukaan theek chal rahi hai, sirf be-zaroori kaam naye din tak ruke hain.'],
   },
   {
@@ -453,11 +453,11 @@ export const PLATFORMS: Platform[] = [
     fix: ['"A check fails": naya version na lagayein; Claude ko kahein ke wajah dekhe.'],
   },
   {
-    id: 'cloud_server', name: 'Cloud server (store on 24 hours)', group: 'Hosting and infrastructure', site: 'https://cloud.oracle.com/', setup: { label: 'Contabo (paid)', url: 'https://contabo.com/en/vps/' }, switch: 'none',
-    switchNote: 'Not used yet.', fixed: { status: 'PENDING_APPROVAL', detail: 'Not used yet: the store runs on this computer. Oracle’s free server is out of stock and is asked for again by itself.', action: 'Your decision: wait for the free server, or allow a paid one (from about 6 euro a month).' },
-    does: ['Would keep the store online when this computer is off'], cost: 'Oracle: free when available. Others: from about 6 euro a month.',
-    help: ['Is se dukaan computer band hone par bhi chalti rahegi.', 'Oracle ka muft server abhi khali nahi; computer khud bar bar koshish karta hai.', 'Paise wala server sirf aap ki ijazat se liya jayega.'],
-    fix: ['Muft server milte hi Claude ko kahein ke dukaan wahan le jaye.'],
+    id: 'cloud_server', name: 'Cloud server (store on 24 hours)', group: 'Hosting and infrastructure', site: 'https://console.aws.amazon.com/', setup: { label: 'Bill and credits', url: 'https://console.aws.amazon.com/billing/home' }, switch: 'none',
+    switchNote: 'Protected: the store runs on it.', fixed: { status: 'LIVE', detail: 'In use since 25 December 2026 (AWS). The store does not read the bill by itself; free memory and disk are shown at "Store server".', okAt: '2026-12-25T17:05:50.000Z' },
+    does: ['Keeps the store online when your own computer is off'], cost: 'Nothing to pay while the AWS credits last (until 22 December 2027).', limits: 'After the credits end it costs about 22 US dollars a month: decide before December 2027.',
+    help: ['Dukaan 25 December 2026 se AWS ke server par hai aur laptop band hone par bhi chalti hai.', 'Kharcha abhi AWS ke credits se katta hai. Bill "Bill and credits" ke button se dekha ja sakta hai.', 'Purana laptop wala nizam sirf hangami wapsi ke liye rakha hai; dono ek saath kabhi na chalayein.'],
+    fix: ['AWS se bill ya credits ki e-mail aaye to Claude ko dikhayein, khud koi service band ya on na karein.'],
   },
 ];
 

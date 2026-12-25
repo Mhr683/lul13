@@ -1029,7 +1029,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   'admin.orderQueue': {
     title: 'Intezar wale orders',
     steps: [
-      'Database ki rozana had khatam ho to orders laptop par mehfooz ho jate hain.',
+      'Database ki rozana had khatam ho to orders dukaan ke server par mehfooz ho jate hain.',
       'Har 5 minute baad khud database mein chale jate hain (wahi order number).',
       'Foran koshish ke liye "Try now".',
       'Peeli list: order ab us total se mehnga parta hai jo customer ne dekha tha (code khatam ho gaya, qeemat ya delivery charge barh gaya). Customer se e-mail par pooch liya gaya hai. Us ki "Yes" ke baghair order nahi banta.',
