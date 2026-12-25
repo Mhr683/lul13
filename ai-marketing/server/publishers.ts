@@ -4,7 +4,7 @@
 // himself, or with Claude in his own Chrome with him present; then he marks it done.
 // Sessions or passwords of social websites are never stored on the server.
 import { env } from './env';
-import { NeedsUser, Permanent } from './queue';
+import { NeedsUser, Permanent, noAnswer } from './queue';
 import type { Media } from './media';
 import { mediaUrl } from './media';
 import { publishUploadPost } from './uploadpost';
@@ -31,15 +31,19 @@ export type Account = { id: string; platform: Platform; mode: 'API' | 'ASSISTED'
  *  = when it was made). Threads: the Threads user token (thToken, 60 days, renewed weekly). Upload-Post: the
  *  owner's API key and profile name (see uploadpost.ts) */
 export type Secret = { pageToken?: string; pageId?: string; igUserId?: string; igToken?: string; igTokenAt?: string; thToken?: string; thUserId?: string; thTokenAt?: string; upKey?: string; upUser?: string } & Partial<PinSecret>;
-export type PublishInput = { caption: string; link: string | null; media: Media[]; requestId?: string };
+/** since: when this post was made in the app; taken: is that post on the platform already another post of the
+ *  app. Both are for the look "is it up already?" (see once) */
+export type PublishInput = { caption: string; link: string | null; media: Media[]; requestId?: string; since?: string; taken?: (externalId: string) => boolean };
 export type PublishResult = { externalId: string; url: string | null };
 
 // ------------------------------------------------------------------ Meta Graph API
-const GRAPH = () => `https://graph.facebook.com/${env.graphVersion}`;
+// META_GRAPH_BASE only for the test script's stand-in server
+const host = (h: string) => (process.env.META_GRAPH_BASE || `https://${h}`).replace(/\/+$/, '');
+const GRAPH = () => `${host('graph.facebook.com')}/${env.graphVersion}`;
 /** Instagram API with Instagram Login: same calls, own host, works without a Facebook Page */
-const IG_GRAPH = () => `https://graph.instagram.com/${env.graphVersion}`;
+const IG_GRAPH = () => `${host('graph.instagram.com')}/${env.graphVersion}`;
 /** Threads API: Meta's own host and version line */
-const TH_GRAPH = 'https://graph.threads.net/v1.0';
+const TH_GRAPH = `${host('graph.threads.net')}/v1.0`;
 
 async function graph(pathname: string, params: Record<string, string>, method: 'GET' | 'POST' | 'DELETE' = 'POST', base = GRAPH()) {
   const body = new URLSearchParams(params);
@@ -51,14 +55,67 @@ async function graph(pathname: string, params: Record<string, string>, method: '
   const j: any = await r.json().catch(() => ({}));
   if (!r.ok || j.error) {
     const e = j.error || {};
-    const msg = `${e.message || `HTTP ${r.status}`}${e.code ? ` (code ${e.code})` : ''}`;
+    const msg = `${e.message || `HTTP ${r.status}`}${e.code ? ` (code ${e.code}${e.error_subcode ? `/${e.error_subcode}` : ''})` : ''}`;
     // 190: token expired / revoked, 102: session: a person must connect again
     if (e.code === 190 || e.code === 102 || e.error_subcode === 463 || e.error_subcode === 467) throw new NeedsUser(`${base.includes('threads') ? 'Threads' : base.includes('instagram') ? 'Instagram' : 'Facebook'} login expired: connect the account again. ${msg}`);
     // 10, 200-299: permission missing; 100: bad parameter: retrying will not help
     if (e.code === 10 || (e.code >= 200 && e.code < 300) || e.code === 100) throw new Permanent(msg);
-    throw new Error(msg); // rate limits (4, 17, 32, 613) and temporary errors: retried
+    // rate limits (4, 17, 32, 613) and temporary errors (1, 2, 5xx): retried
+    throw Object.assign(new Error(msg), { sub: Number(e.error_subcode) || 0, temporary: [1, 2, 4, 17, 32, 613].includes(e.code) || r.status >= 500 });
   }
   return j;
+}
+
+// ------------------------------------------------------------------ the same post never twice
+/** Instagram's brake on an account that posts a lot ("suspected to be spam", error 4). Seen 20-24 December
+ *  2026: the answer is this error, and the post is up all the same. */
+const HELD_BACK = 2207051;
+const LOOKS = (process.env.META_GRAPH_BASE ? [10, 10] : [4000, 8000, 15000]); // waits before each look
+const plain = (t: unknown) => String(t ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, 200);
+
+/** This very post on the account (same text, put there since the post was made in the app), or null. `page`
+ *  asks for the newest posts; `text` and `at` name the fields with the text and the time. */
+async function findUp(page: (after: string) => Promise<any>, text: string, at: string, wanted: string, input: PublishInput, url: (m: any) => string | null): Promise<PublishResult | null> {
+  const want = plain(wanted);
+  const from = Date.parse(input.since || '') - 60_000;
+  if (!want || !Number.isFinite(from)) return null;
+  let after = '';
+  for (let i = 0; i < 4; i++) {
+    const r = await page(after);
+    const rows: any[] = Array.isArray(r.data) ? r.data : [];
+    const m = rows.find((x) => Date.parse(x[at]) >= from && plain(x[text]) === want && !input.taken?.(String(x.id)));
+    if (m) return { externalId: String(m.id), url: url(m) };
+    after = r.paging?.next ? String(r.paging?.cursors?.after || '') : '';
+    if (!after || !rows.length || Date.parse(rows[rows.length - 1][at]) < from) break;
+  }
+  return null;
+}
+
+/** Puts a post up exactly once. An error, or no answer at all, does not prove that the post is not there. So
+ *  the account itself is looked at first (an earlier try may have worked) and again after an error; only a
+ *  post that is really missing is tried another time. */
+async function once(name: string, find: () => Promise<PublishResult | null>, prepare: () => Promise<() => Promise<PublishResult>>): Promise<PublishResult> {
+  const before = await find().catch((e) => {
+    if (noAnswer(e)) throw e; // nothing was sent yet: later
+    return null; // the list may not be read with this login: post as before
+  });
+  if (before) return before;
+  const send = await prepare();
+  try {
+    return await send();
+  } catch (e: any) {
+    if (e instanceof NeedsUser || e instanceof Permanent) throw e;
+    for (const ms of LOOKS) {
+      await new Promise((r) => setTimeout(r, ms));
+      const up = await find().catch(() => null);
+      if (up) {
+        console.warn(`[marketing] ${name} answered "${e?.message}", but the post is up: not sent again`);
+        return up;
+      }
+    }
+    if (e?.sub === HELD_BACK) throw new Permanent(`${name} is holding back this account's posts for now (its spam check) and this one is not on the account. It is not tried again by itself, because more tries make it worse. Post less often, or press "Retry" tomorrow. ${e.message}`);
+    throw e;
+  }
 }
 
 export const meta = {
@@ -136,23 +193,28 @@ async function publishThreads(acc: Account, s: Secret, input: PublishInput): Pro
   const text = threadsText(input.caption, input.link);
   const video = input.media.find((m) => m.kind === 'VIDEO');
   const images = input.media.filter((m) => m.kind === 'IMAGE').slice(0, 10);
-  let creation: string;
-  if (video) {
-    creation = String((await call(`${uid}/threads`, { media_type: 'VIDEO', video_url: mediaUrl(video), text, access_token: token })).id);
-  } else if (images.length === 1) {
-    creation = String((await call(`${uid}/threads`, { media_type: 'IMAGE', image_url: mediaUrl(images[0]), text, access_token: token })).id);
-  } else if (images.length > 1) {
-    const children: string[] = [];
-    for (const m of images) children.push(String((await call(`${uid}/threads`, { media_type: 'IMAGE', image_url: mediaUrl(m), is_carousel_item: 'true', access_token: token })).id));
-    for (const c of children) await wait(c);
-    creation = String((await call(`${uid}/threads`, { media_type: 'CAROUSEL', children: children.join(','), text, access_token: token })).id);
-  } else {
-    creation = String((await call(`${uid}/threads`, { media_type: 'TEXT', text, access_token: token })).id);
-  }
-  await wait(creation);
-  const r = await call(`${uid}/threads_publish`, { creation_id: creation, access_token: token });
-  const link = await call(String(r.id), { fields: 'permalink', access_token: token }, 'GET').catch(() => ({}));
-  return { externalId: String(r.id), url: (link as any).permalink || null };
+  const find = () => findUp((after) => call(`${uid}/threads`, { fields: 'id,text,timestamp,permalink', limit: '25', ...(after ? { after } : {}), access_token: token }, 'GET'), 'text', 'timestamp', text, input, (m) => m.permalink || null);
+  return once('Threads', find, async () => {
+    let creation: string;
+    if (video) {
+      creation = String((await call(`${uid}/threads`, { media_type: 'VIDEO', video_url: mediaUrl(video), text, access_token: token })).id);
+    } else if (images.length === 1) {
+      creation = String((await call(`${uid}/threads`, { media_type: 'IMAGE', image_url: mediaUrl(images[0]), text, access_token: token })).id);
+    } else if (images.length > 1) {
+      const children: string[] = [];
+      for (const m of images) children.push(String((await call(`${uid}/threads`, { media_type: 'IMAGE', image_url: mediaUrl(m), is_carousel_item: 'true', access_token: token })).id));
+      for (const c of children) await wait(c);
+      creation = String((await call(`${uid}/threads`, { media_type: 'CAROUSEL', children: children.join(','), text, access_token: token })).id);
+    } else {
+      creation = String((await call(`${uid}/threads`, { media_type: 'TEXT', text, access_token: token })).id);
+    }
+    await wait(creation);
+    return async () => {
+      const r = await call(`${uid}/threads_publish`, { creation_id: creation, access_token: token });
+      const link = await call(String(r.id), { fields: 'permalink', access_token: token }, 'GET').catch(() => ({}));
+      return { externalId: String(r.id), url: (link as any).permalink || null };
+    };
+  });
 }
 
 async function publishFacebook(acc: Account, s: Secret, input: PublishInput): Promise<PublishResult> {
@@ -161,20 +223,24 @@ async function publishFacebook(acc: Account, s: Secret, input: PublishInput): Pr
   const video = input.media.find((m) => m.kind === 'VIDEO');
   const images = input.media.filter((m) => m.kind === 'IMAGE').slice(0, 10);
   const text = input.link && !input.caption.includes(input.link) ? `${input.caption}\n\n${input.link}` : input.caption;
+  const list = (edge: string, fields: string) => (after: string) => graph(`${page}/${edge}`, { fields, limit: '25', ...(after ? { after } : {}), access_token: token }, 'GET');
   if (video) {
-    const r = await graph(`${page}/videos`, { file_url: mediaUrl(video), description: text, access_token: token });
-    return { externalId: String(r.id), url: `https://www.facebook.com/${page}/videos/${r.id}` };
+    const url = (id: string) => `https://www.facebook.com/${page}/videos/${id}`;
+    return once('Facebook', () => findUp(list('videos', 'id,description,created_time'), 'description', 'created_time', text, input, (m) => url(m.id)), async () => async () => {
+      const r = await graph(`${page}/videos`, { file_url: mediaUrl(video), description: text, access_token: token });
+      return { externalId: String(r.id), url: url(String(r.id)) };
+    });
   }
-  if (images.length) {
-    const ids: string[] = [];
-    for (const m of images) ids.push(String((await graph(`${page}/photos`, { url: mediaUrl(m), published: 'false', access_token: token })).id));
-    const params: Record<string, string> = { message: text, access_token: token };
-    ids.forEach((id, i) => (params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: id })));
-    const r = await graph(`${page}/feed`, params);
-    return { externalId: String(r.id), url: `https://www.facebook.com/${r.id}` };
-  }
-  const r = await graph(`${page}/feed`, { message: input.caption, ...(input.link ? { link: input.link } : {}), access_token: token });
-  return { externalId: String(r.id), url: `https://www.facebook.com/${r.id}` };
+  const message = images.length ? text : input.caption;
+  return once('Facebook', () => findUp(list('published_posts', 'id,message,created_time'), 'message', 'created_time', message, input, (m) => `https://www.facebook.com/${m.id}`), async () => {
+    const params: Record<string, string> = { message, access_token: token };
+    if (!images.length && input.link) params.link = input.link;
+    for (const [i, m] of images.entries()) params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: String((await graph(`${page}/photos`, { url: mediaUrl(m), published: 'false', access_token: token })).id) });
+    return async () => {
+      const r = await graph(`${page}/feed`, params);
+      return { externalId: String(r.id), url: `https://www.facebook.com/${r.id}` };
+    };
+  });
 }
 
 async function waitContainer(id: string, token: string, base: string) {
@@ -199,25 +265,30 @@ async function publishInstagram(acc: Account, s: Secret, input: PublishInput): P
   const caption = (input.link && !input.caption.includes(input.link) ? `${input.caption}\n\n${input.link}` : input.caption).slice(0, 2200);
   const video = input.media.find((m) => m.kind === 'VIDEO');
   const images = input.media.filter((m) => m.kind === 'IMAGE').slice(0, 10);
-  let creation: string;
-  if (video) {
-    creation = String((await call(`${ig}/media`, { media_type: 'REELS', video_url: mediaUrl(video), caption, share_to_feed: 'true', access_token: token })).id);
-    await waitContainer(creation, token, base);
-  } else if (images.length === 1) {
-    creation = String((await call(`${ig}/media`, { image_url: mediaUrl(images[0]), caption, access_token: token })).id);
-    await waitContainer(creation, token, base);
-  } else if (images.length > 1) {
-    const children: string[] = [];
-    for (const m of images) children.push(String((await call(`${ig}/media`, { image_url: mediaUrl(m), is_carousel_item: 'true', access_token: token })).id));
-    for (const c of children) await waitContainer(c, token, base);
-    creation = String((await call(`${ig}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption, access_token: token })).id);
-    await waitContainer(creation, token, base);
-  } else {
-    throw new Permanent('Instagram needs at least one picture or a video.');
-  }
-  const r = await call(`${ig}/media_publish`, { creation_id: creation, access_token: token });
-  const link = await call(String(r.id), { fields: 'permalink', access_token: token }, 'GET').catch(() => ({}));
-  return { externalId: String(r.id), url: (link as any).permalink || null };
+  const find = () => findUp((after) => call(`${ig}/media`, { fields: 'id,caption,timestamp,permalink', limit: '25', ...(after ? { after } : {}), access_token: token }, 'GET'), 'caption', 'timestamp', caption, input, (m) => m.permalink || null);
+  return once('Instagram', find, async () => {
+    let creation: string;
+    if (video) {
+      creation = String((await call(`${ig}/media`, { media_type: 'REELS', video_url: mediaUrl(video), caption, share_to_feed: 'true', access_token: token })).id);
+      await waitContainer(creation, token, base);
+    } else if (images.length === 1) {
+      creation = String((await call(`${ig}/media`, { image_url: mediaUrl(images[0]), caption, access_token: token })).id);
+      await waitContainer(creation, token, base);
+    } else if (images.length > 1) {
+      const children: string[] = [];
+      for (const m of images) children.push(String((await call(`${ig}/media`, { image_url: mediaUrl(m), is_carousel_item: 'true', access_token: token })).id));
+      for (const c of children) await waitContainer(c, token, base);
+      creation = String((await call(`${ig}/media`, { media_type: 'CAROUSEL', children: children.join(','), caption, access_token: token })).id);
+      await waitContainer(creation, token, base);
+    } else {
+      throw new Permanent('Instagram needs at least one picture or a video.');
+    }
+    return async () => {
+      const r = await call(`${ig}/media_publish`, { creation_id: creation, access_token: token });
+      const link = await call(String(r.id), { fields: 'permalink', access_token: token }, 'GET').catch(() => ({}));
+      return { externalId: String(r.id), url: (link as any).permalink || null };
+    };
+  });
 }
 
 export async function publish(acc: Account, secret: Secret | null, input: PublishInput): Promise<PublishResult> {

@@ -32,6 +32,10 @@ export class Permanent extends Error {
   }
 }
 
+/** No answer or a passing trouble on the other side (internet away, time over, "try again later"): it says
+ *  nothing about the login, so nobody has to connect an account again because of it */
+export const noAnswer = (e: any) => e?.temporary === true || Number(e?.status) >= 500 || e?.name === 'TimeoutError' || e?.name === 'AbortError' || (e instanceof TypeError && /fetch failed|network/i.test(e.message));
+
 export function enqueue(type: JobType, payload: object, o: { workspaceId?: string; runAt?: string; maxAttempts?: number; dedupeKey?: string } = {}) {
   const id = newId('job');
   const r = q.run(

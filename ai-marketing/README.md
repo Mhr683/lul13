@@ -135,6 +135,7 @@ node --import tsx ai-marketing/scripts/import-store-meta.ts # one-time: connect 
 node --import tsx ai-marketing/scripts/apitest.ts https://marketing.anokhashopinghub.shop  # live API test (no publishing)
 node --import tsx ai-marketing/scripts/fbcheck.ts           # Facebook permission check (unpublished photo, deleted)
 node --import tsx ai-marketing/scripts/uploadpost-test.ts   # Upload-Post publishing against a local stand-in (posts nothing)
+node --import tsx ai-marketing/scripts/post-once-test.ts    # the same post never twice, no false "connect it again" (local stand-in, posts nothing)
 ```
 
 On this laptop, `deploy/run-local.ps1` keeps both running. Settings are in `ai-marketing/.env`

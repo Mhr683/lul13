@@ -3,7 +3,7 @@
 // run at once; a job taken by a worker that stopped is taken again after its lease runs out.
 import { env, requireEnv } from './env';
 import { openDb, q, now } from './db';
-import { claim, complete, fail, heartbeat, enqueue, NeedsUser, WORKER_ID, type Job } from './queue';
+import { claim, complete, fail, heartbeat, enqueue, NeedsUser, noAnswer, WORKER_ID, type Job } from './queue';
 import { publish, stats, meta, PLATFORMS, type Account, type Secret } from './publishers';
 import { open, seal } from './vault';
 import { uploadPost } from './uploadpost';
@@ -38,7 +38,9 @@ async function publishTarget(job: Job) {
   q.run("UPDATE post_targets SET status = 'PUBLISHING', error = NULL, external_id = COALESCE(?, external_id) WHERE id = ?", requestId ? `up:${requestId}` : null, t.id);
   refreshPostStatus(post.id);
   const media = mediaOf(post.workspace_id, JSON.parse(post.media_ids));
-  const r = await publish(acc, secret, { caption: post.caption, link: post.link, media, requestId });
+  // since / taken: the account is looked at before and after sending, so the same post never goes up twice
+  const taken = (id: string) => !!q.get('SELECT id FROM post_targets WHERE account_id = ? AND external_id = ? AND id != ?', acc.id, id, t.id);
+  const r = await publish(acc, secret, { caption: post.caption, link: post.link, media, requestId, since: post.created_at, taken });
   q.run("UPDATE post_targets SET status = 'PUBLISHED', external_id = ?, external_url = ?, published_at = ?, error = NULL WHERE id = ?", r.externalId, r.url, now(), t.id);
   refreshPostStatus(post.id);
   log({ workspaceId: post.workspace_id, actor: 'worker', action: 'post.published', target: post.id, detail: { platform: acc.platform, url: r.url } });
@@ -56,6 +58,8 @@ async function refreshStats(job: Job) {
   if (s) q.run('UPDATE post_targets SET likes = ?, comments = ?, shares = ?, views = ?, stats_at = ? WHERE id = ?', s.likes, s.comments, s.shares, s.views, now(), t.id);
 }
 
+/** No answer (internet away for a moment) says nothing about a login: the check is made again a little later,
+ *  the account stays as it was and nobody gets a mail */
 async function checkAccount(job: Job) {
   const { accountId } = JSON.parse(job.payload);
   const acc = accountOf(accountId);
@@ -69,6 +73,7 @@ async function checkAccount(job: Job) {
       q.run('UPDATE social_accounts SET status = ?, status_detail = ?, checked_at = ? WHERE id = ?', problem ? 'NEEDS_ATTENTION' : 'CONNECTED', problem || null, now(), acc.id);
       if (problem && acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect it again`, body: `${problem}. Accounts → Upload-Post → Connect accounts.`, link: '/#/accounts' });
     } catch (e: any) {
+      if (noAnswer(e)) throw e;
       q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
     }
     return;
@@ -85,6 +90,7 @@ async function checkAccount(job: Job) {
       const me = await meta.checkInstagram(token);
       q.run("UPDATE social_accounts SET status = 'CONNECTED', status_detail = NULL, name = ?, handle = ?, checked_at = ? WHERE id = ?", `@${me.username}`, me.username, now(), acc.id);
     } catch (e: any) {
+      if (noAnswer(e)) throw e;
       q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
       if (acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect Instagram again`, body: `${e.message}. Accounts → Instagram (direct) → paste a new token.`, link: '/#/accounts' });
     }
@@ -102,6 +108,7 @@ async function checkAccount(job: Job) {
       await pinterest.me(cur.pinToken);
       q.run("UPDATE social_accounts SET status = 'CONNECTED', status_detail = NULL, checked_at = ? WHERE id = ?", now(), acc.id);
     } catch (e: any) {
+      if (noAnswer(e)) throw e;
       q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
       if (acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect Pinterest again`, body: `${e.message}. Accounts → Pinterest (direct) → Connect.`, link: '/#/accounts' });
     }
@@ -119,6 +126,7 @@ async function checkAccount(job: Job) {
       const me = await meta.checkThreads(token);
       q.run("UPDATE social_accounts SET status = 'CONNECTED', status_detail = NULL, name = ?, handle = ?, checked_at = ? WHERE id = ?", `@${me.username}`, me.username, now(), acc.id);
     } catch (e: any) {
+      if (noAnswer(e)) throw e;
       q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
       if (acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect Threads again`, body: `${e.message}. Accounts → Threads (direct) → paste a new token.`, link: '/#/accounts' });
     }
@@ -130,6 +138,7 @@ async function checkAccount(job: Job) {
       const me = await meta.checkInstagramById(s.igUserId, s.pageToken);
       q.run("UPDATE social_accounts SET status = 'CONNECTED', status_detail = NULL, handle = ?, checked_at = ? WHERE id = ?", me.username, now(), acc.id);
     } catch (e: any) {
+      if (noAnswer(e)) throw e;
       q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
       if (acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connect Instagram again`, body: String(e.message), link: '/#/accounts' });
     }
@@ -140,6 +149,7 @@ async function checkAccount(job: Job) {
     const ok = acc.platform === 'FACEBOOK' || !!page.ig;
     q.run('UPDATE social_accounts SET status = ?, status_detail = ?, checked_at = ? WHERE id = ?', ok ? 'CONNECTED' : 'NEEDS_ATTENTION', ok ? null : 'Instagram is not linked to the Page', now(), acc.id);
   } catch (e: any) {
+    if (noAnswer(e)) throw e;
     q.run("UPDATE social_accounts SET status = 'NEEDS_ATTENTION', status_detail = ?, checked_at = ? WHERE id = ?", String(e.message).slice(0, 300), now(), acc.id);
     if (acc.status !== 'NEEDS_ATTENTION') await notify(acc.workspace_id, { level: 'ACTION', title: `${acc.name}: connection needs attention`, body: String(e.message), link: '/#/accounts' });
   }
@@ -149,7 +159,7 @@ async function checkAccount(job: Job) {
 function scheduleChecks() {
   const slot = Math.floor(Date.now() / (6 * 3600_000));
   for (const a of q.all<{ id: string; workspace_id: string }>("SELECT id, workspace_id FROM social_accounts WHERE mode = 'API'")) {
-    enqueue('CHECK_ACCOUNT', { accountId: a.id }, { workspaceId: a.workspace_id, dedupeKey: `check:${a.id}:${slot}`, maxAttempts: 2 });
+    enqueue('CHECK_ACCOUNT', { accountId: a.id }, { workspaceId: a.workspace_id, dedupeKey: `check:${a.id}:${slot}`, maxAttempts: 4 });
   }
 }
 

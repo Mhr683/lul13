@@ -46,6 +46,7 @@ async function call(key: string, path: string, o: { method?: string; json?: unkn
 function classify(e: any, platformName: string): never {
   const msg = `${platformName} (Upload-Post): ${e?.message || e}`;
   if (e instanceof UpError) {
+    if (e.status === 403 && /\bplans?\b.*\blimit|\blimit.*\bplans?\b/i.test(e.message)) throw new NeedsUser(msg); // what the plan allows: the key is fine
     if (e.status === 401 || e.status === 403) throw new NeedsUser(`${msg}. Check the Upload-Post API key in Accounts.`);
     if (e.status === 429) throw new NeedsUser(`${msg}. The Upload-Post plan's monthly limit is reached.`);
     if (e.status === 400 || e.status === 404) throw new Permanent(msg);

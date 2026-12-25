@@ -60,6 +60,21 @@ const countTargets = (ws: string, where: string, since: string) =>
 const youtubeThisWeek = (ws: string) => countTargets(ws, "a.platform = 'YOUTUBE'", new Date(Date.now() - 7 * 86400_000).toISOString());
 /** Upload-Post uploads still free this month (one kept for the owner) */
 const uploadPostLeft = (ws: string, ap: Autopilot) => Math.max(0, ap.uploadPostMonthly - 1 - countTargets(ws, "a.external_id LIKE 'up:%'", monthStart()));
+/** Upload-Post's free plan may take one YouTube video in so many days ("limited to 1 video every 30 days").
+ *  Once it has said so, the next daily video waits until those days are over, instead of being refused (and
+ *  mailed about) every few days. A YouTube post that works again takes the note away. */
+export function youtubeWaits(ws: string, at = Date.now()) {
+  const rows = q.all<{ status: string; error: string | null; published_at: string | null }>(
+    `SELECT t.status, t.error, t.published_at FROM post_targets t JOIN social_accounts a ON a.id = t.account_id JOIN posts p ON p.id = t.post_id
+     WHERE t.workspace_id = ? AND a.platform = 'YOUTUBE' AND a.external_id LIKE 'up:%' AND t.status IN ('PUBLISHED','NEEDS_USER','FAILED') ORDER BY p.created_at DESC LIMIT 40`,
+    ws
+  );
+  const said = rows.findIndex((r) => /1 video every \d+ days/i.test(r.error || ''));
+  const last = rows.findIndex((r) => r.status === 'PUBLISHED' && r.published_at);
+  if (said < 0 || last < 0 || last < said) return false;
+  const days = Number(/1 video every (\d+) days/i.exec(rows[said].error || '')![1]);
+  return at - Date.parse(rows[last].published_at!) < days * 86400_000;
+}
 const viaUploadPost = (accountId: string) =>
   String(q.get<{ e: string }>('SELECT external_id e FROM social_accounts WHERE id = ?', accountId)?.e || '').startsWith('up:');
 
@@ -193,7 +208,7 @@ export async function runAutopilot(ws: string, o: { force?: boolean } = {}) {
       const m = linkVideo(ws, v.videoUrl, v.productId);
       const p = await store.product(v.productId).catch(() => null);
       // YouTube only while this week's / month's share is not used up (the free plan's 10 uploads a month)
-      const youtubeOk = youtubeThisWeek(ws) < Math.max(0, Math.min(7, ap.youtubePerWeek));
+      const youtubeOk = !youtubeWaits(ws) && youtubeThisWeek(ws) < Math.max(0, Math.min(7, ap.youtubePerWeek));
       const videoAccounts = withinUploadPlan(ws, ap, accounts, (id) => youtubeOk || platformOf(id) !== 'YOUTUBE');
       if (!videoAccounts.length) continue;
       const cap = p ? await captionFor(ws, p, ap, videoAccounts, VIDEO_RULES, v.caption) : { text: v.caption, ai: false };
