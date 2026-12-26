@@ -35,12 +35,14 @@ export type ListingProblem = { field: ListingField; text: string };
 export const NAME_MAX = 150;
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean);
 
+const onlyDigits = (s: string) => s.length > 0 && [...s].every((c) => c >= '0' && c <= '9');
+
 /** What stops this listing. `live`: it should be on sale (a draft needs only the basics) */
 export function listingProblems(d: ListingDraft, live: boolean, main: MainPicture, keepsLivePicture = false): ListingProblem[] {
   const out: ListingProblem[] = [];
   if (d.name.trim().length < 3) out.push({ field: 'name', text: 'Write the listing name.' });
   if (!(Number(d.price) > 0)) out.push({ field: 'price', text: 'Write the price in PKR.' });
-  if (d.countsStock && !d.variants.some((v) => v.name.trim()) && !/^\d+$/.test(d.stock.trim())) out.push({ field: 'stock', text: 'Write the stock as a whole number (0 or more).' });
+  if (d.countsStock && !d.variants.some((v) => v.name.trim()) && !onlyDigits(d.stock.trim())) out.push({ field: 'stock', text: 'Write the stock as a whole number (0 or more).' });
   if (d.category.trim().length < 2) out.push({ field: 'category', text: 'Choose a category.' });
   if (!d.brandType) out.push({ field: 'brand', text: 'Choose "Branded" or "No brand" for this product.' });
   else if (d.brandType === 'BRANDED' && d.brand.trim().length < 2) out.push({ field: 'brand', text: 'Write the brand name, or choose "No brand".' });
