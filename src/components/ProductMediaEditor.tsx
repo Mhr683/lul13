@@ -20,10 +20,27 @@ export const IMAGE_SLOTS: { title: string; tip: string }[] = [
   { title: 'In the box', tip: 'Everything that comes in the package, laid out and counted' },
 ];
 
+// Cut-out pictures (remove.bg, Photoroom, Pixelcut) have a see-through background
+const seeThrough = (img: HTMLImageElement) => {
+  const size = 100;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return false;
+  ctx.drawImage(img, 0, 0, size, size);
+  const d = ctx.getImageData(0, 0, size, size).data;
+  let clear = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 200) clear++;
+  return clear > size * size * 0.005;
+};
+
 // Large phone photos are shrunk in the browser (longest side 2000 px, JPEG) before upload: the 2000 x 2000
-// pictures sellers make for the 9-picture set stay sharp
+// pictures sellers make for the 9-picture set stay sharp. A see-through background becomes white
 export async function shrinkImage(file: File): Promise<Blob> {
-  if (file.size < 350 * 1024 || file.type === 'image/gif') return file;
+  const small = file.size < 350 * 1024;
+  const maybeClear = /^image\/(png|webp|avif)$/.test(file.type);
+  if (file.type === 'image/gif' || (small && !maybeClear)) return file;
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -32,6 +49,8 @@ export async function shrinkImage(file: File): Promise<Blob> {
       el.onerror = reject;
       el.src = url;
     });
+    const clear = maybeClear && seeThrough(img);
+    if (small && !clear) return file;
     const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(img.naturalWidth * scale);
@@ -41,8 +60,8 @@ export async function shrinkImage(file: File): Promise<Blob> {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
-    return blob && blob.size < file.size ? blob : file;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', clear ? 0.92 : 0.86));
+    return blob && (clear || blob.size < file.size) ? blob : file;
   } catch {
     return file;
   } finally {
@@ -72,6 +91,9 @@ export function checkPicture(src: string): Promise<PictureCheck | null> {
         c.width = size;
         c.height = size;
         const ctx = c.getContext('2d', { willReadFrequently: true })!;
+        // see-through parts show white in the store, so they count as white here
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, size, size);
         ctx.drawImage(img, 0, 0, size, size);
         const d = ctx.getImageData(0, 0, size, size).data;
         // the outer 4 % on every side
@@ -313,7 +335,7 @@ export const ProductMediaEditor: React.FC<{
             ✨ Make white background (AI)
           </button>
           <span className="text-soft">
-            Live products need the main picture on pure white. Free way: the Photoroom or Pixelcut phone app, or remove.bg, then upload.
+            A product goes live only with its main picture on pure white. Free way: the Photoroom or Pixelcut phone app, or remove.bg, then upload (a see-through background turns white by itself).
           </span>
         </div>
       )}

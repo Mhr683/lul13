@@ -3129,11 +3129,14 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
 
   // asCopy: the same form filled in as a new draft. What belongs to the first product only (its codes, stock, sale,
   // brand proof, download link and licence keys) is left out.
+  // The main picture a product was on sale with when it was opened: with it, price, stock and texts can always be saved
+  const liveWith = useRef({ id: '', main: '' });
   const openEditor = async (p: ListProduct, asCopy = false) => {
     setOpening(p.id);
     try {
       const { product: full, supplier, brandProofUrl, delivery } = await api(`/api/seller/products/${encodeURIComponent(p.id)}`);
       const flashLive = Number(full.flashPrice) > 0 && full.flashEndsAt && Date.parse(full.flashEndsAt) > Date.now();
+      liveWith.current = { id: ['DRAFT', 'ARCHIVED'].includes(String(full.status)) ? '' : String(full.id), main: String((Array.isArray(full.images) && full.images[0]) || full.primaryImage || '') };
       setEditing({
         brandProofUrl: brandProofUrl || '',
         flashPrice: flashLive ? String(full.flashPrice) : '',
@@ -3230,9 +3233,11 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
     // Downloads, services and subscriptions have no colours / sizes
     const variants = kind.countsStock ? editing.variants.filter((v) => v.name.trim()) : [];
     if (editing.variants.some((v) => !v.name.trim() && (v.price || v.sku))) return showToast('Give every variant a name, or remove the empty row.');
-    // A product that ships goes live only with its main picture on a pure white background (a draft can be saved)
-    if (kind.ships && editing.status === 'ACTIVE') {
-      const main = editing.images[0];
+    // A product that ships goes live only with its main picture on a pure white background (a draft can be saved).
+    // One that is live already and keeps its main picture can be saved: only new pictures have to follow the rule
+    const main = editing.images[0];
+    const sameLivePicture = !!editing.id && editing.id === liveWith.current.id && !!main && main === liveWith.current.main;
+    if (kind.ships && editing.status === 'ACTIVE' && !sameLivePicture) {
       if (!main) return showToast('Add the main picture (product on a white background) to make it live, or save it as a Draft.');
       const c = await checkPicture(main);
       if (!c || c.whiteBackground !== true) {
