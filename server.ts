@@ -6782,6 +6782,7 @@ const productExtras = registerProductExtrasRoutes(app, {
   productById: (id) => (catalogStore.ready ? catalogStore.product(id) : null),
   getSettings: () => catalogStore.settings(),
   setRestockHook: (fn) => catalogStore.setRestockHook(fn),
+  onQuestion: pushMessages.newQuestion,
   HOUSE_SELLER_ID,
 });
 

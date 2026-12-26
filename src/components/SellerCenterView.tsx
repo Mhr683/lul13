@@ -4344,6 +4344,9 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
     };
   }, [rows, thumbs]);
   const draftForPicture = ready.filter((r) => r.status === 'ACTIVE' && whiteMain.get(r.row) !== true).length;
+  /** Why this product becomes a draft although the file says live ('' = it goes live, or was a draft anyway) */
+  const draftWhy = (r: SellerCsvRow) =>
+    r.problem || r.status !== 'ACTIVE' || checkingPictures || whiteMain.get(r.row) === true ? '' : thumbs.has(r.row) || r.primaryImage ? 'Draft: picture not on white' : 'Draft: no picture';
   const noPhotoCount = ready.filter((r) => !photoMatch.byRow.has(r.row) && !r.primaryImage).length;
   const addPhotos = (list: FileList | null) => {
     const all = Array.from(list || []);
@@ -4775,7 +4778,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                     <td className="p-2 font-mono">{r.price ? formatPKR(r.price) : '—'}</td>
                     <td className="p-2 font-mono">{r.stock}</td>
                     <td className="p-2">{r.category || '—'}</td>
-                    <td className={`p-2 font-semibold ${r.problem ? 'text-rose-800' : 'text-emerald-800'}`}>{r.problem || 'OK'}</td>
+                    <td className={`p-2 font-semibold ${r.problem ? 'text-rose-800' : draftWhy(r) ? 'text-amber-900' : 'text-emerald-800'}`}>{r.problem || draftWhy(r) || 'OK'}</td>
                   </tr>
                 ))}
               </tbody>

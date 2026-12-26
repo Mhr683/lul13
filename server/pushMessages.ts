@@ -6,9 +6,9 @@ import { newPushKeys, readPushAddress, sendPush, type PushAddress, type PushKeys
 import { fnOn, offText } from './functionSwitches';
 
 // Messages on the phone or computer while the store is closed: a customer hears about an own order, a seller about a
-// new order and a customer's message. Only for people who pressed the button themselves, only about orders, never
+// new order, a customer's message and a question about a product. Only for people who pressed the button themselves, never
 // advertising. A lock screen can be read by anybody, so there is no name, address, phone number, price of an order or
-// text of a chat message in them.
+// text of a chat message or question in them.
 //
 //   push_subscriptions/{hash of the address}   { uid, kind, endpoint, p256dh, auth, createdAt }   (server only)
 //
@@ -51,7 +51,7 @@ interface Deps {
 }
 
 const MAX_DEVICES = 5;
-/** For one account; chat messages have their own count, so nobody can write a shop's order news away */
+/** For one account; chat messages and questions have their own count, so nobody can write a shop's order news away */
 const MAX_AN_HOUR = 30;
 const DAY_S = 86_400;
 
@@ -136,7 +136,7 @@ export function createPushMessages(d: Deps) {
       const devices = (await devicesOf(uid)).filter((x) => x.kind === kind);
       if (!devices.length) return;
       const now = Date.now();
-      const count = `${uid} ${m.tag.startsWith('chat-') ? 'chat' : 'order'}`;
+      const count = `${uid} ${m.tag.startsWith('chat-') ? 'chat' : m.tag === 'question' ? 'question' : 'order'}`;
       const recent = (sentTimes.get(count) || []).filter((t) => now - t < 3_600_000);
       if (recent.length >= MAX_AN_HOUR) return;
       if (sentTimes.size > 5000) sentTimes.clear();
@@ -168,6 +168,12 @@ export function createPushMessages(d: Deps) {
     } else if (order?.sellerId && order.sellerId !== d.houseSellerId()) {
       void tell(String(order.sellerId), 'SELLER', { title: 'New message', body: `A customer wrote about order ${number(order)}.`, tag: `chat-${number(order)}`, url: '/seller', tab: 'ORDERS' });
     }
+  };
+  /** Somebody asked about a product (a newer one takes the place of the older one on the screen) */
+  const newQuestion = (q: { sellerId?: string }) => {
+    const sellerId = String(q?.sellerId || '');
+    if (!sellerId || sellerId === d.houseSellerId()) return;
+    void tell(sellerId, 'SELLER', { title: 'New question', body: 'A customer asked about one of your products.', tag: 'question', url: '/seller', tab: 'QUESTIONS' });
   };
 
   const register = (app: express.Express) => {
@@ -226,5 +232,5 @@ export function createPushMessages(d: Deps) {
     });
   };
 
-  return { register, orderStatus, newOrder, chatMessage, forget: (uid: string) => void known.delete(uid) };
+  return { register, orderStatus, newOrder, chatMessage, newQuestion, forget: (uid: string) => void known.delete(uid) };
 }

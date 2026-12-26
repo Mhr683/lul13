@@ -40,6 +40,8 @@ export interface ProductExtrasDeps {
   productById: (id: string) => Doc | null;
   getSettings: () => Doc | null;
   setRestockHook: (fn: (product: Doc) => void) => void;
+  /** A question was saved: the shop hears about it */
+  onQuestion?: (q: { sellerId: string }) => void;
   HOUSE_SELLER_ID: string;
 }
 
@@ -236,6 +238,7 @@ export function registerProductExtrasRoutes(app: express.Express, d: ProductExtr
       forgetQuestions(q);
       // The id lets this phone check for the answer later (Q&A notifications in the store)
       res.json({ success: true, id, emailed: Boolean(q.email) });
+      d.onQuestion?.(q);
     } catch (err: any) {
       console.error('[questions] save failed:', err?.message);
       res.status(503).json({ error: 'Could not send your question. Please try again.' });

@@ -519,7 +519,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Tasveerein: "Choose photos" dabayein aur saari tasveerein ek saath chunein. Har tasveer ka naam product ke sku jaisa rakhein (BKH-01.jpg), ya file ki tarteeb se 1.jpg, 2.jpg. Ek product ki aur tasveerein: BKH-01-2.jpg, BKH-01-3.jpg.',
       'Check list mein har product ke saath us ki tasveer dikhegi. Jis product ki tasveer nahi, us ke saath peela 📷 khana hota hai.',
       'Naam nahi mile (jaise WhatsApp ki IMG-2026...jpg)? Do aasan tareeqe: (1) "Put them in order" dabayein: pehli tasveer pehle product par, doosri doosre par, waghera. (2) Ya kisi bhi product ke 📷 khane par tap karein aur wahin us ki tasveerein chunein.',
-      'System har product ki pehli tasveer ka background khud dekhta hai ("Checking the pictures..."); us waqt tak Upload band rehta hai. Takreeban safed background khud bilkul safed ho jata hai. Jis ka background safed nahi, woh product draft mein jata hai: tasveer theek kar ke "Publish listing" dabayein.',
+      'System har product ki pehli tasveer ka background khud dekhta hai ("Checking the pictures..."); us waqt tak Upload band rehta hai. Takreeban safed background khud bilkul safed ho jata hai. Jis ka background safed nahi, woh product draft mein jata hai aur list mein us ke aage "Draft: picture not on white" likha hota hai: tasveer theek kar ke "Publish listing" dabayein.',
       'Upload button batata hai kitne products bina tasveer ke ja rahe hain. Sab ki tasveer lag jaye, phir upload karein.',
     ],
     tips: [
@@ -663,7 +663,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   },
   'seller.alerts': {
     title: 'Ghanti: naye order aur customer message par awaz',
-    what: 'Naya order aaye ya customer chat mein likhe to Seller Center mein ghanti bajti hai, phone vibrate hota hai. Notification on kar dein to Seller Center band ho tab bhi phone par khabar aati hai.',
+    what: 'Naya order aaye ya customer chat mein likhe to Seller Center mein ghanti bajti hai, phone vibrate hota hai. Notification on kar dein to Seller Center band ho tab bhi phone par khabar aati hai: naya order, customer ka message aur product par naya sawal.',
     steps: [
       'Dashboard ya Orders par peeli patti mein "Turn on alerts" dabayein, phir "Allow" dabayein. Foran "Notifications are on" ki khabar aaye to samajh lein kaam ho gaya.',
       'Baad mein on / off karna ho to Orders mein "Notifications on this device" ke saath "Turn on" / "Turn off" dabayein. Har phone aur computer par alag se on karna hota hai.',

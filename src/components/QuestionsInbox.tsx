@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { EyeOff, Eye, MessageCircleQuestion, RefreshCw, Send } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { storeOrigin } from './ShareProductButton';
+import { Empty } from './SellerUi';
 
 // Customer questions about products, answered by the seller (Seller Center) or the store (Admin).
 // The answer appears on the product page and is emailed to the customer if they left an email.
@@ -135,7 +136,11 @@ export const QuestionsInbox: React.FC<{ mode: 'seller' | 'admin'; onWaitingChang
       {list === null ? (
         <p className="text-xs text-soft">Loading questions...</p>
       ) : visible.length === 0 ? (
-        <p className="text-sm text-soft">{mode === 'admin' && !showAll ? 'No questions are waiting for an answer.' : 'No questions yet.'}</p>
+        <Empty
+          icon={<MessageCircleQuestion className="w-5 h-5" />}
+          title={mode === 'admin' && !showAll ? 'No questions are waiting for an answer.' : 'No questions yet'}
+          text={mode === 'seller' ? 'Customers ask on the page of your product. A number next to “Questions” shows how many are waiting.' : undefined}
+        />
       ) : (
         <ul className="space-y-3">
           {visible.map((q) => (
