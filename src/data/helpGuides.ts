@@ -308,7 +308,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     title: 'Aap kya bech rahe hain? (product ki qisam)',
     what: 'Naya product daalte waqt pehle us ki qisam chunein. Har qisam ka apna form hai, aur customer ko store par wahi icon dikhta hai.',
     steps: [
-      'Physical product: asli cheez jo courier se jaye (kapre, electronics). COD chalta hai.',
+      'Physical product: asli cheez jo courier se jaye (kapre, electronics). COD chalta hai, store ki muqarrar raqam tak; us se mehnga order customer pehle pay karta hai.',
       'Digital product: e-book, PDF, course, template, pattern. Customer pehle payment karta hai, phir use download link milta hai. Courier nahi.',
       'Software & apps: download link + har customer ke liye alag license key. Keys ek line mein ek likhein.',
       'Service: web design, logo, tuition, repairing. Kitne din mein kaam hoga aur kitni dafa tabdeeli (revisions) likhein. Customer order par apni zaroorat likhta hai.',
@@ -1065,7 +1065,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   'admin.payments': {
     title: 'Payment ke tareeqe',
     steps: [
-      'COD: on/off aur kam se kam / zyada se zyada order ki raqam.',
+      'COD: on/off aur kam se kam / zyada se zyada order ki raqam (us se bara order pehle pay hota hai).',
       'NayaPay: account title aur number; customer TID daal kar batata hai, aap tasdeeq karte hain.',
       'Raast / Bank: account title, bank, IBAN aur hidayat.',
       'JazzCash / Easypaisa: merchant keys (payment company deti hai).',

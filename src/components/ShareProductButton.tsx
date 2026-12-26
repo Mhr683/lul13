@@ -29,7 +29,7 @@ export const shopShareUrl = (sellerId: string) => `${storeOrigin()}/s/${encodeUR
  * Put it inside a `relative` box next to the picture (not inside an overflow-hidden one), so the menu
  * can open below the picture. Clicks on it do not open the product.
  */
-export const CardShareButton: React.FC<{ productId: string; productName: string; price?: number; showToast?: (msg: string) => void }> = (props) => (
+export const CardShareButton: React.FC<{ productId: string; productName: string; price?: number; cod?: boolean; showToast?: (msg: string) => void }> = (props) => (
   <div className="absolute top-2 left-2 z-20" onClick={(e) => e.stopPropagation()}>
     <ShareProductButton
       {...props}
@@ -45,6 +45,8 @@ export const ShareProductButton: React.FC<{
   productId: string;
   productName: string;
   price?: number;
+  /** false: this product is paid in advance, the caption does not promise Cash on Delivery */
+  cod?: boolean;
   label?: string;
   className?: string;
   /** 'icon': a round share icon, e.g. on the corner of the product picture */
@@ -60,6 +62,7 @@ export const ShareProductButton: React.FC<{
   productId,
   productName,
   price,
+  cod = true,
   label = 'Share',
   className = '',
   variant = 'button',
@@ -118,7 +121,7 @@ export const ShareProductButton: React.FC<{
   };
   // Instagram, TikTok and YouTube cannot take a link from a web page: copy a ready caption to paste
   const copyCaption = async (app: string) => {
-    const caption = `${text}\n🛒 Order here (Cash on Delivery): ${url}\n#AnokhaShoppingHub #OnlineShopping #Pakistan`;
+    const caption = `${text}\n🛒 Order here${cod ? ' (Cash on Delivery)' : ''}: ${url}\n#AnokhaShoppingHub #OnlineShopping #Pakistan`;
     try {
       await navigator.clipboard.writeText(caption);
       showToast?.(`Caption and link copied. Open ${app} and paste it in your post, reel or story.`);

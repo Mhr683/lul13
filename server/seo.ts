@@ -13,6 +13,7 @@
 import type express from 'express';
 import crypto from 'node:crypto';
 import http from 'node:http';
+import { codForProduct } from '../src/services/codLimit';
 
 type Deps = {
   // saved Search Console / Merchant Center reads (server/googleData.ts)
@@ -146,7 +147,7 @@ export function productSeoCheck(p: any, d: Pick<Deps, 'priceOf' | 'productSeoTit
 }
 
 /** Rule-based suggestion (no AI cost): short name + price + delivery terms */
-export const suggestProductSeo = (p: any, d: Pick<Deps, 'seoTitleName' | 'priceOf' | 'fitText'>) => {
+export const suggestProductSeo = (p: any, d: Pick<Deps, 'seoTitleName' | 'priceOf' | 'fitText' | 'settings'>) => {
   const short = d.seoTitleName(p);
   const price = Math.round(d.priceOf(p));
   const summary = clean(p.shortDescription || p.description, 400);
@@ -165,7 +166,7 @@ export const suggestProductSeo = (p: any, d: Pick<Deps, 'seoTitleName' | 'priceO
   const head = short.length <= room ? short : tail && tail.length < room - 12 ? `${cutWords(short.slice(0, dash), room - tail.length - 3)} - ${tail}` : cutWords(short, room);
   return {
     seoTitle: `${head} Price in Pakistan`,
-    seoDescription: d.fitText(`${short} price in Pakistan: PKR ${price.toLocaleString('en-PK')}. Cash on Delivery, 7-day returns. ${summary}`, 158),
+    seoDescription: d.fitText(`${short} price in Pakistan: PKR ${price.toLocaleString('en-PK')}. ${codForProduct(p, price, d.settings()) ? 'Cash on Delivery' : 'Delivery across Pakistan'}, 7-day returns. ${summary}`, 158),
     seoKeywords: words.join(', ').toLowerCase().slice(0, 390),
   };
 };

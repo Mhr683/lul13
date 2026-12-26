@@ -46,6 +46,8 @@ export interface SellerAiDeps {
   };
   /** Every live product of the store (the server's catalog copy, no database reads) */
   liveProducts: () => any[];
+  /** paid on delivery? (not above the amount set in Admin: src/services/codLimit.ts) */
+  codFor: (p: any) => boolean;
   /** Lets the coach route start the daily auto-fix when a seller opens it */
   setCoachViewedHook: (fn: (uid: string, seller: any) => void) => void;
 }
@@ -201,10 +203,10 @@ export function registerSellerAiRoutes(app: express.Express, d: SellerAiDeps) {
 Current short description: ${String(p.shortDescription || '').slice(0, 400)}
 Current description: ${String(p.description || '').slice(0, 1500)}
 Tone: ${tone || 'Professional'}. ${extra}
-- "description": at least 170 and at most 250 words, plain text (no ** or #), with line breaks ("\\n"). An opening paragraph (3 to 4 sentences) saying what it is, who it is for and why it is useful; then a line "Key features:" and 5 or 6 lines, each starting with "• "; then a paragraph (2 to 3 sentences) on where and how it is used and who it makes a good gift for; end with its own line: "Order online in Pakistan with Cash on Delivery."
+- "description": at least 170 and at most 250 words, plain text (no ** or #), with line breaks ("\\n"). An opening paragraph (3 to 4 sentences) saying what it is, who it is for and why it is useful; then a line "Key features:" and 5 or 6 lines, each starting with "• "; then a paragraph (2 to 3 sentences) on where and how it is used and who it makes a good gift for; end with its own line: "Order online in Pakistan${d.codFor(p) ? ' with Cash on Delivery' : ''}."
 - "shortDescription": 1 or 2 sentences, at most 250 characters, the main benefit first.
 - "seoTitle": at most 60 characters, the product's plain name and its main feature (no price, no shop name).
-- "seoDescription": at most 155 characters, mentions the price in PKR and Cash on Delivery in Pakistan.
+- "seoDescription": at most 155 characters, mentions the price in PKR and ${d.codFor(p) ? 'Cash on Delivery in' : 'delivery across'} Pakistan.
 - "seoKeywords": 8 to 12 comma-separated phrases Pakistani shoppers really type, e.g. "<product> price in Pakistan", "buy <product> online", the common Roman Urdu word for it (e.g. "joote", "ghari", "bartan") where there is one, and its uses.
 Use the words people search for naturally in the text; never stuff keywords. Be honest and clear (features, size/specs, what is in the box), using only facts found in the product name and the current descriptions: never invent numbers, sizes, materials, quantities, specs or box contents that are not given there; when they are not known, describe what the product is for and how it is used instead. Never invent warranties, certifications or delivery times. Do not call the item "original" or "genuine" and do not present it as a famous brand unless the product name already is that brand's own product. No phone numbers or links. English.`,
       config: {
@@ -986,7 +988,7 @@ Be the seller's coach and partner: when they ask about performance, details or a
       scenes: Array.from({ length: Math.min(9, Math.max(1, pictures)) }, (_, i) => ({ image: i, caption: lines[i % lines.length], sub: '' })),
       priceLine: compare ? `${pkrText(p.price)}  (was ${pkrText(compare)})` : pkrText(p.price),
       badge: compare ? `${Math.round((1 - Number(p.price) / compare) * 100)}% OFF` : '',
-      cta: 'Order now · Cash on Delivery',
+      cta: d.codFor(p) ? 'Order now · Cash on Delivery' : 'Order now',
       colors: { background: '#141413', accent: '#C5A059', text: '#FFFFFF' },
       motion: guessMotion(p, wish),
       facing: 'RIGHT' as 'LEFT' | 'RIGHT',
@@ -1001,8 +1003,8 @@ Be the seller's coach and partner: when they ask about performance, details or a
     // the short name only: "Data Cable Storage Box | 60W Fast Charging | ..." -> "Data Cable Storage Box"
     const name = String(p.name).split(/\s[|–—-]\s|\(|,/)[0].replace(/^new\s+/i, '').trim().slice(0, 50) || String(p.name).slice(0, 50);
     return lang === 'UR'
-      ? `${name}۔ بہترین کوالٹی، شاندار انداز۔ صرف ${price} روپے میں۔ آج ہی آرڈر کریں، کیش آن ڈیلیوری کے ساتھ۔`
-      : `${name}. Great quality, great style. Just ${price} rupees. Order today with cash on delivery.`;
+      ? `${name}۔ بہترین کوالٹی، شاندار انداز۔ صرف ${price} روپے میں۔ آج ہی آرڈر کریں${d.codFor(p) ? '، کیش آن ڈیلیوری کے ساتھ' : ''}۔`
+      : `${name}. Great quality, great style. Just ${price} rupees. Order today${d.codFor(p) ? ' with cash on delivery' : ''}.`;
   };
   const cleanPlan = (raw: any, p: any, pictures: number, wish = '') => {
     const base = plainPlan(p, pictures, wish);
@@ -1064,10 +1066,10 @@ Be the seller's coach and partner: when they ask about performance, details or a
     // (settings.newSellerFreeDays), COD collected and courier booking for them, no own stock needed
     const ending =
       lang === 'UR'
-        ? `یہ ${/anokha/i.test(shop) ? '' : `${shop} کی طرف سے، `}انوکھا شاپنگ ہب پر دستیاب ہے، پورے پاکستان میں کیش آن ڈیلیوری کے ساتھ۔ ابھی آرڈر کریں! ` +
+        ? `یہ ${/anokha/i.test(shop) ? '' : `${shop} کی طرف سے، `}انوکھا شاپنگ ہب پر دستیاب ہے، پورے پاکستان میں ${d.codFor(p) ? 'کیش آن ڈیلیوری' : 'ڈیلیوری'} کے ساتھ۔ ابھی آرڈر کریں! ` +
           `اور اگر آپ بھی کمانا چاہتے ہیں تو انوکھا پر سیلر بنیں: دکان کھولنا بالکل مفت ہے${freeDays > 0 ? `، پہلے ${freeDays} دن کوئی کمیشن نہیں` : ''}، ` +
           `کیش آن ڈیلیوری اور کورئیر کا انتظام ہمارا، اور اپنا اسٹاک ہونا بھی ضروری نہیں۔ آج ہی انوکھا سیلر سینٹر پر جوائن کریں!`
-        : `Available ${/anokha/i.test(shop) ? '' : `from ${shop} `}on Anokha Shopping Hub, with cash on delivery all over Pakistan. Order now! ` +
+        : `Available ${/anokha/i.test(shop) ? '' : `from ${shop} `}on Anokha Shopping Hub, with ${d.codFor(p) ? 'cash on delivery' : 'delivery'} all over Pakistan. Order now! ` +
           `Want to earn too? Become a seller on Anokha: opening your shop is free${freeDays > 0 ? `, no commission for the first ${freeDays} days` : ''}, ` +
           `we handle cash on delivery and courier booking, and you don't even need your own stock. Join Anokha Seller Center today!`;
     let voice = String(plan.voiceScript || '');
@@ -1084,7 +1086,7 @@ Be the seller's coach and partner: when they ask about performance, details or a
       headline: clean(plan.headline) || String(p.name).slice(0, 42),
       priceLine: 'Abhi khareedein!',
       badge: '',
-      cta: 'Order karein · Cash on Delivery',
+      cta: d.codFor(p) ? 'Order karein · Cash on Delivery' : 'Order karein',
       invite: 'Aap bhi Anokha par seller ban kar kamayein!',
       voiceScript: wantsVoice ? `${voice.replace(/[۔.!\s]+$/, '')}${lang === 'UR' ? '۔' : '.'} ${ending}` : '',
     };
@@ -1136,8 +1138,8 @@ Motion: the app cuts the product out of its picture and animates it. Choose "mot
                         o.social
                           ? `${lang === 'UR' ? 'written ALL in Urdu script (اردو), natural spoken Pakistani Urdu (no English sentences, no Roman Urdu; everyday English product words in Urdu letters),' : 'in simple English,'} saying the product by a short simple name. PRAISE the product like a good salesman: open with a catchy line, and for each feature say how it helps the buyer in daily life (comfort, ease, looks, saving time), then a line on why they should get it now. Praise only what the details and pictures really show. NEVER say any price, amount, rupees or discount (prices change); do not say the shop name or "order now" either: the shop's closing words and the invitation to sellers are added after your script.`
                           : lang === 'UR'
-                          ? `ending with the price ("صرف ${p.price} روپے میں") and "آج ہی آرڈر کریں، کیش آن ڈیلیوری". Write ALL of it in Urdu script (اردو), natural spoken Pakistani Urdu, one language from start to end: no English sentences and no Roman Urdu. Everyday product words Pakistanis say in English (cable, charging, mobile) are written in Urdu letters (کیبل، چارجنگ، موبائل). Say the product by a short, simple name, not the full listing title with sizes and codes.`
-                          : 'ending with the price (PKR ' + p.price + ') and "order today, cash on delivery". Write it all in simple English.'
+                          ? `ending with the price ("صرف ${p.price} روپے میں") and "آج ہی آرڈر کریں${d.codFor(p) ? '، کیش آن ڈیلیوری' : ''}". Write ALL of it in Urdu script (اردو), natural spoken Pakistani Urdu, one language from start to end: no English sentences and no Roman Urdu. Everyday product words Pakistanis say in English (cable, charging, mobile) are written in Urdu letters (کیبل، چارجنگ، موبائل). Say the product by a short, simple name, not the full listing title with sizes and codes.`
+                          : 'ending with the price (PKR ' + p.price + ') and "order today' + (d.codFor(p) ? ', cash on delivery' : '') + '". Write it all in simple English.'
                       } Same honesty rules as below.`
                       : ''
                   }
@@ -1544,7 +1546,7 @@ Rules: exactly ${n} scenes, one per picture in order, each with a short punchy c
                 ? 'The presenter is exactly the person in the second picture: keep their face, hair, skin tone and clothes the same.'
                 : `The presenter is a friendly, well-dressed Pakistani ${presenter === 'AI_WOMAN' ? 'woman' : 'man'} in their late 20s.`
             } They hold or stand next to the product, look into the camera and speak to the viewer in ${lang}, naturally and warmly like a TV advert: real lip movement matching every word, natural blinking and eye contact, relaxed hand gestures and small body movements. What they say (about ${Math.max(10, seconds * 2)} words): the product's best real features from these details: "${facts}", then the price PKR ${p.price} and ${
-              req.body?.lang === 'EN' ? '"order today, cash on delivery"' : '"aaj hi order karein, cash on delivery" (said in Urdu)'
+              req.body?.lang === 'EN' ? `"order today${d.codFor(p) ? ', cash on delivery' : ''}"` : `"aaj hi order karein${d.codFor(p) ? ', cash on delivery' : ''}" (said in Urdu)`
             }. Everything they say is in ${lang} only, from start to end, never switching language. Never claim anything that is not in these details. Clear voice, light background music.`;
       const prompt = `A short, realistic, cinematic product advert video. The product is exactly the one in the first picture: "${String(p.name).slice(0, 150)}". Keep its shape, colours and details exactly as in the picture. What should happen: ${wish}. ${talk} Smooth professional camera movement, good lighting, the product is clearly shown. No text, no captions, no logos and no brand names on screen.`;
       proToday.set(uid, { day: today, n: n + 1 });

@@ -13,6 +13,8 @@ export type StoreProduct = {
   discountPercent: number;
   currency: string;
   inStock: boolean;
+  /** false: paid in advance, so a post must not promise Cash on Delivery */
+  cod?: boolean;
   imageCount: number;
   images: (string | null)[];
   videoUrl: string | null;

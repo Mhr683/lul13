@@ -19,6 +19,7 @@ import { spawn, type ChildProcess } from 'child_process';
 import { isOn } from './integrationSwitches';
 import { famousBrandIn } from '../src/services/brandRules';
 import { DEFAULT_NEW_SELLER_FREE_DAYS } from '../src/services/promotions';
+import { codForProduct } from '../src/services/codLimit';
 import { BLOCKED, GRAPH, LOCAL_BRANDS, graph, loadPicture, pageAccess, pkDate, pkHour } from './socialShared';
 import { hasFfmpeg, joinVideo } from './videoJoin';
 
@@ -147,16 +148,17 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
       .replace(/[^A-Za-z0-9]+/g, '')
       .slice(0, 30);
     const shop = p.sellerId && p.sellerId !== 'house' && p.sellerName ? String(p.sellerName).slice(0, 40) : '';
+    const cod = codForProduct(p, d.priceOf(p), d.settings());
     return [
       `✨ ${String(p.name).slice(0, 120)}`,
       '',
       shop ? `🏪 ${shop} ki taraf se, Anokha Shopping Hub par` : '🏪 Anokha Shopping Hub par dastiyab',
-      '🚚 Poore Pakistan mein delivery · Cash on Delivery',
+      `🚚 Poore Pakistan mein delivery${cod ? ' · Cash on Delivery' : ''}`,
       '',
       `🛒 Abhi khareedein: ${d.publicOrigin()}/p/${encodeURIComponent(p.id)}`,
       `💼 Aap bhi Anokha par seller ban kar kamayein: ${d.publicOrigin().replace('://', '://seller.')}/`,
       '',
-      `#AnokhaShoppingHub #OnlineShoppingPakistan #CashOnDelivery${tag ? ` #${tag}` : ''}`,
+      `#AnokhaShoppingHub #OnlineShoppingPakistan${cod ? ' #CashOnDelivery' : ''}${tag ? ` #${tag}` : ''}`,
     ].join('\n');
   };
 

@@ -4373,20 +4373,36 @@ export const AdminDashboardView: React.FC<{
                   {settings.codEnabled && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2 border-t-2 border-line">
                       <div>
-                        <label className="block text-ink font-bold text-xs mb-1.5">Minimum COD Order (PKR)</label>
+                        <label htmlFor="cod-min" className="block text-ink font-bold text-xs mb-1.5">Minimum COD Order (PKR)</label>
+                        {/* Saved when the field is left: half a number must not be the shop's limit while it is typed */}
                         <input
+                          id="cod-min"
                           type="number"
-                          value={settings.codMinOrder ?? 500}
-                          onChange={(e) => updateStoreSettings({ codMinOrder: Number(e.target.value) })}
+                          min={0}
+                          key={`cod-min-${settings.codMinOrder ?? 0}`}
+                          defaultValue={settings.codMinOrder ?? 0}
+                          onBlur={(e) => {
+                            const n = Math.max(0, Math.round(Number(e.target.value) || 0));
+                            if (n !== (settings.codMinOrder ?? 0)) updateStoreSettings({ codMinOrder: n });
+                          }}
+                          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                           className="w-full px-3.5 py-2.5 bg-white border border-line-2 text-ink font-mono font-bold focus:border-black focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block text-ink font-bold text-xs mb-1.5">Maximum COD Order (PKR)</label>
+                        <label htmlFor="cod-max" className="block text-ink font-bold text-xs mb-1.5">Maximum COD Order (PKR)</label>
+                        {/* Saved when the field is left: half a number must not be the shop's limit while it is typed */}
                         <input
+                          id="cod-max"
                           type="number"
-                          value={settings.codMaxOrder ?? 150000}
-                          onChange={(e) => updateStoreSettings({ codMaxOrder: Number(e.target.value) })}
+                          min={0}
+                          key={`cod-max-${settings.codMaxOrder ?? 0}`}
+                          defaultValue={settings.codMaxOrder ?? 0}
+                          onBlur={(e) => {
+                            const n = Math.max(0, Math.round(Number(e.target.value) || 0));
+                            if (n !== (settings.codMaxOrder ?? 0)) updateStoreSettings({ codMaxOrder: n });
+                          }}
+                          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                           className="w-full px-3.5 py-2.5 bg-white border border-line-2 text-ink font-mono font-bold focus:border-black focus:outline-none"
                         />
                       </div>

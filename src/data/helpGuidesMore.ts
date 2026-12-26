@@ -98,10 +98,15 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
     title: 'Cash on Delivery (COD)',
     steps: [
       'COD ka tick on rakhein (Pakistan ke andar).',
-      '"Minimum COD Order": is se kam raqam par COD nahi (jaise 0 ya 500).',
-      '"Maximum COD Order": is se zyada raqam par COD nahi (fake orders se bachne ke liye, jaise 50000).',
+      '"Maximum COD Order": is se zyada raqam ki cheezon par COD nahi (jaise 5000). Customer pehle bank / Raast / NayaPay se pay kar ke TID likhta hai.',
+      '"Minimum COD Order": is se kam raqam par COD nahi. Koi had na ho to 0.',
+      'Raqam likh kar khane se bahar click karein (ya Enter), tab save hoti hai.',
     ],
-    tips: [SAVES_ITSELF, 'Jis number par 3 se zyada orders cancel hon, us par kuch din COD khud band ho jata hai.'],
+    tips: [
+      'Hisab poore bag ki cheezon ka hai, discount ke baad; delivery charge is mein nahi ginte. Theek utni hi raqam par COD chalta hai.',
+      'Checkout, product ka page aur khud banne wali posts isi raqam par chalte hain. Seller ne apni tafseel mein COD khud likha ho to woh khud badlega.',
+      'Pehle dekh lein ke Raast / bank ya NayaPay ke khane bhare hue hain, warna bara order koi de nahi sakega.',
+      'Jis number par 3 se zyada orders cancel hon, us par kuch din COD khud band ho jata hai.'],
   },
   'admin.settings.nayapay': {
     title: 'NayaPay wallet',

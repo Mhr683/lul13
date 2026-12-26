@@ -163,7 +163,7 @@ function plainCaption(p: StoreProduct) {
     `✨ ${p.name.slice(0, 120)}`,
     '',
     p.compareAtPrice ? `🔥 Sirf ${pkr(p.price)} (pehle ${pkr(p.compareAtPrice)})` : `💰 Sirf ${pkr(p.price)}`,
-    '🚚 Poore Pakistan mein delivery · Cash on Delivery',
+    `🚚 Poore Pakistan mein delivery${p.cod === false ? '' : ' · Cash on Delivery'}`,
     '',
     `🛒 Order karein: ${p.url}`,
   ].join('\n');

@@ -3,6 +3,7 @@
 // always pick the same picture.
 import type { Campaign } from './promotions';
 import { typeInfo } from './productTypes';
+import { codForProduct } from './codLimit';
 
 export type HeroKind = 'CAMPAIGN' | 'FLASH' | 'VIDEO' | 'SALE' | 'NEW' | 'STORE';
 
@@ -25,6 +26,8 @@ type HeroProduct = {
 
 type HeroSettings = {
   domesticFreeShippingThreshold?: number;
+  codEnabled?: boolean;
+  codMaxOrder?: number;
   heroEyebrow?: string;
   heroTitle?: string;
   heroSubtitle?: string;
@@ -62,7 +65,7 @@ export function heroSlides<T extends HeroProduct>(products: T[], campaigns: Camp
   // Delivery chips follow the product's kind: downloads have no courier and no Cash on Delivery
   const promosOf = (p: T) => {
     const t = typeInfo(p.productType);
-    const pay = t.cod ? 'Cash on Delivery' : t.id === 'DIGITAL' || t.id === 'SOFTWARE' ? 'Instant download' : 'Pay in advance';
+    const pay = codForProduct(p, p.price, settings) ? 'Cash on Delivery' : t.id === 'DIGITAL' || t.id === 'SOFTWARE' ? 'Instant download' : 'Pay in advance';
     return [p.bestSeller ? 'Best seller' : '', t.ships && freeFrom > 0 && p.price >= freeFrom ? 'Free delivery' : '', pay].filter(Boolean).slice(0, 2);
   };
   const used = new Set<string>();

@@ -18,6 +18,7 @@ import { portalFromLocation } from '../portalBranding';
 import { findVariant, hasVariants, variantPrice } from '../services/productVariants';
 import { noteAnswer, ORDER_INTERRUPTED, STORE_OPENED } from '../services/storeOpen';
 import { cleanLineOptions, linePrice, optionsKey, productTypeOf, typeInfo, type LineOptions } from '../services/productTypes';
+import { codForProduct } from '../services/codLimit';
 
 // Set just before this tab goes to Google's sign-in page, so the sign-in is finished on return
 const GOOGLE_REDIRECT_KEY = 'anokha-google-redirect';
@@ -1048,7 +1049,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
     track.addToCart({ id: product.id, name: product.name, category: product.category, price: priced.price, quantity, variant: variantLabel });
     showToast(
-      typeInfo(ptype).cod
+      codForProduct({ productType: ptype }, priced.price, settings)
         ? `Added ${product.name} to shopping bag.`
         : `Added ${product.name}. It is paid in advance (no Cash on Delivery).`
     );
@@ -1340,6 +1341,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAppliedCoupon(null);
         throw Object.assign(new Error(`${resData.codeRefused} It was taken off and no order was placed. Please look at the new total and order again.`), { codeRefused: true });
       }
+      // The amount is above what Cash on Delivery takes: the reason is shown as it is (src/services/codLimit.ts)
+      if (resData.code === 'COD_LIMIT') throw Object.assign(new Error(resData.error), { codLimit: true });
       throw new Error(resData.error || 'Failed to place order.');
     }
 

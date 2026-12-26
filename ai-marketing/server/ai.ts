@@ -25,7 +25,7 @@ export async function writeCaptions(o: { products: StoreProduct[]; instructions:
   const facts = o.products
     .map(
       (p, i) =>
-        `Product ${i + 1}: ${p.name}\nPrice: ${p.currency} ${p.price.toLocaleString('en-PK')}${p.compareAtPrice ? ` (was ${p.compareAtPrice.toLocaleString('en-PK')}, ${p.discountPercent}% off)` : ''}\nCategory: ${p.category}\nAbout: ${(p.description || p.shortDescription || '').slice(0, 800)}\nLink: ${p.url}`
+        `Product ${i + 1}: ${p.name}\nPrice: ${p.currency} ${p.price.toLocaleString('en-PK')}${p.compareAtPrice ? ` (was ${p.compareAtPrice.toLocaleString('en-PK')}, ${p.discountPercent}% off)` : ''}\nCategory: ${p.category}${p.cod === false ? '\nPayment: in advance only (never write Cash on Delivery or COD for this product)' : ''}\nAbout: ${(p.description || p.shortDescription || '').slice(0, 800)}\nLink: ${p.url}`
     )
     .join('\n\n');
   const prompt = `You write social media posts for ${o.brand}.

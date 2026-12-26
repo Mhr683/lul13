@@ -24,6 +24,7 @@ import {
   Info,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { codMaxOf, codRs } from '../services/codLimit';
 import { CustomerHelplineMessage, CustomerInquiryTicket } from '../types/store';
 import { canRecord, startRecording, toWavBase64, type Recording } from '../services/voiceRecorder';
 
@@ -448,7 +449,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
     },
     {
       q: 'Do you offer Cash on Delivery (COD)?',
-      a: 'Yes, Cash on Delivery is available within Pakistan. You can also pay by bank transfer and enter your Transaction ID (TID) at checkout.',
+      a: `Yes, Cash on Delivery is available within Pakistan${codMaxOf(settings) ? ` for products up to ${codRs(codMaxOf(settings))}; a bigger order is paid in advance` : ''}. You can also pay by bank transfer and enter your Transaction ID (TID) at checkout.`,
     },
     {
       q: 'How do I track my order?',

@@ -1,6 +1,8 @@
 // Answers and drafts written without the AI. Used whenever the AI is not set up, out of quota or
 // busy, so the help chat, the product form and CSV uploads keep working (the AI only makes them nicer).
 
+import { codMaxOf, codRs } from '../src/services/codLimit';
+
 // ---------------------------------------------------------------- help chat
 
 interface StoreFacts {
@@ -11,6 +13,7 @@ interface StoreFacts {
   helplineEmail?: string;
   contactEmail?: string;
   deliveryPromiseText?: string;
+  codMaxOrder?: number;
 }
 
 const has = (text: string, words: string[]) => words.some((w) => new RegExp(`(^|[^a-z])${w}`, 'i').test(text));
@@ -39,7 +42,7 @@ export function offlineSupportReply(message: string, store: StoreFacts, orderNum
     return `Delivery: ${store.deliveryPromiseText || 'by courier across Pakistan; the tracking number is shared once the parcel is dispatched'}. The exact delivery charge is shown at checkout before you order.`;
   }
   if (has(t, ['cod', 'cash', 'payment', 'pay', 'bank', 'easypaisa', 'jazzcash', 'raast', 'nayapay', 'paise', 'paisay'])) {
-    return 'You can pay Cash on Delivery, or by bank transfer / Raast / NayaPay where shown at checkout. For a transfer, enter the Transaction ID (TID) at checkout and we verify it. We never ask for your card PIN, OTP or password.';
+    return `You can pay Cash on Delivery${codMaxOf(store) ? ` for products up to ${codRs(codMaxOf(store))} (a bigger order is paid in advance)` : ''}, or by bank transfer / Raast / NayaPay where shown at checkout. For a transfer, enter the Transaction ID (TID) at checkout and we verify it. We never ask for your card PIN, OTP or password.`;
   }
   if (has(t, ['price', 'qeemat', 'rate', 'discount', 'coupon', 'offer', 'sale'])) {
     return `Prices and current offers are shown on each product page, and coupons are applied at checkout. ${team}`;

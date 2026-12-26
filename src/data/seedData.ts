@@ -42,7 +42,7 @@ export const INITIAL_SETTINGS: StoreSettings = {
   sadapayEnabled: false,
   codEnabled: true,
   codMinOrder: 0,
-  codMaxOrder: 500000,
+  codMaxOrder: 0, // no limit named until the store's own settings are there
   nayapayEnabled: true,
   nayapayAccountTitle: '',
   nayapayNumber: '',

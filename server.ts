@@ -88,6 +88,7 @@ import { effectivePrice, isFlashActive, isCampaignLive, withFlashPrices, welcome
 import { heroSlides } from './src/services/heroSlides';
 import { findVariant, hasVariants, variantPrice } from './src/services/productVariants';
 import { cleanLineOptions, linePrice, optionsKey, optionsSummary, productTypeOf, typeInfo, type LineOptions } from './src/services/productTypes';
+import { codForProduct, codMaxOf, codProblem, codRs } from './src/services/codLimit';
 import { withKeyPool, aiKeyStatus } from './server/aiFallback';
 import {
   PAYMENT_SECRET_FIELDS,
@@ -1945,6 +1946,10 @@ const catSlug = (name: unknown) =>
     .replace(/^-+|-+$/g, '');
 const liveProducts = (): any[] => (catalogStore.ready ? catalogStore.publicProducts().filter((p: any) => p.status === 'ACTIVE') : []);
 const priceOf = (p: any) => Number(effectivePrice(p)) || Number(p.price) || 0;
+/** Can this product, bought alone, be paid on delivery? (its kind and the amount set in Admin: src/services/codLimit.ts) */
+const codFor = (p: any) => codForProduct(p, priceOf(p), catalogStore.settings() as any);
+/** How a product is paid and delivered, in one line: one above the Cash on Delivery amount does not promise it */
+const payTextOf = (p: any, cod: string, advance: string) => (codFor(p) ? cod : typeInfo(p?.productType).cod ? advance : typeInfo(p?.productType).customerLine);
 const pkr = (n: number) => `PKR ${n.toLocaleString('en-PK')}`;
 /** Product name short enough for a search-result title: the part before " - " / " | " / "," when that
  *  is a real name, then cut at a word to at most 45 characters */
@@ -2013,8 +2018,7 @@ const productSeoDescription = (p: any) => {
   const named = [...own.matchAll(/(?:PKR|Rs\.?)\s*([\d,]+)/gi)].map((m) => Number(m[1].replace(/,/g, '')));
   if (own && named.every((n) => n === Math.round(price) || n === Math.round(Number(p.compareAtPrice) || 0))) return fitText(own, 160);
   const summary = String(p.shortDescription || p.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-  const t = typeInfo((p as any).productType);
-  return fitText(`${seoTitleName(p)} price in Pakistan: ${pkr(price)}. ${t.cod ? 'Cash on Delivery, 7-day returns.' : `${t.customerLine}.`}${summary ? ` ${summary}` : ''}`, 158);
+  return fitText(`${seoTitleName(p)} price in Pakistan: ${pkr(price)}. ${payTextOf(p, 'Cash on Delivery, 7-day returns', 'Delivery across Pakistan, 7-day returns')}.${summary ? ` ${summary}` : ''}`, 158);
 };
 // The title name of every live product, worked out together so that shortening a long one never
 // gives two products the same title (then those keep their longer form)
@@ -2417,7 +2421,7 @@ ${bot ? '' : `<meta http-equiv="refresh" content="0;url=${escAttr(target)}">\n${
 <p><a href="/">${escAttr(store)}</a>${slug ? ` › <a href="/c/${slug}">${escAttr(p.category)}</a>` : ''}</p>
 <h1>${escAttr(p.name)} Price in Pakistan</h1>
 ${images.map((src, i) => `<img src="${escAttr(src)}" alt="${escAttr(i ? `${p.name} picture ${i + 1}` : p.name)}" style="max-width:100%;height:auto" loading="${i ? 'lazy' : 'eager'}">`).join('\n')}
-<p><strong>PKR ${price.toLocaleString('en-PK')}</strong> · ${inStock ? 'In stock' : 'Out of stock'} · ${escAttr(typeInfo((p as any).productType).cod ? 'Cash on Delivery across Pakistan' : typeInfo((p as any).productType).customerLine)}</p>
+<p><strong>PKR ${price.toLocaleString('en-PK')}</strong> · ${inStock ? 'In stock' : 'Out of stock'} · ${escAttr(payTextOf(p, 'Cash on Delivery across Pakistan', 'Delivery across Pakistan, paid in advance'))}</p>
 ${p.info?.brandType === 'NONE' ? '<p>Brand: No brand (generic)</p>' : p.brand ? `<p>Brand: ${escAttr(p.brand)}</p>` : ''}
 ${shopLink}
 ${fullText ? `<p>${escAttr(fullText)}</p>` : ''}
@@ -4471,6 +4475,7 @@ const cardPayments = setupCardPayments(app, {
 // A problem the customer can fix (pay in advance, wholesale minimum, missing details): answered with
 // the message instead of being treated as a database failure
 const orderUserError = (message: string) => Object.assign(new Error(message), { orderUserError: true });
+const COD_CHOOSE_OTHER = 'No order was placed. Please choose bank transfer, Raast or NayaPay.';
 // Orders of a checkout that was already saved, with the supplier details the owner's e-mail shows
 const ordersMadeBefore = async (ids: string[]): Promise<Array<{ order: Order; ownerOrder: Order }> | null> => {
   try {
@@ -4749,6 +4754,12 @@ app.post('/api/orders/create', async (req, res) => {
         const priced = linePrice(p, variantPrice(Number(p.price) || 0, v), Number(it.quantity || 0), cleanLineOptions(productTypeOf(p), it.options, p.typeDetails));
         if ('error' in priced) return res.status(400).json({ error: priced.error });
         lines.push({ p, it, price: priced.price });
+      }
+      if (paymentMethod === 'COD' && !couponCode && req.body.useReferralCredit !== true) {
+        // Up to the amount set in Admin. With a code or credit the exact amount is known only when the order is made (checked there)
+        const sum = lines.reduce((s, l) => s + l.price * Number(l.it.quantity || 0), 0);
+        const why = codProblem(agreedTotal !== undefined ? Math.min(sum, agreedTotal) : sum, catalogStore.settings() as any);
+        if (why) return res.status(400).json({ error: `${why} ${COD_CHOOSE_OTHER}`, code: 'COD_LIMIT' });
       }
       const sellersInCart = Array.from(new Set(lines.map((l) => String(l.p.sellerId || HOUSE_SELLER_ID))));
       const numbers: Record<string, string> = {};
@@ -5099,6 +5110,12 @@ app.post('/api/orders/create', async (req, res) => {
           promoDiscount = Number(promoDiscount.toFixed(2));
         }
 
+        // Step E3: Cash on Delivery only for the amounts set in Admin, by the same rule the checkout shows (src/services/codLimit.ts)
+        if (paymentMethod === 'COD') {
+          const why = codProblem(netSubtotal - discount - promoDiscount, storeSettings as any);
+          if (why) throw Object.assign(orderUserError(`${why} ${COD_CHOOSE_OTHER}`), { codLimit: true });
+        }
+
         // Step F: Split the cart into one order per seller (each seller ships their own parcel), with
         // its own shipping fee, its share of the coupon discount, tax, commission and seller earning.
         const isQuoteRequest = paymentMethod === 'MANUAL_QUOTE';
@@ -5386,7 +5403,7 @@ app.post('/api/orders/create', async (req, res) => {
           why,
         });
       } else if (isValidationError) {
-        return res.status(400).json({ error: txnError.message, ...(txnError.codeRefused ? { codeRefused: txnError.codeRefused } : {}) });
+        return res.status(400).json({ error: txnError.message, ...(txnError.codeRefused ? { codeRefused: txnError.codeRefused } : {}), ...(txnError.codLimit ? { code: 'COD_LIMIT' } : {}) });
       }
       // The database did not answer: the order waits on this computer instead of being lost
       else if (canQueue) return queueInstead();
@@ -6854,6 +6871,7 @@ const sellerAi = registerSellerAiRoutes(app, {
   sellerData: marketplace.sellerData,
   setCoachViewedHook: marketplace.setCoachViewedHook,
   liveProducts,
+  codFor,
 });
 
 /** Public address of the store (https://anokhashopinghub.shop) */
@@ -6931,6 +6949,7 @@ registerMarketingInternal(app, {
   product: (id) => (catalogStore.ready ? catalogStore.product(id) : null),
   priceOf,
   picturesOf: sellerAi.picturesOf,
+  codFor,
   publicOrigin: storePublicOrigin,
   mediaDir: MEDIA_DIR,
   localOrigin: OWN_ADDRESS,
@@ -8404,7 +8423,7 @@ ${storeOverview}
 Stay inside the store: never mention other websites or shops outside ${storeName}, sellers' phone numbers, or any way to buy outside ${storeName}. (The shops selling on ${storeName} are part of the store.)
 
 Store facts (only use these, never invent others):
-- Payment: Cash on Delivery, bank transfer${raastDetails ? ', Raast' : ''}${nayapayDetails ? ', NayaPay' : ''}${walletQrReady(store) ? ', JazzCash / Easypaisa (the QR code and numbers are shown on the checkout page)' : ''}. For transfers the customer enters the Transaction ID (TID) at checkout and the store verifies it.
+- Payment: Cash on Delivery${codMaxOf(store as any) ? ` (for products up to ${codRs(codMaxOf(store as any))}; a bigger order is paid in advance by transfer)` : ''}, bank transfer${raastDetails ? ', Raast' : ''}${nayapayDetails ? ', NayaPay' : ''}${walletQrReady(store) ? ', JazzCash / Easypaisa (the QR code and numbers are shown on the checkout page)' : ''}. For transfers the customer enters the Transaction ID (TID) at checkout and the store verifies it.
 ${bankDetails ? `- Bank: ${bankDetails}` : ''}
 ${raastDetails ? `- ${raastDetails}` : ''}
 ${nayapayDetails ? `- ${nayapayDetails}` : ''}

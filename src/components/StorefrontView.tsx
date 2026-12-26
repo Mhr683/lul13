@@ -44,6 +44,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { walletQrReady } from '../services/walletQr';
+import { codForProduct, codMaxOf, codOver, codProblem, codRs } from '../services/codLimit';
 import { WalletQrPanel } from './WalletQrPayment';
 import { findShops, listShops } from '../services/shopCode';
 import { useStore } from '../context/StoreContext';
@@ -1026,7 +1027,6 @@ export const StorefrontView: React.FC = () => {
   // Checkout Payment Gateways: Only Cash on Delivery & Manual Bank / NayaPay / Raast with TID
   // Downloads, services, software and subscriptions in the bag are paid first (no COD for the checkout)
   const cartPayFirst = cart.filter((i) => !typeInfo(i.productType).cod);
-  const isCodAvailable = Boolean(isNationalPakistan && (settings.codEnabled ?? true) && cartPayFirst.length === 0);
   const isRaastAvailable = Boolean((settings.raastEnabled ?? true) || isNationalPakistan);
   const isNayaPayAvailable = Boolean(settings.nayapayEnabled ?? true);
   // JazzCash / Easypaisa QR (Pakistan only; src/services/walletQr.ts)
@@ -1244,50 +1244,6 @@ export const StorefrontView: React.FC = () => {
       setStreetAddress(payload.formattedAddress.trim());
     }
   };
-
-  // Ensure active payment method is strictly valid and configured for destination country
-  React.useEffect(() => {
-    const isCurrentValid =
-      (paymentMethod === 'COD' && isCodAvailable) ||
-      ((paymentMethod === 'RAAST_IBAN' || paymentMethod === 'BANK_TRANSFER') && isRaastAvailable) ||
-      (paymentMethod === 'NAYAPAY' && isNayaPayAvailable) ||
-      (paymentMethod === 'WALLET_QR' && isWalletQrAvailable) ||
-      (paymentMethod === 'MANUAL_QUOTE' && isManualQuoteAvailable) ||
-      (paymentMethod === 'CARD' && isCardAvailable);
-
-    if (!isCurrentValid) {
-      if (isNationalPakistan) {
-        if (isCodAvailable) {
-          setPaymentMethod('COD');
-        } else if (isRaastAvailable) {
-          setPaymentMethod('RAAST_IBAN');
-          setPaymentSubMethod('RAAST');
-        } else if (isNayaPayAvailable) {
-          setPaymentMethod('NAYAPAY');
-          setPaymentSubMethod('NAYAPAY');
-        }
-      } else {
-        // International shoppers pay by card when the store offers it
-        if (isCardAvailable) {
-          setPaymentMethod('CARD');
-        } else if (isManualQuoteAvailable) {
-          setPaymentMethod('MANUAL_QUOTE');
-        } else if (isRaastAvailable) {
-          setPaymentMethod('RAAST_IBAN');
-          setPaymentSubMethod('RAAST_SWIFT');
-        }
-      }
-    }
-  }, [
-    isNationalPakistan,
-    paymentMethod,
-    isCodAvailable,
-    isRaastAvailable,
-    isNayaPayAvailable,
-    isWalletQrAvailable,
-    isManualQuoteAvailable,
-    isCardAvailable,
-  ]);
 
   const addressVerification = useMemo(
     () =>
@@ -1590,6 +1546,55 @@ export const StorefrontView: React.FC = () => {
     return Math.floor(Math.min(referral.available, Math.max(0, cap - (appliedCoupon?.id === 'welcome-offer' ? couponAmount : 0)), Math.max(0, netSubtotal - couponAmount)));
   }, [useCredit, referral, netSubtotal, settings, appliedCoupon, couponAmount]);
   const discountAmount = Number((bundleAmount + couponAmount + creditAmount).toFixed(2));
+
+  // Cash on Delivery: only within Pakistan, not for products paid first, and only for the amounts set in Admin
+  // (products after discounts, without the delivery charge; the server checks the same: src/services/codLimit.ts)
+  const codWhy = isNationalPakistan && cart.length > 0 && cartPayFirst.length === 0 ? codProblem(cartSubtotal - discountAmount, settings) : '';
+  const isCodAvailable = Boolean(isNationalPakistan && (settings.codEnabled ?? true) && cartPayFirst.length === 0 && !codWhy);
+
+  // Ensure active payment method is strictly valid and configured for destination country
+  React.useEffect(() => {
+    const isCurrentValid =
+      (paymentMethod === 'COD' && isCodAvailable) ||
+      ((paymentMethod === 'RAAST_IBAN' || paymentMethod === 'BANK_TRANSFER') && isRaastAvailable) ||
+      (paymentMethod === 'NAYAPAY' && isNayaPayAvailable) ||
+      (paymentMethod === 'WALLET_QR' && isWalletQrAvailable) ||
+      (paymentMethod === 'MANUAL_QUOTE' && isManualQuoteAvailable) ||
+      (paymentMethod === 'CARD' && isCardAvailable);
+
+    if (!isCurrentValid) {
+      if (isNationalPakistan) {
+        if (isCodAvailable) {
+          setPaymentMethod('COD');
+        } else if (isRaastAvailable) {
+          setPaymentMethod('RAAST_IBAN');
+          setPaymentSubMethod('RAAST');
+        } else if (isNayaPayAvailable) {
+          setPaymentMethod('NAYAPAY');
+          setPaymentSubMethod('NAYAPAY');
+        }
+      } else {
+        // International shoppers pay by card when the store offers it
+        if (isCardAvailable) {
+          setPaymentMethod('CARD');
+        } else if (isManualQuoteAvailable) {
+          setPaymentMethod('MANUAL_QUOTE');
+        } else if (isRaastAvailable) {
+          setPaymentMethod('RAAST_IBAN');
+          setPaymentSubMethod('RAAST_SWIFT');
+        }
+      }
+    }
+  }, [
+    isNationalPakistan,
+    paymentMethod,
+    isCodAvailable,
+    isRaastAvailable,
+    isNayaPayAvailable,
+    isWalletQrAvailable,
+    isManualQuoteAvailable,
+    isCardAvailable,
+  ]);
 
   // Live Country & Courier Shipping Calculation
   const liveShippingCalc = useMemo<ShippingCalculationResponse>(() => {
@@ -2073,7 +2078,7 @@ export const StorefrontView: React.FC = () => {
       if (submitErr?.newTotal) {
         setNewTotal({ of: pageTotal, total: submitErr.newTotal });
         friendlyMsg = `${rawMessage} If you still want it, press the button again: it now shows the new total.`;
-      } else if (submitErr?.codeRefused) {
+      } else if (submitErr?.codeRefused || submitErr?.codLimit) {
         friendlyMsg = rawMessage;
       } else if (
         rawMessage.toLowerCase().includes('insufficient stock') ||
@@ -2136,7 +2141,7 @@ export const StorefrontView: React.FC = () => {
       <div className="bg-brand-night text-white/90 text-2xs sm:text-xs py-1.5 sm:py-2 px-3 sm:px-6 flex flex-wrap items-center justify-center sm:justify-between gap-x-2 gap-y-1 tracking-wide">
         <span className="truncate max-w-full text-center sm:text-left">
           {settings.announcementText ||
-            `Free delivery on orders above PKR ${(settings.domesticFreeShippingThreshold || 10000).toLocaleString()} · Cash on Delivery on physical products · Instant download for digital`}
+            `Free delivery on orders above PKR ${(settings.domesticFreeShippingThreshold || 10000).toLocaleString()} · Cash on Delivery on physical products${codMaxOf(settings) ? ` up to ${codRs(codMaxOf(settings))}` : ''} · Instant download for digital`}
         </span>
         {/* (help is in one place only: the Helpline button next to the bag) */}
       </div>
@@ -2783,7 +2788,7 @@ export const StorefrontView: React.FC = () => {
                     }`}
                   >
                     <div className="relative">
-                      <CardShareButton productId={product.id} productName={product.name} price={product.price} showToast={showToast} />
+                      <CardShareButton productId={product.id} productName={product.name} price={product.price} cod={codForProduct(product, product.price, settings)} showToast={showToast} />
                       <div
                         onClick={() => handleSelectProduct(product)}
                         className="aspect-square w-full rounded-t-card bg-mist overflow-hidden relative cursor-pointer"
@@ -2969,7 +2974,7 @@ export const StorefrontView: React.FC = () => {
                       <Truck className="w-5 h-5 text-brand shrink-0" />
                       <div>
                         <div className="font-semibold text-ink">Cash on Delivery</div>
-                        <div className="text-xs text-soft mt-0.5">Pay when the parcel reaches you.</div>
+                        <div className="text-xs text-soft mt-0.5">Pay when the parcel reaches you{codMaxOf(settings) ? ` (products up to ${codRs(codMaxOf(settings))})` : ''}.</div>
                       </div>
                     </div>
                     <div className="flex gap-3">
@@ -3350,7 +3355,7 @@ export const StorefrontView: React.FC = () => {
                         className="group flex flex-col justify-between rounded-card border border-line bg-white transition-shadow duration-200 hover:shadow-lift min-w-0"
                       >
                         <div className="relative">
-                          <CardShareButton productId={product.id} productName={product.name} price={product.price} showToast={showToast} />
+                          <CardShareButton productId={product.id} productName={product.name} price={product.price} cod={codForProduct(product, product.price, settings)} showToast={showToast} />
                           <div
                             onClick={() => handleSelectProduct(product)}
                             className="aspect-square rounded-t-card bg-mist overflow-hidden relative cursor-pointer"
@@ -3532,6 +3537,7 @@ export const StorefrontView: React.FC = () => {
                         productId={selectedProduct.id}
                         productName={selectedProduct.name}
                         price={selectedProduct.price}
+                        cod={codForProduct(selectedProduct, selectedProduct.price, settings)}
                         showToast={showToast}
                       />
                     }
@@ -3737,9 +3743,15 @@ export const StorefrontView: React.FC = () => {
                             ? 'No delivery charge: the seller gives you access after your payment.'
                             : 'No delivery charge: you download it after your payment is confirmed.'
                           : settings.deliveryPromiseText ||
-                            'Delivery across Pakistan by courier, usually in 3–6 working days. Cash on Delivery available.'}
+                            `Delivery across Pakistan by courier, usually in 3–6 working days.${codForProduct(selectedProduct, detailPrice, settings) ? ' Cash on Delivery available.' : ''}`}
                       </span>
                     </div>
+                    {typeInfo(detailType).cod && codOver(detailPrice, settings) && (
+                      <div className="flex items-center gap-2.5">
+                        <ShieldCheck className="w-4 h-4 text-brand shrink-0" />
+                        <span>Paid in advance by bank transfer, Raast or NayaPay. Cash on Delivery is for products up to {codRs(codMaxOf(settings))}.</span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-2.5">
                       <RotateCcw className="w-4 h-4 text-brand shrink-0" />
                       <a href="/refund-policy" onClick={spaClick(() => { setSubView('REFUND_POLICY'); window.history.pushState({ inSite: true, y: 0 }, '', '/refund-policy'); window.scrollTo({ top: 0, behavior: 'smooth' }); })} className="inline-block underline hover:text-ink cursor-pointer text-left">
@@ -4676,7 +4688,7 @@ export const StorefrontView: React.FC = () => {
                               <p className="text-2xs text-emerald-800 pt-1 font-medium border-t border-emerald-200/80">
                                 {digitalCart
                                   ? 'Your details are complete. Click "Continue" below to choose how to pay on the next page.'
-                                  : 'The address is complete. Click "Confirm Address" below to choose online payment or Cash on Delivery on the next page.'}
+                                  : `The address is complete. Click "Confirm Address" below to choose ${isCodAvailable ? 'online payment or Cash on Delivery' : 'how to pay'} on the next page.`}
                               </p>
                             </>
                           ) : (
@@ -4766,7 +4778,7 @@ export const StorefrontView: React.FC = () => {
                         </h2>
                         <p className="text-2xs text-soft mt-0.5">
                           {isNationalPakistan
-                            ? 'Pakistan Checkout · Supported payment methods: Cash on Delivery, NayaPay, and RAAST/IBAN bank transfer with TID.'
+                            ? `Pakistan Checkout · Supported payment methods: ${isCodAvailable ? 'Cash on Delivery, ' : ''}NayaPay, and RAAST/IBAN bank transfer with TID.`
                             : 'Outside Pakistan you pay in advance, or ask us for a shipping price first.'}
                         </p>
                       </div>
@@ -4791,6 +4803,12 @@ export const StorefrontView: React.FC = () => {
                         {cartPayFirst.map((i) => i.name).slice(0, 3).join(', ')}
                         {cartPayFirst.length > 3 ? ' and more' : ''} {cartPayFirst.length === 1 ? 'is' : 'are'} paid in advance (download, service or
                         subscription). Pay by bank transfer / NayaPay and you get access as soon as the payment is confirmed.
+                      </div>
+                    )}
+                    {codWhy && (
+                      <div className="p-3 rounded border border-sky-300 bg-sky-50 text-xs text-sky-900 leading-relaxed">
+                        <strong>Please pay this order in advance.</strong> {codWhy} Send the money by bank transfer, Raast or NayaPay and enter the
+                        Transaction ID below.
                       </div>
                     )}
                     {/* Payment Method Selector Tabs */}
@@ -5501,6 +5519,12 @@ export const StorefrontView: React.FC = () => {
                       </span>
                     </div>
                     <CurrencyNote />
+                    {/* Said before the address is typed, not only at the payment step */}
+                    {codWhy && checkoutStep < 2 && (
+                      <div className="p-2.5 rounded-btn border border-sky-300 bg-sky-50 text-2xs text-sky-900 leading-relaxed">
+                        <strong>Payment in advance.</strong> {codWhy} You can pay by bank transfer, Raast or NayaPay.
+                      </div>
+                    )}
                   </div>
                   {checkoutStep === 0 && (
                     <>

@@ -11,6 +11,8 @@ type Deps = {
   liveProducts: () => any[];
   product: (id: string) => any | null;
   priceOf: (p: any) => number;
+  /** paid on delivery? (not above the amount set in Admin) */
+  codFor: (p: any) => boolean;
   picturesOf: (p: any) => string[];
   publicOrigin: () => string;
   mediaDir: string;
@@ -60,6 +62,7 @@ export function registerMarketingInternal(app: express.Express, d: Deps) {
       discountPercent: was > price ? Math.round((1 - price / was) * 100) : 0,
       currency: 'PKR',
       inStock: stock > 0,
+      cod: d.codFor(p),
       imageCount: pics.length,
       // public picture addresses where they exist; every picture can also be fetched through /images/:n
       images: pics.map((u) => (u.startsWith('/') ? `${origin}${u}` : /^https?:\/\//.test(u) ? u : null)),
