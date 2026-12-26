@@ -89,6 +89,7 @@ import { heroSlides } from './src/services/heroSlides';
 import { findVariant, hasVariants, variantPrice } from './src/services/productVariants';
 import { cleanLineOptions, linePrice, optionsKey, optionsSummary, productTypeOf, typeInfo, type LineOptions } from './src/services/productTypes';
 import { codForProduct, codMaxOf, codProblem, codRs, codStoreText, codTextsOf } from './src/services/codLimit';
+import { pictureForOthers } from './src/services/imageUrl';
 import { withKeyPool, aiKeyStatus } from './server/aiFallback';
 import {
   PAYMENT_SECRET_FIELDS,
@@ -1945,7 +1946,7 @@ const isSearchBot = (req: express.Request) => SEARCH_BOT.test(String(req.get('us
 // set (local / staging). The request argument is kept so the callers stay the same.
 const pageOrigin = (_req?: express.Request) => (STORE_HOST ? `https://${STORE_HOST}` : `http://localhost:${Number(process.env.PORT) || PORT}`);
 const absImage = (origin: string, raw: unknown) => {
-  const s = String(raw || '');
+  const s = pictureForOthers(String(raw || ''));
   return /^https?:\/\//i.test(s) ? s : s.startsWith('/') ? `${origin}${s}` : '';
 };
 const jsonLd = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
@@ -6285,6 +6286,8 @@ app.use(
     fallthrough: false,
     // A file that could hold a script (SVG, HTML) never runs as a page of the store's address
     setHeaders: (res, file) => {
+      // the file sender does not know this kind and would call it "unknown data"
+      if (file.toLowerCase().endsWith('.avif')) res.setHeader('Content-Type', 'image/avif');
       if (/\.(svg|html?|xml|xhtml)$/i.test(file)) res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     },
   })
@@ -6370,7 +6373,8 @@ app.get(/^\/img\/w(\d+)\/([A-Za-z0-9_-]{4,3000})\.webp$/, async (req, res) => {
     src = Buffer.from(String((req.params as any)[1]), 'base64url').toString('utf8');
   } catch {}
   const local = /^\/media\/[\w.-]+\.(jpe?g|png|webp)$/i.test(src);
-  const known = local || (/^https:\/\//i.test(src) && imageInCatalog(src));
+  const avif = src.startsWith('/media/') && src.endsWith('.avif') && path.basename(src) === src.slice(7);
+  const known = local || avif || (/^https:\/\//i.test(src) && imageInCatalog(src));
   // a failed copy sends the visitor to the original picture; addresses that are not this store's
   // pictures get a 404 (never a redirect to another site), and the page then shows the original itself
   const original = () => {
@@ -6385,7 +6389,7 @@ app.get(/^\/img\/w(\d+)\/([A-Za-z0-9_-]{4,3000})\.webp$/, async (req, res) => {
   if (!buf) {
     let job = imgJobs.get(key);
     if (!job) {
-      job = makeSmallImage(src, width, local, file).finally(() => imgJobs.delete(key));
+      job = makeSmallImage(src, width, local || avif, file).finally(() => imgJobs.delete(key));
       imgJobs.set(key, job);
     }
     buf = await job;

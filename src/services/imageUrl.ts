@@ -16,7 +16,7 @@ function source(src: string): string {
   const s = String(src || '').trim();
   const own = OWN.exec(s);
   if (own) return own[1];
-  if (/^\/media\/[\w.-]+\.(jpe?g|png|webp)$/i.test(s)) return s;
+  if (/^\/media\/[\w.-]+\.(jpe?g|png|webp|avif)$/i.test(s)) return s;
   if (/^https:\/\//i.test(s) && !/\.(svg|gif)(\?|#|$)/i.test(s) && s.length < 2000) return s;
   return '';
 }
@@ -25,6 +25,11 @@ function source(src: string): string {
 export function smallImage(src: string, width: number): string {
   const s = source(src);
   return s ? `/img/w${width}/${b64url(s)}.webp` : src;
+}
+
+/** The picture for other services: Google Shopping, WhatsApp and Facebook do not read AVIF, they get the WebP copy */
+export function pictureForOthers(src: string): string {
+  return src.toLowerCase().endsWith('.avif') ? smallImage(src, 1200) : src;
 }
 
 /** srcSet for the given widths, or undefined when the picture cannot be copied */
