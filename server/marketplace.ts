@@ -426,14 +426,16 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       const snap = await adminDb.collection('seller_private').doc(String(req.params.id)).get();
       // ?asked=1: the documents of a change the seller asked for (server/sellerAccount.ts)
       const docs = req.query.asked === '1' ? snap.data()?.changeRequest?.kycDocs : snap.data()?.kycDocs;
-      const ref = String(docs?.[String(req.params.kind)] || '');
+      const kind = (Object.keys(KYC_LABELS) as KycKind[]).find((k) => k === req.params.kind);
+      const ref = kind ? String(docs?.[kind] || '') : '';
       if (!ref.startsWith(`kyc/${req.params.id}/`)) return res.status(404).json({ error: 'No such document.' });
       const file = await d.readPrivateFile(ref);
       if (!file) return res.status(404).json({ error: 'The file is missing on this server.' });
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Content-Type', KYC_TYPES[ref.split('.').pop() || ''] || 'application/octet-stream');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Disposition', 'inline');
-      res.send(file);
+      res.end(file);
     } catch (err) {
       console.error('[admin/sellers kyc] failed:', err);
       res.status(503).json({ error: 'Could not open the document.' });
