@@ -50,14 +50,22 @@ export const customerGuard: Handler = (req, res, next) => {
 };
 
 // Other ways to the same change of a product: the assistant, prices of the supplier, texts and videos by AI
-const ALSO_CHANGES_PRODUCTS = /^\/api\/seller\/(ai\/apply|ai\/supplier-prices\/apply|coach\/(rewrite-all|fix-brands|autofix|video-save)|products\/[^/]+\/flash)\/?$/i;
+const ALSO_CHANGES = new Set(['ai/apply', 'ai/supplier-prices/apply', 'coach/rewrite-all', 'coach/fix-brands', 'coach/autofix', 'coach/video-save', 'products/*/flash']);
+const alsoChangesProducts = (path: string) => {
+  const parts = path.toLowerCase().split('/').slice(1); // "/api/seller/..." (the way Express matches, see functionOf)
+  if (parts[parts.length - 1] === '') parts.pop();
+  if (parts[0] !== 'api' || parts[1] !== 'seller') return false;
+  const rest = parts.slice(2);
+  if (rest[0] === 'products' && rest[1]) rest[1] = '*';
+  return ALSO_CHANGES.has(rest.join('/'));
+};
 
 /** The function this shop may not use now, or '' */
 export function closedForShop(req: express.Request, shopId: string, helper = false): string {
   if (helper && !fnOn('seller.helpers', shopId)) return 'seller.helpers';
   const f = functionOf(req.method, pathOf(req), req.body);
   if (f?.shops && !fnOn(f.id, shopId)) return f.id;
-  return req.method === 'POST' && ALSO_CHANGES_PRODUCTS.test(pathOf(req)) && !fnOn('seller.editProducts', shopId) ? 'seller.editProducts' : '';
+  return req.method === 'POST' && alsoChangesProducts(pathOf(req)) && !fnOn('seller.editProducts', shopId) ? 'seller.editProducts' : '';
 }
 
 export function registerControlCenter(app: express.Express, d: Deps) {
