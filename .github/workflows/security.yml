@@ -90,7 +90,8 @@ jobs:
   semgrep:
     name: Static analysis (semgrep)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # 48 minutes for a change of three big files (server.ts, StorefrontView, AdminDashboardView); more files need more
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
         with:
