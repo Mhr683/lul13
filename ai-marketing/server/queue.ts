@@ -3,6 +3,7 @@
 // nothing is lost on a restart. Failures retry with growing waits; jobs that need a person are PAUSED.
 import os from 'os';
 import { q, newId, now, tx } from './db';
+import { fnOn } from './control';
 
 export type JobType = 'PUBLISH_TARGET' | 'REFRESH_STATS' | 'CHECK_ACCOUNT' | 'AUTOPILOT' | 'SWEEP';
 export type Job = {
@@ -57,13 +58,13 @@ export function enqueue(type: JobType, payload: object, o: { workspaceId?: strin
 export const WORKER_ID = `${os.hostname()}:${process.pid}`;
 const LEASE_MS = 5 * 60_000;
 
-/** Takes the next due job (or one whose lease ran out) for this worker */
+/** Takes the next due job (or one whose lease ran out) for this worker. Posts wait while the owner has posting switched off */
 export function claim(): Job | null {
   return tx(() => {
     const t = now();
     const job = q.get<Job>(
-      `SELECT * FROM jobs WHERE (status = 'QUEUED' AND run_at <= ?) OR (status = 'RUNNING' AND locked_until < ?)
-       ORDER BY run_at LIMIT 1`,
+      `SELECT * FROM jobs WHERE ((status = 'QUEUED' AND run_at <= ?) OR (status = 'RUNNING' AND locked_until < ?))
+       ${fnOn('publish') ? '' : "AND type != 'PUBLISH_TARGET'"} ORDER BY run_at LIMIT 1`,
       t,
       t
     );

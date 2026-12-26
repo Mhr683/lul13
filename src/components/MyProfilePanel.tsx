@@ -14,6 +14,7 @@ import {
   type CustomerBook,
 } from '../services/customerProfile';
 import { AddressForm, draftFromSaved, draftProblem, draftToPayload, emptyDraft, type AddressDraft } from './AddressForm';
+import { useOff } from '../services/functionSwitches';
 
 // My Account: profile photo, name and mobile number, and the saved delivery addresses
 // (add, change, delete, choose the default one used first at checkout).
@@ -39,6 +40,7 @@ const box = 'bg-white border border-black/[0.08] rounded-2xl';
 const btn = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50';
 
 export const MyProfilePanel: React.FC = () => {
+  const noPhoto = useOff('store.profilePhoto'); // Admin → Control
   const { firebaseUser, userProfile, refreshAccount, showToast } = useStore();
   const book = useCustomerBook(!!firebaseUser);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -106,6 +108,7 @@ export const MyProfilePanel: React.FC = () => {
               <User className="w-9 h-9 text-faint" />
             </span>
           )}
+          {!noPhoto && (
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
@@ -115,6 +118,7 @@ export const MyProfilePanel: React.FC = () => {
           >
             <Camera className="w-4 h-4" />
           </button>
+          )}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickPhoto(e.target.files?.[0])} />
         </div>
         {editDetails ? (

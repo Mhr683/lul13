@@ -3,11 +3,12 @@ import { Camera, Star } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { forgetShopInfo } from './SellerRating';
 import { isVideoUrl } from './ReviewMedia';
+import { controlled } from '../services/functionSwitches';
 
 // Shown on a delivered order: the buyer rates the seller (1-5 stars) and leaves a comment, once.
 // The review appears on the seller's shop page, in Seller Center and in the admin's seller report.
 
-export const RateSellerCard: React.FC<{
+const RateSellerCardOpen: React.FC<{
   orderNumber: string;
   token?: string;
   sellerId?: string;
@@ -199,3 +200,5 @@ export const RateSellerCard: React.FC<{
     </div>
   );
 };
+
+export const RateSellerCard = controlled('store.reviews', RateSellerCardOpen);

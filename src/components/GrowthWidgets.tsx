@@ -7,6 +7,7 @@ import { referralLink } from '../services/referral';
 import { getSavedOrders } from '../services/myOrders';
 import type { Product, StoreSettings } from '../types/store';
 import { formatMoney } from '../services/currency';
+import { controlled } from '../services/functionSwitches';
 
 // Store growth widgets: welcome offer, flash deals with a countdown, real-purchase notifications,
 // festival campaign banners and Refer & Earn.
@@ -26,7 +27,7 @@ const safeSet = (k: string, v: string) => {
 
 // ---------------------------------------------------------------- welcome offer popup
 
-export const WelcomeOfferPopup: React.FC<{ settings: StoreSettings; onApply: (code: string) => void }> = ({ settings, onApply }) => {
+const WelcomeOfferPopupOpen: React.FC<{ settings: StoreSettings; onApply: (code: string) => void }> = ({ settings, onApply }) => {
   const w = welcomeOf(settings);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -374,3 +375,5 @@ export const ReferAndEarnCard: React.FC<{ signedIn: boolean; onSignIn: () => voi
     </div>
   );
 };
+
+export const WelcomeOfferPopup = controlled('store.codes', WelcomeOfferPopupOpen);

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ORDER_INTERRUPTED, ORDERS_CLOSED, useStoreClosed } from '../services/storeOpen';
+import { useOff } from '../services/functionSwitches';
 
 const when = (iso: string) => {
   const d = new Date(iso);
@@ -9,6 +10,13 @@ const when = (iso: string) => {
 /** The line above the store while its server is off (saved copy of the pages) */
 export const StoreClosedNotice: React.FC = () => {
   const { closed, asOf } = useStoreClosed();
+  const paused = useOff('store.orders'); // Admin → Control
+  if (!closed && paused)
+    return (
+      <div role="status" data-orders-paused className="bg-amber-100 text-amber-950 border-b border-amber-300 px-3 sm:px-6 py-2.5 text-xs sm:text-sm text-center">
+        <strong>{ORDERS_CLOSED}.</strong> You can look around and fill your bag. Orders already placed go on as usual.
+      </div>
+    );
   if (!closed) return null;
   const at = when(asOf);
   return (

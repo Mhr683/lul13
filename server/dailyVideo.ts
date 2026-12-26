@@ -22,6 +22,7 @@ import { DEFAULT_NEW_SELLER_FREE_DAYS } from '../src/services/promotions';
 import { codForProduct } from '../src/services/codLimit';
 import { BLOCKED, GRAPH, LOCAL_BRANDS, graph, loadPicture, pageAccess, pkDate, pkHour } from './socialShared';
 import { hasFfmpeg, joinVideo } from './videoJoin';
+import { fnOn } from './functionSwitches';
 
 type Plan = any;
 type Job = {
@@ -424,7 +425,7 @@ export function registerDailyVideo(app: express.Express, d: DailyVideoDeps) {
     const today = state.jobs.filter((j) => j.day === day);
     // (up to 3 tries a day if making the video fails)
     const failed = today.filter((j) => j.status === 'FAILED').length;
-    if (hour >= MAKE_HOUR_PK && hour < 22 && today.length === failed && failed < 3) await makeVideo(failed > 0);
+    if (hour >= MAKE_HOUR_PK && hour < 22 && today.length === failed && failed < 3 && fnOn('auto.dailyVideo')) await makeVideo(failed > 0);
     if (hour >= POST_HOUR_PK && !posting) {
       // a failed post (e.g. Meta blocked the key for a while) is tried again every 30 minutes, 3 tries in all
       const ready = today.find(

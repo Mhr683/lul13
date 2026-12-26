@@ -15,6 +15,7 @@ import { resume, enqueue } from './queue';
 import { log } from './activity';
 import { autopilotOf, cleanAutopilot } from './autopilot';
 import { pinterest } from './pinterest';
+import { can, fnOn, offList, offText } from './control';
 
 const s = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
 const ids = (v: unknown, max = 20) => (Array.isArray(v) ? v.map((x) => s(x, 64)).filter(Boolean).slice(0, max) : []);
@@ -103,6 +104,7 @@ export function api(): express.Router {
       : q.all<any>('SELECT w.*, m.role FROM memberships m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = ? ORDER BY w.created_at', u.id);
     res.json({
       user: u,
+      off: offList(),
       workspaces: wss.map((w) => ({ id: w.id, name: w.name, role: w.role, status: w.status, brand: { name: w.brand_name || w.name, logo: w.brand_logo, color: w.brand_color || '#C5A059' }, storeLinked: !!w.store_link })),
     });
   }));
@@ -146,7 +148,7 @@ export function api(): express.Router {
       invites: q.all('SELECT id, email, role, created_at AS createdAt FROM invites WHERE workspace_id = ? AND accepted_at IS NULL', workspaceId),
     });
   }));
-  r.post('/members/invite', ...member('ADMIN'), wrap((req, res) => {
+  r.post('/members/invite', ...member('ADMIN'), can('team'), wrap((req, res) => {
     const { workspaceId, user, role: myRole } = ctxOf(req);
     const email = s(req.body?.email, 200).toLowerCase();
     const role = s(req.body?.role, 10) as Role;
@@ -168,7 +170,7 @@ export function api(): express.Router {
 
   // ---------------------------------------------------------------- clients (agencies)
   r.get('/clients', ...member(), wrap((req, res) => res.json({ clients: q.all('SELECT * FROM clients WHERE workspace_id = ? ORDER BY name', ctxOf(req).workspaceId) })));
-  r.post('/clients', ...member('ADMIN'), wrap((req, res) => {
+  r.post('/clients', ...member('ADMIN'), can('team'), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const name = s(req.body?.name, 120);
     if (!name) throw bad('Write the client name.');
@@ -189,7 +191,7 @@ export function api(): express.Router {
     if (q.get<any>('SELECT COUNT(*) n FROM social_accounts WHERE workspace_id = ?', wsId).n + n > limitsOf(wsId).max_accounts) throw bad('Your plan has no more room for accounts.', 402);
   };
   // An account the owner posts to himself (with the app's help) until its official API is connected
-  r.post('/accounts/assisted', ...member('ADMIN'), wrap((req, res) => {
+  r.post('/accounts/assisted', ...member('ADMIN'), can('accounts'), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const platform = s(req.body?.platform, 30) as Platform;
     if (!PLATFORMS[platform]) throw bad('Unknown platform.');
@@ -210,7 +212,7 @@ export function api(): express.Router {
     res.json({ id });
   }));
   // Facebook Page (and its linked Instagram) through the official Graph API, with a Page / system-user token
-  r.post('/accounts/meta', ...member('ADMIN'), limit(10), wrap(async (req, res) => {
+  r.post('/accounts/meta', ...member('ADMIN'), can('accounts'), limit(10), wrap(async (req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const pageId = s(req.body?.pageId, 40);
     let token = s(req.body?.token, 1000);
@@ -258,7 +260,7 @@ export function api(): express.Router {
   }));
   // Instagram on its own (Instagram API with Instagram Login): a Professional account's token from the
   // Meta app dashboard. No Facebook Page is needed. Kept encrypted; renewed by the worker.
-  r.post('/accounts/instagram', ...member('ADMIN'), limit(10), wrap(async (req, res) => {
+  r.post('/accounts/instagram', ...member('ADMIN'), can('accounts'), limit(10), wrap(async (req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const token = s(req.body?.token, 1000);
     const igId = s(req.body?.igId, 40);
@@ -312,7 +314,7 @@ export function api(): express.Router {
   }));
   // Threads on its own (official Threads API): the token from the Meta app's Threads use case
   // (User Token Generator). Kept encrypted; renewed by the worker every week (it lasts 60 days).
-  r.post('/accounts/threads', ...member('ADMIN'), limit(10), wrap(async (req, res) => {
+  r.post('/accounts/threads', ...member('ADMIN'), can('accounts'), limit(10), wrap(async (req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const token = s(req.body?.token, 1000);
     if (token.length < 30 || /\s/.test(token)) throw bad('Paste the Threads access token (Meta app → Use cases → Threads API → Settings → User Token Generator).');
@@ -354,7 +356,7 @@ export function api(): express.Router {
   // allows, 3) Pinterest sends him back here with a one-time code, which becomes the tokens (kept encrypted).
   const pinPending = new Map<string, { workspaceId: string; userId: string; actor: string; appId: string; appSecret: string; at: number }>();
   const pinRedirect = () => `${env.publicUrl}/api/oauth/pinterest/callback`;
-  r.post('/accounts/pinterest/start', ...member('ADMIN'), limit(10), wrap((req, res) => {
+  r.post('/accounts/pinterest/start', ...member('ADMIN'), can('accounts'), limit(10), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const appId = s(req.body?.appId, 40);
     const appSecret = s(req.body?.appSecret, 200);
@@ -371,6 +373,7 @@ export function api(): express.Router {
     const p = pinPending.get(state);
     pinPending.delete(state);
     if (!p || Date.now() - p.at > 15 * 60_000) return back('The Pinterest connection timed out. Press Connect again.');
+    if (!fnOn('accounts')) return back(offText('accounts'));
     if (req.query.error || !req.query.code) return back(`Pinterest did not allow it: ${s(req.query.error_description || req.query.error || 'no code', 200)}`);
     try {
       const t = await pinterest.exchange(p.appId, p.appSecret, s(req.query.code, 500), pinRedirect());
@@ -418,7 +421,7 @@ export function api(): express.Router {
     const up = upOf(ctxOf(req).workspaceId);
     res.json({ connected: !!up, profile: up?.user || null });
   }));
-  r.put('/integrations/uploadpost', ...member('ADMIN'), limit(10), wrap(async (req, res) => {
+  r.put('/integrations/uploadpost', ...member('ADMIN'), can('accounts'), limit(10), wrap(async (req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const key = s(req.body?.apiKey, 400);
     if (key.length < 20 || /\s/.test(key)) throw bad('Paste the API key from your Upload-Post dashboard (API keys).');
@@ -439,7 +442,7 @@ export function api(): express.Router {
     log({ workspaceId, userId: user.id, actor: user.email, action: 'integration.uploadpost.connected', detail: { plan: info.plan } });
     res.json({ ok: true, profile, plan: info.plan });
   }));
-  r.delete('/integrations/uploadpost', ...member('ADMIN'), wrap((req, res) => {
+  r.delete('/integrations/uploadpost', ...member('ADMIN'), can('accounts'), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     q.run('UPDATE workspaces SET uploadpost_enc = NULL WHERE id = ?', workspaceId);
     // its accounts stop posting automatically; they stay as assisted
@@ -447,7 +450,7 @@ export function api(): express.Router {
     log({ workspaceId, userId: user.id, actor: user.email, action: 'integration.uploadpost.removed' });
     res.json({ ok: true });
   }));
-  r.post('/integrations/uploadpost/connect', ...member('ADMIN'), limit(20), wrap(async (req, res) => {
+  r.post('/integrations/uploadpost/connect', ...member('ADMIN'), can('accounts'), limit(20), wrap(async (req, res) => {
     const up = upOf(ctxOf(req).workspaceId);
     if (!up) throw bad('Save the Upload-Post API key first.');
     try {
@@ -457,7 +460,7 @@ export function api(): express.Router {
     }
   }));
   // Brings the accounts linked on Upload-Post into this app as automatic accounts
-  r.post('/integrations/uploadpost/sync', ...member('ADMIN'), limit(20), wrap(async (req, res) => {
+  r.post('/integrations/uploadpost/sync', ...member('ADMIN'), can('accounts'), limit(20), wrap(async (req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const up = upOf(workspaceId);
     if (!up) throw bad('Save the Upload-Post API key first.');
@@ -508,7 +511,7 @@ export function api(): express.Router {
     enqueue('CHECK_ACCOUNT', { accountId: a.id }, { workspaceId, maxAttempts: 1 });
     res.json({ ok: true });
   }));
-  r.delete('/accounts/:id', ...member('ADMIN'), wrap((req, res) => {
+  r.delete('/accounts/:id', ...member('ADMIN'), can('accounts'), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const n = q.run('DELETE FROM social_accounts WHERE id = ? AND workspace_id = ?', req.params.id, workspaceId).changes;
     if (n) log({ workspaceId, userId: user.id, actor: user.email, action: 'account.removed', target: req.params.id });
@@ -527,7 +530,7 @@ export function api(): express.Router {
     res.json({ product: p });
   }));
   // copies the product's pictures (and links its video) into this app, ready for a post
-  r.post('/products/:id/media', ...member('EDITOR'), limit(30), wrap(async (req, res) => {
+  r.post('/products/:id/media', ...member('EDITOR'), can('byHand'), limit(30), wrap(async (req, res) => {
     const { workspaceId } = ctxOf(req);
     storeLinked(workspaceId);
     const p = await store.product(s(req.params.id, 128));
@@ -547,7 +550,7 @@ export function api(): express.Router {
     const rows = q.all<Media>('SELECT * FROM media WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 60', ctxOf(req).workspaceId);
     res.json({ media: rows.map((m) => ({ id: m.id, kind: m.kind, url: mediaUrl(m), source: m.source, productId: m.product_id })) });
   }));
-  r.post('/media/upload', ...member('EDITOR'), express.raw({ type: () => true, limit: '200mb' }), wrap(async (req, res) => {
+  r.post('/media/upload', ...member('EDITOR'), can('upload'), express.raw({ type: () => true, limit: '200mb' }), wrap(async (req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const type = String(req.headers['content-type'] || '').split(';')[0].toLowerCase();
     const buf = req.body as Buffer;
@@ -559,7 +562,7 @@ export function api(): express.Router {
     log({ workspaceId, userId: user.id, actor: user.email, action: 'media.uploaded', target: m.id });
     res.json({ media: m });
   }));
-  r.post('/media/ai-image', ...member('EDITOR'), limit(6), wrap(async (req, res) => {
+  r.post('/media/ai-image', ...member('EDITOR'), can('aiPictures'), limit(6), wrap(async (req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const prompt = s(req.body?.prompt, 800);
     if (prompt.length < 5) throw bad('Describe the picture.');
@@ -577,7 +580,7 @@ export function api(): express.Router {
   }));
 
   // ---------------------------------------------------------------- AI writing
-  r.post('/ai/captions', ...member('EDITOR'), limit(20), wrap(async (req, res) => {
+  r.post('/ai/captions', ...member('EDITOR'), can('aiTexts'), limit(20), wrap(async (req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const w = workspace(workspaceId);
     const productIds = ids(req.body?.productIds, 6);
@@ -615,7 +618,7 @@ export function api(): express.Router {
     if (!p) throw bad('Post not found.', 404);
     res.json({ post: postView(p) });
   }));
-  r.post('/posts', ...member('EDITOR'), wrap((req, res) => {
+  r.post('/posts', ...member('EDITOR'), can('byHand'), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const caption = String(req.body?.caption ?? '').replace(/\r/g, '').trim().slice(0, 5000);
     if (!caption) throw bad('Write the post text.');
@@ -641,7 +644,7 @@ export function api(): express.Router {
     log({ workspaceId, userId: user.id, actor: user.email, action: when ? 'post.scheduled' : 'post.drafted', target: id, detail: when ? { at: when.toISOString() } : undefined });
     res.json({ post: postView(q.get('SELECT * FROM posts WHERE id = ?', id)) });
   }));
-  r.patch('/posts/:id', ...member('EDITOR'), wrap((req, res) => {
+  r.patch('/posts/:id', ...member('EDITOR'), can('byHand'), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const p = q.get<any>('SELECT * FROM posts WHERE id = ? AND workspace_id = ?', req.params.id, workspaceId);
     if (!p) throw bad('Post not found.', 404);
@@ -652,7 +655,7 @@ export function api(): express.Router {
     log({ workspaceId, userId: user.id, actor: user.email, action: 'post.edited', target: p.id });
     res.json({ post: postView(q.get('SELECT * FROM posts WHERE id = ?', p.id)) });
   }));
-  r.post('/posts/:id/schedule', ...member('EDITOR'), wrap((req, res) => {
+  r.post('/posts/:id/schedule', ...member('EDITOR'), can('byHand'), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const when = req.body?.at === 'now' ? new Date() : new Date(String(req.body?.at));
     if (isNaN(+when) || +when < Date.now() - 60_000) throw bad('Choose a time in the future.');
@@ -667,7 +670,7 @@ export function api(): express.Router {
     res.json({ ok: true });
   }));
   // Autopilot drafts: "Approve" sends it at its planned time (or now, if that time has passed)
-  r.post('/posts/:id/approve', ...member('EDITOR'), wrap((req, res) => {
+  r.post('/posts/:id/approve', ...member('EDITOR'), can('byHand'), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const p = q.get<any>("SELECT * FROM posts WHERE id = ? AND workspace_id = ? AND status = 'DRAFT'", req.params.id, workspaceId);
     if (!p) throw bad('This post is not waiting for approval.', 409);
@@ -699,7 +702,7 @@ export function api(): express.Router {
     res.json({ autopilot: ap });
   }));
   // "Make today's posts now" (whatever the hour)
-  r.post('/autopilot/run', ...member('ADMIN'), limit(5), wrap((req, res) => {
+  r.post('/autopilot/run', ...member('ADMIN'), can('publish', 'autopilot'), limit(5), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     storeLinked(workspaceId);
     enqueue('AUTOPILOT', { force: true }, { workspaceId, maxAttempts: 2 });
@@ -719,7 +722,7 @@ export function api(): express.Router {
     log({ workspaceId, userId: user.id, actor: user.email, action: 'post.marked_posted', target: t.id });
     res.json({ ok: true });
   }));
-  r.post('/targets/:id/retry', ...member('EDITOR'), wrap((req, res) => {
+  r.post('/targets/:id/retry', ...member('EDITOR'), can('byHand'), wrap((req, res) => {
     const { workspaceId, user } = ctxOf(req);
     const t = q.get<any>("SELECT * FROM post_targets WHERE id = ? AND workspace_id = ? AND status IN ('NEEDS_USER','FAILED')", req.params.id, workspaceId);
     if (!t) throw bad('Not found.', 404);
@@ -745,7 +748,7 @@ export function api(): express.Router {
   }));
   r.get('/notifications', ...member(), wrap((req, res) => {
     const { workspaceId } = ctxOf(req);
-    res.json({
+    res.json({ off: offList(),
       notifications: q.all('SELECT id, level, title, body, link, read_at AS readAt, created_at AS createdAt FROM notifications WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 50', workspaceId),
       unread: q.get<any>('SELECT COUNT(*) n FROM notifications WHERE workspace_id = ? AND read_at IS NULL', workspaceId).n,
     });

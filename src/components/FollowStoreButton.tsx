@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BellPlus, BellRing, X } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { forgetShopInfo } from './SellerRating';
+import { controlled } from '../services/functionSwitches';
 
 // "Follow store" button for shop pages and product pages. Following takes an email (the signed-in
 // customer's by default); the shop's new products are emailed, with an unfollow link in every email.
@@ -36,7 +37,7 @@ async function call(path: string, email: string) {
   return data;
 }
 
-export const FollowStoreButton: React.FC<{
+const FollowStoreButtonOpen: React.FC<{
   sellerId: string;
   shopName: string;
   followers?: number;
@@ -176,3 +177,5 @@ export const FollowStoreButton: React.FC<{
     </div>
   );
 };
+
+export const FollowStoreButton = controlled('store.follow', FollowStoreButtonOpen);

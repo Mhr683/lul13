@@ -17,6 +17,7 @@ import crypto from 'crypto';
 // switch it off (sellers/{uid}.orderChatAiOff).
 
 import { orderChatReply, type GenerateReply } from './orderChatAi';
+import { fnOn, offForShop } from './functionSwitches';
 
 type Handler = (req: express.Request, res: express.Response, next: express.NextFunction) => any;
 
@@ -184,6 +185,7 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
   // The seller's "AI replies for me" switch (on unless switched off), kept in memory for 10 minutes
   const aiSwitch = new Map<string, { at: number; on: boolean }>();
   const aiOn = async (sellerId: string) => {
+    if (!fnOn('seller.chatAi', sellerId)) return false; // switched off by the store (Admin → Control)
     const hit = aiSwitch.get(sellerId);
     if (hit && Date.now() - hit.at < 10 * 60_000) return hit.on;
     let on = true;
@@ -378,7 +380,8 @@ export function registerOrderChatRoutes(app: express.Express, d: OrderChatDeps) 
         if (chatChanges.get(uid) === messages) alertsCache.set(uid, { at: Date.now(), changes, data });
       }
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ success: true, ...data });
+      // (with what the store switched off for this shop: Admin → Control)
+      res.json({ success: true, ...data, off: offForShop(uid) });
     } catch (err) {
       console.error('[seller/alerts] failed:', err);
       res.status(503).json({ error: 'Could not check for new messages.' });

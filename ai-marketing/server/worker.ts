@@ -12,6 +12,7 @@ import { mediaOf } from './media';
 import { refreshPostStatus } from './posts';
 import { log, notify } from './activity';
 import { autopilotOf, runAutopilot } from './autopilot';
+import { fnOn, startControl } from './control';
 
 requireEnv();
 openDb();
@@ -50,6 +51,7 @@ async function publishTarget(job: Job) {
 }
 
 async function refreshStats(job: Job) {
+  if (!fnOn('numbers')) return; // Admin → Control
   const { targetId } = JSON.parse(job.payload);
   const t = q.get<any>("SELECT * FROM post_targets WHERE id = ? AND status = 'PUBLISHED'", targetId);
   const acc = t && accountOf(t.account_id);
@@ -204,6 +206,7 @@ let done = 0;
 let stopping = false;
 async function loop() {
   console.log(`[marketing-worker] ${WORKER_ID} started (data: ${env.dataDir})`);
+  await startControl(); // what the owner switched off, before the first job
   let lastChecks = 0;
   let lastAutopilot = 0;
   while (!stopping) {

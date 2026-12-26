@@ -3,6 +3,7 @@ import { Users, Eye, Store, ShoppingCart, Package, Wallet, TrendingUp, TrendingD
 import { Callout, Empty, Loading, Panel, SegTabs, Stat, ui } from './SellerUi';
 import { HelpDot } from './HelpDot';
 import { formatPKR } from '../services/abstractions';
+import { controlled } from '../services/functionSwitches';
 
 // Seller Center → Traffic: how many people visit this shop, what they look at, and whether visits,
 // orders and sales are going up or down (GET /api/seller/traffic, built from the store's daily
@@ -139,7 +140,7 @@ type Race = {
 };
 
 /** This month's Top Sellers race: my place, points and the reward for the top 3 */
-const TopSellerRace: React.FC<{ api: (url: string) => Promise<any> }> = ({ api }) => {
+const TopSellerRaceOpen: React.FC<{ api: (url: string) => Promise<any> }> = ({ api }) => {
   const [r, setR] = useState<Race | null>(null);
   useEffect(() => {
     api('/api/seller/top-sellers').then(setR).catch(() => {});
@@ -196,6 +197,8 @@ const TopSellerRace: React.FC<{ api: (url: string) => Promise<any> }> = ({ api }
     </Panel>
   );
 };
+
+const TopSellerRace = controlled('seller.topSellers', TopSellerRaceOpen);
 
 export const SellerTrafficTab: React.FC<{ api: (url: string, init?: RequestInit) => Promise<any>; shopUrl: string }> = ({ api, shopUrl }) => {
   const [days, setDays] = useState<'7' | '30' | '90'>('30');

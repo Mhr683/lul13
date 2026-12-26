@@ -24,7 +24,7 @@ type Item = Platform & { row: Row };
 class ApiFail extends Error {
   needsConfirm = false;
 }
-async function api<T = any>(path: string, body?: unknown): Promise<T> {
+export async function api<T = any>(path: string, body?: unknown): Promise<T> {
   await auth.authStateReady();
   const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
   const res = await fetch(path, {
@@ -60,21 +60,21 @@ const FILTERS: [string, (i: Item) => boolean][] = [
   ['Errors', (i) => i.row.status === 'ERROR'],
   ['Can be connected', (i) => ['OFF', 'SANDBOX'].includes(i.row.status)],
 ];
-const when = (iso?: string) => {
+export const when = (iso?: string) => {
   const d = new Date(iso || '');
   return Number.isNaN(d.getTime()) ? 'never' : d.toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' });
 };
-const btn = 'rounded-btn px-3 py-2 min-h-[40px] border border-black/20 bg-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
-const btnDark = 'rounded-btn px-3 py-2 min-h-[40px] border border-ink bg-ink text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+export const btn = 'rounded-btn px-3 py-2 min-h-[40px] border border-black/20 bg-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+export const btnDark = 'rounded-btn px-3 py-2 min-h-[40px] border border-ink bg-ink text-white font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 const btnRed = btn.replace('border-black/20', 'border-rose-400').concat(' text-rose-800');
-const field = 'w-full min-w-0 border border-black/20 bg-white px-3 py-2 min-h-[40px] text-base sm:text-sm';
+export const field = 'w-full min-w-0 border border-black/20 bg-white px-3 py-2 min-h-[40px] text-base sm:text-sm';
 const tag = 'inline-flex items-center gap-1 px-1.5 py-0.5 text-3xs font-bold rounded-sm';
 const icon = 'w-3.5 h-3.5 shrink-0';
 
 /** A question under one platform: what will happen, and for serious steps a word to type */
-type Ask = { id: string; text: string; word?: string; yes: string; input?: { label: string; example: string; value: string }; go: (typed: string) => Promise<unknown> };
+export type Ask = { id: string; text: string; word?: string; yes: string; input?: { label: string; example: string; value: string }; go: (typed: string) => Promise<unknown> };
 
-const Switch: React.FC<{ name: string; on: boolean; disabled: boolean; onPress: () => void }> = ({ name, on, disabled, onPress }) => (
+export const Switch: React.FC<{ name: string; on: boolean; disabled: boolean; onPress: () => void }> = ({ name, on, disabled, onPress }) => (
   <button type="button" role="switch" aria-checked={on} aria-label={`${name}: ${on ? 'on' : 'off'}`} disabled={disabled} onClick={onPress} className="inline-flex items-center gap-2 min-h-[40px] px-1 font-bold cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
     <span className={`relative w-11 h-6 rounded-full transition-colors ${on ? 'bg-emerald-600' : 'bg-stone-400'}`}>
       <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
@@ -83,7 +83,7 @@ const Switch: React.FC<{ name: string; on: boolean; disabled: boolean; onPress: 
   </button>
 );
 
-const AskBox: React.FC<{ ask: Ask; busy: boolean; onGo: (typed: string) => void; onClose: () => void }> = ({ ask, busy, onGo, onClose }) => {
+export const AskBox: React.FC<{ ask: Ask; busy: boolean; onGo: (typed: string) => void; onClose: () => void }> = ({ ask, busy, onGo, onClose }) => {
   const [typed, setTyped] = useState(ask.input?.value || '');
   return (
     <form

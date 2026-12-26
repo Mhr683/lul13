@@ -7,9 +7,11 @@ import { env, requireEnv, APP_DIR } from './env';
 import { openDb, q } from './db';
 import { api } from './api';
 import { uploadsDir } from './media';
+import { startControl } from './control';
 
 requireEnv();
 openDb();
+void startControl(); // what the owner switched off in the store's Admin → Control
 
 const app = express();
 app.disable('x-powered-by');

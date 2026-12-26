@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { newPushKeys, readPushAddress, sendPush, type PushAddress, type PushKeys, type PushResult } from './webPush';
+import { fnOn, offText } from './functionSwitches';
 
 // Messages on the phone or computer while the store is closed: a customer hears about an own order, a seller about a
 // new order and a customer's message. Only for people who pressed the button themselves, only about orders, never
@@ -125,9 +126,12 @@ export function createPushMessages(d: Deps) {
     return r;
   };
 
+  /** The owner can switch these messages off (Admin → Control) */
+  const allowed = (kind: PushKind, uid: string) => (kind === 'SELLER' ? fnOn('seller.phoneAlerts', uid) : fnOn('store.phoneAlerts'));
+
   /** Never waited for and never fails: an order or a chat message does not depend on it */
   const tell = async (uid: string, kind: PushKind, m: Message, ttlSeconds = DAY_S): Promise<void> => {
-    if (!keys || !uid) return;
+    if (!keys || !uid || !allowed(kind, uid)) return;
     try {
       const devices = (await devicesOf(uid)).filter((x) => x.kind === kind);
       if (!devices.length) return;
@@ -178,6 +182,7 @@ export function createPushMessages(d: Deps) {
       const kind: PushKind = req.body?.kind === 'SELLER' ? 'SELLER' : 'CUSTOMER';
       const address = readPushAddress(req.body?.subscription);
       if (!keys) return res.status(503).json({ error: 'Notifications are not available right now.' });
+      if (!allowed(kind, uid)) return res.status(403).json({ error: offText('store.phoneAlerts'), code: 'SWITCHED_OFF' });
       if (!address) return res.status(400).json({ error: 'This browser cannot get notifications from us.' });
       if (d.mustWait()) return res.status(503).json({ error: 'Notifications can be switched on again tomorrow.' });
       try {

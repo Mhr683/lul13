@@ -7,6 +7,8 @@ import { Overview, Compose, Calendar, Posts, PostDetail, Accounts, Products, Med
 
 export type Me = {
   user: { id: string; email: string; name: string; superAdmin: boolean };
+  /** switched off by the owner in the store: Admin → Control */
+  off?: { id: string; name: string }[];
   workspaces: { id: string; name: string; role: string; status: string; brand: { name: string; logo: string | null; color: string }; storeLinked: boolean }[];
 };
 
@@ -44,6 +46,7 @@ export const App: React.FC = () => {
   const [error, setError] = useState('');
   const [ws, setWs] = useState('');
   const [unread, setUnread] = useState(0);
+  const [off, setOff] = useState<{ id: string; name: string }[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const hash = useHash();
   useEffect(() => setMenuOpen(false), [hash]);
@@ -53,6 +56,7 @@ export const App: React.FC = () => {
     try {
       const m = await api<Me>('/me');
       setMe(m);
+      setOff(m.off || []);
       const pick = m.workspaces.find((w) => w.id === currentWorkspace()) || m.workspaces[0];
       if (pick) {
         setWorkspace(pick.id);
@@ -67,7 +71,7 @@ export const App: React.FC = () => {
   }, [user, loadMe]);
   useEffect(() => {
     if (!ws) return;
-    const tick = () => api('/notifications').then((r) => setUnread(r.unread)).catch(() => {});
+    const tick = () => api('/notifications').then((r) => (setUnread(r.unread), setOff(r.off || []))).catch(() => {});
     tick();
     const t = setInterval(tick, 60_000);
     return () => clearInterval(t);
@@ -88,7 +92,17 @@ export const App: React.FC = () => {
         </div>
       </div>
     );
-  if (!me) return <div className="p-10 text-sm text-stone-500">{error || 'Loading your workspace…'}</div>;
+  if (!me)
+    return (
+      <div className="p-10 text-sm text-stone-500 space-y-3">
+        <p>{error || 'Loading your workspace…'}</p>
+        {error && (
+          <button className="btn btn-soft" onClick={() => signOut(auth)}>
+            Sign out
+          </button>
+        )}
+      </div>
+    );
   if (!me.workspaces.length)
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
@@ -229,6 +243,16 @@ export const App: React.FC = () => {
           </div>
         </header>
         <div key={ws} className="p-4 md:p-8 max-w-6xl">
+          {off.length > 0 && (
+            <div role="status" data-switched-off className="mb-4 p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 text-sm break-words">
+              <strong>Switched off by the owner:</strong> {off.map((o) => o.name).join(' · ')}.{' '}
+              {me.user.superAdmin && (
+                <a className="underline font-semibold" href="https://admin.anokhashopinghub.shop/" target="_blank" rel="noreferrer">
+                  Store admin → Control
+                </a>
+              )}
+            </div>
+          )}
           {body}
         </div>
       </main>

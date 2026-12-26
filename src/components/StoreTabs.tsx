@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Heart, Home, LayoutGrid, ShoppingBag, User } from 'lucide-react';
+import { useOff } from '../services/functionSwitches';
 
 // Phones: the store's five main places at the bottom edge, under the thumb, like in an app. Each one does exactly what
 // its button at the top or in the menu does. Not shown during the checkout, where only the next step counts.
@@ -23,6 +24,7 @@ export const StoreTabs: React.FC<{
   onGo: (tab: StoreTab) => void;
   covered: boolean; // the bag lies over the bar: it takes no room then
 }> = ({ active, bag, saved, onGo, covered }) => {
+  const noWishlist = useOff('store.wishlist'); // Admin → Control
   useEffect(() => {
     if (covered) return;
     document.documentElement.classList.add('has-tabs');
@@ -33,8 +35,8 @@ export const StoreTabs: React.FC<{
     aria-label="Main places"
     className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-line pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-14px_rgb(10_58_36/0.45)]"
   >
-    <div className="grid grid-cols-5 h-14">
-      {TABS.map(({ id, label, icon: Icon }) => {
+    <div className={`grid ${noWishlist ? 'grid-cols-4' : 'grid-cols-5'} h-14`}>
+      {TABS.filter((t) => !(noWishlist && t.id === 'WISHLIST')).map(({ id, label, icon: Icon }) => {
         const on = active === id;
         const count = id === 'BAG' ? bag : id === 'WISHLIST' ? saved : 0;
         return (

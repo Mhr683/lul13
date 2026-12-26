@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { auth } from '../lib/firebase';
 import { PUSH_CHANGED, pushIsOn, pushSupported, turnPushOff, turnPushOn } from '../services/pushAlerts';
+import { useOff } from '../services/functionSwitches';
 
 // "Notifications on this device, also while the store is closed": one line with a button. Nothing is shown where the
 // browser cannot do it (an iPhone can only after the store was added to the Home Screen).
 
-export const PushSwitch: React.FC<{ kind: 'CUSTOMER' | 'SELLER'; className?: string; onChange?: (on: boolean) => void; children?: React.ReactNode }> = ({ kind, className = '', onChange, children }) => {
+const PushSwitchOpen: React.FC<{ kind: 'CUSTOMER' | 'SELLER'; className?: string; onChange?: (on: boolean) => void; children?: React.ReactNode }> = ({ kind, className = '', onChange, children }) => {
   const [on, setOn] = useState(() => pushIsOn(auth.currentUser?.uid, kind));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -69,3 +70,6 @@ export const PushSwitch: React.FC<{ kind: 'CUSTOMER' | 'SELLER'; className?: str
     </div>
   );
 };
+
+export const PushSwitch: React.FC<React.ComponentProps<typeof PushSwitchOpen>> = (props) =>
+  useOff(props.kind === 'SELLER' ? 'seller.phoneAlerts' : 'store.phoneAlerts') ? null : <PushSwitchOpen {...props} />;

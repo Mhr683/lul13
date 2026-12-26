@@ -1,10 +1,11 @@
 import React from 'react';
 import { DISPLAY_CURRENCIES, useCurrency } from '../services/currency';
+import { controlled } from '../services/functionSwitches';
 
 // Shopper's currency: a small selector for the header and the approximate local price under PKR
 // prices. Payment is always in PKR (shown in the selector's note).
 
-export const CurrencySelector: React.FC<{ className?: string }> = ({ className = '' }) => {
+const CurrencySelectorOpen: React.FC<{ className?: string }> = ({ className = '' }) => {
   const { currency, setCurrency, rates } = useCurrency();
   return (
     <label className={`inline-flex items-center gap-1 text-xs ${className}`} title="Show prices in your currency (payment is in PKR)">
@@ -53,3 +54,5 @@ export const CurrencyNote: React.FC<{ className?: string }> = ({ className = '' 
     </p>
   );
 };
+
+export const CurrencySelector = controlled('store.currency', CurrencySelectorOpen);

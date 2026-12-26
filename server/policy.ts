@@ -3,6 +3,7 @@ import type express from 'express';
 import crypto from 'crypto';
 import { POLICY, RETURN_REASONS, RETURN_REASON_LABEL, type ReturnReason, deliveredAtOf, returnDaysLeft, dispatchClockStart } from './policyRules';
 import { returnAddressOf, type SellerAddressView } from '../src/services/sellerAddress';
+import { fnOn } from './functionSwitches';
 
 // Customer Protection Policy and Supplier Code of Conduct, enforced:
 //
@@ -429,7 +430,7 @@ export function registerPolicyRoutes(app: express.Express, d: PolicyDeps) {
   // ---------------------------------------------------------------- 48-hour dispatch watch
 
   const checkLateDispatch = async () => {
-    if (d.isQuotaHit()) return;
+    if (d.isQuotaHit() || !fnOn('auto.lateDispatch')) return;
     try {
       const snap = await adminDb.collection('orders').where('status', 'in', ['CONFIRMED', 'PROCESSING', 'PACKED']).limit(500).get();
       const now = Date.now();

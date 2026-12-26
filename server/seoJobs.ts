@@ -1,6 +1,7 @@
 import type express from 'express';
 import crypto from 'crypto';
 import { jobsMustWait } from './dbBudget';
+import { fnOn } from './functionSwitches';
 
 // Scheduled SEO reports that run inside the store server itself (no Claude app or PC task needed):
 //   weekly report    every Monday 04:00 Pakistan time
@@ -234,7 +235,7 @@ export function registerSeoJobs(app: express.Express, d: Deps) {
   };
   let ticking = false;
   const tick = async () => {
-    if (ticking || jobsMustWait()) return;
+    if (ticking || jobsMustWait() || !fnOn('auto.seoReports')) return;
     ticking = true;
     try {
       for (const job of JOBS) await tryRun(job);

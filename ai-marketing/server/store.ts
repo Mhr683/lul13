@@ -38,6 +38,14 @@ async function call(pathname: string): Promise<Response> {
 }
 
 export const store = {
+  /** Functions of this app that the owner switched off (Admin → Control in the store) */
+  async switchedOff(): Promise<unknown[]> {
+    const r = await call('/api/internal/marketing/control');
+    if (!r.ok) throw new Error(`Store switches: HTTP ${r.status}`);
+    const { off } = await r.json();
+    if (!Array.isArray(off)) throw new Error('Store switches: no list');
+    return off;
+  },
   async info(): Promise<{ name: string; url: string }> {
     return (await call('/api/internal/marketing/store')).json();
   },

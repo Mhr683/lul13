@@ -11,6 +11,7 @@ import { askForAiKey } from './AiKeyNudge';
 
 import { SIZE, VOICE_START, cutOut, decodeVoice, pickMime, recordVideo, totalSeconds, type Frame, type Plan } from '../services/videoRender';
 import { ProVideoPanel } from './ProVideoPanel';
+import { controlled } from '../services/functionSwitches';
 
 /** A small JPEG of the main picture (base64, no prefix) for the AI to look at */
 function thumbOf(pic: HTMLImageElement | ImageBitmap, side = 384): string {
@@ -362,7 +363,7 @@ export const VideoMakerModal: React.FC<{ product: VideoProduct; onClose: (added:
 };
 
 // ------------------------------------------------------------------ the Shop Coach buttons
-export const VideoFixActions: React.FC<{ products: VideoProduct[]; onDone: () => void; onEdit: (productId: string) => void }> = ({ products, onDone, onEdit }) => {
+const VideoFixActionsOpen: React.FC<{ products: VideoProduct[]; onDone: () => void; onEdit: (productId: string) => void }> = ({ products, onDone, onEdit }) => {
   const [listOpen, setListOpen] = useState(false);
   const [making, setMaking] = useState<VideoProduct | null>(null);
   const [done, setDone] = useState<string[]>([]);
@@ -422,3 +423,5 @@ export const VideoFixActions: React.FC<{ products: VideoProduct[]; onDone: () =>
     </div>
   );
 };
+
+export const VideoFixActions = controlled('seller.aiVideo', VideoFixActionsOpen);

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { formatPKR } from '../services/abstractions';
 import { HelpDot } from './HelpDot';
 import { Callout, HowItWorks, Panel, chipTone, ui } from './SellerUi';
+import { useOff } from '../services/functionSwitches';
 
 // Seller Center → Earnings: the commission balance (server/sellerWallet.ts). Dues of COD orders the
 // seller sent with their own courier (the cash reached the seller), deposits with a transfer
@@ -35,6 +36,7 @@ const STATUS_LABEL: Record<string, string> = { PENDING: 'Waiting for the store',
 const date = (s: string) => new Date(s).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export const SellerWalletPanel: React.FC<{ api: Api; showToast: (m: string) => void }> = ({ api, showToast }) => {
+  const noDeposits = useOff('seller.wallet'); // Admin → Control
   const [w, setW] = useState<Wallet | null>(null);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
@@ -132,7 +134,8 @@ export const SellerWalletPanel: React.FC<{ api: Api; showToast: (m: string) => v
           </Callout>
         )}
 
-        {open && (
+        {open && noDeposits && <div className="p-3 rounded-xl border border-line bg-page">The store takes no new deposits here for now. Please write to the store in Messages.</div>}
+        {open && !noDeposits && (
           <div className="p-3 rounded-xl border border-line bg-page space-y-3">
             <div className="font-semibold">1. Send the money to the store</div>
             {w.payTo.length === 0 ? (

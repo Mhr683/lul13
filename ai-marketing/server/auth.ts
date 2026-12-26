@@ -8,6 +8,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { env } from './env';
 import { q, newId, now, tx } from './db';
 import { log } from './activity';
+import { fnOn } from './control';
 
 export type Role = 'OWNER' | 'ADMIN' | 'EDITOR' | 'VIEWER';
 const RANK: Record<Role, number> = { VIEWER: 1, EDITOR: 2, ADMIN: 3, OWNER: 4 };
@@ -72,7 +73,10 @@ export const signedIn: express.RequestHandler = async (req, res, next) => {
   const h = String(req.headers.authorization || '');
   if (!h.startsWith('Bearer ')) return res.status(401).json({ error: 'Please sign in.' });
   try {
-    (req as any).user = await userFromToken(h.slice(7).trim());
+    const user = await userFromToken(h.slice(7).trim());
+    // Closed for everybody but the owner (Admin → Control)
+    if (!user.superAdmin && !fnOn('members')) return res.status(403).json({ error: 'The owner has closed this app for the team for now.', code: 'SWITCHED_OFF' });
+    (req as any).user = user;
     next();
   } catch (e: any) {
     res.status(401).json({ error: e?.message?.includes('verified') ? e.message : 'Your sign-in has expired. Please sign in again.' });

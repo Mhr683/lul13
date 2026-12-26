@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
+  ToggleRight,
   LayoutDashboard,
   Package,
   ShoppingCart,
@@ -73,6 +74,7 @@ import { QuestionsInbox } from './QuestionsInbox';
 import { AdminTrafficPanel } from './AdminTrafficPanel';
 import { AdminSeoPanel } from './AdminSeoPanel';
 import { AdminIntegrationsPanel } from './AdminIntegrationsPanel';
+import { AdminControlPanel } from './AdminControlPanel';
 import { AdminPaymentKeysPanel } from './AdminPaymentKeysPanel';
 import { AdminShippingZonesEditor } from './AdminShippingZonesEditor';
 import { ADMIN_TABS, ROLE_LABELS, tabsForRole, type AdminTab } from '../services/adminRoles';
@@ -111,6 +113,29 @@ import {
   detectPriceCurrency,
   validateAIToolArgs,
 } from '../validation/validators';
+
+// The sections in the menu. Admin → Control uses the same names
+const ADMIN_MENU: { id: AdminTab; label: string; icon: any }[] = [
+  { id: 'AI_COMMAND_CENTER', label: 'AI Command Center', icon: Terminal },
+  { id: 'DASHBOARD', label: 'Executive Analytics', icon: LayoutDashboard },
+  { id: 'CONTROL', label: 'Control (on / off)', icon: ToggleRight },
+  { id: 'CATALOG', label: 'Products (all sellers)', icon: Package },
+  { id: 'ORDERS', label: 'Orders (all sellers)', icon: ShoppingCart },
+  { id: 'RETURNS', label: 'Returns & Complaints', icon: RotateCcw },
+  { id: 'GROWTH', label: 'Marketing & Growth', icon: Rocket },
+  { id: 'TRAFFIC', label: 'Traffic & Conversion', icon: Activity },
+  { id: 'SEO', label: 'SEO & Google', icon: SeoIcon },
+  { id: 'INTEGRATIONS', label: 'Integrations', icon: Plug },
+  { id: 'COUPONS', label: 'Promotions & Coupons', icon: Tag },
+  { id: 'REVIEWS', label: 'Client Reviews', icon: MessageSquare },
+  { id: 'QUESTIONS', label: 'Product Questions', icon: MessageCircleQuestion },
+  { id: 'AI_TASKS', label: 'AI Background Tasks', icon: Cpu },
+  { id: 'AUDIT_LOGS', label: 'Security Audit Log', icon: ShieldAlert },
+  { id: 'NOTIFICATIONS', label: 'Customer Inbox', icon: Inbox },
+  { id: 'SELLER_INBOX', label: 'Seller Messages', icon: MessageSquare },
+  { id: 'SELLERS', label: 'Sellers & Payouts', icon: Store },
+  { id: 'SETTINGS', label: 'Store & AI Settings', icon: Settings },
+];
 
 // Sections and which team role may use them: src/services/adminRoles.ts
 // Tabs remembered from before the listing work moved to Seller Center fall back to the dashboard
@@ -220,7 +245,25 @@ export const AdminDashboardView: React.FC<{
   // Only the sections of this person's role (the server enforces the same list); everything while
   // the profile is still loading
   const myRole = String(userProfile?.role || '').toUpperCase();
-  const allowedTabs = useMemo(() => (userProfile ? tabsForRole(myRole) : ADMIN_TABS), [userProfile, myRole]);
+  // Sections the owner closed for this role (Admin → Control); the server refuses them too
+  const [closedTabs, setClosedTabs] = useState<AdminTab[]>([]);
+  useEffect(() => {
+    if (!firebaseUser || !myRole || myRole === 'SUPER_ADMIN') return setClosedTabs([]);
+    let stop = false;
+    (async () => {
+      try {
+        const r = await fetch('/api/me/closed-sections', { headers: { Authorization: `Bearer ${await firebaseUser.getIdToken()}` } });
+        const d = await r.json();
+        if (!stop && Array.isArray(d.closed)) setClosedTabs(d.closed);
+      } catch {
+        // the menu shows all sections of the role; a closed one answers with the reason
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [firebaseUser, myRole]);
+  const allowedTabs = useMemo(() => (userProfile ? tabsForRole(myRole).filter((t) => !closedTabs.includes(t)) : ADMIN_TABS), [userProfile, myRole, closedTabs]);
   useEffect(() => {
     if (allowedTabs.length && !allowedTabs.includes(activeTab)) setActiveTab(allowedTabs.includes('DASHBOARD') ? 'DASHBOARD' : allowedTabs[0]);
   }, [allowedTabs, activeTab]);
@@ -2581,28 +2624,7 @@ export const AdminDashboardView: React.FC<{
             <span>↗</span>
           </a>
           <nav className="space-y-0.5 text-xs">
-            {(
-              [
-                { id: 'AI_COMMAND_CENTER', label: 'AI Command Center', icon: Terminal },
-                { id: 'DASHBOARD', label: 'Executive Analytics', icon: LayoutDashboard },
-                { id: 'CATALOG', label: 'Products (all sellers)', icon: Package },
-                { id: 'ORDERS', label: 'Orders (all sellers)', icon: ShoppingCart },
-                { id: 'RETURNS', label: 'Returns & Complaints', icon: RotateCcw },
-                { id: 'GROWTH', label: 'Marketing & Growth', icon: Rocket },
-                { id: 'TRAFFIC', label: 'Traffic & Conversion', icon: Activity },
-                { id: 'SEO', label: 'SEO & Google', icon: SeoIcon },
-                { id: 'INTEGRATIONS', label: 'Integrations', icon: Plug },
-                { id: 'COUPONS', label: 'Promotions & Coupons', icon: Tag },
-                { id: 'REVIEWS', label: 'Client Reviews', icon: MessageSquare },
-                { id: 'QUESTIONS', label: 'Product Questions', icon: MessageCircleQuestion },
-                { id: 'AI_TASKS', label: 'AI Background Tasks', icon: Cpu },
-                { id: 'AUDIT_LOGS', label: 'Security Audit Log', icon: ShieldAlert },
-                { id: 'NOTIFICATIONS', label: 'Customer Inbox', icon: Inbox },
-                { id: 'SELLER_INBOX', label: 'Seller Messages', icon: MessageSquare },
-                { id: 'SELLERS', label: 'Sellers & Payouts', icon: Store },
-                { id: 'SETTINGS', label: 'Store & AI Settings', icon: Settings },
-              ] as { id: AdminTab; label: string; icon: any }[]
-            )
+            {ADMIN_MENU
               .filter((item) => allowedTabs.includes(item.id))
               .map((item) => {
               const Icon = item.icon;
@@ -4097,6 +4119,7 @@ export const AdminDashboardView: React.FC<{
           {activeTab === 'TRAFFIC' && <AdminTrafficPanel />}
           {activeTab === 'SEO' && <AdminSeoPanel />}
           {activeTab === 'INTEGRATIONS' && <AdminIntegrationsPanel onOpenTab={setActiveTab} />}
+          {activeTab === 'CONTROL' && allowedTabs.includes('CONTROL') && <AdminControlPanel onOpenTab={setActiveTab} names={Object.fromEntries(ADMIN_MENU.map((m) => [m.id, m.label]))} />}
           {activeTab === 'SELLER_INBOX' && <AdminSellerInbox onUnreadChange={setSellerUnread} />}
 
           {activeTab === 'SETTINGS' && (

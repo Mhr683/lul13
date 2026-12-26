@@ -27,6 +27,7 @@ import { useStore } from '../context/StoreContext';
 import { codMaxOf, codRs } from '../services/codLimit';
 import { CustomerHelplineMessage, CustomerInquiryTicket } from '../types/store';
 import { canRecord, startRecording, toWavBase64, type Recording } from '../services/voiceRecorder';
+import { useOff } from '../services/functionSwitches';
 
 interface CustomerHelplineDrawerProps {
   isOpen: boolean;
@@ -42,7 +43,11 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
   initialOrderNumber,
 }) => {
   const { settings, userProfile } = useStore();
-  const [activeTab, setActiveTab] = useState<'AI_CHAT' | 'WHATSAPP' | 'EMAIL' | 'PHONE'>(initialTab);
+  const [chosenTab, setActiveTab] = useState<'AI_CHAT' | 'WHATSAPP' | 'EMAIL' | 'PHONE'>(initialTab);
+  // Switched off by the store (Admin → Control)
+  const noAiChat = useOff('store.helpChat');
+  const noForm = useOff('store.contactForm');
+  const activeTab = noAiChat && chosenTab === 'AI_CHAT' ? 'WHATSAPP' : chosenTab;
 
   // Sync tab if initialTab changes when opening
   useEffect(() => {
@@ -510,6 +515,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
 
         {/* 4 Interactive Channel Tabs */}
         <div className="bg-mist border-b border-line px-3 py-2 flex items-center gap-1.5 overflow-x-auto shrink-0 scrollbar-none">
+          {!noAiChat && (
           <button
             type="button"
             onClick={() => setActiveTab('AI_CHAT')}
@@ -522,6 +528,7 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
             <span>AI Support Chat</span>
           </button>
+          )}
 
           <button
             type="button"
@@ -1093,6 +1100,8 @@ export const CustomerHelplineDrawer: React.FC<CustomerHelplineDrawerProps> = ({
                     Submit Another Inquiry
                   </button>
                 </div>
+              ) : noForm ? (
+                <p className="p-3 rounded border border-line bg-mist text-xs text-soft">The form is closed for now. Please use WhatsApp or phone.</p>
               ) : (
                 <form onSubmit={handleTicketSubmit} className="space-y-3.5">
                   {ticketError && (

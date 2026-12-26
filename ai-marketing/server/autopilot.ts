@@ -10,6 +10,7 @@ import { saveImage, linkVideo } from './media';
 import { createPost, schedulePost, spend } from './posts';
 import { writeCaptions } from './ai';
 import { log, notify } from './activity';
+import { fnOn } from './control';
 
 export type Autopilot = {
   enabled: boolean;
@@ -174,6 +175,7 @@ const VIDEO_RULES =
   'Never write any price, amount or discount (prices change). Say it is available on Anokha Shopping Hub (name the seller shop if given), ask people to buy now, and, just before the product link, invite people to open their own shop and earn as a seller on Anokha: https://seller.anokhashopinghub.shop/';
 
 async function captionFor(ws: string, p: StoreProduct, ap: Autopilot, accounts: string[], extra = '', fallback?: string) {
+  if (!fnOn('aiTexts')) return { text: fallback ?? plainCaption(p), ai: false };
   const w = q.get<any>('SELECT name, standing_rules FROM workspaces WHERE id = ?', ws);
   const platforms = [...new Set(q.all<{ platform: string }>(`SELECT platform FROM social_accounts WHERE id IN (${accounts.map(() => '?').join(',')})`, ...accounts).map((a) => a.platform))];
   try {
@@ -199,6 +201,12 @@ export async function runAutopilot(ws: string, o: { force?: boolean } = {}) {
   const w = q.get<any>('SELECT id, store_link, status FROM workspaces WHERE id = ?', ws);
   const ap = autopilotOf(ws);
   if (!w || w.status !== 'ACTIVE' || !w.store_link || (!ap.enabled && !o.force)) return { made: 0 };
+  // Switched off by the owner (Admin → Control). Videos of earlier days count as passed, so they do not all go out
+  // together when it is switched on again; today's video still can
+  const closed = !fnOn('publish') || !fnOn('autopilot');
+  const videoOn = !closed && fnOn('dailyVideo');
+  if (ap.dailyVideo && !videoOn) for (const v of await store.dailyVideos().catch(() => [])) if (v.day < pkDay()) claimItem(ws, 'VIDEO', v.id);
+  if (closed) return { made: 0, note: 'Switched off in Admin → Control.' };
   const accounts = targetAccounts(ws, ap);
   if (!accounts.length) return { made: 0, note: 'No connected account.' };
   const owner = q.get<{ id: string }>("SELECT user_id id FROM memberships WHERE workspace_id = ? AND role = 'OWNER' LIMIT 1", ws)?.id || 'autopilot';
@@ -206,7 +214,7 @@ export async function runAutopilot(ws: string, o: { force?: boolean } = {}) {
   const day = pkDay();
 
   // 1) the store's daily AI video
-  if (ap.dailyVideo) {
+  if (ap.dailyVideo && videoOn) {
     for (const v of await store.dailyVideos().catch(() => [])) {
       if (!claimItem(ws, 'VIDEO', v.id)) continue;
       const m = linkVideo(ws, v.videoUrl, v.productId);
@@ -226,7 +234,7 @@ export async function runAutopilot(ws: string, o: { force?: boolean } = {}) {
   }
 
   // 2) product posts (made from 10 am, each for its own hour)
-  if (ap.productPosts > 0 && (o.force || pkHourNow() >= 10)) {
+  if (ap.productPosts > 0 && fnOn('productPosts') && (o.force || pkHourNow() >= 10)) {
     for (let i = 0; i < ap.productPosts; i++) {
       if (!claimItem(ws, 'SLOT', `${day}:${i}`)) continue;
       let product: StoreProduct | null = null;

@@ -3,6 +3,7 @@ import { RotateCcw, ImagePlus, X, ShieldCheck } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import type { Order } from '../types/store';
 import { RETURN_WINDOW_DAYS } from '../data/policies';
+import { useOff } from '../services/functionSwitches';
 
 // Customer Protection Policy on the order tracking page: within 7 days of delivery the buyer can ask
 // for a return or replacement (with pictures). The store reviews it; the result shows here.
@@ -29,6 +30,7 @@ async function authHeader(): Promise<Record<string, string>> {
 }
 
 export const ReturnRequestCard: React.FC<{ order: Order; token: string; onPolicy: () => void }> = ({ order, token, onPolicy }) => {
+  const closed = useOff('store.returns');
   const [request, setRequest] = useState<RequestInfo | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -84,6 +86,7 @@ export const ReturnRequestCard: React.FC<{ order: Order; token: string; onPolicy
   const at = deliveredAt(order);
   const daysLeft = order.status === 'DELIVERED' && at ? Math.max(0, Math.ceil((at + RETURN_WINDOW_DAYS * DAY - Date.now()) / DAY)) : 0;
   if (!daysLeft) return null;
+  if (closed) return <div className="rounded-lg p-4 border border-line bg-mist text-xs text-soft">Return requests cannot be sent here for now. Please contact us with the help button.</div>;
 
   const addPhotos = async (files: FileList | null) => {
     if (!files?.length) return;

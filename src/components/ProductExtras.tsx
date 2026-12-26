@@ -8,6 +8,7 @@ import type { Product } from '../types/store';
 import { formatMoney } from '../services/currency';
 import { hasOpenQuestionOn, markQuestionSeen, myQuestions, rememberQuestion } from '../services/myQuestions';
 import { productPath, spaClick } from '../services/storeLinks';
+import { controlled, useOff } from '../services/functionSwitches';
 
 // Product page extras (server side: server/productExtras.ts):
 //   - "Tell me when it's back" for out-of-stock products
@@ -164,7 +165,7 @@ const alertedIds = (): string[] => {
   }
 };
 
-export const BackInStockForm: React.FC<{ productId: string; defaultEmail?: string }> = ({ productId, defaultEmail = '' }) => {
+const BackInStockFormOpen: React.FC<{ productId: string; defaultEmail?: string }> = ({ productId, defaultEmail = '' }) => {
   const [email, setEmail] = useState(defaultEmail);
   const [done, setDone] = useState(() => alertedIds().includes(productId));
   const [sending, setSending] = useState(false);
@@ -241,7 +242,7 @@ export const BackInStockForm: React.FC<{ productId: string; defaultEmail?: strin
 
 const pairsCache = new Map<string, { id: string; count: number }[]>();
 
-export const BoughtTogether: React.FC<{
+const BoughtTogetherOpen: React.FC<{
   product: Product;
   products: Product[];
   onSelect: (p: Product) => void;
@@ -338,6 +339,7 @@ type PublicQuestion = { id: string; question: string; customerName: string; answ
 const questionsCache = new Map<string, PublicQuestion[]>();
 
 export const ProductQuestions: React.FC<{ productId: string; onCount?: (n: number) => void }> = ({ productId, onCount }) => {
+  const closed = useOff('store.questions');
   const [list, setList] = useState<PublicQuestion[] | null>(() => questionsCache.get(productId) || null);
   const [question, setQuestion] = useState('');
   const [name, setName] = useState(() => auth.currentUser?.displayName || '');
@@ -431,7 +433,7 @@ export const ProductQuestions: React.FC<{ productId: string; onCount?: (n: numbe
           <Check className="w-4 h-4 shrink-0" /> Thank you! Your question was sent to the seller. When they answer, you will see a
           notice in the app{emailed ? ' and get an email' : ''}, and the answer will show here.
         </div>
-      ) : (
+      ) : closed ? null : (
         <form onSubmit={submit} className="p-4 bg-page border border-line space-y-2.5 rounded-btn">
           <div className="text-sm font-semibold text-ink flex items-center gap-1.5">
             <MessageCircleQuestion className="w-4 h-4 text-brand" /> Ask a question about this product
@@ -481,3 +483,7 @@ export const ProductQuestions: React.FC<{ productId: string; onCount?: (n: numbe
     </div>
   );
 };
+
+export const BackInStockForm = controlled('store.stockAlerts', BackInStockFormOpen);
+
+export const BoughtTogether = controlled('store.boughtTogether', BoughtTogetherOpen);

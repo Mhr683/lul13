@@ -5,6 +5,7 @@ import { downloadCsv } from '../services/csvFile';
 import type { ProfitReport } from '../types/profitReport';
 import { HelpDot } from './HelpDot';
 import { Callout, Empty, Loading, Panel, SegTabs, ui } from './SellerUi';
+import { controlled } from '../services/functionSwitches';
 
 // Seller Center → Earnings: what is really left of the sales of a period (server/sellerProfit.ts). Every line comes
 // from recorded orders; a cost price that nobody entered is asked for here, never guessed.
@@ -108,7 +109,7 @@ const CostInput: React.FC<{ name: string; busy: boolean; onSave: (cost: number) 
   );
 };
 
-export const SellerProfitPanel: React.FC<{ api: Api; showToast: (m: string) => void }> = ({ api, showToast }) => {
+const SellerProfitPanelOpen: React.FC<{ api: Api; showToast: (m: string) => void }> = ({ api, showToast }) => {
   const [period, setPeriod] = useState<Period>('MONTH');
   const [days, setDays] = useState(() => rangeOf('MONTH'));
   const [data, setData] = useState<{ report: ProfitReport; notAllOrders: number } | null>(null);
@@ -296,3 +297,5 @@ export const SellerProfitPanel: React.FC<{ api: Api; showToast: (m: string) => v
     </Panel>
   );
 };
+
+export const SellerProfitPanel = controlled('seller.profit', SellerProfitPanelOpen);

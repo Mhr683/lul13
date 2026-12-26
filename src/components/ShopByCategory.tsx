@@ -4,13 +4,14 @@ import type { Product } from '../types/store';
 import { ADULT_ITEM } from '../services/adultItems';
 import { categoryPath, spaClick } from '../services/storeLinks';
 import { ProductImage } from './ProductImage';
+import { controlled } from '../services/functionSwitches';
 
 // Home page: the categories that have products, each shown with a picture of one of its own products (from the catalog that
 // is already loaded, nothing extra is asked from the server). Real links, so search engines can follow them too.
 
 const MOST = 8;
 
-export const ShopByCategory: React.FC<{
+const ShopByCategoryOpen: React.FC<{
   products: Product[];
   categories: Array<{ id: string; name: string }>;
   onOpen: (category: string) => void;
@@ -79,3 +80,5 @@ export const ShopByCategory: React.FC<{
     </section>
   );
 };
+
+export const ShopByCategory = controlled('store.categoriesBar', ShopByCategoryOpen);

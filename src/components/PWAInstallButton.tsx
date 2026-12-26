@@ -11,6 +11,7 @@ const PWAInstallModal: React.FC<{ isOpen: boolean; onClose: () => void }> = (pro
   ) : null;
 import { useStore } from '../context/StoreContext';
 import { portalAppName, portalFromLocation } from '../portalBranding';
+import { useOff } from '../services/functionSwitches';
 
 const BANNER_CLOSED_KEY = 'pwa_banner_closed';
 
@@ -19,7 +20,7 @@ interface PWAInstallButtonProps {
   className?: string;
 }
 
-export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
+const PWAInstallButtonOpen: React.FC<PWAInstallButtonProps> = ({
   variant = 'header',
   className = '',
 }) => {
@@ -163,3 +164,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     </>
   );
 };
+
+/** Customers' buttons can be switched off (Admin → Control); Seller Center and Admin keep theirs */
+export const PWAInstallButton: React.FC<PWAInstallButtonProps> = (props) =>
+  useOff('store.installApp') && portalFromLocation() === 'STOREFRONT' ? null : <PWAInstallButtonOpen {...props} />;

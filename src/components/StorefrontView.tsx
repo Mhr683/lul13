@@ -83,6 +83,7 @@ import { routingScore } from '../services/productShipping';
 import { ShipsBadge } from './ShipsBadge';
 import { CheckoutClosed, StoreClosedNotice } from './StoreClosedNotice';
 import { ORDERS_CLOSED, useCheckOpen, useStoreClosed } from '../services/storeOpen';
+import { useOff } from '../services/functionSwitches';
 import { CardPaymentStatus } from './CardPaymentStatus';
 import { OrderCancelBox } from './OrderCancelBox';
 import { HeroSlider, TrendingTicker } from './HeroSlider';
@@ -823,7 +824,18 @@ export const StorefrontView: React.FC = () => {
   // customer can switch with one tap (read only while the checkout is open)
   const addressBook = useCustomerBook(!!firebaseUser && subView === 'CHECKOUT');
   // The server is off: saved pages only, no orders (src/services/storeOpen.ts)
-  const { closed: storeClosed } = useStoreClosed();
+  const { closed: serverOff } = useStoreClosed();
+  // Functions the owner switched off (Admin → Control): the server refuses them, here their buttons are not shown
+  const ordersOff = useOff('store.orders');
+  const codesOff = useOff('store.codes');
+  const likesOff = useOff('store.likes');
+  const shareOff = useOff('store.share');
+  const wishlistOff = useOff('store.wishlist');
+  const recentOff = useOff('store.recentlyViewed');
+  const finderOff = useOff('store.addressFinder');
+  const currencyOff = useOff('store.currency');
+  const newShopsOff = useOff('seller.apply');
+  const storeClosed = serverOff || ordersOff;
   useCheckOpen(subView === 'CHECKOUT' || cartDrawerOpen);
   const [chosenAddressId, setChosenAddressId] = useState('');
   const chooseSavedAddress = (a: SavedAddress) => {
@@ -2199,6 +2211,7 @@ export const StorefrontView: React.FC = () => {
 
           {/* Primary actions */}
           <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+            {!wishlistOff && (
             <button
               onClick={() => setSubView('WISHLIST')}
               aria-label="Wishlist"
@@ -2209,6 +2222,7 @@ export const StorefrontView: React.FC = () => {
                 <span className="ml-0.5 text-xs font-mono tabular-nums text-ink">{wishlist.length}</span>
               )}
             </button>
+            )}
 
             {/* Show prices in the shopper's currency (payment stays in PKR); on phones it is in the menu */}
             <span className="hidden sm:flex">
@@ -2430,6 +2444,7 @@ export const StorefrontView: React.FC = () => {
               {menuReady && (
               <>
               {/* On phones these two live here instead of the header row */}
+              {!wishlistOff && (
               <button
                 type="button"
                 onClick={() => {
@@ -2441,10 +2456,13 @@ export const StorefrontView: React.FC = () => {
                 <span>Wishlist{wishlist.length ? ` (${wishlist.length})` : ''}</span>
                 <Heart className="w-4 h-4 text-neutral-500" />
               </button>
+              )}
+              {!currencyOff && (
               <div className="sm:hidden py-2 px-3 flex items-center justify-between text-sm font-semibold text-neutral-800">
                 <span>Show prices in</span>
                 <CurrencySelector />
               </div>
+              )}
 
               {navSections.map((section) => {
                 const isExpanded = mobileExpandedSection === section.id;
@@ -2799,6 +2817,7 @@ export const StorefrontView: React.FC = () => {
                           category={product.category}
                           className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
                         />
+                        {!wishlistOff && (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -2813,6 +2832,7 @@ export const StorefrontView: React.FC = () => {
                             }`}
                           />
                         </button>
+                        )}
                         {/* The real discount of this product, on the ribbon of the logo */}
                         {Number(product.compareAtPrice) > product.price && (
                           <span className="ribbon absolute -left-[3px] bottom-3 pointer-events-none">-{Math.round((1 - product.price / Number(product.compareAtPrice)) * 100)}%</span>
@@ -2913,7 +2933,7 @@ export const StorefrontView: React.FC = () => {
             </section>
 
             {/* What this visitor looked at before (saved on their device only) */}
-            {recentlyViewed.ids.length > 0 && (
+            {!recentOff && recentlyViewed.ids.length > 0 && (
               <div className="max-w-[1400px] mx-auto px-4 sm:px-6 pt-8">
                 <RecentlyViewedStrip
                   ids={recentlyViewed.ids}
@@ -2958,7 +2978,7 @@ export const StorefrontView: React.FC = () => {
             {/* Last month's Top Sellers (server/topSellers.ts) */}
             <TopSellersStrip onOpenShop={openShop} />
             {/* Every customer is invited to open their own shop */}
-            <BecomeSellerBanner settings={settings} />
+            {!newShopsOff && <BecomeSellerBanner settings={settings} />}
             {/* Section 3: Provenance, Quantitative Craftsmanship & Client Proof */}
             <section className="max-w-[1400px] mx-auto px-3 sm:px-6 pb-4">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start rounded-card bg-white border border-line p-5 sm:p-8">
@@ -3366,6 +3386,7 @@ export const StorefrontView: React.FC = () => {
                               category={product.category}
                               className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
                             />
+                            {!wishlistOff && (
                             <button
                               type="button"
                               onClick={(e) => {
@@ -3377,6 +3398,7 @@ export const StorefrontView: React.FC = () => {
                             >
                               <Heart className={`w-4 h-4 ${wishlist.includes(product.id) ? 'fill-sale text-sale' : ''}`} />
                             </button>
+                            )}
                             {/* The real discount of this product, on the ribbon of the logo */}
                             {Number(product.compareAtPrice) > product.price && (
                               <span className="ribbon absolute -left-[3px] bottom-3 pointer-events-none">-{Math.round((1 - product.price / Number(product.compareAtPrice)) * 100)}%</span>
@@ -3531,7 +3553,7 @@ export const StorefrontView: React.FC = () => {
                     videoAi={selectedProduct.videoAi}
                     alt={selectedProduct.name}
                     overlay={
-                      <ShareProductButton
+                      shareOff ? undefined : <ShareProductButton
                         variant="icon"
                         align="left"
                         productId={selectedProduct.id}
@@ -3695,6 +3717,7 @@ export const StorefrontView: React.FC = () => {
                         {selectedProduct.downloadPending ? 'Coming soon: download being added' : 'Add to Shopping Bag'}
                       </button>
 
+                      {!wishlistOff && (
                       <button
                         type="button"
                         onClick={() => toggleWishlist(selectedProduct.id)}
@@ -3707,6 +3730,7 @@ export const StorefrontView: React.FC = () => {
                           }`}
                         />
                       </button>
+                      )}
                     </div>
 
                     <button
@@ -3794,6 +3818,7 @@ export const StorefrontView: React.FC = () => {
                     )}
                   </div>
                   {selectedProduct.sellerId && <PdpSellerRating sellerId={selectedProduct.sellerId} />}
+                  {!likesOff && (
                   <div className="flex flex-wrap items-center gap-3 text-xs text-soft">
                     <span>Do you like this product?</span>
                     <ProductReactions
@@ -3803,6 +3828,7 @@ export const StorefrontView: React.FC = () => {
                       showToast={showToast}
                     />
                   </div>
+                  )}
                   {/* Unique product code (and barcode when the seller added one) */}
                   <div className="text-2xs text-soft font-mono">
                     Product code: <span className="text-ink font-semibold select-all">{selectedProduct.sku}</span>
@@ -3861,7 +3887,7 @@ export const StorefrontView: React.FC = () => {
             />
 
             {/* Recently viewed on this device */}
-            {recentlyViewed.ids.some((id) => id !== selectedProduct.id) && (
+            {!recentOff && recentlyViewed.ids.some((id) => id !== selectedProduct.id) && (
               <div className="pt-10 border-t border-line">
                 <RecentlyViewedStrip ids={recentlyViewed.ids} products={products} onSelect={handleSelectProduct} excludeId={selectedProduct.id} />
               </div>
@@ -4262,7 +4288,7 @@ export const StorefrontView: React.FC = () => {
                     )}
 
                     {/* Interactive Google Maps Live Address Auto-Detection */}
-                    {!digitalCart && (
+                    {!digitalCart && !finderOff && (
                     <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 border border-line-2 bg-white rounded-card">
                       <div className="min-w-0">
                         <span id="auto-detect-location-label" className="block text-xs font-semibold text-ink">
@@ -4292,7 +4318,7 @@ export const StorefrontView: React.FC = () => {
                       </button>
                     </div>
                     )}
-                    {!digitalCart && autoDetectLocation && (
+                    {!digitalCart && !finderOff && autoDetectLocation && (
                     <Suspense fallback={<div className="h-12 border border-line bg-black/[0.02]" />}>
                       <GoogleMapsAddressDetector
                         countryIso={countryIso}
@@ -5886,7 +5912,12 @@ export const StorefrontView: React.FC = () => {
         )}
 
         {/* ======================== 6. WISHLIST VIEW ======================== */}
-        {subView === 'WISHLIST' && (
+        {subView === 'WISHLIST' && wishlistOff && (
+          <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-7 sm:py-12">
+            <EmptyBox icon={<Heart />} title="The wishlist is closed for now" text="Your saved products are kept and come back when it opens again." action={{ label: 'Go to the shop', onClick: () => setSubView('HOME') }} />
+          </div>
+        )}
+        {subView === 'WISHLIST' && !wishlistOff && (
           <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-7 sm:py-12 space-y-5 sm:space-y-8">
             <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink">
               My Wishlist ({wishlist.length})
@@ -6077,6 +6108,7 @@ export const StorefrontView: React.FC = () => {
             {cart.length > 0 && (
               <div className="pt-4 border-t border-line space-y-4">
                 {/* Promotional Code Box */}
+                {!codesOff && (
                 <div>
                   <div className="flex gap-2">
                     <input
@@ -6117,6 +6149,7 @@ export const StorefrontView: React.FC = () => {
                     </div>
                   )}
                 </div>
+                )}
 
                 <div className="space-y-1.5 text-xs">
                   <div className="flex justify-between text-soft">

@@ -5,6 +5,7 @@ import type { Campaign } from '../services/promotions';
 import { formatPKR } from '../services/abstractions';
 import { formatMoney } from '../services/currency';
 import { heroSlides, pctOff, type HeroSlideData } from '../services/heroSlides';
+import { controlled } from '../services/functionSwitches';
 
 // Home page hero: slides that move by themselves (and with a swipe) — live campaigns, flash deals
 // with a running countdown, product videos, big discounts, new arrivals and the store's own slide.
@@ -130,7 +131,7 @@ const HeroVideo: React.FC<{ src: string; poster?: string; fill?: boolean; onStar
   );
 };
 
-export const HeroSlider: React.FC<{
+const HeroSliderOpen: React.FC<{
   products: P[];
   campaigns: Campaign[];
   settings: StoreSettings;
@@ -450,7 +451,7 @@ export const HeroSlider: React.FC<{
 };
 
 /** Products that scroll sideways on their own (tap one to open it; touching it pauses it) */
-export const TrendingTicker: React.FC<{
+const TrendingTickerOpen: React.FC<{
   products: P[];
   onOpen: (p: Product) => void;
   renderImage: (src: string, alt: string, className: string, eager: boolean) => React.ReactNode;
@@ -496,3 +497,7 @@ export const TrendingTicker: React.FC<{
     </div>
   );
 };
+
+export const HeroSlider = controlled('store.slider', HeroSliderOpen);
+
+export const TrendingTicker = controlled('store.trending', TrendingTickerOpen);

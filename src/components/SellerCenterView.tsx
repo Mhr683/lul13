@@ -103,6 +103,7 @@ import { HelperInvites, SellerHelpersTab } from './SellerHelpersTab';
 import { PushSwitch } from './PushSwitch';
 import { PUSH_CHANGED, keepPushAlive, pushIsOn, pushSupported, turnPushOn } from '../services/pushAlerts';
 import { helperTabs, type HelperArea, type HelperInvite } from '../services/shopHelpers';
+import { controlled, isOff, setShopOff, useOff } from '../services/functionSwitches';
 
 // Seller Center (/seller): marketplace sellers apply, then manage their own products, orders,
 // shipping/tracking and earnings. Everything goes through the /api/seller/* server routes.
@@ -323,7 +324,8 @@ export const SellerCenterView: React.FC = () => {
   // The signed-in user, or the one remembered from the last visit while Firebase restores the sign-in
   const uid = firebaseUser?.uid || userProfile?.uid;
 
-  type Me = { seller: SellerShop | null; commissionPercent: number | null; helper?: { areas: HelperArea[] } | null };
+  type Off = { id: string; name: string }[];
+  type Me = { seller: SellerShop | null; commissionPercent: number | null; helper?: { areas: HelperArea[] } | null; off?: Off };
   const cachedMe = readCache<Me>(ME_CACHE_KEY, uid);
   const [seller, setSeller] = useState<SellerShop | null>(cachedMe?.seller || null);
   const [commissionPercent, setCommissionPercent] = useState<number | null>(cachedMe?.commissionPercent ?? null);
@@ -331,6 +333,14 @@ export const SellerCenterView: React.FC = () => {
   // Set when this person helps the shop of somebody else, and what they may do there
   const [helper, setHelper] = useState<{ areas: HelperArea[] } | null>(cachedMe?.helper || null);
   const [invites, setInvites] = useState<HelperInvite[]>([]);
+  // Functions the store switched off for all shops or this one (Admin → Control): hidden here, refused by the server
+  const [switchedOff, setSwitchedOff] = useState<Off>(cachedMe?.off || []);
+  const takeOff = useCallback((list: unknown) => {
+    const next: Off = Array.isArray(list) ? list.filter((x) => x?.id && x?.name) : [];
+    setSwitchedOff((cur) => (cur.length === next.length && cur.every((x, i) => x.id === next[i].id) ? cur : next));
+  }, []);
+  useEffect(() => setShopOff(switchedOff.map((x) => x.id)), [switchedOff]);
+  const newShopsOff = useOff('seller.apply');
   const [loadingMe, setLoadingMe] = useState(!cachedMe);
   // The registration form shows only after the store has answered "no shop for this account" (before,
   // it showed while the answer was still on its way, and stayed on a slow or broken connection)
@@ -366,9 +376,10 @@ export const SellerCenterView: React.FC = () => {
       setCommissionPercent(data.commissionPercent);
       setHelper(data.helper || null);
       setInvites(data.invites || []);
+      takeOff(data.off);
       setMeCheckedFor(uid);
       meTries.current = 0;
-      writeCache(ME_CACHE_KEY, uid, { seller: data.seller, commissionPercent: data.commissionPercent, helper: data.helper || null });
+      writeCache(ME_CACHE_KEY, uid, { seller: data.seller, commissionPercent: data.commissionPercent, helper: data.helper || null, off: data.off || [] });
     } catch (err: any) {
       if (err.code === 'SIGNED_OUT') {
         setSeller(null);
@@ -383,7 +394,7 @@ export const SellerCenterView: React.FC = () => {
     } finally {
       setLoadingMe(false);
     }
-  }, [uid, showToast]);
+  }, [uid, showToast, takeOff]);
   const loadMeRef = useRef(loadMe);
   loadMeRef.current = loadMe;
   // A slow connection: say so while Seller Center opens
@@ -448,7 +459,8 @@ export const SellerCenterView: React.FC = () => {
   const lastAlerts = useRef<{ chats: number; newOrders: number } | null>(null);
   const checkAlerts = useCallback(async () => {
     try {
-      const d = await api<{ chats: number; chatOrders: number; newOrders: number }>('/api/seller/alerts');
+      const d = await api<{ chats: number; chatOrders: number; newOrders: number; off?: Off }>('/api/seller/alerts');
+      if (d.off) takeOff(d.off);
       const prev = lastAlerts.current;
       lastAlerts.current = { chats: d.chats, newOrders: d.newOrders };
       setAlerts({ chats: d.chats, newOrders: d.newOrders });
@@ -566,6 +578,8 @@ export const SellerCenterView: React.FC = () => {
   if (!uid) {
     // Seller app home page: offers, benefits, how it works, FAQ, with the sign-up / login box
     return shell(
+      <>
+      {newShopsOff && <p className="mx-auto max-w-6xl px-4 pt-4 text-sm font-semibold text-amber-950" data-new-shops-closed>New shops are not accepted at the moment. If you have a shop, please log in below.</p>}
       <SellerLanding
         authPanel={
           <AuthPanel
@@ -576,6 +590,7 @@ export const SellerCenterView: React.FC = () => {
           />
         }
       />
+      </>
     );
   }
 
@@ -583,6 +598,12 @@ export const SellerCenterView: React.FC = () => {
     return shell(
       <>
       <HelperInvites api={api} invites={invites} onAnswered={loadMe} showToast={showToast} />
+      {newShopsOff ? (
+        <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-2" data-new-shops-closed>
+          <h1 className="text-[22px] font-bold tracking-tight">New shops are not accepted at the moment</h1>
+          <p className="text-sm text-soft">Please come back later. {storeName} opens applications again here.</p>
+        </div>
+      ) : (
       <SellerOnboardingWizard
         uid={uid}
         storeName={storeName}
@@ -599,6 +620,7 @@ export const SellerCenterView: React.FC = () => {
         defaultName={firebaseUser?.displayName || userProfile?.name || ''}
         onSubmitted={loadMe}
       />
+      )}
       </>
     );
   }
@@ -710,6 +732,14 @@ export const SellerCenterView: React.FC = () => {
     RULES: { title: 'Seller rules', description: 'The rules every shop on the marketplace follows.', help: 'seller.tab.RULES' },
   };
   const byId = Object.fromEntries(tabs.map((t) => [t.id, t]));
+  const offIds = new Set(switchedOff.map((x) => x.id));
+  const hiddenTabs = new Set<string>([
+    ...(offIds.has('seller.traffic') ? ['TRAFFIC'] : []),
+    ...(offIds.has('seller.bundles') ? ['BUNDLES'] : []),
+    ...(offIds.has('seller.codes') ? ['CODES'] : []),
+    ...(offIds.has('seller.design') ? ['DESIGN'] : []),
+    ...(offIds.has('seller.assistant') && offIds.has('seller.aiKeys') ? ['AI'] : []),
+  ]);
   const groups = [
     { label: 'Overview', tabs: [byId.DASHBOARD, byId.TRAFFIC] },
     { label: 'Sales', tabs: [byId.ORDERS, byId.RETURNS] },
@@ -719,10 +749,10 @@ export const SellerCenterView: React.FC = () => {
     { label: 'Growth', tabs: [byId.BUNDLES, byId.CODES, byId.DESIGN, byId.AI] },
     { label: 'Account', tabs: [byId.PROFILE, byId.HELPERS, { id: 'RULES', label: 'Seller rules', icon: ShieldCheck }] },
   ]
-    .map((g) => ({ ...g, tabs: g.tabs.filter((t) => !allowed || allowed.includes(t.id)) }))
+    .map((g) => ({ ...g, tabs: g.tabs.filter((t) => !hiddenTabs.has(t.id) && (!allowed || allowed.includes(t.id))) }))
     .filter((g) => g.tabs.length);
   // A helper opens on the first page they may use (the saved page may be the owner's)
-  const page = (!allowed || allowed.includes(tab) ? tab : allowed[0]) as Tab;
+  const page = (hiddenTabs.has(tab) ? allowed?.find((t) => !hiddenTabs.has(t)) || 'DASHBOARD' : !allowed || allowed.includes(tab) ? tab : allowed[0]) as Tab;
   const leaveShop = async () => {
     if (!window.confirm(`Stop helping ${seller.shopName}? You need a new invitation to come back.`)) return;
     try {
@@ -814,8 +844,13 @@ export const SellerCenterView: React.FC = () => {
         ) : null
       }
     >
+      {switchedOff.length > 0 && (
+        <div role="status" data-switched-off className="w-full p-3 rounded-xl text-xs border bg-amber-50 border-amber-200 text-amber-950">
+          <strong>Switched off by the store for now:</strong> {switchedOff.map((x) => x.name).join(' · ')}. Questions? Please write to the store.
+        </div>
+      )}
       {/* Asks shops without their own free AI key to add one (welcome step + when the free uses run out) */}
-      {!helper && (
+      {!helper && !offIds.has('seller.aiKeys') && (
       <AiKeyNudge
         onAddKey={() => {
           setTab('AI');
@@ -843,9 +878,11 @@ export const SellerCenterView: React.FC = () => {
       {page === 'AI' && (
         <div className="space-y-4">
           {/* The seller's own free Gemini keys (shown first): their AI work uses these first */}
+          {!offIds.has('seller.aiKeys') && (
           <div className="bg-white">
             <AdminAiKeysPanel apiBase="/api/seller/ai-keys" forSeller />
           </div>
+          )}
           <SellerAiAssistant
             shopName={seller.shopName}
             call={api}
@@ -897,7 +934,7 @@ export const SellerCenterView: React.FC = () => {
         ) : (
           <Loading text="Loading your profile..." />
         ))}
-      {page === 'PROFILE' && sellerPrivate && <SellerCourierChoice />}
+      {page === 'PROFILE' && sellerPrivate && !offIds.has('seller.couriers') && <SellerCourierChoice />}
       {page === 'PROFILE' && (
         // The rules this shop has agreed to follow
         <details className={`group ${ui.card}`}>
@@ -928,7 +965,7 @@ export const SellerCenterView: React.FC = () => {
 // Safe fixes that stop the account health from getting worse (never prices, the score or settings):
 // hide live products with no stock, and write clearer descriptions. Runs daily by itself unless
 // the seller switches it off; "Fix now" runs it at once after showing what will change.
-const AutoFixBox: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+const AutoFixBoxOpen: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const { showToast } = useStore();
   const [plan, setPlan] = useState<{ enabled: boolean; lastRunAt: string | null; hide: { id: string; name: string }[]; rewrite: { id: string; name: string }[] } | null>(null);
   const [open, setOpen] = useState(false);
@@ -1043,7 +1080,7 @@ let pendingEditId: string | null = null;
 
 // Shop Coach: listings that use a famous brand's name. "Self fix it" lets the coach fix them all;
 // "Fix it myself" lists them, each with Edit to open its form.
-const BrandFixActions: React.FC<{
+const BrandFixActionsOpen: React.FC<{
   products: { id: string; name: string; brand: string }[];
   onDone: () => void;
   onEdit: (productId: string) => void;
@@ -1097,7 +1134,7 @@ const BrandFixActions: React.FC<{
 };
 
 // Writes every short description with AI in the background, with progress
-const RewriteAllButton: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+const RewriteAllButtonOpen: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const { showToast } = useStore();
   const [job, setJob] = useState<{ total: number; done: number; failed: number; running: boolean; error?: string } | null>(null);
   const [starting, setStarting] = useState(false);
@@ -1158,7 +1195,7 @@ const RewriteAllButton: React.FC<{ onDone: () => void }> = ({ onDone }) => {
 
 // ------------------------------------------------------------------ flash deal on one product
 
-const FlashDealBox: React.FC<{ productId: string; price: number; current: { price: string; endsAt: string } | null }> = ({ productId, price, current }) => {
+const FlashDealBoxOpen: React.FC<{ productId: string; price: number; current: { price: string; endsAt: string } | null }> = ({ productId, price, current }) => {
   const { showToast } = useStore();
   const [deal, setDeal] = useState(current);
   const [dealPrice, setDealPrice] = useState('');
@@ -1698,7 +1735,9 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
   }, []);
   const [coach, setCoach] = useState<Coach | null>(memo.coach || null);
   const [coachBusy, setCoachBusy] = useState(false);
+  const coachOff = useOff('seller.coach'); // Admin → Control
   const loadCoach = useCallback(async (fresh = false) => {
+    if (isOff('seller.coach')) return;
     setCoachBusy(true);
     try {
       const d = await api(`/api/seller/coach${fresh ? '?fresh=1' : ''}`);
@@ -1712,7 +1751,7 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
   }, []);
   useEffect(() => {
     loadCoach();
-  }, [loadCoach]);
+  }, [loadCoach, coachOff]);
   const toShip = (orders || []).filter((o) => OPEN_STATUSES.includes(o.status)).length;
   const onTheWay = (orders || []).filter((o) => ['SHIPPED', 'OUT_FOR_DELIVERY'].includes(o.status)).length;
   const cards = [
@@ -1738,14 +1777,16 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
 
       {/* Today: new orders and products running out */}
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="New orders today" value={coach ? coach.newOrdersToday ?? 0 : '…'} icon={ShoppingCart} tone="bg-emerald-100 text-emerald-800" onClick={() => onGo('ORDERS')} />
+        <Stat label="New orders today" value={coach ? coach.newOrdersToday ?? 0 : coachOff ? '–' : '…'} icon={ShoppingCart} tone="bg-emerald-100 text-emerald-800" onClick={() => onGo('ORDERS')} />
         <div className={`${ui.card} sm:col-span-2 transition-shadow hover:shadow-md`}>
         <button type="button" onClick={() => onGo('PRODUCTS')} className="w-full p-4 text-left cursor-pointer">
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-semibold text-mute">Running low (5 or fewer left)</div>
             {lowStock.length > 0 && <span className={`${ui.chip} ${chipTone.amber}`}>{lowStock.length} product{lowStock.length === 1 ? '' : 's'}</span>}
           </div>
-          {!coach ? (
+          {!coach && coachOff ? (
+            <div className="mt-2 text-[13px] text-mute">Not counted while the Shop Coach is switched off. Open Products to see your stock.</div>
+          ) : !coach ? (
             <div className="mt-2 h-4 w-40 rounded bg-mist animate-pulse" />
           ) : !lowStock.length ? (
             <div className="mt-2 text-[13px] text-emerald-700 font-semibold">✓ All live products have enough stock.</div>
@@ -1772,6 +1813,7 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
       </div>
 
       {/* Shop Coach: health, charts and what to fix (also in the AI Assistant) */}
+      {!coachOff && (
       <Panel
         icon={<Bot className="w-4 h-4" />}
         title="Shop Coach"
@@ -1836,6 +1878,7 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
         )}
        </div>
       </Panel>
+      )}
 
       <HowItWorks title="When an order comes in: the 4 steps">
         <ol className="list-decimal pl-5 space-y-1">
@@ -1924,7 +1967,7 @@ const AlertsSetupCard: React.FC = () => {
 };
 
 // "AI replies to customers when I am away": always on top of Orders, also when there is no order yet
-const ChatAiSwitch: React.FC = () => {
+const ChatAiSwitchOpen: React.FC = () => {
   const { showToast } = useStore();
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
@@ -2123,6 +2166,7 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
   };
 
   const pickedLabel = filter === 'ALL' ? 'All orders' : PARCEL_BOXES.find((b) => b.id === filter)?.label;
+  const readOnly = useOff('seller.orders'); // Admin → Control: the store does the steps
 
   const isHelper = React.useContext(HelperMode);
 
@@ -2179,7 +2223,7 @@ const OrdersTab: React.FC<{ refreshKey?: string }> = ({ refreshKey }) => {
             <SellerOrderCard
               key={o.id}
               order={o}
-              busy={busy === o.id}
+              busy={busy === o.id || readOnly}
               act={act}
               chatUnread={chatUnread[o.id] || 0}
               onChatRead={() => setChatUnread((u) => ({ ...u, [o.id]: 0 }))}
@@ -2547,7 +2591,7 @@ const ParcelHistory: React.FC<{ order: SellerOrder }> = ({ order: o }) => {
 };
 
 /** Cash on delivery, not sent yet: what became of this customer's earlier orders on the store (three numbers, nothing else) */
-const CustomerRecordCheck: React.FC<{ orderId: string }> = ({ orderId }) => {
+const CustomerRecordCheckOpen: React.FC<{ orderId: string }> = ({ orderId }) => {
   const { showToast } = useStore();
   const [record, setRecord] = useState<{ delivered: number; cancelled: number; cameBack: number } | null>(null);
   const [asking, setAsking] = useState(false);
@@ -2639,7 +2683,8 @@ const SellerOrderCard: React.FC<{
   const doStep = (key: string) =>
     key === 'LABEL' || key === 'READY' ? act(o, { step: key }, '/api/seller/orders/step') : act(o, { status: key });
   // Supplier-app items are sent by the supplier, so the store's courier is not booked for them
-  const showCourierBox = !closed && (o.courierBooking?.trackingNumber || (!hasSupplier && !shipped && o.status !== 'PENDING_CONFIRMATION' && apiCouriers.couriers.length > 0));
+  const couriersOff = useOff('seller.couriers'); // Admin → Control
+  const showCourierBox = !closed && (!couriersOff || o.courierBooking?.trackingNumber) && (o.courierBooking?.trackingNumber || (!hasSupplier && !shipped && o.status !== 'PENDING_CONFIRMATION' && apiCouriers.couriers.length > 0));
   const trackingWhatsApp = whatsAppLink(
     o.customerPhone,
     `Hello ${o.customerName}!\n\nYour order #${o.orderNumber} has been handed to ${o.courierName || 'the courier'}.\n` +
@@ -3012,6 +3057,9 @@ const emptyProduct = {
 type ProductFilter = 'ALL' | 'ACTIVE' | 'DRAFT' | 'OUT' | 'ARCHIVED';
 
 const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: string }> = ({ uid, categoryNames, shipsFrom }) => {
+  // Admin → Control
+  const addOff = useOff('seller.addProducts');
+  const editOff = useOff('seller.editProducts');
   const { showToast } = useStore();
   const isHelper = React.useContext(HelperMode);
   const [products, setProducts] = useState<ListProduct[] | null>(() => readCache<ListProduct[]>(PRODUCTS_CACHE_KEY, uid));
@@ -3470,14 +3518,14 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               upload={uploadMedia}
               onError={showToast}
               makeWhite={
-                kind.ships && !isHelper
+                kind.ships && !isHelper && !isOff('seller.whiteBackground')
                   ? async (url) =>
                       String((await api('/api/seller/media/white-background', { method: 'POST', body: JSON.stringify({ url }) })).url)
                   : undefined
               }
             />
             {/* Shop Coach's video maker: an ad made from the saved pictures (needs the product saved once) */}
-            {!editing.videoUrl && !isHelper && (
+            {!editing.videoUrl && !isHelper && !isOff('seller.aiVideo') && (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-2xs">
                 {editing.id && editing.images.length ? (
                   <button type="button" onClick={() => setVideoFor(true)} className={ui.primary}>
@@ -3559,7 +3607,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           </div>
           )}
           <FormSection n={4} title="Description" hint="What it is, and its key features as bullet points" />
-          {!isHelper && (
+          {!isHelper && !isOff('seller.aiTexts') && (
           <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-violet-50/70 border border-violet-200">
             <span className="text-2xs text-violet-950">Let AI write the description and key features from the name and category. <HelpDot id="seller.product.ai" /></span>
             <button
@@ -3730,14 +3778,16 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               {archiving ? 'Saving images...' : 'Save images to store'}
             </button>
           )}
-          {!isHelper && (
+          {!isHelper && !addOff && (
           <button type="button" onClick={() => setBulkOpen(true)} className={ui.secondary}>
             <Upload className="w-4 h-4" /> CSV / Bulk listing <HelpDot id="seller.bulk" />
           </button>
           )}
+          {!addOff && (
           <button type="button" onClick={() => setEditing({ ...emptyProduct })} className={ui.primary}>
             <Plus className="w-4 h-4" /> New product <HelpDot id="seller.product.new" />
           </button>
+          )}
         </div>
       </div>
 
@@ -3757,7 +3807,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           <Package className="w-9 h-9 mx-auto text-faint" />
           <p className="text-sm font-semibold">No products yet</p>
           <p className="text-xs text-mute">Add your first product, or upload many at once from a CSV file.</p>
-          <div className="flex justify-center gap-2 pt-1">
+          <div className={addOff ? 'hidden' : 'flex justify-center gap-2 pt-1'}>
             {!isHelper && (
             <button type="button" onClick={() => setBulkOpen(true)} className={ui.secondary}>
               <Upload className="w-4 h-4" /> CSV / Bulk listing
@@ -3826,7 +3876,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                   )}
                 </div>
                 <div className="mt-auto pt-2 flex flex-wrap items-center gap-1">
-                  <button type="button" disabled={opening === p.id} onClick={() => openEditor(p)} className={`${ui.secondary} !px-2 !py-1.5`}>
+                  <button type="button" disabled={opening === p.id || editOff} title={editOff ? 'Switched off by the store for now' : undefined} onClick={() => openEditor(p)} className={`${ui.secondary} !px-2 !py-1.5`}>
                     {opening === p.id ? 'Opening...' : 'Edit'}
                   </button>
                   {p.status === 'ACTIVE' && !p.adminHidden && (
@@ -3840,7 +3890,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                   )}
                   <button
                     type="button"
-                    disabled={!!opening}
+                    disabled={!!opening || addOff}
                     onClick={() => openEditor(p, true)}
                     aria-label={`Copy ${p.name}`}
                     title="Make a new product from this one"
@@ -5256,3 +5306,11 @@ const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onS
     </form>
   );
 };
+
+// Parts the store can switch off (Admin → Control)
+const AutoFixBox = controlled('seller.aiTexts', AutoFixBoxOpen);
+const BrandFixActions = controlled('seller.aiTexts', BrandFixActionsOpen);
+const RewriteAllButton = controlled('seller.aiTexts', RewriteAllButtonOpen);
+const FlashDealBox = controlled('seller.deals', FlashDealBoxOpen);
+const ChatAiSwitch = controlled('seller.chatAi', ChatAiSwitchOpen);
+const CustomerRecordCheck = controlled('seller.customerRecord', CustomerRecordCheckOpen);

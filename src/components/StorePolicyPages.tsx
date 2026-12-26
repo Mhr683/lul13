@@ -28,6 +28,7 @@ import { CUSTOMER_PROTECTION } from '../data/policies';
 import { ACCOUNT_DELETION } from '../data/accountDeletion';
 import { PUSH_PRIVACY } from '../data/pushPrivacy';
 import { DeleteAccountPanel } from './DeleteAccount';
+import { useOff } from '../services/functionSwitches';
 
 export type PolicyPageType =
   | 'REFUND_POLICY'
@@ -76,6 +77,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
   const [contactMessage, setContactMessage] = useState('');
   const [contactSubmitted, setContactSubmitted] = useState(false);
   const [contactSending, setContactSending] = useState(false);
+  const noForm = useOff('store.contactForm'); // Admin → Control
   const [contactError, setContactError] = useState('');
 
   const handleContactSubmit = async (e: React.FormEvent) => {
@@ -478,6 +480,8 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                         Submit Another Message
                       </button>
                     </div>
+                  ) : noForm ? (
+                    <p className="p-4 rounded border border-line bg-mist text-xs text-soft">The form is closed for now. Please use WhatsApp or phone.</p>
                   ) : (
                     <form onSubmit={handleContactSubmit} className="space-y-4">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

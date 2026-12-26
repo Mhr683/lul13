@@ -150,6 +150,8 @@ import { SELLER_CODE_SHAPE, cleanCode, codeDiscount, codeProblem } from './src/s
 import { registerCheckoutEmailRoutes, isEmailVerifiedFor, normEmail } from './server/checkoutEmail';
 import { emailCodeSignInOn, registerEmailSignInRoutes } from './server/emailSignIn';
 import { buyerOwns } from './server/orderAccess';
+import { fnOn, offForMarketing, offForPages, offText, sectionClosed } from './server/functionSwitches';
+import { closedForShop, customerGuard, refuse, registerControlCenter } from './server/controlCenter';
 
 dotenv.config();
 
@@ -459,7 +461,8 @@ async function requireAdmin(
     // Manager cannot open payouts or settings through the API either. An admin route that belongs to
     // no section is for the owner and admins only (closed by default for team roles).
     const area = adminAreaOfPath(req.originalUrl.split('?')[0]);
-    if (area ? !roleCanUseTab(role, area) : !hasFullAdminAccess(role)) {
+    // (The owner can also close a section for a role: Admin → Control)
+    if (area ? !roleCanUseTab(role, area) || sectionClosed(role, area) : !hasFullAdminAccess(role)) {
       return res.status(403).json({
         error: `Your role (${ROLE_LABELS[String(role).toUpperCase()] || role}) does not have access to this section.`,
         code: 'ROLE_AREA_FORBIDDEN',
@@ -502,7 +505,7 @@ async function requireAdmin(
 async function staffCanUse(decoded: any, area: AdminTab): Promise<boolean> {
   try {
     const role = String((await resolveUserRole(decoded)) || '').toUpperCase();
-    if (!ALLOWED_ADMIN_ROLES.includes(role) || !roleCanUseTab(role, area)) return false;
+    if (!ALLOWED_ADMIN_ROLES.includes(role) || !roleCanUseTab(role, area) || sectionClosed(role, area)) return false;
     if (!(await hasLiveSession(admin.auth(), decoded))) return false;
     if (role === 'SUPER_ADMIN' && adminStepUpRequired() && !(await hasLiveStepUp(admin.auth(), decoded))) return false;
     return true;
@@ -520,6 +523,8 @@ function requireAdminOrSeller(req: express.Request, res: express.Response, next:
       if (shop.exists && shop.data()?.status === 'APPROVED') {
         // marks a seller's request (sellers without their own AI key have a daily free limit)
         (req as any).asSeller = true;
+        const closed = closedForShop(req, String((req as any).user.uid));
+        if (closed) return refuse(res, closed);
         return next();
       }
     } catch {}
@@ -635,6 +640,9 @@ app.use((req, _res, next) => {
   next();
 });
 app.use(express.json({ limit: '10mb' }));
+// Functions the owner switched off (Admin → Control): refused here, before any route. What a shop may use is decided
+// where the shop is known (requireSeller, requireAdminOrSeller)
+app.use(customerGuard);
 // The "Yes, it's me" button on the emailed admin-login page posts a plain form
 app.use('/api/auth/step-up/email', express.urlencoded({ extended: false, limit: '4kb' }));
 
@@ -3169,7 +3177,7 @@ app.get('/api/catalog/bootstrap', (_req, res) => {
     success: true,
     settings: catalogStore.settings(),
     categories: catalogStore.categories(),
-    coupons: catalogStore.coupons(),
+    coupons: fnOn('store.codes') ? catalogStore.coupons() : [],
     reviews: catalogStore.reviews(),
     // Meta Pixel for the customer store (src/services/metaPixel.ts); a Pixel ID is public, not a secret
     // ('' while a service is switched off in Admin → Integrations: the browser then never loads it)
@@ -3182,7 +3190,9 @@ app.get('/api/catalog/bootstrap', (_req, res) => {
     // the footer links to /blog only once a guide is published
     hasBlog: seo.publishedPosts().length > 0,
     // customers may sign in with an e-mail code (server/emailSignIn.ts)
-    codeSignIn: emailCodeSignInOn(),
+    codeSignIn: emailCodeSignInOn() && fnOn('store.emailLogin'),
+    // functions the owner switched off (Admin → Control): the pages hide them
+    off: offForPages(),
   });
 });
 
@@ -4517,6 +4527,9 @@ app.post('/api/orders/create', async (req, res) => {
     // keeps the customer, order numbers and tracking key it was given when it was queued
     const replay: { userId: string | null; token: string; numbers: Record<string, string>; key?: string; agreed?: number } | null =
       req.headers['x-anokha-replay'] === ORDER_REPLAY_SECRET && req.body?._replay ? req.body._replay : null;
+    // Switched off in Admin → Control: no new orders, codes or bundles. An order already waiting keeps what it was promised
+    if (!replay && !fnOn('store.orders')) return refuse(res, 'store.orders');
+    const codesOff = !replay && !fnOn('store.codes');
 
     // Optional Firebase ID token for logged-in users; guest if missing
     let userId: string | null = replay ? replay.userId || null : null;
@@ -4860,7 +4873,7 @@ app.post('/api/orders/create', async (req, res) => {
     };
     // The ids this checkout's orders get (by the catalog copy; exact inside the transaction)
     // Bundles whose products are all in this cart (server/bundles.ts)
-    const cartBundles = await bundles.forProducts((items as any[]).map((it) => String(it.productId)));
+    const cartBundles = replay || fnOn('store.bundles') ? await bundles.forProducts((items as any[]).map((it) => String(it.productId))) : [];
     let bundleUses: BundleUse[] = [];
     let triedIds = Array.from(new Set((items as any[]).map((it) => String((catalogStore.product(String(it.productId)) as any)?.sellerId || HOUSE_SELLER_ID)))).map((sid) => namesFor(sid).id);
     let hadOrder = false;
@@ -4947,10 +4960,10 @@ app.post('/api/orders/create', async (req, res) => {
         // Whether it counts for this cart is decided in step E
         const wantedCode = typeof couponCode === 'string' ? cleanCode(couponCode) : '';
         const welcome = welcomeOf(storeSettings);
-        const isWelcomeCode = Boolean(welcome.enabled && wantedCode && wantedCode === String(welcome.code).toUpperCase());
+        const isWelcomeCode = Boolean(!codesOff && welcome.enabled && wantedCode && wantedCode === String(welcome.code).toUpperCase());
         let couponData: any = null;
         let couponRef: FirebaseFirestore.DocumentReference | null = null;
-        if (wantedCode) {
+        if (wantedCode && !codesOff) {
           const cSnap = await transaction.get(adminDb.collection('coupons').where('code', '==', wantedCode).limit(1));
           let found: FirebaseFirestore.DocumentSnapshot | undefined = cSnap.docs[0];
           if (!found && !isWelcomeCode && SELLER_CODE_SHAPE.test(wantedCode)) found = await transaction.get(adminDb.collection('seller_codes').doc(wantedCode));
@@ -5072,7 +5085,13 @@ app.post('/api/orders/create', async (req, res) => {
 
         // Step E: What the code takes off, by the same rules the cart shows (src/services/discountCodes.ts)
         const codeLines = orderItems.map((it) => ({ sellerId: itemSeller.get(it) || HOUSE_SELLER_ID, amount: it.price * it.quantity - (it.bundleOff || 0) }));
-        const codeWrong = couponData ? codeProblem(couponData, codeLines) : wantedCode && !isWelcomeCode ? `The code ${wantedCode} is not valid.` : '';
+        const codeWrong = couponData
+          ? codeProblem(couponData, codeLines)
+          : wantedCode && !isWelcomeCode
+            ? codesOff
+              ? offText('store.codes')
+              : `The code ${wantedCode} is not valid.`
+            : '';
         if (codeWrong) {
           couponData = null;
           couponRef = null;
@@ -5854,6 +5873,7 @@ app.post('/api/orders/cancel', async (req, res) => {
       } catch {}
     }
   }
+  if (!callerIsAdmin && !fnOn('store.cancel')) return refuse(res, 'store.cancel');
 
   try {
     let orderDocRef = orderId ? adminDb.collection('orders').doc(orderId) : null;
@@ -6943,8 +6963,27 @@ const dailyVideo = registerDailyVideo(app, {
 });
 
 
+// Admin → Control: the owner's switches for every function of the four programs
+let marketingAskedAt = 0;
+registerControlCenter(app, {
+  adminDb,
+  requireAuth,
+  requireSuperAdmin,
+  roleOf: async (req) => {
+    const decoded = await admin.auth().verifyIdToken(String(req.headers.authorization || '').slice(7).trim());
+    return String((await resolveUserRole(decoded)) || '');
+  },
+  settings: () => catalogStore.settings(),
+  marketingAskedAt: () => marketingAskedAt,
+  audit: (who, action, details) => writeAudit(who.uid, who.name, action, 'Control', details),
+});
+
 // Read-only, signed product feed for the separate AI Marketing app (ai-marketing/)
 registerMarketingInternal(app, {
+  switchedOff: () => {
+    marketingAskedAt = Date.now();
+    return offForMarketing();
+  },
   liveProducts,
   product: (id) => (catalogStore.ready ? catalogStore.product(id) : null),
   priceOf,

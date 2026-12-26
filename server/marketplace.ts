@@ -19,6 +19,8 @@ import { cleanReturnAddress } from '../src/services/sellerAddress';
 import { buildProfitReport, orderMoney, pkDayOf } from './sellerProfit';
 import { customerRecord, type CustomerRecord } from './customerRecord';
 import { orderForHelper, ownerOnlyProduct, shopForHelper, type ShopHelpers } from './shopHelpers';
+import { fnOn, offForShop } from './functionSwitches';
+import { closedForShop, refuse } from './controlCenter';
 
 // Marketplace: seller applications, the Seller Center API (own shop, products, orders, earnings)
 // and the admin side (approve/suspend sellers, commission, payouts).
@@ -148,6 +150,9 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
         if (seller.status !== 'APPROVED') {
           return res.status(403).json({ error: 'Your seller account is not approved yet.', code: `SELLER_${seller.status}` });
         }
+        // Functions the store switched off, for all shops or for this one (Admin → Control)
+        const closed = closedForShop(req, String((req as any).user.uid), Boolean(helper));
+        if (closed) return refuse(res, closed);
         (req as any).seller = seller;
         next();
       } catch (err) {
@@ -352,7 +357,8 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
         const shop = helper && (await getSellerCached(helper.shopId));
         if (helper && shop) {
           res.setHeader('Cache-Control', 'no-store');
-          return res.json({ success: true, seller: shopForHelper(shop), privateData: null, commissionPercent: null, conductVersion: POLICY.CONDUCT_VERSION, helper: { areas: helper.areas } });
+          if (!fnOn('seller.helpers', helper.shopId)) return refuse(res, 'seller.helpers');
+          return res.json({ success: true, off: offForShop(helper.shopId), seller: shopForHelper(shop), privateData: null, commissionPercent: null, conductVersion: POLICY.CONDUCT_VERSION, helper: { areas: helper.areas } });
         }
         const user = (req as any).user;
         const invites = user.emailVerified ? await d.helpers.invitesFor(user.email) : [];
@@ -360,7 +366,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       }
       let commissionPercent: number | null = null;
       if (seller) commissionPercent = await commissionFor(seller, uid);
-      res.json({ success: true, seller, privateData, commissionPercent, conductVersion: POLICY.CONDUCT_VERSION });
+      res.json({ success: true, off: offForShop(uid), seller, privateData, commissionPercent, conductVersion: POLICY.CONDUCT_VERSION });
     } catch (err) {
       console.error('[seller/me] failed:', err);
       res.status(503).json({ error: 'Could not load your seller account. Please try again.' });

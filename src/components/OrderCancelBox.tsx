@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, XCircle } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { CANCEL_REASONS, cancelOptionFor, cancelWarning, type CancelRequest } from '../services/cancelPolicy';
+import { useOff } from '../services/functionSwitches';
 
 // Customer's "Cancel order" on My Orders and the tracking page. The time left to cancel alone
 // counts down; after it the customer sends a request the seller answers. Before confirming, the
@@ -21,7 +22,7 @@ const left = (ms: number) => {
   return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
 };
 
-export const OrderCancelBox: React.FC<{
+const OrderCancelBoxOpen: React.FC<{
   order: OrderLike;
   /** Guest tracking token (signed-in owners do not need it) */
   token?: string;
@@ -147,3 +148,11 @@ export const OrderCancelBox: React.FC<{
     </div>
   );
 };
+
+/** The store can stop cancelling by customers (Admin → Control) */
+export const OrderCancelBox: React.FC<React.ComponentProps<typeof OrderCancelBoxOpen>> = (props) =>
+  useOff('store.cancel') && cancelOptionFor(props.order, Date.now()).mode !== 'NONE' ? (
+    <div className="p-3 rounded-xl border border-line bg-mist text-2xs text-soft">This order cannot be cancelled here for now. Please contact us with the help button.</div>
+  ) : (
+    <OrderCancelBoxOpen {...props} />
+  );

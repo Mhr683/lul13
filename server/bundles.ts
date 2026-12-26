@@ -1,4 +1,5 @@
 import type express from 'express';
+import { fnOn } from './functionSwitches';
 import crypto from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { bundleState, readBundle, type Bundle, type BundleProduct, type BundleUse } from '../src/services/bundles';
@@ -88,7 +89,7 @@ export function createBundles(d: Deps) {
   const register = (app: express.Express) => {
     // What the store shows: only bundles a customer can buy now, without anything about sales
     app.get('/api/bundles', d.limitPerIp('bundles', 120), async (_req, res) => {
-      if (!(await load())) {
+      if (!fnOn('store.bundles') || !(await load())) {
         res.setHeader('Cache-Control', 'no-store');
         return res.json({ success: true, bundles: [] });
       }

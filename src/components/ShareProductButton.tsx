@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, Share2 } from 'lucide-react';
 import { SocialIcon } from './SocialIcon';
+import { controlled } from '../services/functionSwitches';
 
 // Share one product (or a shop): WhatsApp, Facebook, X, Telegram, a ready caption for Instagram /
 // TikTok / YouTube (they have no web share link, so the caption + link is copied to paste in the app),
@@ -29,7 +30,7 @@ export const shopShareUrl = (sellerId: string) => `${storeOrigin()}/s/${encodeUR
  * Put it inside a `relative` box next to the picture (not inside an overflow-hidden one), so the menu
  * can open below the picture. Clicks on it do not open the product.
  */
-export const CardShareButton: React.FC<{ productId: string; productName: string; price?: number; cod?: boolean; showToast?: (msg: string) => void }> = (props) => (
+const CardShareButtonOpen: React.FC<{ productId: string; productName: string; price?: number; cod?: boolean; showToast?: (msg: string) => void }> = (props) => (
   <div className="absolute top-2 left-2 z-20" onClick={(e) => e.stopPropagation()}>
     <ShareProductButton
       {...props}
@@ -242,3 +243,5 @@ export const ShareProductButton: React.FC<{
     </div>
   );
 };
+
+export const CardShareButton = controlled('store.share', CardShareButtonOpen);

@@ -13,6 +13,7 @@
 import type { PostNotice } from './sellerInbox';
 import { LOW_STOCK_AT, lowStockNews } from './lowStock';
 import { jobsMustWait } from './dbBudget';
+import { fnOn } from './functionSwitches';
 
 export interface EngagementEmail {
   subject: string;
@@ -78,7 +79,7 @@ export function startSellerEngagement(d: SellerEngagementDeps) {
     ].join('\n');
 
   const runOnce = async () => {
-    if (running || jobsMustWait()) return;
+    if (running || jobsMustWait() || !fnOn('auto.sellerMails')) return;
     running = true;
     const store = d.storeName();
     let sent = { welcome: 0, first: 0, nudge: 0, health: 0, stock: 0 };

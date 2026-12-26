@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MessageCircle, Send, Lock, ShieldCheck, X, ArrowLeft, Check, CheckCheck } from 'lucide-react';
 import { auth } from '../lib/firebase';
+import { useOff } from '../services/functionSwitches';
 
 // Chat between the customer and the seller of one order (server/orderChat.ts). Open while the order
 // runs, read-only once it is finished. Phone numbers, e-mails and links are refused by the server.
@@ -32,6 +33,9 @@ async function call(path: string, body?: unknown, method = body ? 'POST' : 'GET'
 }
 
 export const OrderChat: React.FC<Props> = (p) => {
+  // The store can close writing for customers or sellers, and the AI's answers (Admin → Control)
+  const noWriting = useOff(p.mode === 'customer' ? 'store.orderChat' : 'seller.chat');
+  const noAi = useOff('seller.chatAi');
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState<ChatView | null>(null);
   const [text, setText] = useState('');
@@ -144,7 +148,7 @@ export const OrderChat: React.FC<Props> = (p) => {
           <ChatPanel title={other} subtitle={`Order ${p.orderNumber}`} onClose={() => setOpen(false)}>
             <Notice who="customer" />
             <Messages listRef={listRef} chat={chat} mode="customer" tall />
-            <Composer chat={chat} text={text} setText={setText} send={send} busy={busy} error={error} big />
+            {noWriting ? <WritingClosed /> : <Composer chat={chat} text={text} setText={setText} send={send} busy={busy} error={error} big />}
           </ChatPanel>
         )}
       </>
@@ -175,7 +179,7 @@ export const OrderChat: React.FC<Props> = (p) => {
           Close
         </button>
       </div>
-      {chat && (
+      {chat && !noAi && (
         <label className="px-3 py-1.5 bg-violet-50 border-b border-violet-100 text-2xs text-violet-950 flex items-center gap-2 cursor-pointer">
           <input
             type="checkbox"
@@ -198,12 +202,18 @@ export const OrderChat: React.FC<Props> = (p) => {
       )}
       <Notice who="seller" />
       <Messages listRef={listRef} chat={chat} mode="seller" />
-      <Composer chat={chat} text={text} setText={setText} send={send} busy={busy} error={error} />
+      {noWriting ? <WritingClosed /> : <Composer chat={chat} text={text} setText={setText} send={send} busy={busy} error={error} />}
     </div>
   );
 };
 
 /* ---------- pieces shared by the customer panel and the seller box ---------- */
+
+const WritingClosed: React.FC = () => (
+  <div className="px-3 sm:px-4 py-3 border-t border-line text-xs text-mute flex items-center gap-1.5 shrink-0 bg-white">
+    <Lock className="w-3.5 h-3.5 shrink-0" /> The order chat is closed for now. Please contact the store with the help button.
+  </div>
+);
 
 const Notice: React.FC<{ who: 'customer' | 'seller' }> = ({ who }) => (
   <div className="px-3 sm:px-4 py-2 bg-page border-b border-line text-2xs text-mute flex items-start gap-1.5 shrink-0">

@@ -416,7 +416,11 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       'Laal point "Your free AI key is not added": "🔑 Add my free AI key" dabayein aur AI Assistant ke upar "My AI keys" mein muft key lagayein. Pehli dafa Seller Center kholne par bhi yahi qadam poochha jata hai ("Later" se 3 din baad dobara).',
       'Coach "products have no video" bataye to "✨ Self fix" dabayein: likhein kaisi video chahiye, AI aap ki tasveeron se video bana kar listing mein laga deta hai. Ya "Upload my own video" se apni video daalein.',
     ],
-    tips: ['Har page ke upar us ka naam, ek line ka matlab aur rangeen ? hota hai.', 'Roz ek dafa Dashboard zaroor dekhein taa ke koi order late na ho.'],
+    tips: [
+      'Har page ke upar us ka naam, ek line ka matlab aur rangeen ? hota hai.',
+      'Roz ek dafa Dashboard zaroor dekhein taa ke koi order late na ho.',
+      'Upar "Switched off by the store for now" likha aaye to woh kaam store ne filhal band kiye hain, is liye un ke button ya page nahi dikhte. Aap ka data mehfooz rehta hai. Sawal ho to Messages mein store ko likhein.',
+    ],
   },
   'seller.tab.TRAFFIC': {
     title: 'Traffic (kitne log aap ki dukaan dekh rahe hain)',

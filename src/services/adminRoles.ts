@@ -20,13 +20,15 @@ export type AdminTab =
   | 'TRAFFIC'
   | 'SEO'
   | 'INTEGRATIONS'
-  | 'QUESTIONS';
+  | 'QUESTIONS'
+  | 'CONTROL';
 
 // Social media marketing is a separate app now (ai-marketing/, marketing.<domain>)
 // INTEGRATIONS (/api/admin/integrations) belongs to no team role: owner and admins only
+// CONTROL (/api/admin/control): the owner only; there sections can also be closed for a role (server/functionSwitches.ts)
 export const ADMIN_TABS: AdminTab[] = [
   'DASHBOARD', 'CATALOG', 'ORDERS', 'RETURNS', 'GROWTH', 'TRAFFIC', 'SEO', 'INTEGRATIONS', 'COUPONS', 'REVIEWS', 'QUESTIONS',
-  'AI_COMMAND_CENTER', 'AI_TASKS', 'AUDIT_LOGS', 'NOTIFICATIONS', 'SETTINGS', 'SELLERS', 'SELLER_INBOX',
+  'AI_COMMAND_CENTER', 'AI_TASKS', 'AUDIT_LOGS', 'NOTIFICATIONS', 'SETTINGS', 'SELLERS', 'SELLER_INBOX', 'CONTROL',
 ];
 
 export const ROLE_LABELS: Record<string, string> = {
@@ -37,7 +39,7 @@ export const ROLE_LABELS: Record<string, string> = {
   ORDER_MANAGER: 'Order Manager',
 };
 
-/** Sections per role; the owner and admins see everything */
+/** Sections per role; the owner sees everything, admins everything but Control */
 const ROLE_TABS: Record<string, AdminTab[] | 'ALL'> = {
   SUPER_ADMIN: 'ALL',
   ADMIN: 'ALL',
@@ -48,7 +50,8 @@ const ROLE_TABS: Record<string, AdminTab[] | 'ALL'> = {
 
 export function tabsForRole(role?: string | null): AdminTab[] {
   const t = ROLE_TABS[String(role || '').toUpperCase()];
-  return t === 'ALL' ? ADMIN_TABS : t || [];
+  if (t !== 'ALL') return t || [];
+  return String(role).toUpperCase() === 'SUPER_ADMIN' ? ADMIN_TABS : ADMIN_TABS.filter((x) => x !== 'CONTROL');
 }
 
 export const roleCanUseTab = (role: string | null | undefined, tab: AdminTab) => tabsForRole(role).includes(tab);
@@ -58,6 +61,7 @@ export const roleCanUseTab = (role: string | null | undefined, tab: AdminTab) =>
  * the first matching prefix wins.
  */
 const API_AREAS: Array<[RegExp, AdminTab]> = [
+  [/^\/api\/admin\/control(\/|$)/, 'CONTROL'],
   [/^\/api\/admin\/payment-secrets/, 'SETTINGS'],
   [/^\/api\/admin\/(sellers|payouts|seller-list|wallet|shop-designs)(\/|$)/, 'SELLERS'],
   [/^\/api\/admin\/(order-queue|order-chat)(\/|$)/, 'ORDERS'],

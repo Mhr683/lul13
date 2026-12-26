@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Trophy } from 'lucide-react';
 import { useShopInfo, SellerRatingBadge } from './SellerRating';
+import { controlled } from '../services/functionSwitches';
 
 // Store home page: last month's Top Sellers (server/topSellers.ts). Hidden until there are winners.
 
@@ -38,7 +39,7 @@ const Card: React.FC<{ s: TopSeller; onOpen: (id: string) => void }> = ({ s, onO
   );
 };
 
-export const TopSellersStrip: React.FC<{ onOpenShop: (sellerId: string) => void }> = ({ onOpenShop }) => {
+const TopSellersStripOpen: React.FC<{ onOpenShop: (sellerId: string) => void }> = ({ onOpenShop }) => {
   const [data, setData] = useState<{ monthName: string; list: TopSeller[] } | null>(null);
   useEffect(() => {
     let live = true;
@@ -67,3 +68,5 @@ export const TopSellersStrip: React.FC<{ onOpenShop: (sellerId: string) => void 
     </section>
   );
 };
+
+export const TopSellersStrip = controlled('store.topSellers', TopSellersStripOpen);

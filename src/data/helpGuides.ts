@@ -871,6 +871,25 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Server band ho to checks aur alerts bhi band rehte hain; server chalne ke 5 minute baad pehla check hota hai.',
     ],
   },
+  'admin.tab.CONTROL': {
+    title: 'Control (on / off)',
+    what: 'Charon programs ke har kaam ka ON/OFF ek jagah: customer website, Seller Center, Admin (team) aur AI Marketing, aur woh kaam jo server khud karta hai. Yeh section sirf super admin (dukaan ke malik) ko dikhta hai.',
+    steps: [
+      'Upar se program chunein. Har kaam ke naam ke neeche likha hota hai ke band karne par kya hoga.',
+      'Button dabayein: band karne se pehle poora asar dikhta hai, phir "Switch off" se tasdeeq hoti hai. Jin kaamon par orders ya paise ka asar hai, wahan "OFF" likhna parta hai. ON karna foran hota hai.',
+      'Band karna sirf button chhupana nahi: server bhi usi waqt us kaam se inkaar karta hai aur wajah likhi aati hai. Grahak ke page se button zyada se zyada ek minute mein (page dobara kholne par) hat jata hai.',
+      '"Seller Center" mein "All shops" sab dukaanon ke liye hai. List se ek dukaan chunein to sirf us ke liye alag ON ya OFF rakh sakte hain; "Same as all shops" se woh wapas sab jaisi ho jati hai. Seller ko apne page par likha dikhta hai ke dukaan ne kya band kiya hai.',
+      '"Admin (team)" mein har role (Admin, Manager, Product Manager, Order Manager) ke sections khole ya band kiye jate hain. Aap ke apne sections kabhi band nahi hote.',
+      '"AI Marketing" ki tabdeeli us program tak taqreeban aadhe minute mein pohanchti hai. "Posts go out" band ho to tayyar posts intezar karti hain aur ON karne par jati hain.',
+      '"Your switches in other sections" un kaamon ki list hai jin ka button pehle se kisi aur section mein hai (jaise Cash on Delivery, NayaPay, couriers). Wahan ka button dabayein to woh section khul jata hai.',
+      '"History" mein likha hota hai: kab, kya aur kis ne badla.',
+    ],
+    tips: [
+      '"Always on" wali cheezein band nahi hotin: login, order tracking, seller ki kamai dekhna, backup. Har ek ki wajah sath likhi hai.',
+      'Kuch bhi delete nahi hota. ON karte hi sab pehle jaisa ho jata hai; "Everything on" se sab ek sath khul jata hai.',
+      'Search charon programs mein dhoondti hai. "Only what is off" se sirf band kaam dikhte hain.',
+    ],
+  },
   'admin.integrations.api': {
     title: 'API & webhooks',
     what: 'Doosre programs (Zapier, Make, n8n, ERP, AI agent) ko store se jorne ki jagah. Har program ko apni alag key milti hai jo sirf wohi kaam kar sakti hai jo aap chunein. Keys sirf store ka malik bana aur band kar sakta hai.',

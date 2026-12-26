@@ -3,6 +3,7 @@ import { Bot, Send, Check, X, Sparkles, Paperclip, FileText, Tags } from 'lucide
 import { SupplierPriceSync } from './SupplierPriceSync';
 import { ShopCoachReport, type Coach } from './ShopCoachReport';
 import { shrinkImage } from './ProductMediaEditor';
+import { controlled } from '../services/functionSwitches';
 
 // Files attached to a question: pictures / screenshots, PDF, text or CSV (read by the assistant only,
 // for that one answer; nothing is saved or shared)
@@ -44,7 +45,7 @@ const SUGGESTIONS = [
 
 const STORAGE_KEY = 'seller_ai_chat_v1';
 
-export const SellerAiAssistant: React.FC<{
+const SellerAiAssistantOpen: React.FC<{
   shopName: string;
   call: <T = any>(path: string, init?: RequestInit) => Promise<T>;
   onChanged: () => void;
@@ -338,3 +339,5 @@ export const SellerAiAssistant: React.FC<{
     </div>
   );
 };
+
+export const SellerAiAssistant = controlled('seller.assistant', SellerAiAssistantOpen);

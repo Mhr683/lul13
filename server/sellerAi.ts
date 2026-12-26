@@ -5,6 +5,7 @@ import { jobsMustWait } from './dbBudget';
 import { Type, type FunctionDeclaration, type GoogleGenAI } from '@google/genai';
 import { brandFixFor, famousBrandIn, hasBrandNameProblem, notOriginalNote } from '../src/services/brandRules';
 import { cleanSupplierRow, matchSupplierPrices, type CostItem, type SupRow } from './supplierPriceMatch';
+import { fnOn } from './functionSwitches';
 
 // Seller AI Command Center: every seller has their own assistant that works only on their own shop.
 //
@@ -850,7 +851,7 @@ Be the seller's coach and partner: when they ask about performance, details or a
   };
   let storeRewriting = false;
   const rewriteEveryShop = async () => {
-    if (storeRewriting || jobsMustWait()) return;
+    if (storeRewriting || jobsMustWait() || !fnOn('auto.aiTexts')) return;
     storeRewriting = true;
     try {
       const short = new Map<string, number>();
@@ -858,7 +859,7 @@ Be the seller's coach and partner: when they ask about performance, details or a
         if (p.sellerId && needsSeoCopy(p)) short.set(p.sellerId, (short.get(p.sellerId) || 0) + 1);
       }
       for (const uid of short.keys()) {
-        if (jobs.get(uid)?.running) continue;
+        if (jobs.get(uid)?.running || !fnOn('seller.aiTexts', uid)) continue;
         const seller = await d.sellerData.sellerOf(uid).catch(() => null);
         if (!seller || seller.autoFix === false) continue;
         const list = (await d.sellerData.productsOf(uid)).filter(

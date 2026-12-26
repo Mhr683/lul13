@@ -19,6 +19,7 @@ import { findVariant, hasVariants, variantPrice } from '../services/productVaria
 import { noteAnswer, ORDER_INTERRUPTED, STORE_OPENED } from '../services/storeOpen';
 import { cleanLineOptions, linePrice, optionsKey, productTypeOf, typeInfo, type LineOptions } from '../services/productTypes';
 import { codForProduct } from '../services/codLimit';
+import { setPagesOff, useOff } from '../services/functionSwitches';
 
 // Set just before this tab goes to Google's sign-in page, so the sign-in is finished on return
 const GOOGLE_REDIRECT_KEY = 'anokha-google-redirect';
@@ -438,7 +439,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   });
 
-  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [typedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const codesOff = useOff('store.codes'); // Admin → Control
+  const appliedCoupon = codesOff ? null : typedCoupon;
   const [selectedAdminProduct, setSelectedAdminProduct] = useState<Product | null>(null);
   const [selectedAdminOrder, setSelectedAdminOrder] = useState<Order | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -651,6 +654,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (data.tiktokPixelId) startTikTokPixel(data.tiktokPixelId);
         if (data.clarityId) startClarity(data.clarityId);
         setCodeSignIn(data.codeSignIn === true);
+        // Functions the owner switched off (Admin → Control). A saved copy of the page has no say in it
+        if (Array.isArray(data.off)) setPagesOff(data.off);
         // a published buying guide → the footer shows a "Buying guides" link (/blog)
         if (data.hasBlog) {
           (window as any).__hasBlog = true;
@@ -1123,6 +1128,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const applyCouponCode: StoreContextValue['applyCouponCode'] = async (rawCode) => {
     const clean = cleanCode(rawCode);
     if (!clean) return { success: false, message: 'Please type your code first.' };
+    if (codesOff) return { success: false, message: 'Discount codes are switched off for now.' };
     // The welcome offer (first order only; the server checks that) works like a percentage coupon
     const welcome = welcomeOf(settings);
     const welcomeCoupon: Coupon | null =

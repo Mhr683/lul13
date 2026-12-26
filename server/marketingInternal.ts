@@ -8,6 +8,8 @@ import { famousBrandIn } from '../src/services/brandRules';
 import { BLOCKED, LOCAL_BRANDS, loadPicture } from './socialShared';
 
 type Deps = {
+  /** functions of the marketing app the owner switched off (Admin → Control) */
+  switchedOff: () => { id: string; name: string }[];
   liveProducts: () => any[];
   product: (id: string) => any | null;
   priceOf: (p: any) => number;
@@ -79,6 +81,11 @@ export function registerMarketingInternal(app: express.Express, d: Deps) {
 
   app.get('/api/internal/marketing/store', guard, (_req, res) => {
     res.json({ name: d.storeName(), url: d.publicOrigin(), currency: 'PKR' });
+  });
+  // What the marketing app may not do now (it asks about every 30 seconds)
+  app.get('/api/internal/marketing/control', guard, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ off: d.switchedOff() });
   });
   // The store's daily AI videos (made at 3 pm) for the marketing app to post
   app.get('/api/internal/marketing/daily-videos', guard, (_req, res) => {

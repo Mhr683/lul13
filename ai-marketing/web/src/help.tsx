@@ -14,6 +14,7 @@ export const GUIDES: Record<string, Guide> = {
       '"Coming up" mein aane wali posts hain.',
       '"Automation worker" green "Running" hona chahiye. "Stopped" ho to laptop / server on karein.',
     ],
+    tips: ['Upar peeli patti "Switched off by the owner" aaye to woh kaam dukaan ke malik ne band kiye hain: store ka Admin → "Control (on / off)" → AI Marketing. Wahan ON karne ke taqreeban aadhe minute baad yahan chal parte hain.'],
   },
   autopilot: {
     title: 'Autopilot (rozana khud-ba-khud posts)',

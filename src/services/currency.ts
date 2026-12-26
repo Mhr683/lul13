@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ALL_WORLD_COUNTRIES } from './addressAndPaymentVerification';
+import { isOff, onSwitchesChanged } from './functionSwitches';
 
 // The shopper's display currency. Prices are stored and charged in PKR; other currencies are an
 // approximate display only ("≈ AED 32").
@@ -114,14 +115,19 @@ export function setVisitorCountry(iso: string) {
   emit();
 }
 
+/** Everybody sees PKR while the owner has other currencies switched off (Admin → Control) */
+const shownCurrency = () => (isOff('store.currency') ? 'PKR' : currency);
+onSwitchesChanged(() => emit());
+
 /**
  * A PKR amount in the shopper's currency ("AED 32.50", "£8.40"); PKR when that is their currency
  * or no rate is known yet. Display only: orders are charged in PKR (cards in USD).
  */
 export function formatMoney(pkr: number): string {
-  if (currency !== 'PKR') {
-    const v = convertFromPkr(pkr, currency);
-    if (v !== null) return formatCurrency(v, currency);
+  const shown = shownCurrency();
+  if (shown !== 'PKR') {
+    const v = convertFromPkr(pkr, shown);
+    if (v !== null) return formatCurrency(v, shown);
   }
   return `PKR ${Math.round(Number(pkr) || 0).toLocaleString('en-US')}`;
 }
@@ -179,14 +185,15 @@ export function useCurrency() {
     };
   }, []);
   return {
-    currency,
+    currency: shownCurrency(),
     rates,
     setCurrency: setDisplayCurrency,
     /** "≈ AED 32" for a PKR amount, or '' when showing PKR / no rate yet */
     approx: (pkr: number) => {
-      if (currency === 'PKR') return '';
-      const v = convertFromPkr(pkr, currency);
-      return v === null ? '' : `≈ ${formatCurrency(v, currency)}`;
+      const shown = shownCurrency();
+      if (shown === 'PKR') return '';
+      const v = convertFromPkr(pkr, shown);
+      return v === null ? '' : `≈ ${formatCurrency(v, shown)}`;
     },
   };
 }
