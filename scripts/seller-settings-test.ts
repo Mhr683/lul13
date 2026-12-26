@@ -26,6 +26,7 @@ check('the account is shown with its last four signs only', Boolean(m) && m!.num
 check('an old shop without a payout record shows its old fields', maskedPayout(undefined, { bankName: 'HBL', accountTitle: 'Old Owner', accountNumber: '01234567890123' })?.number.endsWith('0123') === true);
 check('no account = nothing', maskedPayout(undefined, {}) === null && lastFour('') === '', [maskedPayout(undefined, {}), lastFour('')]);
 check('ID number: 13 digits in Pakistan', !idNumberProblem('35202-1234567-1', true) && Boolean(idNumberProblem('35202-123', true)));
+check('ID number elsewhere: 5 to 30 letters, digits and dashes', !idNumberProblem('AB-12345', false) && !idNumberProblem('A'.repeat(30), false) && ['AB12', 'A'.repeat(31), 'AB 12345', 'ab12345', 'AB12345!', 'ÄB12345', ''].every((id) => Boolean(idNumberProblem(id, false))));
 
 const t = '2027-01-05';
 check('today is the day in Pakistan, not in London', pkDay(Date.parse('2027-01-04T19:30:00Z')) === '2027-01-05' && pkDay(Date.parse('2027-01-04T18:59:00Z')) === '2027-01-04');

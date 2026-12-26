@@ -131,8 +131,11 @@ export const legacyBankOf = (p: PayoutDetails) => ({
 
 /** CNIC (13 digits) in Pakistan; national ID / passport number elsewhere */
 export const cleanIdNumber = (v: unknown, isPk: boolean) => (isPk ? clean(v, 30).replace(/[^\d-]/g, '') : clean(v, 30).toUpperCase());
-export const idNumberProblem = (id: string, isPk: boolean) =>
-  (isPk ? id.replace(/-/g, '').length !== 13 : !/^[A-Z0-9-]{5,30}$/.test(id)) ? (isPk ? 'CNIC (13 digits)' : 'National ID / passport number') : '';
+const ID_SIGNS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-';
+export const idNumberProblem = (id: string, isPk: boolean) => {
+  if (isPk) return id.split('-').join('').length === 13 ? '' : 'CNIC (13 digits)';
+  return id.length >= 5 && id.length <= 30 && [...id].every((sign) => ID_SIGNS.includes(sign)) ? '' : 'National ID / passport number';
+};
 
 /** Only the last 4 characters of an account or ID number: "•••• 6702" */
 export const lastFour = (v: unknown) => {
