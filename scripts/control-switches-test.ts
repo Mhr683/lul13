@@ -2,8 +2,10 @@
 // folder of its own.
 //   npx tsx scripts/control-switches-test.ts
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import express from 'express';
 
 const repo = process.cwd();
 const own = fs.mkdtempSync(path.join(os.tmpdir(), 'control-test-'));
@@ -79,7 +81,7 @@ check('the marketing app hears its own list', JSON.stringify(offForMarketing()) 
 check('a changed copy does not change the switches', (switches().off.push('store.orders'), fnOn('store.orders')));
 check('kept on the disk for the next start', JSON.stringify(cleanSwitches(JSON.parse(fs.readFileSync(path.join(own, '.private/function-switches.json'), 'utf8')))) === JSON.stringify(switches()));
 
-const ask = (method: string, url: string, body: any = {}) => ({ method, originalUrl: url, body }) as any;
+const ask = (method: string, url: string, body: any = {}) => ({ method, baseUrl: '', path: url.split('?')[0], body }) as any;
 const through = (req: any) => {
   let said: any = 'next';
   const res: any = { code: 200, status: (c: number) => ((res.code = c), res), json: (j: any) => (said = { s: res.code, ...j }) };
@@ -89,6 +91,17 @@ const through = (req: any) => {
 check('a customer is refused with the reason', through(ask('POST', '/api/products/p1/react?x=1')).s === 403 && through(ask('POST', '/api/products/p1/react')).code === 'SWITCHED_OFF');
 check('other letters or a slash at the end do not help', through(ask('POST', '/API/Products/p1/REACT/')).s === 403);
 check('everything else passes', through(ask('POST', '/api/products/p1/questions')) === 'next' && through(ask('GET', '/api/catalog/list')) === 'next');
+{
+  const app = express();
+  app.use(customerGuard);
+  app.post('/api/products/:id/react', (_req, res) => res.json({ done: true }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  const send = (p: string) => new Promise<number>((r) => http.request({ host: '127.0.0.1', port: (server.address() as any).port, method: 'POST', path: p }, (a) => (a.resume(), r(a.statusCode || 0))).end());
+  const codes = [await send('/api/products/p1/react'), await send('http://shop.example/api/products/p1/react'), await send('/api/products/p1/react?a=/api/x'), await send('/api//products/p1/react')];
+  check('through Express: no way of writing the address reaches a function that is off', codes.join() === '403,403,403,404', codes);
+  server.close();
+}
 useSwitches({ off: ['store.topSellers'] });
 check('a list that is off is empty, no error', through(ask('GET', '/api/top-sellers')).s === 200 && through(ask('GET', '/api/top-sellers')).sellers.length === 0 && through(ask('HEAD', '/api/top-sellers')).s === 200);
 check('a new product and a changed one are two functions', functionOf('POST', '/api/seller/products', {})?.id === 'seller.addProducts' && functionOf('POST', '/api/seller/products', { id: 'p1' })?.id === 'seller.editProducts');

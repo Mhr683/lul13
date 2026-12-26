@@ -36,7 +36,8 @@ export function functionOf(method: string, path: string, body?: any): Fn | null 
   if (m === 'POST' && /^\/api\/seller\/products\/?$/i.test(path)) return functionById(String(body?.id ?? '').trim() ? 'seller.editProducts' : 'seller.addProducts')!;
   return RULES.find((r) => r.method === m && r.re.test(path))?.fn || null;
 }
-const pathOf = (req: express.Request) => req.originalUrl.split('?')[0];
+// (the path as Express reads it: a request may also carry the whole address)
+const pathOf = (req: express.Request) => `${req.baseUrl || ''}${req.path}`;
 export const refuse = (res: express.Response, id: string) => res.status(403).json({ error: offText(id), code: SWITCHED_OFF, function: id });
 
 /** In front of all routes: functions of customers. (A shop's functions are decided in sellerGuard, where the shop is known.) */
