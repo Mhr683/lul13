@@ -148,7 +148,7 @@ const SellerAiAssistantOpen: React.FC<{
         body: JSON.stringify({ actionId: a.actionId }),
       });
       const skipped = r.skipped?.length ? ` ${r.skipped.length} skipped: ${r.skipped.slice(0, 3).map((s) => `${s.name || ''} (${s.reason})`).join('; ')}` : '';
-      updateAction(a.actionId, { state: 'applied', result: `✓ ${r.updated} product(s) updated.${skipped}` });
+      updateAction(a.actionId, { state: 'applied', result: `✓ ${r.updated} ${r.updated === 1 ? 'product' : 'products'} updated.${skipped}` });
       onChanged();
     } catch (err: any) {
       updateAction(a.actionId, { state: undefined, result: `⚠️ ${err.message}` });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles, Trash2 } from 'lucide-react';
+import { ChevronDown, Sparkles, Trash2 } from 'lucide-react';
 import { courierApi as api } from '../services/courierClient';
 import { HelpDot } from './HelpDot';
 
@@ -95,7 +95,7 @@ export const AdminAiKeysPanel: React.FC<{
         <summary className="px-3 py-2 cursor-pointer select-none font-semibold list-none flex items-center gap-2 [&::-webkit-details-marker]:hidden">
           <span className="w-5 h-5 rounded-full bg-violet-100 text-violet-800 text-2xs font-bold flex items-center justify-center">i</span>
           How to get a key (1 minute)
-          <span className="ml-auto text-mute transition-transform group-open:rotate-180">⌄</span>
+          <ChevronDown className="w-4 h-4 ml-auto text-mute transition-transform group-open:rotate-180" />
         </summary>
         <div className="px-3 pb-3 space-y-2 text-soft">
           {forSeller && (
@@ -124,7 +124,7 @@ export const AdminAiKeysPanel: React.FC<{
       {data && (
         <div className="space-y-1">
           <div className="font-semibold">
-            {data.keys.length} key(s) working together{data.fromEnv ? ` (${data.fromEnv} from the server settings)` : ''}
+            {data.keys.length ? `${data.keys.length} ${data.keys.length === 1 ? 'key is' : 'keys are'} working` : 'No key added yet'}{data.fromEnv ? ` (${data.fromEnv} from the server settings)` : ''}
           </div>
           {data.keys.map((k) => (
             <div key={k.index} className="flex flex-wrap items-center gap-2 px-2 py-1.5 bg-mist rounded-xl border border-line">
@@ -169,7 +169,7 @@ export const AdminAiKeysPanel: React.FC<{
           onClick={add}
           className="px-3 py-1.5 bg-brand text-white rounded-lg font-semibold cursor-pointer disabled:opacity-50"
         >
-          {busy ? 'Testing keys...' : 'Add key(s)'}
+          {busy ? 'Testing keys...' : 'Add keys'}
         </button>
       </div>
       {msg && <p className={msg.ok ? 'text-emerald-800' : 'text-rose-700'}>{msg.text}</p>}
@@ -186,7 +186,7 @@ export const AdminAiKeysPanel: React.FC<{
           {projects && (
             <div className="space-y-1">
               <p className="font-semibold">
-                {projects.keys} key(s) in {projects.projects} separate Google project(s) = {projects.projects} separate daily limit(s).
+                Keys: {projects.keys}. Separate Google projects: {projects.projects}. Each project has its own daily limit.
               </p>
               {projects.groups.map((g, i) => (
                 <div

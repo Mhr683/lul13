@@ -1,8 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MoreHorizontal } from 'lucide-react';
+import {
+  AlertTriangle, Banknote, BarChart3, Bell, Bike, Bot, Camera, Check, ChevronDown, ClipboardList, Eye, Gift, Handshake, HelpCircle, Hourglass, KeyRound, Link2,
+  MapPin, Megaphone, MessageSquare, MoreHorizontal, Package, PartyPopper, PenLine, PhoneOff, ShoppingBag, Sparkles, Star, Store, Tag, ThumbsUp, Undo2, X, Zap,
+} from 'lucide-react';
 
 // Small shared pieces for Seller Center pages, so every page looks and behaves the same:
 // button styles, pill filters with counts, a "⋯ More" menu, and a status step bar for orders.
+
+// Pages name their picture with an emoji; it is drawn as a line symbol in the shop's colours, the same on every phone
+const SYMBOLS: Record<string, React.ComponentType<{ className?: string }>> = {
+  '⚠️': AlertTriangle, '💸': Banknote, '📊': BarChart3, '🔔': Bell, '🤖': Bot, '✓': Check, '📋': ClipboardList, '🗒️': ClipboardList, '👀': Eye,
+  '🎁': Gift, '🤝': Handshake, '❓': HelpCircle, '⏳': Hourglass, '🔗': Link2, '📣': Megaphone, '💬': MessageSquare, '📦': Package, '🎉': PartyPopper,
+  '🛍️': ShoppingBag, '⭐': Star, '🏪': Store, '🏷️': Tag, '👍': ThumbsUp, '↩️': Undo2,
+  '✨': Sparkles, '✍️': PenLine, '⚡': Zap, '🔑': KeyRound, '📍': MapPin, '🛵': Bike, '📵': PhoneOff, '📷': Camera, '✕': X,
+};
+export const symbol = (icon: React.ReactNode, className = 'w-5 h-5'): React.ReactNode => {
+  const S = typeof icon === 'string' ? SYMBOLS[icon] : undefined;
+  return S ? <S className={className} /> : icon;
+};
+/** Words that begin with an emoji ("📦 Start packing"): the emoji becomes a line symbol */
+export const sign = (words: string, className = 'w-3.5 h-3.5 shrink-0'): React.ReactNode => {
+  const i = words.indexOf(' ');
+  const drawn = symbol(words.slice(0, i), className);
+  return typeof drawn === 'string' ? (
+    words
+  ) : (
+    <>
+      {drawn} {words.slice(i + 1)}
+    </>
+  );
+};
 
 const base =
   'inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap';
@@ -112,7 +139,7 @@ export const Empty: React.FC<{ icon?: React.ReactNode; title: React.ReactNode; t
   action,
 }) => (
   <div className="py-8 px-4 text-center">
-    {icon && <div className="w-12 h-12 mx-auto rounded-2xl bg-mist text-mute flex items-center justify-center text-xl">{icon}</div>}
+    {icon && <div className="w-12 h-12 mx-auto rounded-2xl bg-mist text-mute flex items-center justify-center text-xl">{symbol(icon)}</div>}
     <p className="mt-2.5 text-[13px] font-semibold text-ink-2">{title}</p>
     {text && <p className="mt-0.5 text-xs text-mute max-w-sm mx-auto">{text}</p>}
     {action && <div className="mt-3 flex justify-center">{action}</div>}
@@ -135,7 +162,7 @@ export const Callout: React.FC<{
   children: React.ReactNode;
 }> = ({ tone = 'info', icon, action, className = '', children }) => (
   <div className={`px-3.5 py-3 rounded-xl border text-xs leading-relaxed flex flex-wrap items-center gap-x-3 gap-y-2 ${calloutTone[tone]} ${className}`}>
-    {icon && <span className="text-base leading-none shrink-0">{icon}</span>}
+    {icon && <span className="text-base leading-none shrink-0">{symbol(icon, 'w-[18px] h-[18px]')}</span>}
     <div className="flex-1 min-w-[200px]">{children}</div>
     {action && <div className="flex flex-wrap gap-2">{action}</div>}
   </div>
@@ -147,7 +174,7 @@ export const HowItWorks: React.FC<{ title?: string; children: React.ReactNode }>
     <summary className="px-3.5 py-2.5 cursor-pointer select-none font-semibold flex items-center gap-2 list-none [&::-webkit-details-marker]:hidden">
       <span className="w-5 h-5 rounded-full bg-brand-tint text-brand-2 text-2xs font-bold flex items-center justify-center">i</span>
       {title}
-      <span className="ml-auto text-mute transition-transform group-open:rotate-180">⌄</span>
+      <ChevronDown className="ml-auto w-4 h-4 text-mute transition-transform group-open:rotate-180" />
     </summary>
     <div className="px-3.5 pb-3 pt-0.5 space-y-1.5 leading-relaxed">{children}</div>
   </details>
@@ -171,7 +198,7 @@ export function SegTabs<T extends string>({
 }: {
   value: T;
   onChange: (v: T) => void;
-  items: Array<{ id: T; label: string; count?: number }>;
+  items: Array<{ id: T; label: string; count?: number; icon?: string }>;
 }) {
   return (
     <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-mist">
@@ -186,6 +213,7 @@ export function SegTabs<T extends string>({
               on ? 'bg-white text-ink shadow-sm' : 'text-mute hover:text-ink'
             }`}
           >
+            {it.icon && symbol(it.icon, 'w-3.5 h-3.5')}
             {it.label}
             {typeof it.count === 'number' && (
               <span

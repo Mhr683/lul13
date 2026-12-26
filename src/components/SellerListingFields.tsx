@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, Plus, Trash2, X } from 'lucide-react';
 import { PRODUCT_CATEGORY_GROUPS } from '../data/productCategories';
 import { MAX_VARIANTS } from '../services/productVariants';
 import { HelpDot } from './HelpDot';
@@ -15,7 +15,7 @@ export const CategoryPicker: React.FC<{
   onChange: (v: string) => void;
   /** The store's own categories (shown first) */
   storeCategories: string[];
-  /** Suggested from the product name */
+  /** Suggested from the listing name */
   suggestions: string[];
 }> = ({ value, onChange, storeCategories, suggestions }) => {
   const [open, setOpen] = useState(false);
@@ -50,9 +50,10 @@ export const CategoryPicker: React.FC<{
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`${inputCls} text-left cursor-pointer ${value ? 'text-ink' : 'text-mute'}`}
+        aria-expanded={open}
+        className={`${inputCls} text-left cursor-pointer flex items-center justify-between gap-2 ${value ? 'text-ink' : 'text-mute'}`}
       >
-        {value || 'Choose a category'}
+        {value || 'Choose a category'} <ChevronDown className="w-4 h-4 text-mute shrink-0" />
       </button>
       {suggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">

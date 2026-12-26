@@ -78,6 +78,7 @@ export const FUNCTIONS: Fn[] = [
   seller('editProducts', 'Change products (price, stock, text)', 'Sellers cannot change prices, stock or texts. They can still take a product off sale.', {
     careful: true,
     say: 'The store has stopped product changes for now. You can still take a product off sale.',
+    routes: [['POST', '/api/seller/products/:id/quick']],
   }),
   seller('deals', 'Flash deals', 'Sellers cannot start or change a flash deal. Deals already running go on to their end.', { routes: [['POST', '/api/seller/products/:id/flash']] }),
   seller('bundles', 'Bundles', 'Sellers cannot make or change bundles. To take the offers off the website, switch off "Bundles" under Customer website.', { routes: [['POST', '/api/seller/bundles'], ['POST', '/api/seller/bundles/:id/active'], ['POST', '/api/seller/bundles/:id/delete']] }),
@@ -235,6 +236,7 @@ export const NOT_SWITCHED: Record<string, string> = {
   'POST /api/seller/products/:id/archive': 'always possible',
   'POST /api/seller/media/upload': 'pictures for products and messages; saving the product is what counts',
   'POST /api/seller/media/archive': 'tidying up own pictures',
+  'POST /api/seller/media/from-link': 'pictures for products, like an upload; saving the product is what counts',
   'POST /api/seller/conduct/accept': 'seller rules',
   'POST /api/seller/notices/read': 'only marks as read',
   'POST /api/seller/activity/read': 'only marks as read',

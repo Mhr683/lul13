@@ -149,7 +149,7 @@ const TopSellerRaceOpen: React.FC<{ api: (url: string) => Promise<any> }> = ({ a
   const medal = ['🥇', '🥈', '🥉'];
   return (
     <Panel
-      title={<span>🏆 Top Sellers race · {r.monthName}</span>}
+      title={<span>Top Sellers race · {r.monthName}</span>}
       help={<HelpDot id="seller.topSellers" />}
       subtitle={`${r.points.order} points for every order, ${r.points.visitor} for every visitor you bring. The top 3 at the end of the month are shown on the store's home page and pay less commission next month.`}
     >
@@ -174,7 +174,7 @@ const TopSellerRaceOpen: React.FC<{ api: (url: string) => Promise<any> }> = ({ a
               <span className="text-emerald-700 font-semibold">You are in the top 3. Keep sharing your shop link!</span>
             ) : (
               <span className="text-soft">
-                <strong>{r.toTop3.toLocaleString('en-PK')}</strong> more points to reach the top 3 (about {Math.ceil(r.toTop3 / r.points.order)} orders).
+                <strong>{r.toTop3.toLocaleString('en-PK')}</strong> more {r.toTop3 === 1 ? 'point' : 'points'} to reach the top 3 (about {Math.ceil(r.toTop3 / r.points.order)} {Math.ceil(r.toTop3 / r.points.order) === 1 ? 'order' : 'orders'}).
               </span>
             )}
           </div>

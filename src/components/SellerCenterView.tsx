@@ -47,6 +47,13 @@ import {
   Users,
   Gift,
   Paintbrush,
+  Pencil,
+  ExternalLink,
+  Lightbulb,
+  ThumbsUp,
+  ThumbsDown,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { SellerAiAssistant } from './SellerAiAssistant';
 import { SellerHelpButton, SellerHelpPanel } from './SellerHelpPanel';
@@ -61,10 +68,12 @@ import { famousBrandIn } from '../services/brandRules';
 import { CategoryPicker, VariantsEditor, type VariantRow } from './SellerListingFields';
 import { groupOfCategory, suggestCategories } from '../data/productCategories';
 import { DIRECT_SOURCE, SOURCE_APPS, isDirectSource, normalizeSource } from '../services/productSource';
-import { fixLink, shrinkImage, checkPicture, MAX_IMAGES } from './ProductMediaEditor';
+import { fixLink, shrinkImage, checkPicture, mainPictureState, prepareMainPicture, useMainPicture, MAX_IMAGES } from './ProductMediaEditor';
+import { ListingProblems, ListingQualityLine, ListingSide, ListingThumb, UnsavedListings, type UnsavedListing } from './ListingSide';
+import { NAME_MAX, listingProblems, listingQuality, nameHints, type ListingDraft, type ListingField, type MainPicture } from '../services/listingQuality';
 import { downloadCsv } from '../services/csvFile';
 import { ordersCsvRows } from '../services/ordersCsv';
-import { ShareProductButton, shopShareUrl, storeOrigin } from './ShareProductButton';
+import { ShareProductButton, productShareUrl, shopShareUrl, storeOrigin } from './ShareProductButton';
 import { PAYOUT_METHODS, type PayoutDetails, type SellerType } from '../services/vendorRules';
 import { addressLine, type SellerAddressView } from '../services/sellerAddress';
 import { ALL_WORLD_COUNTRIES } from '../services/addressAndPaymentVerification';
@@ -85,7 +94,7 @@ import { ProductMediaEditor } from './ProductMediaEditor';
 import { formatPKR } from '../services/abstractions';
 import type { Product, Order, SellerShop, SellerPrivate, SellerPayout } from '../types/store';
 import { HelpDot } from './HelpDot';
-import { Callout, Empty, FormSection, HowItWorks, Loading, MoreMenu, Panel, SegTabs, Stat, chipTone, ui } from './SellerUi';
+import { Callout, Empty, FormSection, HowItWorks, Loading, MoreMenu, Panel, SegTabs, Stat, chipTone, sign, symbol, ui } from './SellerUi';
 import { ProductTypeChosen, ProductTypeFields, ProductTypePicker, priceLabelFor, type DeliveryForm } from './SellerProductType';
 import { ProductTypeBadge } from './ProductTypeIcon';
 import { typeInfo, type ProductType, type ProductTypeDetails } from '../services/productTypes';
@@ -191,6 +200,10 @@ type ListProduct = Pick<Product, 'id' | 'sku' | 'name' | 'price' | 'stock' | 'ca
   adminHiddenReason?: string;
   createdAt?: string;
   updatedAt?: string;
+  /** How many pictures it has, and whether it has a video */
+  pictures?: number;
+  video?: boolean;
+  variants?: unknown[];
 };
 
 // wa.me link with a ready message (Pakistani 03xx numbers become 923xx)
@@ -248,6 +261,8 @@ async function uploadMedia(file: Blob): Promise<string> {
 
 const ME_CACHE_KEY = 'seller_me_cache_v1';
 const PRODUCTS_CACHE_KEY = 'seller_products_cache_v1';
+/** Listings that were started and not saved (this device only; without the private parts: source, cost, invoice, keys) */
+const UNSAVED_KEY = 'seller_unsaved_listings_v1';
 
 function readCache<T>(key: string, uid: string | undefined): T | null {
   if (!uid) return null;
@@ -629,7 +644,7 @@ export const SellerCenterView: React.FC = () => {
     return shell(
       <div className="max-w-xl mx-auto px-4 py-16">
         <div className={`${ui.card} p-8 text-center space-y-4`}>
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center text-2xl">⏳</div>
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center text-amber-800">{symbol('⏳', 'w-7 h-7')}</div>
           <h1 className="text-[22px] font-bold tracking-tight">Your application is under review</h1>
           <p className="text-[13px] text-soft">
             We have received the application for <strong>{seller.shopName}</strong>. The {storeName} team will review and approve it. Once approved you
@@ -803,11 +818,11 @@ export const SellerCenterView: React.FC = () => {
             setSoundOn(next);
             setSound(next);
             if (next) playChime('message');
-            showToast(next ? '🔔 Bell sound on' : '🔕 Bell sound off');
+            showToast(next ? 'Bell sound on' : 'Bell sound off');
           }}
           className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-mist cursor-pointer text-[17px]"
         >
-          {sound ? '🔊' : '🔇'}
+          {sound ? <Volume2 className="w-[18px] h-[18px]" /> : <VolumeX className="w-[18px] h-[18px] text-mute" />}
         </button>
         </>
       }
@@ -867,6 +882,7 @@ export const SellerCenterView: React.FC = () => {
           uid={uid}
           categoryNames={categories.map((c) => c.name)}
           shipsFrom={String(seller?.shipsFromCountry || seller?.warehouseCountry || seller?.countryCode || 'PK').toUpperCase()}
+          commission={helper ? null : commissionPercent}
         />
       )}
       {page === 'TRAFFIC' && <SellerTrafficTab api={api} shopUrl={shopShareUrl(seller.id || uid)} />}
@@ -999,7 +1015,7 @@ const AutoFixBoxOpen: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     try {
       const r = await api('/api/seller/coach/autofix', { method: 'POST', body: '{}' });
       const msg = r.updated
-        ? `Fixed: ${r.hidden.length} out-of-stock product(s) hidden, ${r.rewritten.length} description(s) improved. Daily auto-fix is on.`
+        ? `Done. Out-of-stock products hidden: ${r.hidden.length}, descriptions improved: ${r.rewritten.length}. Daily auto-fix is on.`
         : 'Everything the coach can fix is already fine. Daily auto-fix is on.';
       setResult(msg);
       showToast(msg);
@@ -1017,7 +1033,7 @@ const AutoFixBoxOpen: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="font-bold text-emerald-950">
-            {count ? `${count} thing${count > 1 ? 's' : ''} the coach can fix for you` : '✓ Nothing to fix right now'}
+            {count ? `${count} thing${count > 1 ? 's' : ''} the coach can fix for you` : 'Nothing to fix automatically right now'}
           </div>
           <div className="text-2xs text-emerald-900/70">
             {plan.lastRunAt
@@ -1031,7 +1047,7 @@ const AutoFixBoxOpen: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             Every day
           </label>
           <button type="button" disabled={busy} onClick={run} className={ui.primary}>
-            {busy ? 'Fixing...' : '⚡ Auto-fix now'}
+            {busy ? 'Fixing...' : 'Auto-fix now'}
           </button>
         </div>
       </div>
@@ -1089,13 +1105,13 @@ const BrandFixActionsOpen: React.FC<{
   const [busy, setBusy] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const selfFix = async () => {
-    if (!window.confirm(`Fix ${products.length} product(s)? The brand name will be removed from the title, an honest note added to the description, and the product marked "No brand".`)) return;
+    if (!window.confirm(`Fix ${products.length} ${products.length === 1 ? 'product' : 'products'}? The brand name will be removed from the title, an honest note added to the description, and the product marked "No brand".`)) return;
     setBusy(true);
     try {
       const r = await api('/api/seller/coach/fix-brands', { method: 'POST', body: JSON.stringify({}) });
       const skipped = (r.skipped || []).length;
       showToast(
-        `Fixed ${r.updated} product(s)${r.usedAi ? ' with AI' : ''}.${skipped ? ` ${skipped} could not be changed: open them with "Fix it myself".` : ''} Details are in Messages.`
+        `Products fixed: ${r.updated}${r.usedAi ? ' with AI' : ''}.${skipped ? ` ${skipped} could not be changed: open them with "Fix it myself".` : ''} Details are in Messages.`
       );
       onDone();
     } catch (err: any) {
@@ -1108,7 +1124,7 @@ const BrandFixActionsOpen: React.FC<{
     <div className="w-full space-y-2">
       <div className="flex flex-wrap gap-2 mt-1">
         <button type="button" disabled={busy} onClick={selfFix} className={ui.primary}>
-          {busy ? 'Fixing...' : '✨ Self fix it'}
+          {busy ? 'Fixing...' : sign('✨ Self fix it')}
         </button>
         <button type="button" onClick={() => setListOpen((o) => !o)} className={ui.secondary}>
           {listOpen ? 'Hide list' : `Fix it myself (${products.length})`}
@@ -1186,7 +1202,7 @@ const RewriteAllButtonOpen: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   return (
     <span className="mt-1 flex flex-wrap items-center gap-2">
       <button type="button" disabled={starting} onClick={start} className={ui.primary}>
-        {starting ? 'Starting...' : '✍️ Write them all with AI'}
+        {starting ? 'Starting...' : sign('✍️ Write them all with AI')}
       </button>
       {job && !job.running && job.done > 0 && <span className="text-emerald-800">Last run: {job.done} written.</span>}
     </span>
@@ -1216,7 +1232,7 @@ const FlashDealBoxOpen: React.FC<{ productId: string; price: number; current: { 
   return (
     <div className="sm:col-span-2 p-3.5 rounded-xl border border-rose-200 bg-rose-50/50 space-y-2.5 text-xs">
       <div className="flex items-center gap-1.5">
-        <span className="font-bold text-rose-800">⚡ Flash deal</span>
+        <span className="font-bold text-rose-800 flex items-center gap-1.5">{sign('⚡ Flash deal')}</span>
         <span className="text-2xs text-mute">limited-time price with a countdown in the store</span>
         <HelpDot id="seller.deals" />
       </div>
@@ -1601,8 +1617,8 @@ const ReviewsTab: React.FC<{ onSeen: () => void }> = ({ onSeen }) => {
           icon={MessageSquare}
           tone="bg-sky-100 text-sky-800"
         />
-        <Stat label="Product likes" value={`👍 ${s.likes}`} valueClass="text-emerald-700" hint="Customers who liked a product" />
-        <Stat label="Product dislikes" value={`👎 ${s.dislikes}`} valueClass="text-rose-700" hint="Read why in the reviews below" />
+        <Stat label="Product likes" value={s.likes} icon={ThumbsUp} tone="bg-emerald-100 text-emerald-800" valueClass="text-emerald-700" hint="Customers who liked a product" />
+        <Stat label="Product dislikes" value={s.dislikes} icon={ThumbsDown} tone="bg-rose-100 text-rose-800" valueClass="text-rose-700" hint="Read why in the reviews below" />
       </div>
 
       <Panel title="Customer reviews" help={<HelpDot id="seller.reviews.reply" />} subtitle="Your reply shows on your shop page for everyone." flush>
@@ -1857,7 +1873,7 @@ const DashboardTab: React.FC<{ onGo: (t: Tab) => void; seller: SellerShop }> = (
                 />
               ) : action === 'ADD_AI_KEY' ? (
                 <button type="button" onClick={() => onGo('AI' as Tab)} className={`mt-1 ${ui.primary}`}>
-                  🔑 Add my free AI key
+                  {sign('🔑 Add my free AI key')}
                 </button>
               ) : action === 'MAKE_VIDEOS' ? (
                 <VideoFixActions
@@ -1930,7 +1946,7 @@ const AlertsSetupCard: React.FC = () => {
   };
   return (
     <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center gap-2">
-      <span className="text-lg">🔔</span>
+      {symbol('🔔')}
       <div className="flex-1 min-w-[200px]">
         <strong>Never miss an order.</strong>{' '}
         {notificationsBlocked()
@@ -1946,10 +1962,10 @@ const AlertsSetupCard: React.FC = () => {
           onClick={async () => {
             if (push) {
               const r = await turnPushOn('SELLER');
-              showToast(r.on ? '🔔 Notifications are on for this device.' : r.error || 'Notifications were not allowed.');
+              showToast(r.on ? 'Notifications are on for this device.' : r.error || 'Notifications were not allowed.');
             } else {
               const ok = await askForNotifications();
-              showToast(ok ? '🔔 Alerts are on. Keep Seller Center open in the background.' : 'Notifications were not allowed.');
+              showToast(ok ? 'Alerts are on. Keep Seller Center open in the background.' : 'Notifications were not allowed.');
             }
             playChime('order');
             redraw((n) => n + 1);
@@ -1986,7 +2002,7 @@ const ChatAiSwitchOpen: React.FC = () => {
           setOn(next);
           try {
             await api('/api/seller/order-chat-ai', { method: 'POST', body: JSON.stringify({ on: next }) });
-            showToast(next ? '🤖 AI will answer your customers when you are away.' : 'AI replies are off. Only you answer the order chats.');
+            showToast(next ? 'The AI will answer your customers when you are away.' : 'AI replies are off. Only you answer the order chats.');
           } catch (err: any) {
             setOn(!next);
             showToast(err.message);
@@ -1995,7 +2011,7 @@ const ChatAiSwitchOpen: React.FC = () => {
         className="mt-0.5 w-4 h-4 accent-violet-700 shrink-0"
       />
       <span className="flex-1">
-        <strong className="block text-[13px]">🤖 AI replies to my customers when I am away {on ? '(On)' : '(Off)'}</strong>
+        <strong className="block text-[13px]">AI replies to my customers when I am away {on ? '(On)' : '(Off)'}</strong>
         In the order chat it answers "is my order accepted?", "why so late?", "where is my order?" and how cancelling works. It never shares bank
         details or numbers and never cancels an order. It stays quiet for 30 minutes after you write.
       </span>
@@ -2493,7 +2509,7 @@ const ReturnTrack: React.FC<{ order: SellerOrder; busy: boolean; act: OrderAct }
             }
             className={`${ui.primary} !bg-rose-700 hover:!bg-rose-800`}
           >
-            📦 Return received
+            {sign('📦 Return received')}
           </button>
           <span className="text-2xs text-mute">Press only when the parcel is back with you. Check it is complete.</span>
         </div>
@@ -2511,7 +2527,7 @@ const DeliveryProblem: React.FC<{ order: SellerOrder; busy: boolean; act: OrderA
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className={`${ui.secondary} !border-orange-300 !text-orange-900`}>
-        ⚠️ Delivery problem? <HelpDot id="seller.order.delivery" />
+        {sign('⚠️ Delivery problem?')} <HelpDot id="seller.order.delivery" />
       </button>
     );
   }
@@ -2755,7 +2771,7 @@ const SellerOrderCard: React.FC<{
                 {nextStep.key !== 'SHIPPED' && (
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" disabled={busy} onClick={() => doStep(nextStep.key)} className={ui.primary}>
-                      {nextStep.button}
+                      {sign(nextStep.button)}
                     </button>
                     <span className="text-2xs text-mute flex items-center gap-1">
                       Press when this is done. The customer gets an update. <HelpDot id="seller.order.steps" />
@@ -2778,7 +2794,7 @@ const SellerOrderCard: React.FC<{
               </a>
             ) : (
               <div className="text-mute flex items-center gap-1">
-                📵 Phone shows after you press <strong>Ready for pickup</strong> <HelpDot id="seller.order.chat" />
+                {symbol('📵', 'w-3.5 h-3.5 shrink-0')} Phone shows after you press <strong>Ready for pickup</strong> <HelpDot id="seller.order.chat" />
               </div>
             )}
             <div className="text-mute leading-relaxed">{o.shippingAddressSummary}</div>
@@ -2903,7 +2919,7 @@ const SellerOrderCard: React.FC<{
               </button>
               {o.status === 'CONFIRMED' && (
                 <button type="button" disabled={busy} onClick={() => act(o, { status: 'PROCESSING' })} className={`${ui.primary} !bg-violet-700 hover:!bg-violet-800`}>
-                  ✓ Sent to supplier
+                  {sign('✓ Sent to supplier')}
                 </button>
               )}
             </div>
@@ -2961,7 +2977,7 @@ const SellerOrderCard: React.FC<{
             <div className="flex flex-wrap items-center gap-2">
               {o.status === 'SHIPPED' && !returning && (
                 <button type="button" disabled={busy} onClick={() => act(o, { status: 'DELIVERED' })} className={ui.secondary}>
-                  ✓ Delivered (skip Out for delivery)
+                  {sign('✓ Delivered (skip Out for delivery)')}
                 </button>
               )}
               {shipped && !returning && o.trackingNumber && (
@@ -2980,7 +2996,7 @@ const SellerOrderCard: React.FC<{
                   }}
                   className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-rose-300 text-rose-700 text-xs font-semibold hover:bg-rose-50 cursor-pointer disabled:opacity-50"
                 >
-                  ✕ Cancel order <HelpDot id="seller.order.cancel" />
+                  {sign('✕ Cancel order')} <HelpDot id="seller.order.cancel" />
                 </button>
               )}
               <div className="ml-auto">
@@ -3054,9 +3070,95 @@ const emptyProduct = {
   delivery: { link: '', note: '', keys: '' } as DeliveryForm,
 };
 
-type ProductFilter = 'ALL' | 'ACTIVE' | 'DRAFT' | 'OUT' | 'ARCHIVED';
+type ProductFilter = 'ALL' | 'ACTIVE' | 'DRAFT' | 'OUT' | 'IMPROVE' | 'ARCHIVED';
 
-const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: string }> = ({ uid, categoryNames, shipsFrom }) => {
+const KEPT = (Object.keys(emptyProduct) as (keyof typeof emptyProduct)[]).filter(
+  (k) => !['id', 'delivery', 'shipping', 'adminHiddenReason', 'flashPrice', 'flashEndsAt', 'brandProofUrl', 'supplierName', 'supplierCostPrice', 'supplierProductUrl', 'supplierSku'].includes(k)
+);
+/** A new listing counts as started once one of these is filled in */
+const STARTED: (keyof typeof emptyProduct)[] = ['name', 'price', 'images', 'videoUrl', 'shortDescription', 'description', 'variants', 'category'];
+const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The form as src/services/listingQuality.ts reads it */
+const draftOf = (e: typeof emptyProduct): ListingDraft => {
+  const kind = typeInfo((e.productType || 'PHYSICAL') as ProductType);
+  return {
+    ...e,
+    brandType: e.info.brandType,
+    info: e.info,
+    variants: kind.countsStock ? e.variants : [],
+    ships: kind.ships,
+    countsStock: kind.countsStock,
+    isDownload: e.productType === 'DIGITAL' || e.productType === 'SOFTWARE',
+    hasDelivery: Boolean(e.delivery.link.trim() || e.delivery.keys.trim() || e.delivery.note.trim()),
+  };
+};
+
+type ProductSort = 'NEW' | 'NAME' | 'LOW_STOCK' | 'PRICE_UP' | 'PRICE_DOWN';
+const SORTS: [ProductSort, string][] = [
+  ['NEW', 'Last changed first'],
+  ['NAME', 'Name A to Z'],
+  ['LOW_STOCK', 'Lowest stock first'],
+  ['PRICE_UP', 'Lowest price first'],
+  ['PRICE_DOWN', 'Highest price first'],
+];
+const sorted = (list: ListProduct[], by: ProductSort) =>
+  by === 'NEW'
+    ? list
+    : [...list].sort((a, b) =>
+        by === 'NAME' ? String(a.name).localeCompare(String(b.name)) : by === 'LOW_STOCK' ? Number(a.stock) - Number(b.stock) : by === 'PRICE_UP' ? Number(a.price) - Number(b.price) : Number(b.price) - Number(a.price)
+      );
+/** Few pictures sell less: the "To improve" filter */
+const FEW_PICTURES = 5;
+const toImprove = (p: ListProduct) => p.status !== 'ARCHIVED' && p.pictures !== undefined && p.pictures < FEW_PICTURES;
+
+/** Price and stock changed in the list itself */
+const QuickEdit: React.FC<{ product: ListProduct; onSaved: (p: ListProduct) => void; onClose: () => void }> = ({ product: p, onSaved, onClose }) => {
+  const { showToast } = useStore();
+  const [price, setPrice] = useState(String(p.price));
+  const [stock, setStock] = useState(String(p.stock));
+  const [busy, setBusy] = useState(false);
+  const withStock = typeInfo((p.productType || 'PHYSICAL') as ProductType).countsStock && !p.variants?.length;
+  const saveIt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { product } = await api(`/api/seller/products/${encodeURIComponent(p.id)}/quick`, {
+        method: 'POST',
+        body: JSON.stringify({ price: Number(price), ...(withStock ? { stock: Number(stock) } : {}) }),
+      });
+      onSaved(product);
+      showToast('Saved.');
+    } catch (err: any) {
+      showToast(err.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={saveIt} className="mt-2 pt-2 border-t border-line flex flex-wrap items-end gap-2" data-quick-edit>
+      <label className="flex-1 min-w-[70px] text-2xs font-semibold text-mute">
+        Price (PKR)
+        <input autoFocus value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" className={`${ui.field} mt-0.5 w-full`} />
+      </label>
+      {withStock && (
+        <label className="w-[72px] text-2xs font-semibold text-mute">
+          Stock
+          <input value={stock} onChange={(e) => setStock(e.target.value)} inputMode="numeric" className={`${ui.field} mt-0.5 w-full`} />
+        </label>
+      )}
+      <div className="flex gap-1">
+        <button type="submit" disabled={busy} className={`${ui.primary} !px-2.5`}>
+          {busy ? 'Saving...' : 'Save'}
+        </button>
+        <button type="button" onClick={onClose} className={`${ui.secondary} !px-2.5`}>
+          Close
+        </button>
+      </div>
+    </form>
+  );
+};
+
+const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: string; commission: number | null }> = ({ uid, categoryNames, shipsFrom, commission }) => {
   // Admin → Control
   const addOff = useOff('seller.addProducts');
   const editOff = useOff('seller.editProducts');
@@ -3077,6 +3179,64 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<ProductFilter>('ALL');
   const [shown, setShown] = useState(PAGE_SIZE);
+  const [sort, setSort] = useState<ProductSort>('NEW');
+  const [quickFor, setQuickFor] = useState('');
+  // After "Publish" or "Save as draft" with something missing: everything that is missing, until it is filled in
+  const [wanted, setWanted] = useState<'ACTIVE' | 'DRAFT' | null>(null);
+  const [justSaved, setJustSaved] = useState<{ id: string; name: string; price: number; live: boolean; why?: string } | null>(null);
+  // Why the store did not take the listing (its own words); stays until the next try
+  const [refused, setRefused] = useState('');
+  // Work that was not saved stays on this device: closing the form, a lost connection or an empty battery cost nothing
+  const [unsaved, setUnsaved] = useState<UnsavedListing[]>([]);
+  const openedAs = useRef<{ key: string; form: typeof emptyProduct } | null>(null);
+  const lastForm = useRef<typeof emptyProduct | null>(null);
+  const readUnsaved = () => readCache<UnsavedListing[]>(UNSAVED_KEY, uid) || [];
+  const keepWork = (form: typeof emptyProduct) => {
+    const o = openedAs.current;
+    if (!o) return;
+    const list = readUnsaved().filter((u) => u.key !== o.key);
+    if ((form.id ? KEPT : STARTED).some((k) => !alike(form[k], o.form[k]))) {
+      const from = form.id ? o.form : emptyProduct;
+      const changes = Object.fromEntries(KEPT.filter((k) => !alike(form[k], from[k])).map((k) => [k, form[k]]));
+      list.unshift({ key: o.key, id: form.id, name: form.name, image: form.images[0] || '', at: Date.now(), changes });
+    }
+    writeCache(UNSAVED_KEY, uid, list.slice(0, 5));
+  };
+  const dropWork = (key: string) => {
+    const list = readUnsaved().filter((u) => u.key !== key);
+    writeCache(UNSAVED_KEY, uid, list);
+    setUnsaved(list);
+  };
+  useEffect(() => {
+    if (!editing) {
+      if (lastForm.current) keepWork(lastForm.current);
+      lastForm.current = null;
+      setWanted(null);
+      setRefused('');
+      setUnsaved(readUnsaved());
+      return;
+    }
+    lastForm.current = editing;
+    const t = setTimeout(() => keepWork(editing), 700);
+    return () => clearTimeout(t);
+  }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Another page of Seller Center is opened while the form is open: the last words are kept too
+  useEffect(
+    () => () => {
+      if (lastForm.current) keepWork(lastForm.current);
+    },
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  /** The category the form chose by itself from the listing name */
+  const guessed = useRef('');
+  const startNew = (changes: Partial<typeof emptyProduct> = {}, key = `new-${Date.now()}`) => {
+    openedAs.current = { key, form: emptyProduct };
+    guessed.current = '';
+    setJustSaved(null);
+    setEditing({ ...emptyProduct, ...changes });
+    window.scrollTo({ top: 0 });
+  };
+  const mainPicture = useMainPicture(editing?.images[0]);
 
   const applyList = useCallback(
     (list: ListProduct[]) => {
@@ -3102,7 +3262,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
     load();
   }, [load]);
 
-  useEffect(() => setShown(PAGE_SIZE), [search, filter]);
+  useEffect(() => setShown(PAGE_SIZE), [search, filter, sort]);
 
   const counts = useMemo(() => {
     const list = products || [];
@@ -3111,33 +3271,37 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
       ACTIVE: list.filter((p) => p.status === 'ACTIVE').length,
       DRAFT: list.filter((p) => p.status === 'DRAFT').length,
       OUT: list.filter((p) => p.status !== 'ARCHIVED' && Number(p.stock) <= 0).length,
+      IMPROVE: list.filter(toImprove).length,
       ARCHIVED: list.filter((p) => p.status === 'ARCHIVED').length,
     };
   }, [products]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (products || []).filter((p) => {
+    const list = (products || []).filter((p) => {
       if (filter === 'ALL' && p.status === 'ARCHIVED') return false;
+      if (filter === 'IMPROVE' && !toImprove(p)) return false;
       if (filter === 'ACTIVE' && p.status !== 'ACTIVE') return false;
       if (filter === 'DRAFT' && p.status !== 'DRAFT') return false;
       if (filter === 'OUT' && (p.status === 'ARCHIVED' || Number(p.stock) > 0)) return false;
       if (filter === 'ARCHIVED' && p.status !== 'ARCHIVED') return false;
       return !q || [p.name, p.sku, p.category].some((v) => String(v || '').toLowerCase().includes(q));
     });
-  }, [products, search, filter]);
+    return sorted(list, sort);
+  }, [products, search, filter, sort]);
 
   // asCopy: the same form filled in as a new draft. What belongs to the first product only (its codes, stock, sale,
   // brand proof, download link and licence keys) is left out.
   // The main picture a product was on sale with when it was opened: with it, price, stock and texts can always be saved
   const liveWith = useRef({ id: '', main: '' });
-  const openEditor = async (p: ListProduct, asCopy = false) => {
+  const keepsLivePicture = (e: typeof emptyProduct) => Boolean(e.id && e.id === liveWith.current.id && e.images[0] && e.images[0] === liveWith.current.main);
+  const openEditor = async (p: ListProduct, asCopy = false, unfinished?: UnsavedListing) => {
     setOpening(p.id);
     try {
       const { product: full, supplier, brandProofUrl, delivery } = await api(`/api/seller/products/${encodeURIComponent(p.id)}`);
       const flashLive = Number(full.flashPrice) > 0 && full.flashEndsAt && Date.parse(full.flashEndsAt) > Date.now();
       liveWith.current = { id: ['DRAFT', 'ARCHIVED'].includes(String(full.status)) ? '' : String(full.id), main: String((Array.isArray(full.images) && full.images[0]) || full.primaryImage || '') };
-      setEditing({
+      const form: typeof emptyProduct = {
         brandProofUrl: brandProofUrl || '',
         flashPrice: flashLive ? String(full.flashPrice) : '',
         flashEndsAt: flashLive ? full.flashEndsAt : '',
@@ -3183,29 +3347,31 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           keys: Array.isArray(delivery?.keys) ? delivery.keys.join('\n') : '',
         },
         copiedFrom: '',
-      });
+      };
+      let next: typeof emptyProduct = { ...form, ...(unfinished?.changes || {}) };
       if (asCopy) {
-        setEditing((e) => {
-          if (!e) return e;
-          const { barcode, ...info } = e.info;
-          return {
-            ...e,
-            id: '',
-            copiedFrom: full.name,
-            name: `${String(full.name).slice(0, 180)} (copy)`,
-            status: 'DRAFT',
-            stock: '0',
-            flashPrice: '',
-            flashEndsAt: '',
-            brandProofUrl: '',
-            adminHiddenReason: '',
-            info,
-            variants: e.variants.map((v) => ({ ...v, id: crypto.getRandomValues(new Uint32Array(1))[0].toString(36), sku: '', stock: '0' })),
-            delivery: { link: '', note: '', keys: '' },
-          };
-        });
-        window.scrollTo({ top: 0 });
+        const { barcode, ...info } = form.info;
+        next = {
+          ...form,
+          id: '',
+          copiedFrom: full.name,
+          name: `${String(full.name).slice(0, 180)} (copy)`,
+          status: 'DRAFT',
+          stock: '0',
+          flashPrice: '',
+          flashEndsAt: '',
+          brandProofUrl: '',
+          adminHiddenReason: '',
+          info,
+          variants: form.variants.map((v) => ({ ...v, id: crypto.getRandomValues(new Uint32Array(1))[0].toString(36), sku: '', stock: '0' })),
+          delivery: { link: '', note: '', keys: '' },
+        };
       }
+      openedAs.current = { key: next.id || `new-${Date.now()}`, form: asCopy ? next : form };
+      guessed.current = '';
+      setJustSaved(null);
+      setEditing(next);
+      window.scrollTo({ top: 0 });
     } catch (err: any) {
       showToast(err.message);
     } finally {
@@ -3221,33 +3387,26 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
     openEditor({ id } as ListProduct);
   }, []);
 
-  const save = async () => {
+  const save = async (as?: 'ACTIVE' | 'DRAFT') => {
     if (!editing) return;
-    if (!editing.info.brandType) return showToast('Choose "Branded" or "No brand" for this product.');
+    const status = as || editing.status;
     const ptype = (editing.productType || 'PHYSICAL') as ProductType;
     const kind = typeInfo(ptype);
     const isDownload = ptype === 'DIGITAL' || ptype === 'SOFTWARE';
-    if (isDownload && editing.status === 'ACTIVE' && !editing.delivery.link.trim() && !editing.delivery.keys.trim() && !editing.delivery.note.trim()) {
-      return showToast('Add the download link (or the licence keys) the customer gets after paying.');
-    }
-    // Downloads, services and subscriptions have no colours / sizes
-    const variants = kind.countsStock ? editing.variants.filter((v) => v.name.trim()) : [];
-    if (editing.variants.some((v) => !v.name.trim() && (v.price || v.sku))) return showToast('Give every variant a name, or remove the empty row.');
     // A product that ships goes live only with its main picture on a pure white background (a draft can be saved).
     // One that is live already and keeps its main picture can be saved: only new pictures have to follow the rule
     const main = editing.images[0];
-    const sameLivePicture = !!editing.id && editing.id === liveWith.current.id && !!main && main === liveWith.current.main;
-    if (kind.ships && editing.status === 'ACTIVE' && !sameLivePicture) {
-      if (!main) return showToast('Add the main picture (product on a white background) to make it live, or save it as a Draft.');
-      const c = await checkPicture(main);
-      if (!c || c.whiteBackground !== true) {
-        return showToast(
-          c?.whiteBackground === false
-            ? 'The main picture (1) must have a pure white background to go live. Press "Make white background", or upload a white-background picture, or save as a Draft for now.'
-            : 'The main picture is a link that cannot be checked. Upload the picture itself (white background) to go live, or save as a Draft for now.'
-        );
-      }
+    const picture: MainPicture = !main ? 'none' : kind.ships && status === 'ACTIVE' ? mainPictureState(main, await checkPicture(main)) : 'white';
+    const missing = listingProblems(draftOf(editing), status === 'ACTIVE', picture, keepsLivePicture(editing));
+    if (missing.length) {
+      setWanted(status);
+      showToast(missing[0].text);
+      setTimeout(() => document.querySelector('[data-listing-problems]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+      return;
     }
+    setRefused('');
+    // Downloads, services and subscriptions have no colours / sizes
+    const variants = kind.countsStock ? editing.variants.filter((v) => v.name.trim()) : [];
     setSaving(true);
     try {
       // Shipping is cleared, as every product is delivered in the customer's own country with the
@@ -3259,6 +3418,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
         method: 'POST',
         body: JSON.stringify({
           ...fields,
+          status,
           shipping: null,
           supplierName: normalizeSource(editing.supplierName),
           supplierProductUrl: direct ? '' : fixLink(editing.supplierProductUrl),
@@ -3281,15 +3441,22 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           ? 'Saved. The store has hidden this product, so it stays hidden until the store restores it.'
           : heldForProof
           ? 'Saved as a draft: branded items need a purchase invoice or brand approval. Upload it to go live.'
-          : editing.status === 'ACTIVE'
-          ? 'Product saved and live in the store.'
+          : status === 'ACTIVE'
+          ? 'Listing saved and live in the store.'
           : 'Draft saved.'
       );
+      if (openedAs.current) dropWork(openedAs.current.key);
+      openedAs.current = null;
+      lastForm.current = null;
+      setJustSaved({ id: product.id, name: product.name, price: Number(product.price) || 0, live: product.status === 'ACTIVE' && !product.adminHidden, why: product.adminHidden ? 'HIDDEN' : heldForProof ? 'PROOF' : '' });
       setEditing(null);
+      window.scrollTo({ top: 0 });
       const rest = (products || []).filter((p) => p.id !== product.id);
       applyList([product, ...rest]);
     } catch (err: any) {
       showToast(err.message);
+      setRefused(err.message);
+      setTimeout(() => document.querySelector('[data-listing-refused]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
     } finally {
       setSaving(false);
     }
@@ -3342,7 +3509,8 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
   }
 
   const writeWithAi = async () => {
-    if (!editing || editing.name.trim().length < 3) return showToast('Enter the product name first.');
+    if (!editing || editing.name.trim().length < 3) return showToast('Write the listing name first.');
+    if ((editing.shortDescription.trim() || editing.description.trim()) && !window.confirm('The AI writes a new description and new key features. Replace the text you have now?')) return;
     setAiBusy(true);
     try {
       const r = await api('/api/ai/generate-product-content', {
@@ -3364,7 +3532,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
     }
   };
 
-  // New product: first choose what kind of product it is (each kind has its own form)
+  // New listing: first choose what kind of product it is (each kind has its own form)
   if (editing && !editing.productType) {
     return (
       <ProductTypePicker
@@ -3391,22 +3559,41 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
     const ptype = (editing.productType || 'PHYSICAL') as ProductType;
     const kind = typeInfo(ptype);
     const withVariants = kind.countsStock && editing.variants.length > 0;
+    const onSale = Boolean(editing.id && editing.id === liveWith.current.id);
+    const draft = draftOf(editing);
+    const quality = listingQuality(draft, mainPicture);
+    const missing = wanted ? listingProblems(draft, wanted === 'ACTIVE', mainPicture, keepsLivePicture(editing)) : [];
+    const bad = new Set(missing.map((m) => m.field));
+    // Where "what is missing" and "what makes it better" lead to, marked red while something is missing
+    const field = (f: ListingField, cls = '') => ({ 'data-field': f, className: `${cls} rounded-xl transition-shadow scroll-mt-28 ${bad.has(f) ? 'ring-2 ring-rose-400 ring-offset-4 ring-offset-white' : ''}` });
+    const hints = nameHints(editing.name);
     return (
-      <div className={`${ui.card} p-4 sm:p-6 space-y-4`}>
+      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_280px] xl:gap-4 xl:items-start">
+      <div className={`${ui.card} p-4 sm:p-6 space-y-4 min-w-0`}>
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line">
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setEditing(null)} className={ui.secondary}>
               ← Back
             </button>
             <div className="min-w-0">
-              <h2 className="text-lg font-bold tracking-tight">{editing.id ? 'Edit product' : 'New product'}</h2>
+              <h2 className="text-lg font-bold tracking-tight">{editing.id ? 'Edit listing' : 'New listing'}</h2>
               {editing.copiedFrom && <p className="text-xs text-soft line-clamp-2">Copy of “{editing.copiedFrom}”. Set its stock, then make it live.</p>}
             </div>
           </div>
-          <span className={`${ui.chip} ${editing.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-50 text-slate-700 border-slate-300'}`}>
-            {editing.status === 'ACTIVE' ? '● Will be live' : 'Draft'}
+          <span className={`${ui.chip} ${editing.adminHiddenReason ? chipTone.red : onSale ? chipTone.green : chipTone.grey}`}>
+            {editing.adminHiddenReason ? 'Hidden by the store' : onSale ? '● Live in the store' : editing.id ? 'Draft, not in the store' : 'Not published yet'}
           </span>
         </div>
+        {missing.length > 0 && <ListingProblems problems={missing} live={wanted === 'ACTIVE'} />}
+        {refused && (
+          <div role="alert" data-listing-refused>
+            <Callout tone="danger" icon="⚠️">
+              <strong className="block text-[13px]">The listing was not saved</strong>
+              {refused} Your work is still here: change it and press the button again.
+            </Callout>
+          </div>
+        )}
+        <ListingQualityLine score={quality.score} items={quality.items} />
         {editing.adminHiddenReason && (
           <div className="px-3.5 py-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs">
             The store has hidden this product: <strong>{editing.adminHiddenReason}</strong>. You can still edit it; please contact the
@@ -3416,25 +3603,32 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <ProductTypeChosen type={ptype} onChange={() => setEditing((p) => (p ? { ...p, productType: '' } : p))} />
           <FormSection n={1} title="Basic information" hint={kind.countsStock ? 'Name, price, stock, category and brand' : 'Name, price, category'} />
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Name * <HelpDot id="seller.product.name" /></label>
+          <div {...field('name', 'sm:col-span-2')}>
+            <label className={labelCls} htmlFor="listing-name">Listing name * <HelpDot id="seller.product.name" /></label>
             <input
+              id="listing-name"
               className={inputCls}
+              maxLength={190}
               value={editing.name}
               onChange={(e) => {
                 const name = e.target.value;
-                // The category follows the name until the seller picks one themselves
-                setEditing((p) => {
-                  if (!p) return p;
-                  const auto = !p.category || p.category === suggestCategories(p.name, 1)[0];
-                  const next = suggestCategories(name, 1)[0];
-                  return { ...p, name, category: auto && next ? next : p.category };
-                });
+                // The category follows the name until the seller picks one themselves; a half-typed word
+                // ("tab" of "table") must not leave its category behind
+                const follows = !editing.category || editing.category === guessed.current;
+                const category = follows ? suggestCategories(name, 1)[0] || '' : editing.category;
+                if (follows) guessed.current = category;
+                setEditing((p) => (p ? { ...p, name, category } : p));
               }}
-              placeholder="e.g. Wireless Bluetooth Earbuds with Charging Case"
+              placeholder="e.g. Wireless Bluetooth Earbuds with Charging Case, Black"
             />
+            <span className="mt-1 flex items-start justify-between gap-3 text-2xs text-soft">
+              <span className={hints.length ? 'text-amber-800' : ''}>{hints[0] || 'What it is + type + colour or size. Customers search with these words.'}</span>
+              <span className={`tabular-nums shrink-0 ${editing.name.length > NAME_MAX ? 'text-amber-800 font-semibold' : ''}`}>
+                {editing.name.length}/{NAME_MAX}
+              </span>
+            </span>
           </div>
-          <div>
+          <div {...field('price')}>
             <label className={labelCls}>{priceLabelFor(ptype, editing.typeDetails)} * <HelpDot id="seller.product.price" /></label>
             <input className={inputCls} value={editing.price} onChange={set('price')} inputMode="decimal" />
           </div>
@@ -3442,7 +3636,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
             <label className={labelCls}>Old price (shown crossed out, optional) <HelpDot id="seller.product.price" /></label>
             <input className={inputCls} value={editing.compareAtPrice} onChange={set('compareAtPrice')} inputMode="decimal" />
           </div>
-          <div>
+          <div {...field('stock')}>
             <label className={labelCls}>Stock * <HelpDot id="seller.product.stock" /></label>
             {!kind.countsStock ? (
               <div className={`${inputCls} bg-mist text-soft`}>No stock count needed (sells any number)</div>
@@ -3454,13 +3648,15 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               <input className={inputCls} value={editing.stock} onChange={set('stock')} inputMode="numeric" />
             )}
           </div>
+          <div {...field('category')}>
           <CategoryPicker
             value={editing.category}
             onChange={(category) => setEditing((p) => (p ? { ...p, category } : p))}
             storeCategories={categoryNames}
             suggestions={nameSuggestions}
           />
-          <div className="sm:col-span-2 p-3.5 rounded-xl border border-line bg-page space-y-2">
+          </div>
+          <div {...field('brand', 'sm:col-span-2 p-3.5 border border-line bg-page space-y-2')}>
             <span className={labelCls}>Brand * <HelpDot id="seller.product.brand" /></span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {(
@@ -3502,6 +3698,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           {ptype !== 'PHYSICAL' && (
             <>
               <FormSection n={1} title={`${kind.label} details`} hint="What only this kind of product needs" />
+              <div {...field('details', 'sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4')}>
               <ProductTypeFields
                 type={ptype}
                 details={editing.typeDetails}
@@ -3512,11 +3709,15 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                 upload={uploadMedia}
                 onError={showToast}
               />
+              </div>
             </>
           )}
           <FormSection n={2} title="Photos & video" hint={kind.ships ? 'The first photo is the main one customers see' : 'A cover picture: book cover, app screen, sample of your work'} />
-          <div className="sm:col-span-2 p-3.5 rounded-xl border border-line bg-page">
+          <div {...field('pictures', 'sm:col-span-2 p-3.5 border border-line bg-page')}>
             <ProductMediaEditor
+              needsWhite={kind.ships}
+              keepsLive={keepsLivePicture(editing)}
+              copyLink={async (url) => String((await api('/api/seller/media/from-link', { method: 'POST', body: JSON.stringify({ url }) })).url)}
               images={editing.images}
               videoUrl={editing.videoUrl}
               onChange={(m) => setEditing((p) => (p ? { ...p, ...m, primaryImage: m.images[0] || '' } : p))}
@@ -3534,7 +3735,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               <div className="mt-2 flex flex-wrap items-center gap-2 text-2xs">
                 {editing.id && editing.images.length ? (
                   <button type="button" onClick={() => setVideoFor(true)} className={ui.primary}>
-                    ✨ No video? Make one with AI
+                    {sign('✨ No video? Make one with AI')}
                   </button>
                 ) : (
                   <span className="text-mute">No video? Add pictures and save once, then the AI can make a video from them.</span>
@@ -3555,12 +3756,14 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           <FormSection n={3} title={kind.countsStock ? 'Variants & deals' : 'Deals'} hint={kind.countsStock ? 'Colours / sizes with their own stock, and a short-time deal price' : 'A short-time deal price'} />
           {editing.id && !isHelper && <FlashDealBox productId={editing.id} price={Number(editing.price) || 0} current={editing.flashPrice ? { price: editing.flashPrice, endsAt: editing.flashEndsAt } : null} />}
           {kind.countsStock && (
+            <div {...field('variants', 'sm:col-span-2 grid')}>
             <VariantsEditor
               title={editing.variantTitle}
               rows={editing.variants}
               basePrice={editing.price}
               onChange={({ title, rows }) => setEditing((p) => (p ? { ...p, variantTitle: title, variants: rows } : p))}
             />
+            </div>
           )}
           {!kind.countsStock && !editing.id && <p className="sm:col-span-2 text-2xs text-mute">A deal price can be set after the first save.</p>}
           {/* Only branded products need the proof; "No brand" hides it */}
@@ -3621,22 +3824,23 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               onClick={writeWithAi}
               className={`${ui.primary} !bg-gradient-to-r !from-violet-600 !to-sky-600`}
             >
-              {aiBusy ? 'Writing...' : '✨ Write description with AI'}
+              {aiBusy ? 'Writing...' : sign('✨ Write description with AI')}
             </button>
           </div>
           )}
-          <div className="sm:col-span-2">
+          <div {...field('short', 'sm:col-span-2')}>
             <label className={labelCls}>Description <HelpDot id="seller.product.description" /></label>
             <textarea
               className={inputCls}
-              rows={2}
+              rows={3}
               maxLength={480}
               value={editing.shortDescription}
               onChange={set('shortDescription')}
               placeholder="2-3 lines about the product: what it is and why it is good"
             />
+            <span className="mt-0.5 block text-right text-2xs text-soft tabular-nums">{editing.shortDescription.length}/480</span>
           </div>
-          <div className="sm:col-span-2">
+          <div {...field('features', 'sm:col-span-2')}>
             <label className={labelCls}>Key features (bullet points, one per line) <HelpDot id="seller.product.keyfeatures" /></label>
             <textarea
               className={inputCls}
@@ -3649,7 +3853,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           </div>
           <FormSection n={5} title={kind.ships ? 'Shipping & visibility' : 'Visibility'} hint={kind.ships ? 'Parcel weight for the delivery charge, and Live or Draft' : 'Live or Draft (no courier, no delivery charge)'} />
           {kind.ships && (
-            <div>
+            <div {...field('weight')}>
               <label className={labelCls}>Weight (kg) <HelpDot id="seller.product.weight" /></label>
               <input className={inputCls} value={editing.weightKg} onChange={set('weightKg')} inputMode="decimal" />
               {(() => {
@@ -3666,12 +3870,17 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           )}
           <div>
             <label className={labelCls}>Status <HelpDot id="seller.product.status" /></label>
-            <select className={inputCls} value={editing.status} onChange={set('status')}>
-              <option value="ACTIVE">Live (visible in the store)</option>
-              <option value="DRAFT">Draft (hidden)</option>
-            </select>
+            {onSale ? (
+              <select className={inputCls} value={editing.status} onChange={set('status')} aria-label="Status">
+                <option value="ACTIVE">Live (visible in the store)</option>
+                <option value="DRAFT">Draft (hidden)</option>
+              </select>
+            ) : (
+              <p className={`${inputCls} bg-mist text-soft`}>Not in the store yet. “Publish listing” puts it on sale; a draft stays hidden.</p>
+            )}
           </div>
           <FormSection n={6} title="More details (optional)" hint="Specifications, how to use, care, manual" />
+          <div {...field('specs', 'sm:col-span-2 grid')}>
           <ProductInfoEditor
             info={editing.info}
             dimensions={editing.dimensions}
@@ -3680,6 +3889,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
             upload={uploadMedia}
             onError={showToast}
           />
+          </div>
           {kind.ships && !isHelper && <FormSection n={7} title="Where you get it (private)" hint="Only you and the store team see this" />}
           {/* Private: customers never see where the product comes from (only for things that ship) */}
           {kind.ships && !isHelper && (
@@ -3735,16 +3945,40 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           )}
         </div>
         <div className="sticky bottom-[68px] lg:bottom-0 z-20 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 px-4 sm:px-6 py-3 bg-white/95 backdrop-blur border-t border-line flex items-center justify-between gap-2 rounded-b-[14px]">
-          <span className="text-2xs text-mute hidden sm:block">Fields with * are required.</span>
-          <div className="flex gap-2 ml-auto">
+          <span className="text-2xs text-mute hidden sm:block min-w-0">* = required. Unsaved work is kept on this device.</span>
+          <div className="flex flex-wrap sm:flex-nowrap sm:shrink-0 justify-end gap-2 ml-auto">
             <button type="button" onClick={() => setEditing(null)} className={ui.secondary}>
               Cancel
             </button>
-            <button type="button" disabled={saving} onClick={save} className={`${ui.primary} !px-6`}>
-              {saving ? 'Saving...' : editing.id ? 'Save changes' : 'Save product'}
-            </button>
+            {onSale ? (
+              <button type="button" disabled={saving} onClick={() => save()} className={`${ui.primary} !px-6`}>
+                {saving ? 'Saving...' : 'Save changes'}
+              </button>
+            ) : (
+              <>
+                <button type="button" disabled={saving} onClick={() => save('DRAFT')} className={ui.secondary}>
+                  Save as draft
+                </button>
+                <button type="button" disabled={saving} onClick={() => save('ACTIVE')} className={`${ui.primary} sm:!px-6`}>
+                  {saving ? 'Saving...' : 'Publish listing'}
+                </button>
+              </>
+            )}
           </div>
         </div>
+      </div>
+      <div className="hidden xl:block sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto">
+        <ListingSide
+          score={quality.score}
+          items={quality.items}
+          name={editing.name}
+          image={editing.images[0] || ''}
+          price={Number(editing.price) || 0}
+          oldPrice={Number(editing.compareAtPrice) || 0}
+          commission={isHelper ? null : commission}
+          cost={kind.ships && !isHelper ? Number(editing.supplierCostPrice) || 0 : 0}
+        />
+      </div>
       </div>
     );
   }
@@ -3754,6 +3988,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
     ['ACTIVE', 'Live'],
     ['DRAFT', 'Draft'],
     ['OUT', 'Out of stock'],
+    ['IMPROVE', 'To improve'],
     ['ARCHIVED', 'Removed'],
   ];
 
@@ -3772,7 +4007,8 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           {refreshing && products ? ' · updating…' : ''}
         </span>
         <div className="flex flex-wrap gap-2">
-          {products && products.length > 0 && !isHelper && (
+          {/* Pictures on this website are stored already; only links to other websites are left to copy */}
+          {products && !isHelper && products.some((p) => p.status !== 'ARCHIVED' && String(p.primaryImage || '').startsWith('http')) && (
             <button
               type="button"
               disabled={archiving}
@@ -3789,20 +4025,77 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
           </button>
           )}
           {!addOff && (
-          <button type="button" onClick={() => setEditing({ ...emptyProduct })} className={ui.primary}>
-            <Plus className="w-4 h-4" /> New product <HelpDot id="seller.product.new" />
+          <button type="button" onClick={() => startNew()} className={ui.primary}>
+            <Plus className="w-4 h-4" /> New listing <HelpDot id="seller.product.new" />
           </button>
           )}
         </div>
       </div>
+
+      {justSaved && (
+        <Callout
+          tone={justSaved.why ? 'warning' : 'success'}
+          icon={justSaved.why ? '⚠️' : '✓'}
+          action={
+            <>
+              {justSaved.why === 'PROOF' && (
+                <button type="button" onClick={() => openEditor({ id: justSaved.id } as ListProduct)} className={ui.primary}>
+                  <Upload className="w-3.5 h-3.5" /> Add the invoice
+                </button>
+              )}
+              {justSaved.live && (
+                <>
+                  <a href={productShareUrl(justSaved.id)} target="_blank" rel="noopener noreferrer" className={ui.secondary}>
+                    <ExternalLink className="w-3.5 h-3.5" /> View in the store
+                  </a>
+                  <ShareProductButton productId={justSaved.id} productName={justSaved.name} price={justSaved.price} className={ui.secondary} showToast={showToast} />
+                </>
+              )}
+              {!addOff && (
+                <button type="button" onClick={() => startNew()} className={ui.primary}>
+                  <Plus className="w-3.5 h-3.5" /> Add another
+                </button>
+              )}
+              <button type="button" onClick={() => setJustSaved(null)} className={ui.link}>
+                Close
+              </button>
+            </>
+          }
+        >
+          <strong className="block text-[13px]">
+            {justSaved.why === 'PROOF'
+              ? 'Saved as a draft: it needs an invoice to go live'
+              : justSaved.why === 'HIDDEN'
+              ? 'Saved, but the store keeps this listing hidden'
+              : justSaved.live
+              ? 'Your listing is live in the store'
+              : 'Your draft is saved'}
+          </strong>
+          {justSaved.why === 'PROOF' && <span className="block">Branded items and electronics need a purchase invoice or the brand's approval. Upload it in the Brand part of the form, then press “Publish listing”.</span>}
+          {justSaved.why === 'HIDDEN' && <span className="block">The reason is written at the top of the listing. Write to the store team under Messages to make it live again.</span>}
+          <span className="line-clamp-1">{justSaved.name}</span>
+        </Callout>
+      )}
+      <UnsavedListings
+        list={unsaved.filter((u) => (u.id ? !editOff : !addOff))}
+        onContinue={(u) => (u.id ? openEditor({ id: u.id } as ListProduct, false, u) : startNew(u.changes, u.key))}
+        onDiscard={(u) => dropWork(u.key)}
+      />
 
       {/* ---------------- search + filters */}
       {products && products.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, SKU or category" className={`${ui.field} w-full pl-9`} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by listing name, SKU or category" className={`${ui.field} w-full pl-9`} />
           </div>
+          <select value={sort} onChange={(e) => setSort(e.target.value as ProductSort)} aria-label="Order of the list" className={`${ui.field} cursor-pointer`}>
+            {SORTS.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
           <SegTabs value={filter} onChange={setFilter} items={filterTabs.map(([id, label]) => ({ id, label, count: counts[id] }))} />
         </div>
       )}
@@ -3818,8 +4111,8 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               <Upload className="w-4 h-4" /> CSV / Bulk listing
             </button>
             )}
-            <button type="button" onClick={() => setEditing({ ...emptyProduct })} className={ui.primary}>
-              <Plus className="w-4 h-4" /> New product
+            <button type="button" onClick={() => startNew()} className={ui.primary}>
+              <Plus className="w-4 h-4" /> New listing
             </button>
           </div>
         </div>
@@ -3838,13 +4131,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
               className={`${ui.card} p-3 flex gap-3 text-xs [content-visibility:auto] [contain-intrinsic-size:auto_124px] hover:shadow-md transition-shadow`}
             >
               <div className="w-[88px] h-[88px] rounded-xl bg-mist shrink-0 overflow-hidden border border-line">
-                {p.primaryImage ? (
-                  <img src={p.primaryImage} alt="" width={88} height={88} className="w-full h-full object-cover" loading="lazy" decoding="async" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Package className="w-6 h-6 text-faint" />
-                  </div>
-                )}
+                <ListingThumb src={p.primaryImage} />
               </div>
               <div className="min-w-0 flex-1 flex flex-col">
                 <div className="font-semibold text-[13px] leading-snug line-clamp-2">{p.name}</div>
@@ -3853,6 +4140,11 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                   <span className="text-[14px] font-bold">{formatPKR(p.price)}</span>
                   {Number((p as any).compareAtPrice) > Number(p.price) && (
                     <span className="text-2xs text-mute line-through">{formatPKR(Number((p as any).compareAtPrice))}</span>
+                  )}
+                  {p.status !== 'ARCHIVED' && !editOff && quickFor !== p.id && (
+                    <button type="button" onClick={() => setQuickFor(p.id)} aria-label={`Change price and stock of ${p.name}`} title="Change price and stock here" className="self-center p-1 rounded-md text-mute hover:text-brand hover:bg-mist cursor-pointer">
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                   )}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -3879,7 +4171,22 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                       Hidden by store
                     </span>
                   )}
+                  {toImprove(p) && (
+                    <span className={`${ui.chip} bg-white text-soft border-line-2`} title={`Listings with ${FEW_PICTURES} or more pictures tell customers more`}>
+                      <Lightbulb className="w-3 h-3 text-gold-deep" /> {p.pictures} of {MAX_IMAGES} pictures
+                    </span>
+                  )}
                 </div>
+                {quickFor === p.id && (
+                  <QuickEdit
+                    product={p}
+                    onClose={() => setQuickFor('')}
+                    onSaved={(fresh) => {
+                      setQuickFor('');
+                      applyList((products || []).map((x) => (x.id === fresh.id ? { ...x, ...fresh } : x)));
+                    }}
+                  />
+                )}
                 <div className="mt-auto pt-2 flex flex-wrap items-center gap-1">
                   <button type="button" disabled={opening === p.id || editOff} title={editOff ? 'Switched off by the store for now' : undefined} onClick={() => openEditor(p)} className={`${ui.secondary} !px-2 !py-1.5`}>
                     {opening === p.id ? 'Opening...' : 'Edit'}
@@ -3898,7 +4205,7 @@ const ProductsTab: React.FC<{ uid: string; categoryNames: string[]; shipsFrom: s
                     disabled={!!opening || addOff}
                     onClick={() => openEditor(p, true)}
                     aria-label={`Copy ${p.name}`}
-                    title="Make a new product from this one"
+                    title="Make a new listing from this one"
                     className={`${ui.secondary} !px-2 !py-1.5`}
                   >
                     <Copy className="w-3.5 h-3.5" />
@@ -4007,19 +4314,33 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
   useEffect(() => () => thumbs.forEach((u) => URL.revokeObjectURL(u)), [thumbs]);
   const rowsWithPhotos = ready.filter((r) => photoMatch.byRow.has(r.row)).length;
   // Main picture on white: only those products go live; the others are saved as drafts
-  const [whiteMain, setWhiteMain] = useState<Map<number, boolean>>(new Map());
+  const [seenMain, setSeenMain] = useState<{ rows: SellerCsvRow[]; thumbs: Map<number, string>; white: Map<number, boolean> } | null>(null);
+  // Until every first picture is looked at, nobody can say which products go live
+  const checkingPictures = rows.length > 0 && (seenMain?.rows !== rows || seenMain?.thumbs !== thumbs);
+  const whiteMain = seenMain?.white || new Map<number, boolean>();
   useEffect(() => {
+    if (!rows.length) return;
     let alive = true;
     const next = new Map<number, boolean>();
+    const show = () => {
+      if (alive) setSeenMain({ rows, thumbs, white: new Map(next) });
+    };
+    // A website that does not answer holds nobody up: its pictures count as not checked
+    const late = setTimeout(show, 30000);
     Promise.all(
       rows.map(async (r) => {
         const src = thumbs.get(r.row) || r.primaryImage;
         const c = src ? await checkPicture(src) : null;
-        next.set(r.row, c?.whiteBackground === true);
+        // a nearly white background of an own photo is made pure white when it is uploaded
+        next.set(r.row, c?.whiteBackground === true || (thumbs.has(r.row) && c?.plain === 'light'));
       })
-    ).then(() => alive && setWhiteMain(next));
+    ).then(() => {
+      clearTimeout(late);
+      show();
+    });
     return () => {
       alive = false;
+      clearTimeout(late);
     };
   }, [rows, thumbs]);
   const draftForPicture = ready.filter((r) => r.status === 'ACTIVE' && whiteMain.get(r.row) !== true).length;
@@ -4101,6 +4422,8 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
     let held = 0;
     // Photos first: each one is uploaded and its link goes on its product line
     const pictures = new Map<number, string[]>();
+    // First photos that could not be made white after all: these products are saved as drafts
+    const notWhite = new Set<number>();
     const toSend = ready.filter((r) => photoMatch.byRow.has(r.row));
     const photoTotal = toSend.reduce((s, r) => s + Math.min(MAX_IMAGES, photoMatch.byRow.get(r.row)!.length), 0);
     if (photoTotal) {
@@ -4110,7 +4433,12 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
         for (const r of toSend) {
           const urls: string[] = [];
           for (const f of photoMatch.byRow.get(r.row)!.slice(0, MAX_IMAGES)) {
-            urls.push(await uploadMedia(await shrinkImage(f)));
+            if (urls.length) urls.push(await uploadMedia(await shrinkImage(f)));
+            else {
+              const main = await prepareMainPicture(f);
+              if (!main.white && (await checkPicture(thumbs.get(r.row) || ''))?.whiteBackground !== true) notWhite.add(r.row);
+              urls.push(await uploadMedia(main.blob));
+            }
             setPhotoProgress({ done: ++done, total: photoTotal });
           }
           pictures.set(r.row, urls);
@@ -4137,7 +4465,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
       for (let i = 0; i < total; i += BULK_CHUNK) {
         const chunk = ready.slice(i, i + BULK_CHUNK).map(({ problem, ...raw }) => {
           // not on white -> saved as a draft (the seller fixes the main picture, then makes it live)
-          const r = raw.status === 'ACTIVE' && whiteMain.get(raw.row) !== true ? { ...raw, status: 'DRAFT' as const } : raw;
+          const r = raw.status === 'ACTIVE' && (whiteMain.get(raw.row) !== true || notWhite.has(raw.row)) ? { ...raw, status: 'DRAFT' as const } : raw;
           const urls = pictures.get(r.row);
           if (!urls?.length) return r;
           // A link already in the file stays the main picture, the chosen photos follow it
@@ -4166,7 +4494,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
       setResult(sum);
       showToast(
         `${sum.created} new · ${sum.updated} prices updated · ${sum.unchanged} already listed, no change.` +
-          (draftForPicture ? ` ${draftForPicture} new products were saved as drafts: put their main picture on a white background, then make them live.` : '') +
+          (draftForPicture + notWhite.size ? ` Saved as drafts: ${draftForPicture + notWhite.size}. Put the main picture on a white background, then publish.` : '') +
           (held ? ` ${held} branded items were saved as drafts: open each one and upload its invoice to go live.` : '')
       );
     } catch (err: any) {
@@ -4350,7 +4678,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
             {(photos.length > 0 || manual.size > 0) && (
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                 <span className={`${ui.chip} ${chipTone.green}`}>
-                  📷 {rowsWithPhotos} of {ready.length} products have a photo
+                  {symbol('📷', 'w-3 h-3')} {rowsWithPhotos} of {ready.length} products have a photo
                 </span>
                 {photoMatch.unmatched.length > 0 && (
                   <>
@@ -4378,13 +4706,14 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
               </div>
             )}
             <p className="mt-2 text-2xs text-soft">
-              Names don't match? Tap the <strong>📷</strong> box of a product in the table below and choose its photos there.
+              Names don't match? Tap the <strong>camera</strong> box of a product in the table below and choose its photos there.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
             <span className={`${ui.chip} ${chipTone.green} !text-xs !px-3 !py-1`}>✓ {ready.length} product{ready.length === 1 ? '' : 's'} ready</span>
-            {draftForPicture > 0 && (
+            {checkingPictures && <span className={`${ui.chip} ${chipTone.grey} !text-xs !px-3 !py-1`}>Checking the pictures...</span>}
+            {!checkingPictures && draftForPicture > 0 && (
               <span className={`${ui.chip} ${chipTone.amber} !text-xs !px-3 !py-1`} title="Live products need the main picture on a pure white background">
                 {draftForPicture} will be saved as Draft: main picture not on a white background
               </span>
@@ -4415,7 +4744,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
                         {thumbs.get(r.row) || r.primaryImage ? (
                           <img src={thumbs.get(r.row) || r.primaryImage} alt="" className="w-9 h-9 rounded-md object-cover" loading="lazy" decoding="async" />
                         ) : (
-                          <span className="w-9 h-9 rounded-md border-2 border-dashed border-amber-400 bg-amber-50 flex items-center justify-center text-[14px]">📷</span>
+                          <span className="w-9 h-9 rounded-md border-2 border-dashed border-amber-400 bg-amber-50 flex items-center justify-center text-amber-800">{symbol('📷', 'w-4 h-4')}</span>
                         )}
                         {(photoMatch.byRow.get(r.row)?.length || r.images?.length || 0) > 1 && (
                           <span className="absolute -top-1 -right-1 px-1 rounded bg-ink text-white text-3xs font-bold">
@@ -4456,7 +4785,7 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
 
           <button
             type="button"
-            disabled={!ready.length || !!progress || !!photoProgress}
+            disabled={!ready.length || checkingPictures || !!progress || !!photoProgress}
             onClick={upload}
             className={`${ui.primary} w-full !py-2.5 !text-[13px]`}
           >
@@ -4464,6 +4793,8 @@ const BulkUpload: React.FC<{ categoryNames: string[]; onClose: () => void; onDon
               ? `Uploading photos... ${photoProgress.done} / ${photoProgress.total}`
               : progress
               ? `Uploading... ${progress.done} / ${progress.total}`
+              : checkingPictures
+              ? 'Checking the pictures...'
               : `Upload ${ready.length} product${ready.length === 1 ? '' : 's'}${
                   noPhotoCount ? ` (${noPhotoCount} without a photo)` : rowsWithPhotos ? ' with photos' : ''
                 }`}
@@ -4523,10 +4854,10 @@ const when = (iso: string) =>
 
 // Who sent a notice: customers, the store team (admin + the store's automatic rules) or the AI coach
 const NOTICE_FROM: Record<NoticeSource, string> = {
-  CUSTOMER: '🛍️ From a customer',
-  ADMIN: '🏪 From the store team',
-  STORE: '📋 Store rules (automatic)',
-  COACH: '🤖 AI Shop Coach (advice)',
+  CUSTOMER: 'From a customer',
+  ADMIN: 'From the store team',
+  STORE: 'Store rules (automatic)',
+  COACH: 'AI Shop Coach (advice)',
 };
 type InboxBox = 'CUSTOMER' | 'STORE' | 'COACH';
 const boxOf = (n: StoreNotice): InboxBox => (n.source === 'CUSTOMER' ? 'CUSTOMER' : n.source === 'COACH' ? 'COACH' : 'STORE');
@@ -4572,10 +4903,10 @@ const MessagesTab: React.FC<{
   const newIn = (b: InboxBox) => inBox(b).filter(isNew).length + (b === 'STORE' ? inbox.unread.threads : 0);
   // Open the box that has something new: customers first, then the store, then the coach
   const shown: InboxBox = box || (['CUSTOMER', 'STORE', 'COACH'] as InboxBox[]).find((b) => newIn(b) > 0) || 'CUSTOMER';
-  const boxes: { id: InboxBox; label: string; hint: string }[] = [
-    { id: 'CUSTOMER', label: '🛍️ Customers', hint: 'Returns and complaints from your buyers. Act on these first.' },
-    { id: 'STORE', label: '🏪 Store / Admin', hint: 'Notices from the store team, store rules, and your conversations with the store.' },
-    { id: 'COACH', label: '🤖 AI Coach', hint: 'Tips from the AI Shop Coach. They are advice, not orders: use them to sell more.' },
+  const boxes: { id: InboxBox; label: string; icon: string; hint: string }[] = [
+    { id: 'CUSTOMER', label: 'Customers', icon: '🛍️', hint: 'Returns and complaints from your buyers. Act on these first.' },
+    { id: 'STORE', label: 'Store / Admin', icon: '🏪', hint: 'Notices from the store team, store rules, and your conversations with the store.' },
+    { id: 'COACH', label: 'AI Coach', icon: '🤖', hint: 'Tips from the AI Shop Coach. They are advice, not orders: use them to sell more.' },
   ];
 
   const noticeList = (list: StoreNotice[], icon: string, empty: string) =>
@@ -4599,7 +4930,7 @@ const MessagesTab: React.FC<{
     );
   const linkCard = (icon: string, title: string, text: string, go: () => void) => (
     <button type="button" onClick={go} className={`${ui.card} w-full p-4 text-left flex items-center gap-3 cursor-pointer transition-shadow hover:shadow-md`}>
-      <span className="w-10 h-10 rounded-xl bg-mist flex items-center justify-center text-lg shrink-0">{icon}</span>
+      <span className="w-10 h-10 rounded-xl bg-mist text-mute flex items-center justify-center text-lg shrink-0">{symbol(icon)}</span>
       <span className="flex-1 min-w-0">
         <strong className="block text-[13px]">{title}</strong>
         <span className="block text-xs text-mute">{text}</span>
@@ -4631,14 +4962,14 @@ const MessagesTab: React.FC<{
         <SegTabs
           value={shown}
           onChange={setBox}
-          items={boxes.map((b) => ({ id: b.id, label: b.label, count: newIn(b.id) || undefined }))}
+          items={boxes.map((b) => ({ id: b.id, label: b.label, icon: b.icon, count: newIn(b.id) || undefined }))}
         />
         <p className="text-xs text-mute">{boxes.find((b) => b.id === shown)!.hint}</p>
       </div>
 
       {shown === 'CUSTOMER' && (
         <section className="space-y-3">
-          {noticeList(inBox('CUSTOMER'), '🛍️', 'No returns or complaints from customers 👍')}
+          {noticeList(inBox('CUSTOMER'), '🛍️', 'No returns or complaints from customers')}
           {linkCard('❓', 'Customer questions about your products', 'They are in the Questions tab. Tap to open and reply.', () => onTab('QUESTIONS'))}
         </section>
       )}
@@ -5185,7 +5516,7 @@ const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onS
           {/* Commission, city and followers (shown here instead of on every page) */}
           <div className="flex flex-wrap gap-1.5">
             <span className={`${ui.chip} ${chipTone.green}`}>Commission {commissionPercent}%</span>
-            {seller.city && <span className={`${ui.chip} ${chipTone.grey}`}>📍 {seller.city}</span>}
+            {seller.city && <span className={`${ui.chip} ${chipTone.grey}`}>{symbol('📍', 'w-3 h-3')} {seller.city}</span>}
             <span className={`${ui.chip} ${chipTone.blue}`}>
               {followers.toLocaleString('en-PK')} {followers === 1 ? 'follower' : 'followers'}
             </span>

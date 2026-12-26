@@ -175,13 +175,16 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     what: 'Naye products daalein, purane badlein, ya CSV se ek saath bohat se products daalein.',
     steps: [
       'Products tab kholein.',
-      'Ek product ke liye "New product" dabayein aur form bharein (har khane ke saath ? mein tafseel hai).',
+      'Ek product ke liye "New listing" dabayein aur form bharein (har khane ke saath ? mein tafseel hai).',
       'Bohat se products ke liye "CSV / Bulk listing" dabayein.',
       'Purana product badalna ho to us par "Edit" dabayein, tabdeeli karein, phir Save.',
       'Milta julta naya product banana ho to us par "Share" ke sath copy ka nishan (do kaghaz) dabayein: poora form bhara hua khulta hai. Naam, qeemat, stock aur tasveer badal kar Save karein. Copy pehle Draft hoti hai, pehla product waisa hi rehta hai.',
-      'Upar search box mein naam, SKU ya category likh kar product dhoondein.',
+      'Upar search box mein naam, SKU ya category likh kar product dhoondein. Saath wale khane se tarteeb badlein (naya pehle, naam, kam stock, qeemat).',
+      'Sirf qeemat ya stock badalna ho? Card par qeemat ke saath pencil dabayein, naya number likhein, "Save". Poora form kholne ki zaroorat nahi. (Rang / size wale product ka stock form mein badalta hai.)',
+      '"To improve": woh listings jin ki 5 se kam tasveerein hain. Card par likha hota hai kitni tasveerein lagi hain (9 mein se).',
     ],
     tips: [
+      'Form band ho jaye, net chala jaye ya phone band ho jaye to adhoora kaam zaya nahi hota: Products page par upar "Continue" dabayein. Yeh sirf usi phone / computer par rehta hai (zyada se zyada 5). Tasveerein, naam aur likhai bachti hain; supplier, apni cost, invoice aur licence keys dobara likhni parti hain.',
       '"Hidden by store" ka matlab hai store ne product rok diya: wajah parh kar theek karein aur dobara save karein.',
       'Copy mein stock 0 hota hai aur SKU, barcode, flash sale, brand ka saboot, download link aur licence keys nahi aate: yeh har product ke apne hote hain.',
     ],
@@ -230,14 +233,14 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   },
   'seller.tab.MESSAGES': {
     title: 'Messages (customer, store aur AI coach alag alag)',
-    what: 'Yahan 3 dabbe hain: 🛍️ Customers, 🏪 Store / Admin aur 🤖 AI Coach. Har message par likha hota hai ke kis ki taraf se aaya.',
+    what: 'Yahan 3 dabbe hain: Customers, Store / Admin aur AI Coach. Har message par likha hota hai ke kis ki taraf se aaya.',
     steps: [
       'Messages tab kholein. Jis dabbe mein naya message ho woh khud khulta hai, aur us par laal number hota hai.',
-      '🛍️ Customers: buyers ke returns aur shikayatein. Inhein sab se pehle dekhein. Product ke sawal Questions tab mein hain (neeche button).',
-      '🏪 Store / Admin: store team ke notices, store ke qawaid (late dispatch, return charge waghera) aur store se aap ki baat chit.',
+      'Customers: buyers ke returns aur shikayatein. Inhein sab se pehle dekhein. Product ke sawal Questions tab mein hain (neeche button).',
+      'Store / Admin: store team ke notices, store ke qawaid (late dispatch, return charge waghera) aur store se aap ki baat chit.',
       'Store team aap ko message kare to woh yahin aata hai (aur email par bhi); aap usi baat chit mein jawab de sakte hain.',
       'Madad ke saare raaste ek jagah: upar hara 🎧 "Help" button. Is mein AI Assistant (foran jawab), WhatsApp seller support (detail, screenshot ya voice bhejein, 24 ghante mein jawab), email aur Seller rules hain.',
-      '🤖 AI Coach: dukaan behtar karne ke mashware. Yeh hukam nahi, salah hai. Poori report Dashboard par hai.',
+      'AI Coach: dukaan behtar karne ke mashware. Yeh hukam nahi, salah hai. Poori report Dashboard par hai.',
     ],
     tips: [
       'Upar ki ghanti (🔔) ka number sirf customers aur store ke messages ginta hai; AI coach ke mashware us mein nahi gine jate, taake zaroori message gum na hon.',
@@ -267,15 +270,30 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
 
   // =============================================================== SELLER: product form
   'seller.product.name': {
-    title: 'Product ka naam',
+    title: 'Listing ka naam',
+    what: 'Yahi naam customer ko store, Google aur order par nazar aata hai.',
     steps: [
-      'Saaf aur poora naam likhein: kya cheez hai + khaas baat. Jaise "Wireless Bluetooth Earbuds with Charging Case".',
-      'Naam likhte hi neeche category ki tajweez aa jati hai.',
+      'Saaf aur poora naam likhein: kya cheez hai + qisam + rang ya size. Jaise "Wireless Bluetooth Earbuds with Charging Case, Black".',
+      '40 se 150 akshar behtareen hain; ginti khane ke neeche dikhti hai. Zaroori lafz shuru mein likhein.',
+      'Naam mein koi kami ho to neeche peeli line mein mashwara aata hai.',
+      'Naam likhte hi category ki tajweez aa jati hai.',
     ],
     tips: [
       'Sirf CAPITAL letters, emoji ya "best/sasta" jaise alfaaz na likhein.',
       'Naam, description, variants ya kahin bhi listing mein phone number, WhatsApp, email ya "call karein" likhna mana hai: product save nahi hoga.',
     ],
+  },
+  'seller.product.quality': {
+    title: 'Listing quality (0 se 100)',
+    what: 'Batata hai listing kitni mukammal hai aur agla behtareen qadam kya hai. Yeh sirf madad hai: kam number par bhi listing live ho sakti hai.',
+    steps: [
+      'Har line ke saath likha hai us se kitne number milenge (jaise +15). Line dabayein: form usi khane par chala jata hai.',
+      'Sab se zyada number: listing ka naam, main tasveer safed background par, 5 ya zyada tasveerein, aur key features (kam az kam 4 lines).',
+      '"How customers see it": customer ko card kaisa dikhega.',
+      '"What you earn per piece": qeemat mein se store ka commission (aur aap ki likhi hui cost) nikal kar kya bachta hai.',
+      '"Publish listing" dabane par koi zaroori cheez baqi ho to laal dabbe mein sab ek saath likhi aati hain; line dabayein to usi khane par pohanch jate hain.',
+    ],
+    tips: ['Phone par yeh form ke upar ek line mein hai: us par tap karein.', 'Sirf sach likhein: number barhane ke liye ghalat baat likhne se return aata hai.'],
   },
   'seller.product.category': {
     title: 'Category',
@@ -383,9 +401,9 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     steps: [
       'Tasveer upload karein (9 tak). Pehli tasveer (1, hari) main hoti hai: wahi list mein dikhti hai.',
       'Har khaali khane par likha hai wahan kaunsi tasveer aaye (main, features, benefits, size...). Poori tafseel tasveeron ke "?" mein.',
-      'Ya tasveer ka link paste karke "Add link" dabayein.',
+      'Ya tasveer ka link paste karke "Add link" dabayein: store us ki apni copy rakh leta hai, taake doosri website se hatne par bhi tasveer rahe.',
       'Video (optional): "Upload video" (50 MB tak) ya YouTube link paste karein.',
-      'Ghalat tasveer par X dabayein; teer se jagah badlein, ⭐ se main banayein.',
+      'Ghalat tasveer par X dabayein; teer se jagah badlein, sitare se main banayein. Computer par tasveerein kheench kar (drag) bhi daal sakte hain.',
     ],
     tips: ['Saaf, roshan aur safed background wali tasveerein zyada bikti hain.', 'Behtareen size: 2000 × 2000 pixel, chokor (1:1).'],
   },
@@ -404,13 +422,15 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       '9. In the box: dabbe mein jo kuch milta hai, alag rakh kar aur gin kar.',
     ],
     tips: [
-      'Zaroori: parcel wala product tab hi LIVE hota hai jab main tasveer (1) ka background bilkul safed ho. Warna "Draft" mein save karein, tasveer theek karein, phir Live karein. CSV se aane wale aise naye products khud Draft mein save hote hain (check list mein pehle bata diya jata hai).',
-      'Main tasveer safed nahi? "✨ Make white background (AI)" dabayein: AI product ko safed background par laga deta hai aur purani tasveer aakhir mein chali jati hai. Is ke liye Google key par billing chahiye (Google tasveer wala AI muft nahi deta).',
+      'Zaroori: parcel wala product tab hi LIVE hota hai jab main tasveer (1) ka background bilkul safed ho. Warna "Save as draft" dabayein, tasveer theek karein, phir "Publish listing". CSV se aane wale aise naye products khud Draft mein save hote hain (check list mein pehle bata diya jata hai).',
+      'Pehli tasveer daalte hi: background taqreeban safed ho to khud bilkul safed ho jata hai, aur lambi tasveer chokor. Hara "Main picture is ready to go live" aaye to tasveer theek hai. Apni asal tasveer wapis chahiye to "Use my own as it was".',
+      'Background ek saada rang ka ho (grey, halka neela waghera) to muft button "Make the background white" aata hai: pehle aur baad ki tasveer dekh kar "Use this picture" dabayein.',
+      'Background mein kamra, haath ya bohat si cheezein hon to product ko kaatna parta hai. "Try with AI" sirf us Google key se chalta hai jis par billing ON ho (Google tasveer wala AI muft nahi deta).',
       'Muft tareeqa: phone par Photoroom ya Pixelcut app, ya remove.bg website se background hata dein, phir woh tasveer upload karein. Background hati hui (transparent) tasveer upload hote hi khud safed ho jati hai.',
       'Jo product pehle se live hai us ki qeemat, stock aur likhai purani tasveer ke sath bhi save hoti hai. Safed background ki shart sirf naye product, draft ko live karne, ya main tasveer badalne par hai.',
-      'Tasveer ka link (doosri website) check nahi ho sakta: live karne ke liye tasveer khud upload karein.',
+      'Koi website apni tasveer copy na karne de to us ka link check nahi ho sakta: live karne ke liye tasveer khud upload karein.',
       'Size: 2000 × 2000 pixel, chokor (1:1). Is se customer zoom kare to tasveer saaf rehti hai.',
-      'Tasveer lagate hi jaanch hoti hai: main tasveer ka background safed na ho, tasveer chokor na ho, ya 1000 pixel se chhoti ho to tasveeron ke neeche peeli note aati hai (aur us tasveer par "!").',
+      'Laal dabba = live hone se rokta hai (sirf main tasveer ka background). "Good to improve" = sirf mashwara: tasveer chhoti (1000 pixel se kam) ya chokor nahi. Is ke saath bhi listing live ho jati hai, aur "Make square" se tasveer foran chokor ho jati hai.',
       'Shop Coach batata hai kin products mein 9 mein se tasveerein kam hain.',
       'Canva ya kisi bhi design app mein 2000 × 2000 ka khaka bana kar har product ke liye wahi 9 design istemal karein.',
     ],
@@ -479,13 +499,13 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   'seller.product.new': {
     title: 'Naya product daalna',
     steps: [
-      '"New product" dabayein.',
+      '"New listing" dabayein.',
       'Chunein aap kya bech rahe hain (Physical, Digital, Software, Service, Wholesale, Rent, Print on demand, Subscription).',
       'Naam, category, qeemat, stock, brand bharein (* wale zaroori hain).',
       'Tasveerein lagayein.',
       'Description khud likhein ya AI se likhwayein.',
-      'Source chunein, wazan likhein, Status "Live" rakhein.',
-      'Save dabayein. Product store mein aa jata hai (store kabhi check ke liye rok bhi sakta hai).',
+      'Source chunein, wazan likhein.',
+      '"Publish listing" dabayein: product store mein aa jata hai (store kabhi check ke liye rok bhi sakta hai). Tayyari baqi ho to "Save as draft".',
     ],
   },
   'seller.bulk': {
@@ -499,6 +519,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'Tasveerein: "Choose photos" dabayein aur saari tasveerein ek saath chunein. Har tasveer ka naam product ke sku jaisa rakhein (BKH-01.jpg), ya file ki tarteeb se 1.jpg, 2.jpg. Ek product ki aur tasveerein: BKH-01-2.jpg, BKH-01-3.jpg.',
       'Check list mein har product ke saath us ki tasveer dikhegi. Jis product ki tasveer nahi, us ke saath peela 📷 khana hota hai.',
       'Naam nahi mile (jaise WhatsApp ki IMG-2026...jpg)? Do aasan tareeqe: (1) "Put them in order" dabayein: pehli tasveer pehle product par, doosri doosre par, waghera. (2) Ya kisi bhi product ke 📷 khane par tap karein aur wahin us ki tasveerein chunein.',
+      'System har product ki pehli tasveer ka background khud dekhta hai ("Checking the pictures..."); us waqt tak Upload band rehta hai. Takreeban safed background khud bilkul safed ho jata hai. Jis ka background safed nahi, woh product draft mein jata hai: tasveer theek kar ke "Publish listing" dabayein.',
       'Upload button batata hai kitne products bina tasveer ke ja rahe hain. Sab ki tasveer lag jaye, phir upload karein.',
     ],
     tips: [
@@ -1041,7 +1062,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       'aistudio.google.com/apikey kholein aur ek Gmail se login karein.',
       '"Create API key" (poochhe to "Create in new project"), key copy karein.',
       'Yahan paste karein. Kai keys ek saath: har line par ek.',
-      '"Add key(s)" dabayein; har key check hoti hai.',
+      '"Add keys" dabayein; har key check hoti hai.',
       'Har key ke saath "ready" (hara) ya "resting" (peela) nazar aata hai.',
     ],
     tips: ['Har key alag Gmail se banayein; ek Gmail ki sab keys ki had ek hoti hai.', 'Keys kisi ko na bhejein.'],

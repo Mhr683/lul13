@@ -281,7 +281,7 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       '"Create API key" dabayein; poochhe to "Create API key in new project".',
       'Nayi key ke saath wala COPY button dabayein (list mein chhupi / chhoti key copy na karein).',
       'Yahan box mein paste karein. Kai keys ek saath: har line par ek.',
-      '"Add key(s)" dabayein. Har key check hoti hai aur nateeja neeche likha aata hai.',
+      '"Add keys" dabayein. Har key check hoti hai aur nateeja neeche likha aata hai.',
       'List mein har key ke saath "ready" (hara) ya "limit used — resting" (peela).',
       'System khud pehchanta hai ke nayi key kisi pehle wali key ke project ki to nahi: ho to "NOT added" likh kar nahi lagata (ek project = ek had).',
       'Pehle se lagi keys ke liye "Check projects" dabayein: jo keys ek hi project ki hon woh peele dabbe mein aati hain, aur wahin har faltu key ka laal "Remove" button hota hai (pehli key rakhi jati hai).',
@@ -515,17 +515,23 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
   'seller.product.new': {
     title: 'Naya product daalna',
     steps: [
-      'Products page par hara "New product" dabayein.',
+      'Products page par hara "New listing" dabayein.',
       'Pehle chunein aap kya bech rahe hain: Physical, Digital product, Software, Service, Wholesale, Rent, Print on demand ya Subscription (har ek ka apna icon). Har qisam ka form us ke hisaab se badal jata hai.',
       'Physical ke ilawa har qisam ke liye "… details" ka alag hissa aata hai (download link, service ke din, wholesale qeematein, kiraye ke din waghera).',
       'Form 7 hisson mein hai: 1 Basic information, 2 Photos & video, 3 Variants & deals, 4 Description, 5 Shipping & visibility, 6 More details, 7 Where you get it.',
-      '1: naam, qeemat, stock, category aur brand (* wale zaroori).',
+      '1: listing ka naam, qeemat, stock, category aur brand (* wale zaroori).',
       '2: tasveerein (pehli tasveer main hoti hai) aur video.',
       '4: khud likhein ya "✨ Write description with AI".',
-      '5: wazan aur "Live" ya "Draft".',
-      'Neeche hamesha nazar aane wali patti mein hara "Save product" dabayein ("Cancel" se wapis).',
+      '5: wazan.',
+      'Neeche hamesha nazar aane wali patti: hara "Publish listing" store mein laga deta hai, "Save as draft" chhupa kar rakhta hai, "Cancel" se wapis.',
+      'Kuch zaroori reh gaya ho to upar laal dabbe mein poori list aati hai: line dabayein, usi khane par pohanch jayenge.',
+      'Store listing na le (jaise likhai mein phone number ho) to laal dabbe mein poori wajah likhi rehti hai. Brand wale product par invoice baqi ho to listing draft banti hai aur "Add the invoice" ka button aata hai.',
+      'Listing lag jaye to "View in the store" se dekhein, share karein, ya "Add another" se agli shuru karein.',
     ],
-    tips: ['Product list mein har card par stock ka rang: peela = 5 ya kam, laal = khatam.', 'Har khane ke saath ? mein us ki tafseel hai.'],
+    tips: [
+      'Bade screen par saath mein "Listing quality" chalti hai: kitni mukammal hai, customer ko kaisi dikhegi, aur aap ko kya bachega. Phone par yeh form ke upar ek line mein hai.',
+      'Beech mein chhorna pare to kaam isi phone / computer par mehfooz rehta hai: Products page par "Continue".',
+     'Product list mein har card par stock ka rang: peela = 5 ya kam, laal = khatam.', 'Har khane ke saath ? mein us ki tafseel hai.'],
   },
 
   'seller.shopName': {
@@ -582,7 +588,7 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
       'Apni Gmail se login karein.',
       '"Create API key" dabayein; poochhe to "Create API key in new project" chunein.',
       'Nayi key ke saath wala COPY button dabayein (list mein chhupi / chhoti key copy na karein).',
-      'Wapis aa kar box mein paste karein aur "Add key(s)" dabayein. Key check ho kar list mein "ready" (hara) aa jati hai.',
+      'Wapis aa kar box mein paste karein aur "Add keys" dabayein. Key check ho kar list mein "ready" (hara) aa jati hai.',
       'Zyada AI chahiye to doosre project / Gmail ki aur keys bhi daal sakte hain (20 tak).',
     ],
     tips: [
@@ -636,7 +642,11 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
   },
   'seller.product.status': {
     title: 'Status: Live ya Draft',
-    steps: ['"Live": product store mein foran nazar aata hai aur order ho sakta hai.', '"Draft": chhupa rehta hai; tayyari mukammal karke baad mein Live karein.'],
+    steps: [
+      'Naya product ya draft: neeche "Publish listing" se store mein lagta hai, "Save as draft" se chhupa rehta hai.',
+      'Jo product pehle se store mein hai us par yahan "Live" ya "Draft (hidden)" chunein, phir "Save changes".',
+      'Draft customer ko nazar nahi aata aur us ka order nahi ho sakta.',
+    ],
   },
   'seller.product.keyfeatures': {
     title: 'Key features (khoobiyan)',

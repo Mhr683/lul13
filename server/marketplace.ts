@@ -21,6 +21,7 @@ import { customerRecord, type CustomerRecord } from './customerRecord';
 import { orderForHelper, ownerOnlyProduct, shopForHelper, type ShopHelpers } from './shopHelpers';
 import { fnOn, offForShop } from './functionSwitches';
 import { closedForShop, refuse } from './controlCenter';
+import { safeFetch } from './safeFetch';
 
 // Marketplace: seller applications, the Seller Center API (own shop, products, orders, earnings)
 // and the admin side (approve/suspend sellers, commission, payouts).
@@ -665,6 +666,9 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     status: p.status,
     productType: p.productType || 'PHYSICAL',
     primaryImage: p.primaryImage || '',
+    // How complete the listing is ("3 of 9 pictures" in the list)
+    pictures: Array.isArray(p.images) && p.images.length ? p.images.length : p.primaryImage ? 1 : 0,
+    video: Boolean(p.videoUrl),
     // For choosing an option in a bundle
     ...(Array.isArray(p.variants) && p.variants.length ? { variants: p.variants.map((v: any) => ({ id: v.id, name: v.name, stock: v.stock, ...(v.price ? { price: v.price } : {}) })) } : {}),
     likes: Number(p.likes) || 0,
@@ -779,7 +783,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       : undefined;
     const primaryImage = images ? images[0] || '' : mediaLink(b.primaryImage);
     const videoUrl = b.videoUrl === undefined ? undefined : mediaLink(b.videoUrl);
-    if (name.length < 3) return { error: 'Enter a product name (at least 3 characters).' };
+    if (name.length < 3) return { error: 'Write the listing name (at least 3 characters).' };
     // No phone numbers / WhatsApp / e-mail anywhere in the listing's words (codes like the barcode and
     // model number, and links such as the manual, are not checked)
     const listingWords = [
@@ -1234,6 +1238,47 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     }
   });
 
+  // Price and stock straight from the list, without opening the whole listing
+  app.post('/api/seller/products/:id/quick', requireSeller, requireConduct, async (req, res) => {
+    const uid = (req as any).user.uid as string;
+    const id = str(req.params.id, 128);
+    const b = req.body || {};
+    try {
+      const p = (d.allProductsOfSeller(uid) || []).find((x) => x.id === id) || ((await adminDb.collection('products').doc(id).get()).data() as any);
+      if (!p || p.sellerId !== uid) return res.status(403).json({ error: 'This product does not belong to your shop.' });
+      if ((req as any).helper && ownerOnlyProduct(p.productType)) return res.status(403).json({ error: 'Downloads and licence keys can be changed by the owner of the shop only.' });
+      const type = (p.productType || 'PHYSICAL') as ProductType;
+      const changes: Record<string, any> = {};
+      if (b.price !== undefined && money(b.price) !== money(p.price)) {
+        const price = money(b.price);
+        if (!(price > 0)) return res.status(400).json({ error: 'Enter a price (PKR).' });
+        const details = cleanTypeDetails(type, p.typeDetails, price);
+        if ('error' in details) return res.status(400).json({ error: details.error });
+        if (Number(p.flashPrice) >= price && Date.parse(p.flashEndsAt || '') > Date.now())
+          return res.status(400).json({ error: `A flash deal of PKR ${money(p.flashPrice)} is running. End it first, or choose a higher price.` });
+        changes.price = price;
+        if (Number(p.compareAtPrice) > 0 && Number(p.compareAtPrice) <= price) changes.compareAtPrice = 0;
+      }
+      if (b.stock !== undefined && typeInfo(type).countsStock) {
+        const stock = Number(b.stock);
+        if (!Number.isInteger(stock) || stock < 0 || stock > 999_999) return res.status(400).json({ error: 'Enter the stock as a whole number (0 or more).' });
+        if (stock !== Number(p.stock)) {
+          if (Array.isArray(p.variants) && p.variants.length) return res.status(400).json({ error: 'This product has variants: change the stock of each one in the listing.' });
+          changes.stock = stock;
+        }
+      }
+      if (Object.keys(changes).length) {
+        changes.updatedAt = new Date().toISOString();
+        await adminDb.collection('products').doc(id).update(changes);
+        forgetCoach(uid);
+      }
+      res.json({ success: true, product: listFields({ ...p, ...changes, id }) });
+    } catch (err) {
+      console.error('[seller/products quick] failed:', err);
+      res.status(503).json({ error: 'Could not save. Please try again.' });
+    }
+  });
+
   // Sellers archive (hide) products; deleting is left to the store
   app.post('/api/seller/products/:id/archive', requireSeller, async (req, res) => {
     const uid = (req as any).user.uid as string;
@@ -1285,6 +1330,40 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     } catch (err) {
       console.error('[seller/media/upload] failed:', err);
       res.status(503).json({ error: 'Could not save the file. Please try again.' });
+    }
+  });
+
+  // A picture pasted as a link: the store keeps its own copy (it stays when the other website removes it, and the form
+  // can check its background). Only public addresses; the same kinds and size as an upload.
+  const linkTries = new Map<string, number[]>();
+  const PICTURE_BYTES = 8 * 1024 * 1024;
+  app.post('/api/seller/media/from-link', requireSeller, async (req, res) => {
+    const uid = (req as any).user.uid as string;
+    const url = str(req.body?.url, 980);
+    if (!url.toLowerCase().startsWith('https://')) return res.status(400).json({ error: 'Paste the full picture link (https://...).' });
+    const recent = (linkTries.get(uid) || []).filter((t) => Date.now() - t < 60_000);
+    if (recent.length >= 30) return res.status(429).json({ error: 'Too many links at once. Please wait a minute.' });
+    linkTries.set(uid, [...recent, Date.now()]);
+    try {
+      const r = await safeFetch(url, { signal: AbortSignal.timeout(12_000) });
+      if (!r.ok || !r.body || Number(r.headers.get('content-length')) > PICTURE_BYTES) return res.status(400).json({ error: 'This picture could not be copied.' });
+      const parts: Uint8Array[] = [];
+      let size = 0;
+      const reader = r.body.getReader();
+      for (let x = await reader.read(); !x.done; x = await reader.read()) {
+        size += x.value.length;
+        if (size > PICTURE_BYTES) {
+          await reader.cancel().catch(() => {});
+          return res.status(413).json({ error: 'Pictures can be at most 8 MB.' });
+        }
+        parts.push(x.value);
+      }
+      const body = Buffer.concat(parts);
+      const kind = sniffMedia(body);
+      if (!kind || !kind.type.startsWith('image/')) return res.status(415).json({ error: 'This link is not a picture. Open the picture itself and copy its link.' });
+      res.json({ success: true, url: await d.storeMedia(body, kind.ext, kind.type) });
+    } catch {
+      res.status(400).json({ error: 'This picture could not be copied.' });
     }
   });
 

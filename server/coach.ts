@@ -334,7 +334,7 @@ export function buildCoach(input: {
     headline: reds
       ? `${reds} urgent problem${reds > 1 ? 's' : ''} need your attention today.`
       : issues.some((i) => i.level === 'YELLOW')
-      ? 'Your shop is doing OK, but a few things need fixing.'
+      ? 'Your shop is doing well. A few things can be better.'
       : 'Your shop is in good shape. Keep it up!',
     scores: {
       onTimeDelivery: onTimeRate,

@@ -32,7 +32,7 @@ export const PRODUCT_CATEGORY_GROUPS: CategoryGroup[] = [
       { name: 'Gaming', words: 'gaming|game|console|playstation|ps4|ps5|xbox|controller|joystick|gamepad' },
       { name: 'TV & Video', words: 'tv|television|led tv|android box|projector|remote' },
       { name: 'Microphones', words: 'microphone|mic|lavalier|collar mic' },
-      { name: 'Lighting & LED', words: 'led|light|lamp|bulb|torch|flashlight|strip light|fairy light|solar light' },
+      { name: 'Lighting & LED', words: 'led|light|lamp|table lamp|desk lamp|night lamp|bulb|torch|flashlight|strip light|fairy light|solar light' },
       { name: 'Batteries & Electrical', words: 'battery|cell|extension|switch|socket|wire|ups|inverter' },
     ],
   },

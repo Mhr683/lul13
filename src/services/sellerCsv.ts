@@ -50,7 +50,7 @@ export function sellerCsvAiPrompt(categoryNames: string[]): string {
     '1. The first line must be exactly: sku,name,price,old_price,stock,category,image_url,short_description,description,weight_kg,brand',
     '2. One product per line. Every colour / variety that is sold separately gets its own line.',
     '3. sku: a short unique code for each product, e.g. SHOP-01, SHOP-02 (only letters, numbers and dashes).',
-    '4. name: clear product name with type, colour and material, e.g. "Digital Printed 2 Pc Suit - Royal Blue Floral (Cotton)". At most 150 characters.',
+    '4. name: clear listing name with type, colour and material, e.g. "Digital Printed 2 Pc Suit - Royal Blue Floral (Cotton)". At most 150 characters.',
     '5. price: my selling price in PKR, digits only (999, not "Rs 999/-").',
     '6. old_price: the earlier price only if there is a real discount; otherwise leave it empty.',
     '7. stock: how many pieces I have, digits only. If I did not say, write 10.',
@@ -154,7 +154,7 @@ export function parseSellerCsv(raw: string, usdToPkrRate: number): { rows: Selle
     supplierLink: col('supplierlink', 'supplierurl', 'supplierproducturl', 'sourcelink', 'sourceurl'),
     supplierSku: col('suppliersku', 'suppliercode', 'sourcesku'),
   };
-  if (c.name === -1) return { rows: [], error: 'No product name column found (name / title).' };
+  if (c.name === -1) return { rows: [], error: 'No listing name column found (name / title).' };
   if (c.price === -1 && c.sale === -1) return { rows: [], error: 'No price column found (price).' };
 
   const usd = detectPriceCurrency(raw.slice(0, 5000), all[0]) === 'USD';

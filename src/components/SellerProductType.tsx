@@ -4,7 +4,7 @@ import { PRODUCT_TYPES, typeInfo, type ProductType, type ProductTypeDetails } fr
 import { ProductTypeIcon } from './ProductTypeIcon';
 import { HelpDot } from './HelpDot';
 
-// Seller Center → Products → New product: first the seller picks WHAT they are listing (one icon per
+// Seller Center → Products → New listing: first the seller picks WHAT they are listing (one icon per
 // kind, src/services/productTypes.ts), then the form shows that kind's own fields (download link,
 // service days, wholesale price steps, rent per day, ...).
 
