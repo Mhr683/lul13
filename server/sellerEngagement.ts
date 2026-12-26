@@ -57,7 +57,7 @@ export function startSellerEngagement(d: SellerEngagementDeps) {
       '',
       'Shuru karne ke 3 aasaan qadam:',
       '1. Products → "Add product" se apna pehla item lagayein: saaf tasveerein, poori tafseel aur sahi qeemat.',
-      '2. Profile mein dukaan ka logo aur cover photo lagayein, is se customers bharosa karte hain.',
+      '2. Account settings mein dukaan ka logo aur cover photo lagayein, is se customers bharosa karte hain.',
       '3. Order aaye to 48 ghante ke andar dispatch karein, achhi reviews aur zyada orders milte hain.',
       '',
       'Bohat se products ek saath lagane hon to "CSV / Bulk listing" istemal karein. Koi bhi sawal ho to Messages mein humein likhein ya AI Assistant se poochein.',

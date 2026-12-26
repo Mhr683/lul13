@@ -211,6 +211,34 @@ export function registerSellerInboxRoutes(app: express.Express, d: SellerInboxDe
     }
   });
 
+  /** Starts a conversation of a seller with the store (the store team answers it in Seller Messages) */
+  const startThread = async (sellerId: string, sellerName: string, subject: string, text: string, category: string, orderNumber = '') => {
+    const id = newId('thr');
+    const now = new Date().toISOString();
+    const thread = {
+      id,
+      sellerId,
+      sellerName,
+      subject,
+      category,
+      orderNumber,
+      status: 'OPEN',
+      startedBy: 'SELLER',
+      createdAt: now,
+      updatedAt: now,
+      lastMessageAt: now,
+      lastFrom: 'SELLER',
+      lastMessagePreview: text.slice(0, 140),
+      unreadForSeller: false,
+      unreadForAdmin: true,
+      messages: [message('SELLER', sellerName, text)],
+    };
+    await threads().doc(id).set(thread);
+    forgetThreads(sellerId);
+    d.onSellerWrote?.(thread, text, true);
+    return thread;
+  };
+
   // A new complaint / question from the seller. Turned off: sellers get help from Seller Center's Help
   // button (AI Assistant, WhatsApp); they still answer in conversations the store team starts.
   app.post('/api/seller/threads', d.requireSeller, async (req, res) => {
@@ -226,30 +254,7 @@ export function registerSellerInboxRoutes(app: express.Express, d: SellerInboxDe
     try {
       const recent = (await threadsOfSeller(uid)).filter((t) => Date.now() - Date.parse(t.createdAt) < 60 * 60 * 1000);
       if (recent.length >= 10) return res.status(429).json({ error: 'Too many new conversations. Please reply in an existing one.' });
-      const id = newId('thr');
-      const now = new Date().toISOString();
-      const thread = {
-        id,
-        sellerId: uid,
-        sellerName: seller.shopName,
-        subject,
-        category,
-        orderNumber: str(b.orderNumber, 40),
-        status: 'OPEN',
-        startedBy: 'SELLER',
-        createdAt: now,
-        updatedAt: now,
-        lastMessageAt: now,
-        lastFrom: 'SELLER',
-        lastMessagePreview: text.slice(0, 140),
-        unreadForSeller: false,
-        unreadForAdmin: true,
-        messages: [message('SELLER', seller.shopName, text)],
-      };
-      await threads().doc(id).set(thread);
-      forgetThreads(uid);
-      d.onSellerWrote?.(thread, text, true);
-      res.json({ success: true, thread });
+      res.json({ success: true, thread: await startThread(uid, seller.shopName, subject, text, category, str(b.orderNumber, 40)) });
     } catch (err) {
       console.error('[seller/threads create] failed:', err);
       res.status(503).json({ error: 'Could not send your message. Please try again.' });
@@ -517,5 +522,5 @@ export function registerSellerInboxRoutes(app: express.Express, d: SellerInboxDe
     }
   });
 
-  return { postNotice };
+  return { postNotice, startThread };
 }

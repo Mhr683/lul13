@@ -84,51 +84,16 @@ export interface VendorApplication {
   payout: PayoutDetails;
 }
 
-/** Checks a seller application; returns the cleaned application or every problem found */
-export function checkVendorApplication(b: any): { ok: true; app: VendorApplication; phoneE164: string } | { ok: false; problems: string[] } {
+/** Checks how a seller is paid; used by the application and by a later change of the account */
+export function checkPayout(raw: any, isPk: boolean, ownerName = '', legacy: any = {}): { payout: PayoutDetails; problems: string[] } {
   const problems: string[] = [];
-  const sellerType: SellerType = b?.sellerType === 'BUSINESS' ? 'BUSINESS' : 'INDIVIDUAL';
-  const countryCode = clean(b?.countryCode || 'PK', 2).toUpperCase();
-  const isPk = countryCode === 'PK';
-  const shopName = clean(b?.shopName, 60);
-  const ownerName = clean(b?.ownerName, 80);
-  const businessName = clean(b?.businessName, 120);
-  const city = clean(b?.city, 60);
-  const warehouseCountry = clean(b?.warehouseCountry || countryCode, 2).toUpperCase();
-  const warehouseCity = clean(b?.warehouseCity || city, 60);
-  const address = clean(b?.address, 300);
-  const idRaw = clean(b?.idNumber ?? b?.cnic, 30);
-  // Tax number as people type it ("NTN: 1234567-8", "#123..."): odd symbols are dropped, separators kept
-  const taxId = cleanTaxId(b?.taxId);
-
-  if (!/^[A-Z]{2}$/.test(countryCode)) problems.push('Country of operation');
-  if (shopName.length < 3) problems.push('Shop name');
-  if (ownerName.length < 3) problems.push('Your full name');
-  if (sellerType === 'BUSINESS' && businessName.length < 3) problems.push('Registered business name');
-  const phone = checkPhone(countryCode, String(b?.phone || ''));
-  if (!phone.valid) problems.push(`Mobile number (${phone.message || 'not valid for the country'})`);
-  if (city.length < 2) problems.push('City');
-  if (address.length < 8) problems.push('Business / warehouse address');
-  if (!/^[A-Z]{2}$/.test(warehouseCountry)) problems.push('Warehouse country');
-  if (warehouseCity.length < 2) problems.push('Warehouse city');
-
-  // Identity: CNIC (13 digits) in Pakistan; national ID / passport number elsewhere
-  const idNumber = isPk ? idRaw.replace(/[^\d-]/g, '') : idRaw.toUpperCase();
-  if (isPk ? idNumber.replace(/-/g, '').length !== 13 : !/^[A-Z0-9-]{5,30}$/.test(idNumber)) {
-    problems.push(isPk ? 'CNIC (13 digits)' : 'National ID / passport number');
-  }
-  // Tax number: required for businesses (NTN / VAT / EIN / TRN ...), optional for individuals
-  if (taxId && !taxIdOk(taxId)) problems.push(TAX_ID_PROBLEM);
-  if (sellerType === 'BUSINESS' && !taxId) problems.push('Tax ID / VAT number (required for businesses)');
-
-  // Payout
-  const p = b?.payout || {};
+  const p = raw || {};
   const method: PayoutMethod = ['PK_BANK', 'IBAN', 'US_ACH', 'PAYONEER'].includes(p.method) ? p.method : isPk ? 'PK_BANK' : 'IBAN';
-  const payout: PayoutDetails = { method, accountHolder: clean(p.accountHolder || b?.accountTitle, 80) };
+  const payout: PayoutDetails = { method, accountHolder: clean(p.accountHolder || legacy.accountTitle, 80) };
   if (method !== 'PAYONEER' && payout.accountHolder.length < 3) problems.push('Account holder name');
   if (method === 'PK_BANK') {
-    payout.bankName = clean(p.bankName || b?.bankName, 60);
-    payout.accountNumber = cleanAccount(p.accountNumber || b?.accountNumber);
+    payout.bankName = clean(p.bankName || legacy.bankName, 60);
+    payout.accountNumber = cleanAccount(p.accountNumber || legacy.accountNumber);
     if ((payout.bankName || '').length < 2) problems.push('Bank / wallet name');
     if (/^PK/.test(payout.accountNumber) ? !isValidIban(payout.accountNumber) : (payout.accountNumber || '').length < 8) {
       problems.push(/^PK/.test(payout.accountNumber || '') ? ibanProblem(payout.accountNumber || '') : 'Account number / IBAN (at least 8 digits)');
@@ -154,6 +119,73 @@ export function checkVendorApplication(b: any): { ok: true; app: VendorApplicati
     if (!isEmail(payout.payoneerEmail)) problems.push('Payoneer email');
     if (!payout.accountHolder) payout.accountHolder = ownerName;
   }
+  return { payout, problems };
+}
+
+/** The same account in the three fields older screens read; written together with `payout` every time */
+export const legacyBankOf = (p: PayoutDetails) => ({
+  bankName: p.bankName || (p.method === 'PAYONEER' ? 'Payoneer' : ''),
+  accountTitle: p.accountHolder,
+  accountNumber: p.iban || p.accountNumber || p.payoneerEmail || '',
+});
+
+/** CNIC (13 digits) in Pakistan; national ID / passport number elsewhere */
+export const cleanIdNumber = (v: unknown, isPk: boolean) => (isPk ? clean(v, 30).replace(/[^\d-]/g, '') : clean(v, 30).toUpperCase());
+export const idNumberProblem = (id: string, isPk: boolean) =>
+  (isPk ? id.replace(/-/g, '').length !== 13 : !/^[A-Z0-9-]{5,30}$/.test(id)) ? (isPk ? 'CNIC (13 digits)' : 'National ID / passport number') : '';
+
+/** Only the last 4 characters of an account or ID number: "•••• 6702" */
+export const lastFour = (v: unknown) => {
+  const s = String(v ?? '').replace(/[^A-Za-z0-9]/g, '');
+  return s ? `•••• ${s.slice(-4)}` : '';
+};
+/** Where the money goes, for the seller's own page and e-mails: bank, name and the last 4 characters */
+export const maskedPayout = (p?: Partial<PayoutDetails> | null, legacy?: { bankName?: string; accountTitle?: string; accountNumber?: string }) => {
+  const bank = p?.method ? (p.method === 'PAYONEER' ? 'Payoneer' : p.bankName || PAYOUT_METHODS.find((m) => m.id === p.method)?.label || '') : legacy?.bankName || 'Bank';
+  const holder = (p?.method ? p.accountHolder : legacy?.accountTitle) || '';
+  const number = p?.method ? p.iban || p.accountNumber || p.payoneerEmail || '' : legacy?.accountNumber || '';
+  if (!number) return null;
+  const [local, domain] = number.split('@');
+  return { bank, holder, number: domain ? `${local.slice(0, 2)}•••@${domain}` : lastFour(number) };
+};
+
+/** Checks a seller application; returns the cleaned application or every problem found */
+export function checkVendorApplication(b: any): { ok: true; app: VendorApplication; phoneE164: string } | { ok: false; problems: string[] } {
+  const problems: string[] = [];
+  const sellerType: SellerType = b?.sellerType === 'BUSINESS' ? 'BUSINESS' : 'INDIVIDUAL';
+  const countryCode = clean(b?.countryCode || 'PK', 2).toUpperCase();
+  const isPk = countryCode === 'PK';
+  const shopName = clean(b?.shopName, 60);
+  const ownerName = clean(b?.ownerName, 80);
+  const businessName = clean(b?.businessName, 120);
+  const city = clean(b?.city, 60);
+  const warehouseCountry = clean(b?.warehouseCountry || countryCode, 2).toUpperCase();
+  const warehouseCity = clean(b?.warehouseCity || city, 60);
+  const address = clean(b?.address, 300);
+  // Tax number as people type it ("NTN: 1234567-8", "#123..."): odd symbols are dropped, separators kept
+  const taxId = cleanTaxId(b?.taxId);
+
+  if (!/^[A-Z]{2}$/.test(countryCode)) problems.push('Country of operation');
+  if (shopName.length < 3) problems.push('Shop name');
+  if (ownerName.length < 3) problems.push('Your full name');
+  if (sellerType === 'BUSINESS' && businessName.length < 3) problems.push('Registered business name');
+  const phone = checkPhone(countryCode, String(b?.phone || ''));
+  if (!phone.valid) problems.push(`Mobile number (${phone.message || 'not valid for the country'})`);
+  if (city.length < 2) problems.push('City');
+  if (address.length < 8) problems.push('Business / warehouse address');
+  if (!/^[A-Z]{2}$/.test(warehouseCountry)) problems.push('Warehouse country');
+  if (warehouseCity.length < 2) problems.push('Warehouse city');
+
+  // Identity: CNIC (13 digits) in Pakistan; national ID / passport number elsewhere
+  const idNumber = cleanIdNumber(b?.idNumber ?? b?.cnic, isPk);
+  const idProblem = idNumberProblem(idNumber, isPk);
+  if (idProblem) problems.push(idProblem);
+  // Tax number: required for businesses (NTN / VAT / EIN / TRN ...), optional for individuals
+  if (taxId && !taxIdOk(taxId)) problems.push(TAX_ID_PROBLEM);
+  if (sellerType === 'BUSINESS' && !taxId) problems.push('Tax ID / VAT number (required for businesses)');
+
+  const { payout, problems: payoutProblems } = checkPayout(b?.payout, isPk, ownerName, b);
+  problems.push(...payoutProblems);
 
   if (problems.length) return { ok: false, problems };
   return {

@@ -13,7 +13,8 @@ import { cleanSocialLinks } from '../src/services/socialLinks';
 import { OPEN_STOCK, PRODUCT_TYPES, cleanDelivery, cleanTypeDetails, typeInfo, type ProductType } from '../src/services/productTypes';
 import type { ProductVariant } from '../src/types/store';
 import { KYC_LABELS, KYC_MAX_BYTES, idDocTypeFor, requiredKyc, type KycKind } from '../src/services/sellerOnboarding';
-import { checkVendorApplication } from '../src/services/vendorRules';
+import { checkVendorApplication, cleanAccount, legacyBankOf } from '../src/services/vendorRules';
+import { breakOf } from './shopBreak';
 import { checkPhone } from '../src/services/intlAddress';
 import { cleanReturnAddress } from '../src/services/sellerAddress';
 import { buildProfitReport, orderMoney, pkDayOf } from './sellerProfit';
@@ -352,6 +353,13 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     try {
       const uid = (req as any).user.uid as string;
       const { seller, privateData } = await loadSeller(uid);
+      // The login e-mail was changed (confirmed on the new address): the shop follows it
+      const mail = (req as any).user.emailVerified ? String((req as any).user.email || '').toLowerCase() : '';
+      if (seller && mail && mail !== String(seller.ownerEmail || '').toLowerCase()) {
+        await sellersCol().doc(uid).set({ ownerEmail: mail, updatedAt: new Date().toISOString() }, { merge: true });
+        seller.ownerEmail = mail;
+        forgetSeller(uid);
+      }
       // No shop of their own: maybe they help one, or are invited to
       if (!seller || seller.status === 'REJECTED') {
         const helper = await d.helpers.helperOf(uid);
@@ -416,7 +424,9 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
   app.get('/api/admin/sellers/:id/kyc/:kind', d.requireAdmin, async (req, res) => {
     try {
       const snap = await adminDb.collection('seller_private').doc(String(req.params.id)).get();
-      const ref = String(snap.data()?.kycDocs?.[String(req.params.kind)] || '');
+      // ?asked=1: the documents of a change the seller asked for (server/sellerAccount.ts)
+      const docs = req.query.asked === '1' ? snap.data()?.changeRequest?.kycDocs : snap.data()?.kycDocs;
+      const ref = String(docs?.[String(req.params.kind)] || '');
       if (!ref.startsWith(`kyc/${req.params.id}/`)) return res.status(404).json({ error: 'No such document.' });
       const file = await d.readPrivateFile(ref);
       if (!file) return res.status(404).json({ error: 'The file is missing on this server.' });
@@ -431,6 +441,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
   });
 
   const hashOf = (v: string) => crypto.createHash('sha256').update(v).digest('hex').slice(0, 40);
+  const idHashOf = (countryCode: string, idNumber: string) => hashOf(`${countryCode}:${idNumber.replace(/[^A-Z0-9]/gi, '').toUpperCase()}`);
 
   // Apply (or re-apply after a rejection). The store's admins approve applications.
   app.post('/api/seller/apply', d.requireAuth, async (req, res) => {
@@ -463,11 +474,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     }
     const { shopName, ownerName, phone, city, address } = a;
     // Older screens read these from seller_private; kept filled for every payout method
-    const legacyBank = {
-      bankName: a.payout.bankName || (a.payout.method === 'PAYONEER' ? 'Payoneer' : ''),
-      accountTitle: a.payout.accountHolder,
-      accountNumber: a.payout.iban || a.payout.accountNumber || a.payout.payoneerEmail || '',
-    };
+    const legacyBank = legacyBankOf(a.payout);
 
     try {
       const ref = sellersCol().doc(user.uid);
@@ -484,7 +491,7 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       }
 
       // One seller account per ID document and per mobile number (only hashes are compared and kept)
-      const idHash = hashOf(`${a.countryCode}:${a.idNumber.replace(/[^A-Z0-9]/gi, '').toUpperCase()}`);
+      const idHash = idHashOf(a.countryCode, a.idNumber);
       const phoneHash = hashOf(checked.phoneE164);
       const privCol = adminDb.collection('seller_private');
       const [idClash, phoneClash] = await Promise.all([
@@ -621,9 +628,13 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
     const ret = cleanReturnAddress(b);
     if (ret.error) return res.status(400).json({ error: ret.error });
     if (ret.fields) Object.assign(priv, ret.fields);
-    if (b.bankName !== undefined) priv.bankName = str(b.bankName, 60);
-    if (b.accountTitle !== undefined) priv.accountTitle = str(b.accountTitle, 80);
-    if (b.accountNumber !== undefined) priv.accountNumber = str(b.accountNumber, 40).replace(/\s+/g, '');
+    // The payout account has its own form with a code by e-mail (server/sellerAccount.ts). A page that was open since
+    // before still sends the three fields: unchanged they are left out, changed ones are refused
+    if (b.bankName !== undefined || b.accountTitle !== undefined || b.accountNumber !== undefined) {
+      const had = (await adminDb.collection('seller_private').doc(uid).get().catch(() => null))?.data() || {};
+      const same = (['bankName', 'accountTitle', 'accountNumber'] as const).every((k) => b[k] === undefined || cleanAccount(b[k]) === cleanAccount(had[k]));
+      if (!same) return res.status(409).json({ error: 'The payout account is changed under Account settings → Payout, with a code sent to your e-mail. Please open the page again.', code: 'PAYOUT_OWN_FORM' });
+    }
     try {
       await sellersCol().doc(uid).set(updates, { merge: true });
       await adminDb.collection('seller_private').doc(uid).set(priv, { merge: true });
@@ -2551,7 +2562,8 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
       res.setHeader('Cache-Control', 'public, max-age=300');
       // "AI Powered Shop" badge: the seller added their own AI key (known in memory, no reads)
       const design = await d.shopDesign?.(id);
-      res.json({ success: true, shop: { ...hit.shop, aiPowered: Boolean(d.aiKeyState?.(id).hasKey), ...(design ? { design } : {}) } });
+      const rest = breakOf(id);
+      res.json({ success: true, shop: { ...hit.shop, aiPowered: Boolean(d.aiKeyState?.(id).hasKey), ...(design ? { design } : {}), ...(rest ? { onBreak: { backOn: rest.backOn, note: rest.note || '' } } : {}) } });
     } catch (err) {
       console.error('[shops] failed:', err);
       res.status(503).json({ error: 'Could not load this shop.' });
@@ -2828,6 +2840,8 @@ export function registerMarketplaceRoutes(app: express.Express, d: MarketplaceDe
 
   return {
     requireSeller,
+    requireFullAdmin,
+    idHashOf,
     forgetSeller,
     forgetOrders,
     /** Goes up with every change of the seller's orders */

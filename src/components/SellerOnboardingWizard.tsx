@@ -7,6 +7,7 @@ import { ALL_WORLD_COUNTRIES } from '../services/addressAndPaymentVerification';
 import { callingCodeOf, checkPhone } from '../services/intlAddress';
 import { PAYOUT_METHODS, type PayoutDetails, type SellerType, isValidIban, isSwift, cleanAccount, taxIdOk, TAX_ID_PROBLEM, ibanProblem, SWIFT_PROBLEM } from '../services/vendorRules';
 import { KYC_LABELS, KYC_MAX_BYTES, idDocTypeFor, requiredKyc, type IdDocType, type KycKind } from '../services/sellerOnboarding';
+import { PayoutFields, payoutMethodsFor } from './PayoutFields';
 import { PolicyDocument } from './PolicyDocument';
 import { SUPPLIER_CODE } from '../data/policies';
 import { HelpDot } from './HelpDot';
@@ -49,7 +50,7 @@ type Draft = { form: Form; payout: PayoutDetails; kycDocs: Partial<Record<KycKin
 const STEPS = ['Your shop', 'Identity', 'Warehouse & payout', 'Review & send'];
 
 /** One document: pick or photograph it, it uploads at once */
-const DocUpload: React.FC<{ kind: KycKind; value?: string; onDone: (ref: string) => void }> = ({ kind, value, onDone }) => {
+export const DocUpload: React.FC<{ kind: KycKind; value?: string; onDone: (ref: string) => void }> = ({ kind, value, onDone }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -223,7 +224,6 @@ export const SellerOnboardingWizard: React.FC<{
 
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
-  const setPay = (k: keyof PayoutDetails) => (e: React.ChangeEvent<HTMLInputElement>) => setPayout((p) => ({ ...p, [k]: e.target.value }));
   const isPk = form.countryCode === 'PK';
   const dial = callingCodeOf(form.countryCode);
   const phoneCheck = checkPhone(form.countryCode, form.phone);
@@ -234,9 +234,7 @@ export const SellerOnboardingWizard: React.FC<{
   const taxLabel =
     ({ PK: 'NTN', AE: 'TRN (VAT)', SA: 'VAT number', GB: 'VAT number', US: 'EIN', IN: 'GSTIN', CA: 'Business Number' } as Record<string, string>)[form.countryCode] ||
     'Tax ID / VAT number';
-  // Sellers in Pakistan are paid to a Pakistani bank / wallet (which also takes a PK IBAN) or Payoneer;
-  // the international IBAN and US options are for sellers abroad
-  const payoutMethods = PAYOUT_METHODS.filter((m) => (isPk ? m.id === 'PK_BANK' || m.id === 'PAYONEER' : m.id !== 'PK_BANK'));
+  const payoutMethods = payoutMethodsFor(isPk);
   useEffect(() => {
     if (payoutMethods.some((m) => m.id === payout.method)) return;
     setPayout((p) => ({ ...p, method: isPk ? 'PK_BANK' : 'IBAN', ...(isPk && p.iban && !p.accountNumber ? { accountNumber: p.iban } : {}) }));
@@ -495,66 +493,8 @@ export const SellerOnboardingWizard: React.FC<{
             </div>
             <div className="sm:col-span-2 pt-2 border-t border-line space-y-2">
               <div className="text-xs font-bold">How you get paid *</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {payoutMethods.map((m) => (
-                  <label key={m.id} className={`rounded-lg p-2.5 border cursor-pointer flex gap-2 ${payout.method === m.id ? 'border-brand bg-brand/[0.06]' : 'border-line-2'}`}>
-                    <input type="radio" name="payoutMethod" checked={payout.method === m.id} onChange={() => setPayout((p) => ({ ...p, method: m.id }))} className="mt-0.5" />
-                    <span>
-                      <span className="block text-xs font-bold">{m.label}</span>
-                      <span className="block text-2xs text-soft">{m.hint}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
             </div>
-            {payout.method !== 'PAYONEER' && (
-              <div>
-                <label className={labelCls}>Account holder name *</label>
-                <input className={inputCls} value={payout.accountHolder} onChange={setPay('accountHolder')} />
-              </div>
-            )}
-            {payout.method !== 'PAYONEER' && (
-              <div>
-                <label className={labelCls}>Bank {payout.method === 'PK_BANK' ? '/ wallet *' : '(optional)'}</label>
-                <input className={inputCls} value={payout.bankName || ''} onChange={setPay('bankName')} placeholder={payout.method === 'PK_BANK' ? 'e.g. MCB, Meezan, NayaPay' : 'e.g. Emirates NBD'} />
-              </div>
-            )}
-            {payout.method === 'PK_BANK' && (
-              <div className="sm:col-span-2">
-                <label className={labelCls}>Account number / IBAN *</label>
-                <input className={inputCls} value={payout.accountNumber || ''} onChange={setPay('accountNumber')} placeholder="PK36SCBL0000001123456702" />
-              </div>
-            )}
-            {payout.method === 'IBAN' && (
-              <>
-                <div>
-                  <label className={labelCls}>IBAN *</label>
-                  <input className={inputCls} value={payout.iban || ''} onChange={setPay('iban')} placeholder="AE07 0331 2345 6789 0123 456" />
-                </div>
-                <div>
-                  <label className={labelCls}>SWIFT / BIC (optional)</label>
-                  <input className={inputCls} value={payout.swift || ''} onChange={setPay('swift')} placeholder="EBILAEAD" />
-                </div>
-              </>
-            )}
-            {payout.method === 'US_ACH' && (
-              <>
-                <div>
-                  <label className={labelCls}>Routing number *</label>
-                  <input className={inputCls} value={payout.routingNumber || ''} onChange={setPay('routingNumber')} placeholder="9 digits" inputMode="numeric" />
-                </div>
-                <div>
-                  <label className={labelCls}>Account number *</label>
-                  <input className={inputCls} value={payout.accountNumber || ''} onChange={setPay('accountNumber')} inputMode="numeric" />
-                </div>
-              </>
-            )}
-            {payout.method === 'PAYONEER' && (
-              <div className="sm:col-span-2">
-                <label className={labelCls}>Payoneer account email *</label>
-                <input className={inputCls} type="email" value={payout.payoneerEmail || ''} onChange={setPay('payoneerEmail')} />
-              </div>
-            )}
+            <PayoutFields isPk={isPk} value={payout} onChange={setPayout} inputCls={inputCls} labelCls={labelCls} />
           </>
         )}
 

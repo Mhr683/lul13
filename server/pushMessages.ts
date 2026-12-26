@@ -232,5 +232,12 @@ export function createPushMessages(d: Deps) {
     });
   };
 
-  return { register, orderStatus, newOrder, chatMessage, newQuestion, forget: (uid: string) => void known.delete(uid) };
+  /** The account signs out on all devices: none of them gets messages any more */
+  const removeAll = async (uid: string) => {
+    const snap = await col().where('uid', '==', uid).limit(100).get();
+    await Promise.all(snap.docs.map((x) => x.ref.delete()));
+    known.delete(uid);
+  };
+
+  return { register, orderStatus, newOrder, chatMessage, newQuestion, removeAll, forget: (uid: string) => void known.delete(uid) };
 }

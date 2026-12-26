@@ -107,6 +107,8 @@ import { SellerTrafficTab } from './SellerTrafficTab';
 import { SellerCodesTab } from './SellerCodesTab';
 import { SellerBundlesTab } from './SellerBundlesTab';
 import { SellerDesignTab } from './SellerDesignTab';
+import { SellerSettings, type SettingsPart } from './SellerSettings';
+import { breakState, dayText } from '../services/shopBreak';
 import { bundleOfOrder } from '../services/bundles';
 import { HelperInvites, SellerHelpersTab } from './SellerHelpersTab';
 import { PushSwitch } from './PushSwitch';
@@ -471,6 +473,8 @@ export const SellerCenterView: React.FC = () => {
   // Help (top bar): every way to get help; it can open Messages → Store with a new message ready
   const [helpOpen, setHelpOpen] = useState(false);
   const [openStore, setOpenStore] = useState<{ key: number; compose: boolean } | null>(null);
+  // Account settings: the part that is open
+  const [settingsPart, setSettingsPart] = useState<SettingsPart>('SHOP');
   const lastAlerts = useRef<{ chats: number; newOrders: number } | null>(null);
   const checkAlerts = useCallback(async () => {
     try {
@@ -700,7 +704,7 @@ export const SellerCenterView: React.FC = () => {
     { id: 'REVIEWS', label: 'Reviews', icon: Star, badge: activityUnread },
     { id: 'QUESTIONS', label: 'Questions', icon: MessageCircleQuestion, badge: questionsWaiting },
     { id: 'MESSAGES', label: 'Messages', icon: MessageSquare, badge: unreadTotal },
-    { id: 'PROFILE', label: 'Profile', icon: UserCog },
+    { id: 'PROFILE', label: 'Account settings', icon: UserCog },
     { id: 'HELPERS', label: 'Helpers', icon: Users },
   ];
   const urgentNotice = inbox?.notices.find((n) => n.level === 'URGENT' && String(n.createdAt) > inbox.noticesReadAt);
@@ -743,7 +747,7 @@ export const SellerCenterView: React.FC = () => {
     DESIGN: { title: 'Shop look', description: 'Your colour, a welcome text, your best products first and your own pages.', help: 'seller.tab.DESIGN' },
     CODES: { title: 'Discount codes', description: 'Your own codes for your own products, to bring customers back.', help: 'seller.tab.CODES' },
     AI: { title: 'AI Assistant', description: 'Ask about your shop, get descriptions written and fixes suggested.', help: 'seller.tab.AI' },
-    PROFILE: { title: 'Profile & payout', description: '', help: 'seller.tab.PROFILE' },
+    PROFILE: { title: 'Account settings', description: 'Your shop, business, addresses, payout, holiday, notifications and login.', help: 'seller.tab.PROFILE' },
     RULES: { title: 'Seller rules', description: 'The rules every shop on the marketplace follows.', help: 'seller.tab.RULES' },
   };
   const byId = Object.fromEntries(tabs.map((t) => [t.id, t]));
@@ -782,6 +786,19 @@ export const SellerCenterView: React.FC = () => {
     }
   };
   const followers = Number((seller as any).followers) || 0;
+  const openSettings = (part: SettingsPart) => {
+    setSettingsPart(part);
+    setTab('PROFILE');
+    window.scrollTo({ top: 0 });
+  };
+  const toggleSound = () => {
+    const next = !sound;
+    setSoundOn(next);
+    setSound(next);
+    if (next) playChime('message');
+    showToast(next ? 'Bell sound on' : 'Bell sound off');
+  };
+  const closedNow = breakState(seller.shopBreak) === 'NOW';
 
   return (
     <HelperMode.Provider value={isHelper}>
@@ -813,13 +830,7 @@ export const SellerCenterView: React.FC = () => {
           type="button"
           aria-label={sound ? 'Turn the order bell sound off' : 'Turn the order bell sound on'}
           title={sound ? 'Bell sound on (tap to turn off)' : 'Bell sound off (tap to turn on)'}
-          onClick={() => {
-            const next = !sound;
-            setSoundOn(next);
-            setSound(next);
-            if (next) playChime('message');
-            showToast(next ? 'Bell sound on' : 'Bell sound off');
-          }}
+          onClick={toggleSound}
           className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-mist cursor-pointer text-[17px]"
         >
           {sound ? <Volume2 className="w-[18px] h-[18px]" /> : <VolumeX className="w-[18px] h-[18px] text-mute" />}
@@ -863,6 +874,20 @@ export const SellerCenterView: React.FC = () => {
         <div role="status" data-switched-off className="w-full p-3 rounded-xl text-xs border bg-amber-50 border-amber-200 text-amber-950">
           <strong>Switched off by the store for now:</strong> {switchedOff.map((x) => x.name).join(' · ')}. Questions? Please write to the store.
         </div>
+      )}
+      {closedNow && !(page === 'PROFILE' && settingsPart === 'HOLIDAY') && (
+        <Callout
+          tone="warning"
+          action={
+            !helper && (
+              <button type="button" onClick={() => openSettings('HOLIDAY')} className={ui.secondary}>
+                Holiday settings
+              </button>
+            )
+          }
+        >
+          <strong>Your shop is closed until {dayText(seller.shopBreak!.backOn)}.</strong> Customers cannot order now. Orders placed before must still be sent.
+        </Callout>
       )}
       {/* Asks shops without their own free AI key to add one (welcome step + when the free uses run out) */}
       {!helper && !offIds.has('seller.aiKeys') && (
@@ -946,31 +971,40 @@ export const SellerCenterView: React.FC = () => {
       />
       {page === 'PROFILE' &&
         (sellerPrivate ? (
-          <ProfileTab seller={seller} privateData={sellerPrivate} onSaved={loadMe} commissionPercent={commissionPercent ?? 0} followers={followers} />
+          <SellerSettings
+            api={api}
+            seller={seller}
+            privateData={sellerPrivate}
+            onSaved={loadMe}
+            onSignOut={handleSignOut}
+            part={settingsPart}
+            onPart={setSettingsPart}
+            shop={<ShopPart seller={seller} onSaved={loadMe} commissionPercent={commissionPercent ?? 0} followers={followers} />}
+            courier={offIds.has('seller.couriers') ? null : <SellerCourierChoice />}
+            alerts={<AlertsPart sound={sound} onSound={toggleSound} />}
+            rules={
+              // The rules this shop has agreed to follow
+              <details className={`group ${ui.card}`}>
+                <summary className="list-none cursor-pointer px-5 py-4 flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                  <span>
+                    <strong className="block text-[14px]">Seller Rules (Supplier Code of Conduct)</strong>
+                    <span className="text-xs text-mute">
+                      Accepted on{' '}
+                      {(seller as any).conductAcceptedAt ? new Date((seller as any).conductAcceptedAt).toLocaleDateString('en-PK') : 'joining'} · tap to read
+                    </span>
+                  </span>
+                  <span className="text-xs font-semibold text-brand group-open:hidden">Show</span>
+                  <span className="text-xs font-semibold text-brand hidden group-open:inline">Hide</span>
+                </summary>
+                <div className="px-5 pb-5 border-t border-line pt-4">
+                  <PolicyDocument intro={SUPPLIER_CODE.intro} sections={SUPPLIER_CODE.sections} compact />
+                </div>
+              </details>
+            }
+          />
         ) : (
-          <Loading text="Loading your profile..." />
+          <Loading text="Loading your settings..." />
         ))}
-      {page === 'PROFILE' && sellerPrivate && !offIds.has('seller.couriers') && <SellerCourierChoice />}
-      {page === 'PROFILE' && (
-        // The rules this shop has agreed to follow
-        <details className={`group ${ui.card}`}>
-          <summary className="list-none cursor-pointer px-5 py-4 flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-            <span>
-              <strong className="block text-[14px]">Seller Rules (Supplier Code of Conduct)</strong>
-              <span className="text-xs text-mute">
-                Accepted on{' '}
-                {(seller as any).conductAcceptedAt ? new Date((seller as any).conductAcceptedAt).toLocaleDateString('en-PK') : 'joining'} · tap to
-                read
-              </span>
-            </span>
-            <span className="text-xs font-semibold text-brand group-open:hidden">Show</span>
-            <span className="text-xs font-semibold text-brand hidden group-open:inline">Hide</span>
-          </summary>
-          <div className="px-5 pb-5 border-t border-line pt-4">
-            <PolicyDocument intro={SUPPLIER_CODE.intro} sections={SUPPLIER_CODE.sections} compact />
-          </div>
-        </details>
-      )}
     </SellerShell>
     </HelperMode.Provider>
   );
@@ -1418,10 +1452,10 @@ const ReturnsTab: React.FC = () => {
     <div className="space-y-4">
       <ComingBackParcels />
       {returnTo && (
-        // Where approved returns are sent (changed in Profile → Return address)
+        // Where approved returns are sent (changed in Account settings → Addresses & courier)
         <Callout tone={returnTo.complete ? 'info' : 'warning'} icon="📦">
           <strong>Returns come back to{returnTo.sameAsPickup ? ' your pickup address' : ' your return address'}:</strong>{' '}
-          <span className="break-words">{returnTo.complete ? addressLine(returnTo) : 'address, city or phone is missing. Add it in Profile → Return address.'}</span>
+          <span className="break-words">{returnTo.complete ? addressLine(returnTo) : 'address, city or phone is missing. Add it in Account settings → Addresses & courier.'}</span>
         </Callout>
       )}
       <HowItWorks title="How returns work">
@@ -2281,7 +2315,7 @@ function useSellerCouriers() {
   return v;
 }
 
-// Profile: the courier this seller ships with. Only couriers that pick up in the seller's city can be
+// Account settings → Addresses & courier: the courier this seller ships with. Only couriers that pick up in the seller's city can be
 // chosen; the customer pays this courier's charge at checkout, and "Book & ship" opens on it.
 export const SellerCourierChoice = () => {
   const v = useSellerCouriers();
@@ -2346,7 +2380,7 @@ export const SellerCourierChoice = () => {
           );
         })}
       </div>
-      {!v.city && <p className="text-2xs text-amber-800">Add your warehouse city in your profile so the right couriers can be checked.</p>}
+      {!v.city && <p className="text-2xs text-amber-800">Add your city above so the right couriers can be checked.</p>}
       {msg && <p className={`text-xs ${msg.ok ? 'text-emerald-800' : 'text-rose-700'}`}>{msg.text}</p>}
     </div>
   );
@@ -5392,9 +5426,9 @@ const ShopNameEditor: React.FC<{ seller: SellerShop; onSaved: () => void }> = ({
   );
 };
 
-const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onSaved: () => void; commissionPercent: number; followers: number }> = ({
+// Account settings → Shop: how customers see it
+const ShopPart: React.FC<{ seller: SellerShop; onSaved: () => void; commissionPercent: number; followers: number }> = ({
   seller,
-  privateData,
   onSaved,
   commissionPercent,
   followers,
@@ -5402,24 +5436,6 @@ const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onS
   const { showToast, firebaseUser } = useStore();
   const [photoBusy, setPhotoBusy] = useState(false);
   const photo = seller.logoUrl || firebaseUser?.photoURL || '';
-  const [form, setForm] = useState({
-    phone: seller.phone || '',
-    city: seller.city || '',
-    address: privateData.address || '',
-    // Return address: the pickup address unless the seller gives another one
-    returnSameAsPickup: privateData.returnSameAsPickup !== false,
-    returnName: privateData.returnName || '',
-    returnPhone: privateData.returnPhone || '',
-    returnCity: privateData.returnCity || '',
-    returnAddress: privateData.returnAddress || '',
-    bankName: privateData.bankName || '',
-    accountTitle: privateData.accountTitle || '',
-    accountNumber: privateData.accountNumber || '',
-  });
-  const [saving, setSaving] = useState(false);
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
-
   const [cover, setCover] = useState<string>((seller as any).coverUrl || '');
   const [coverBusy, setCoverBusy] = useState(false);
   const saveCover = async (coverUrl: string) => {
@@ -5450,23 +5466,8 @@ const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onS
   };
 
   return (
-    <form
-      className="space-y-4"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setSaving(true);
-        try {
-          await api('/api/seller/profile', { method: 'PUT', body: JSON.stringify(form) });
-          showToast('Profile saved.');
-          onSaved();
-        } catch (err: any) {
-          showToast(err.message);
-        } finally {
-          setSaving(false);
-        }
-      }}
-    >
-      <Panel title="Shop" subtitle="How customers see your shop" flush>
+    <>
+      <Panel title="Shop" subtitle="How customers see your shop" help={<HelpDot id="seller.tab.PROFILE" />} flush>
        {/* Cover picture: the wide banner on top of the shop page */}
        <div className="relative aspect-[3/1] max-h-56 w-full bg-gradient-to-r from-brand-tint via-mist to-gold-tint overflow-hidden">
          {cover ? (
@@ -5565,84 +5566,34 @@ const ProfileTab: React.FC<{ seller: SellerShop; privateData: SellerPrivate; onS
           onSaved();
         }}
       />
+    </>
+  );
+};
 
-      <Panel title="Pickup / shipping address" subtitle="The courier collects your parcels from here (orders ship from this address)">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className={labelCls}>Mobile</label>
-            <input className={inputCls} value={form.phone} onChange={set('phone')} inputMode="tel" autoComplete="tel" placeholder="03xx xxxxxxx" />
-          </div>
-          <div>
-            <label className={labelCls}>City</label>
-            <input className={inputCls} value={form.city} onChange={set('city')} autoComplete="address-level2" />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Pickup address</label>
-            <textarea className={inputCls} rows={2} value={form.address} onChange={set('address')} autoComplete="street-address" placeholder="House / shop no., street, area" />
-          </div>
-        </div>
+// Account settings → Notifications: the same switches as on the Dashboard and in Orders, all in one place
+const AlertsPart: React.FC<{ sound: boolean; onSound: () => void }> = ({ sound, onSound }) => {
+  const row = 'px-4 sm:px-5 py-3.5 border-b border-line last:border-b-0';
+  return (
+    <>
+      <Panel title="Notifications" subtitle="How you hear about orders, messages and stock" help={<HelpDot id="seller.alerts" />} flush>
+        <AlertSwitch path="/api/seller/order-emails" onText="You get an e-mail for every new order." offText="No e-mails for new orders. The bell in Seller Center still rings." className={row}>
+          <strong className="block text-[13px] text-ink">New order by e-mail</strong> One e-mail for every new order
+        </AlertSwitch>
+        <AlertSwitch path="/api/seller/stock-alerts" onText="You get a message and an e-mail when stock runs low (one a day at most)." offText="Low-stock messages are off." className={row}>
+          <strong className="block text-[13px] text-ink">Stock is running low</strong> By message and e-mail, one a day at most
+        </AlertSwitch>
+        <PushSwitch kind="SELLER" className={row}>
+          <HelpDot id="seller.alerts" />
+        </PushSwitch>
+        <label className={`flex items-center gap-2.5 text-xs text-ink-2 cursor-pointer ${row}`}>
+          <input type="checkbox" checked={sound} onChange={onSound} className="w-4 h-4 accent-brand shrink-0" />
+          <span className="flex-1 min-w-0">
+            <strong className="block text-[13px] text-ink">Bell sound</strong> Rings on this device while Seller Center is open
+          </span>
+        </label>
       </Panel>
-
-      <Panel title="Return address" subtitle="Approved customer returns are sent back here">
-        <div className="space-y-4">
-          <label className="flex items-start gap-2 text-[13px] cursor-pointer">
-            <input
-              type="checkbox"
-              className="mt-0.5 w-4 h-4 accent-brand"
-              checked={form.returnSameAsPickup}
-              onChange={(e) => setForm((f) => ({ ...f, returnSameAsPickup: e.target.checked }))}
-            />
-            <span>
-              <strong>Same as my pickup address</strong>
-              <span className="block text-xs text-mute">Untick to receive returns at another address (another shop, a warehouse or home).</span>
-            </span>
-          </label>
-          {!form.returnSameAsPickup && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className={labelCls}>Name (who receives the parcel)</label>
-                <input className={inputCls} value={form.returnName} onChange={set('returnName')} placeholder={seller.shopName} maxLength={80} />
-              </div>
-              <div>
-                <label className={labelCls}>Phone</label>
-                <input className={inputCls} value={form.returnPhone} onChange={set('returnPhone')} inputMode="tel" placeholder="03xx xxxxxxx" maxLength={20} />
-              </div>
-              <div>
-                <label className={labelCls}>City</label>
-                <input className={inputCls} value={form.returnCity} onChange={set('returnCity')} maxLength={60} />
-              </div>
-              <div className="sm:col-span-2">
-                <label className={labelCls}>Return address</label>
-                <textarea className={inputCls} rows={2} value={form.returnAddress} onChange={set('returnAddress')} placeholder="House / shop no., street, area" maxLength={300} />
-              </div>
-            </div>
-          )}
-        </div>
-      </Panel>
-
-      <Panel title="Payout account" help={<HelpDot id="seller.tab.PROFILE" />} subtitle="Your earnings are sent here">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className={labelCls}>Bank / wallet</label>
-            <input className={inputCls} value={form.bankName} onChange={set('bankName')} placeholder="e.g. Meezan Bank, JazzCash" />
-          </div>
-          <div>
-            <label className={labelCls}>Account title</label>
-            <input className={inputCls} value={form.accountTitle} onChange={set('accountTitle')} />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls}>Account number / IBAN</label>
-            <input className={inputCls} value={form.accountNumber} onChange={set('accountNumber')} />
-          </div>
-        </div>
-      </Panel>
-
-      <div className="sticky bottom-20 lg:bottom-4 z-10 flex justify-end">
-        <button type="submit" disabled={saving} className={`${ui.primary} !px-6 !py-2.5 shadow-lg`}>
-          {saving ? 'Saving...' : 'Save changes'}
-        </button>
-      </div>
-    </form>
+      <ChatAiSwitch />
+    </>
   );
 };
 

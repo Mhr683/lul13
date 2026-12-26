@@ -10,6 +10,7 @@ import { payoutSummary } from '../services/vendorRules';
 import { ALL_WORLD_COUNTRIES } from '../services/addressAndPaymentVerification';
 import { HelpDot } from './HelpDot';
 import { AdminSellerBalances } from './AdminSellerBalances';
+import { breakState, dayText } from '../services/shopBreak';
 
 // Admin: marketplace sellers from any country (applications, approval, suspension, commission) and payouts.
 
@@ -341,6 +342,9 @@ export const AdminSellersPanel: React.FC = () => {
                       {HEALTH_STYLE[s.overview.health.level].label} · {s.overview.health.score}
                     </span>
                   )}
+                  {s.changeAskedAt && <span className="px-2 py-0.5 rounded text-3xs font-bold bg-amber-500 text-black">New details to check</span>}
+                  {s.closeAskedAt && <span className="px-2 py-0.5 rounded text-3xs font-bold bg-rose-600 text-white">Asks to close</span>}
+                  {breakState(s.shopBreak) === 'NOW' && <span className="px-2 py-0.5 rounded text-3xs font-bold bg-sky-600 text-white">Closed until {dayText(s.shopBreak!.backOn)}</span>}
                 </button>
                 <span className="text-soft">Apply: {new Date(s.createdAt).toLocaleDateString('en-PK')}</span>
               </div>
@@ -389,6 +393,7 @@ export const AdminSellersPanel: React.FC = () => {
                     Tax ID / VAT: <span className="font-mono">{s.privateData?.taxId || '—'}</span>
                   </div>
                   <div className="break-all">{payoutSummary(s.privateData?.payout, s.privateData || undefined)}</div>
+                  {s.payoutChangedAt && <div className="text-amber-700 font-semibold">Account changed by the seller on {new Date(s.payoutChangedAt).toLocaleDateString('en-PK')}</div>}
                   <div className="text-soft">Pickup: {s.privateData?.address || '—'}</div>
                   {s.privateData?.returnSameAsPickup === false && s.privateData?.returnAddress && (
                     <div className="text-soft">

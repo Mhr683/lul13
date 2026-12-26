@@ -6,6 +6,7 @@ import { formatPKR } from '../services/abstractions';
 import { SellerAvatar } from './SellerAvatar';
 import { REINSTATEMENT_FEE } from '../data/policies';
 import { payoutSummary } from '../services/vendorRules';
+import { breakState, dayText } from '../services/shopBreak';
 import { storeOrigin } from './ShareProductButton';
 import { HelpDot } from './HelpDot';
 import { returnAddressOf, addressLine } from '../services/sellerAddress';
@@ -45,7 +46,7 @@ async function api<T = any>(path: string, init: RequestInit = {}): Promise<T> {
 const KYC_NAMES: Record<string, string> = { ID_FRONT: 'ID front', ID_BACK: 'ID back', BUSINESS_DOC: 'Business document' };
 
 /** Opens one private seller document in a new tab (fetched with the admin's sign-in) */
-const KycDocButton: React.FC<{ sellerId: string; kind: string }> = ({ sellerId, kind }) => {
+const KycDocButton: React.FC<{ sellerId: string; kind: string; asked?: boolean }> = ({ sellerId, kind, asked }) => {
   const [busy, setBusy] = React.useState(false);
   const open = async () => {
     const tab = window.open('', '_blank');
@@ -53,7 +54,7 @@ const KycDocButton: React.FC<{ sellerId: string; kind: string }> = ({ sellerId, 
     try {
       await auth.authStateReady();
       const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
-      const res = await fetch(`/api/admin/sellers/${encodeURIComponent(sellerId)}/kyc/${kind}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`/api/admin/sellers/${encodeURIComponent(sellerId)}/kyc/${kind}${asked ? '?asked=1' : ''}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.error || 'Could not open the document.');
       const url = URL.createObjectURL(await res.blob());
       if (tab) tab.location.href = url;
@@ -70,6 +71,90 @@ const KycDocButton: React.FC<{ sellerId: string; kind: string }> = ({ sellerId, 
     <button type="button" onClick={open} disabled={busy} className="px-2 py-1 border border-line-2 bg-white text-2xs font-semibold cursor-pointer disabled:opacity-50 rounded-btn">
       {busy ? 'Opening…' : `View ${KYC_NAMES[kind] || kind}`}
     </button>
+  );
+};
+
+const FIELD_NAMES: Record<string, string> = { ownerName: 'Owner', idNumber: 'ID number', sellerType: 'Type of seller', businessName: 'Business name', taxId: 'Tax ID / VAT' };
+
+/** What the seller asked for or changed in Account settings: new business details to check, a break, closing the shop */
+const SellerRequests: React.FC<{ seller: any; privateData: any; onDone: () => void }> = ({ seller, privateData, onDone }) => {
+  const { showToast } = useStore();
+  const [busy, setBusy] = useState(false);
+  const asked = privateData.changeRequest;
+  const before: Record<string, string> = { ownerName: seller.ownerName, idNumber: privateData.idNumber || privateData.cnic, sellerType: seller.sellerType || 'INDIVIDUAL', businessName: seller.businessName, taxId: privateData.taxId };
+  const rest = breakState(seller.shopBreak);
+  const decide = async (approve: boolean) => {
+    const reason = approve ? '' : window.prompt('Why not? The seller reads this reason.', '');
+    if (reason === null) return;
+    if (approve && !window.confirm(`Save the new details of ${seller.shopName}? Please look at the documents first.`)) return;
+    setBusy(true);
+    try {
+      await api(`/api/admin/sellers/${encodeURIComponent(seller.id)}/business-change`, { method: 'POST', body: JSON.stringify({ approve, reason, askedAt: asked.askedAt }) });
+      showToast(approve ? 'Saved. The seller was told.' : 'Refused. The seller was told.');
+      onDone();
+    } catch (err: any) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!asked?.fields && !seller.closeAskedAt && rest === 'NONE') return null;
+  return (
+    <div className="space-y-2" data-seller-requests>
+      {rest !== 'NONE' && (
+        <div className="p-3 bg-sky-50 border border-sky-300 text-sky-950 rounded-btn">
+          <strong>{rest === 'NOW' ? 'On a break' : 'A break is planned'}:</strong> closed from {dayText(seller.shopBreak.from)}, open again on {dayText(seller.shopBreak.backOn)}. Customers cannot order from this shop in that time.
+        </div>
+      )}
+      {seller.closeAskedAt && (
+        <div className="p-3 bg-rose-50 border border-rose-300 text-rose-950 rounded-btn">
+          <strong>The seller asked to close this shop</strong> on {new Date(seller.closeAskedAt).toLocaleDateString('en-PK')}. Settle open orders, returns and the payout first, then suspend the shop and answer in Seller Messages. <HelpDot id="admin.seller.requests" />
+        </div>
+      )}
+      {asked?.fields && (
+        <div className="p-4 bg-amber-50 border border-amber-400 text-amber-950 space-y-3 rounded-btn">
+          <div className="text-sm font-bold">
+            The seller asks to change the business details <HelpDot id="admin.seller.requests" />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="text-2xs">
+                  <th className="py-1 pr-4 font-semibold">Detail</th>
+                  <th className="py-1 pr-4 font-semibold">Now</th>
+                  <th className="py-1 font-semibold">New</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(asked.fields).map(([k, v]) => (
+                  <tr key={k} className="border-t border-amber-300 align-top">
+                    <td className="py-1.5 pr-4">{FIELD_NAMES[k] || k}</td>
+                    <td className="py-1.5 pr-4 break-words">{before[k] || '—'}</td>
+                    <td className="py-1.5 font-bold break-words">{String(v || '—')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {Object.keys(asked.kycDocs || {}).length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <strong>New documents:</strong>
+              {Object.keys(asked.kycDocs).map((kind) => (
+                <KycDocButton key={kind} sellerId={seller.id} kind={kind} asked />
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => decide(true)} className="px-4 py-2 bg-brand text-white font-bold cursor-pointer disabled:opacity-50 rounded-btn">
+              Accept and save
+            </button>
+            <button type="button" disabled={busy} onClick={() => decide(false)} className="px-4 py-2 bg-white border border-rose-300 text-rose-700 font-bold cursor-pointer disabled:opacity-50 rounded-btn">
+              Refuse with a reason
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -227,6 +312,8 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
         </div>
       </div>
 
+      <SellerRequests seller={s} privateData={p} onDone={load} />
+
       {/* Bio */}
       <div className="p-4 bg-white border border-line flex flex-wrap gap-4 rounded-btn">
         <SellerAvatar src={s.logoUrl} name={s.shopName} size={72} className="border border-line" />
@@ -282,6 +369,13 @@ export const AdminSellerDetail: React.FC<{ id: string; onBack: () => void }> = (
             </div>
             <div className="sm:col-span-2 break-all">
               <strong>Payout:</strong> {payoutSummary(p.payout, p)}
+              {p.payoutChangedAt && (
+                <span className="text-amber-700">
+                  {' '}
+                  · changed by the seller on {new Date(p.payoutChangedAt).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' })}
+                  {p.payoutHistory?.length ? ` (before: ${p.payoutHistory[p.payoutHistory.length - 1].account})` : ''}
+                </span>
+              )}
             </div>
             <div>
               <strong>Vendor ID:</strong> <span className="font-mono">{s.vendorId || 'given when approved'}</span>

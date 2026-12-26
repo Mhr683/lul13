@@ -132,6 +132,19 @@ export function registerProductExtrasRoutes(app: express.Express, d: ProductExtr
   };
   d.setRestockHook((product) => void tellBackInStock(product));
 
+  /** A shop is open again after a break: everybody who asked for one of its products hears about it (one read per open list) */
+  const tellShopOpen = async (sellerId: string) => {
+    try {
+      const lists = await adminDb.collection('stock_alerts').limit(1000).get();
+      for (const doc of lists.docs) {
+        const p = d.productById(doc.id);
+        if (p && p.sellerId === sellerId && p.status === 'ACTIVE' && Number(p.stock) > 0) await tellBackInStock({ ...p, id: doc.id });
+      }
+    } catch (err: any) {
+      console.warn('[stock-alert] shop open again:', err?.message);
+    }
+  };
+
   // Once an hour: the lists put back because the day's e-mails were used up (one read when there are none)
   const tellThoseWaiting = async () => {
     if (jobsMustWait()) return;
@@ -462,6 +475,7 @@ export function registerProductExtrasRoutes(app: express.Express, d: ProductExtr
   });
 
   return {
+    tellShopOpen,
     /** Counts every pair of products in one checkout (2 to 10 different products); writes only */
     recordPurchase(productIds: string[]) {
       const ids = Array.from(new Set(productIds.map((id) => String(id || '')).filter(Boolean))).slice(0, 10);

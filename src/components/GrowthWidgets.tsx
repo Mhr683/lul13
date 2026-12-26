@@ -8,6 +8,7 @@ import { getSavedOrders } from '../services/myOrders';
 import type { Product, StoreSettings } from '../types/store';
 import { formatMoney } from '../services/currency';
 import { controlled } from '../services/functionSwitches';
+import { soldOutText } from '../services/shopBreak';
 
 // Store growth widgets: welcome offer, flash deals with a countdown, real-purchase notifications,
 // festival campaign banners and Refer & Earn.
@@ -293,7 +294,7 @@ export const CampaignPage: React.FC<{
               <div className="text-sm font-bold">{formatMoney(p.price)}</div>
               {p.compareAtPrice && p.compareAtPrice > p.price ? <div className="text-2xs text-mute line-through">{formatMoney(p.compareAtPrice)}</div> : null}
               <button type="button" onClick={() => onAdd(p)} disabled={p.stock <= 0} className="mt-auto py-1.5 bg-brand text-white text-2xs font-bold disabled:opacity-40 cursor-pointer rounded-btn">
-                {p.stock > 0 ? 'Add to bag' : 'Out of stock'}
+                {p.stock > 0 ? 'Add to bag' : soldOutText(p, 'Out of stock')}
               </button>
             </div>
           </div>

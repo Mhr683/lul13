@@ -404,11 +404,11 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
     title: 'Dashboard aur Seller Center ka naqsha',
     what: 'Aaj ka khulasa: bhejne wale orders, raste mein, payout ke liye tayyar raqam, stock aur Shop Coach.',
     steps: [
-      'Laptop par: baayein taraf menu (sidebar) hai, groups mein: Overview (Dashboard, Traffic), Sales (Orders, Returns), Catalog (Products), Customers (Reviews, Questions, Messages), Finance (Earnings), Growth (AI Assistant), Account (Profile, Seller rules).',
+      'Laptop par: baayein taraf menu (sidebar) hai, groups mein: Overview (Dashboard, Traffic), Sales (Orders, Returns), Catalog (Products), Customers (Reviews, Questions, Messages), Finance (Earnings), Growth (AI Assistant), Account (Account settings, Seller rules).',
       'Mobile par: neeche patti mein Dashboard, Orders, Products, Messages; baqi sab "More" dabane par.',
       'Page refresh karein to wohi tab dobara khulta hai jis par aap thay.',
       'Upar ghanti (🔔) par laal number = store ke naye paigham; dabane se Messages khulta hai.',
-      'Upar daayein apni dukaan ki tasveer dabayein: "View my shop", "Profile & payout", "Seller rules" aur "Logout".',
+      'Upar daayein apni dukaan ki tasveer dabayein: "View my shop", "Account settings", "Seller rules" aur "Logout".',
       'Dashboard ke 4 dabbe: "Orders to ship" (peela ho to bhejna baqi hai), "On the way", "Ready for payout", "Paid out so far". Kisi dabbe par click se us ka page khulta hai.',
       '"Running low": jin products ka stock 5 ya kam hai; waqt par barha dein.',
       'Us ke neeche tick laga ho to stock kam ya khatam hote hi aap ko Messages mein paigham aur e-mail aati hai, din mein zyada se zyada ek. Nahi chahiye to tick hata dein.',
@@ -537,7 +537,7 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
   'seller.shopName': {
     title: 'Dukaan ka naam badalna',
     steps: [
-      'Profile & payout page kholein (menu mein "Account → Profile", ya upar apni tasveer → "Profile & payout").',
+      'Account settings → "Shop" kholein (menu mein "Account settings", ya upar apni tasveer → "Account settings").',
       '"Shop name" ke khane mein naya naam likhein.',
       'Hara "Change name" dabayein aur tasdeeq karein.',
       'Naya naam aap ke shop page aur sab products par lag jata hai. Purane orders par wahi naam rehta hai jis par order hua tha.',
@@ -549,19 +549,136 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
     ],
   },
   'seller.tab.PROFILE': {
-    title: 'Profile & payout (dukaan aur payout ki maloomat)',
-    what: 'Dukaan ka naam, tasveer, cover photo, mobile, shehar, pata aur payout ka bank / wallet.',
+    title: 'Account settings (apne account ki poori setting)',
+    what: 'Apni dukaan ke account ki har cheez yahan se khud badlein. Aath hisse hain; har hisse ka apna ? hai.',
     steps: [
-      'Menu mein "Account → Profile" (ya upar apni tasveer → "Profile & payout") kholein.',
-      '"Shop" hisse mein naam ke neeche aap ka commission %, shehar aur followers ki ginti likhi hoti hai.',
-      'Tasveer: "Add picture / Change picture".',
-      'Cover photo (upar wali chauri tasveer): "Add cover / Change cover" dabayein aur tasveer chunein. Yeh khud chauri (3:1) kat kar save ho jati hai aur dukaan ke page par sab se upar dikhti hai. "Remove" se hata dein.',
-      'Cover ke liye apni dukaan, products ya sale ka banner achha lagta hai; zaroori cheez tasveer ke beech mein rakhein, kinare kat sakte hain.',
-      'Dukaan ka naam: "Shop name" mein naya naam aur "Change name" (us ka apna ? dekhein).',
-      'Pickup / shipping address: Mobile, City aur Pickup address sahi likhein. Courier yahin se parcel uthata hai, aur orders isi pate se bheje jate hain.',
-      'Return address: wapsi wale parcel (manzoor shuda returns) yahan aate hain. Default mein "Same as my pickup address" par tick hota hai. Kisi aur jagah (doosri dukaan, godam ya ghar) mangwana ho to tick hata kar naam, phone, city aur poora pata likhein.',
-      'Bank / wallet, Account title aur Account number / IBAN: payouts yahin aate hain.',
-      'Neeche "Save changes" dabayein (naam ka apna button hai).',
+      'Menu mein "Account → Account settings" (ya upar apni tasveer → "Account settings") kholein.',
+      'Laptop par hisse baayein taraf hain, mobile par upar patti mein: patti ko side par khiskayein.',
+      '"Shop": dukaan ka naam, tasveer, cover photo aur social media links. Tasveer: "Add picture / Change picture". Cover (upar wali chauri tasveer, 3:1): "Add cover / Change cover"; zaroori cheez beech mein rakhein, kinare kat sakte hain.',
+      '"Business": malik ka naam, shanakhti number, business aur NTN.',
+      '"Addresses & courier": pickup ka pata, wapsi ka pata aur aap ka courier.',
+      '"Payout": woh bank / wallet jis par aap ki kamai aati hai.',
+      '"Holiday": dukaan kuch din ke liye band karein.',
+      '"Notifications": e-mail, ghanti aur chat ke khud jawab.',
+      '"Login & security": password, login e-mail aur sab devices se logout.',
+      '"Rules & closing": seller rules aur dukaan hamesha ke liye band karne ki darkhwast.',
+    ],
+    tips: [
+      'Laal "Missing" = yeh cheez khali hai aur zaroori hai (jaise payout account).',
+      'Peela nishan batata hai ke kuch chal raha hai: "Being checked", "Planned", "Closed now", "Asked".',
+      'Ek hisse mein likha hua doosra hissa dekhne se gum nahi hota. Magar "Save" dabana zaroori hai.',
+      'Yeh page sirf dukaan ka malik kholta hai, helper nahi.',
+    ],
+  },
+
+  'seller.settings.business': {
+    title: 'Business details (malik aur business ki maloomat)',
+    what: 'Aap ka naam, CNIC / passport, business ka naam aur NTN. Customers ko yeh nazar nahi aata.',
+    steps: [
+      '"Change" dabayein.',
+      'Sirf NTN / tax number badalna ho: likhein aur "Save". Foran save ho jata hai.',
+      'Naam, shanakhti number ya business badalna ho: naya likhein, jo document maanga jaye uski saaf tasveer lagayein aur "Send to the store" dabayein.',
+      'Store dekh kar manzoor karta hai. Tab tak purani maloomat hi chalti hai; jawab message mein aata hai.',
+      'Irada badal jaye to "Take the request back" dabayein.',
+    ],
+    tips: [
+      'Shanakhti number ka khana khali chhorein to purana hi rehta hai. Yahan sirf aakhri 4 hindse dikhte hain.',
+      'Ek shanakhti number se ek hi dukaan ban sakti hai.',
+      'Documents private rehte hain: sirf store ki team dekh sakti hai.',
+      'Mulk badalna ho to store ko Messages mein likhein.',
+    ],
+  },
+
+  'seller.settings.address': {
+    title: 'Pickup aur wapsi ka pata',
+    what: 'Courier kahan se parcel uthaye aur wapas aane wale parcel kahan aayein.',
+    steps: [
+      'Mobile, City aur Pickup address sahi likhein. Courier yahin se parcel uthata hai aur orders isi pate se bheje jate hain.',
+      'Return address: "Same as my pickup address" par tick ho to wapsi bhi wahin aati hai. Kisi aur jagah (doosri dukaan, godam, ghar) mangwani ho to tick hata kar naam, phone, city aur poora pata likhein.',
+      '"Save addresses" dabayein.',
+      'Neeche "Your courier" mein woh courier chunein jo aap ke shehar se uthata hai.',
+    ],
+    tips: ['"Not saved yet" likha ho to abhi save nahi hua.', 'City badalne ke baad courier dobara dekh lein: har courier har shehar se nahi uthata.'],
+  },
+
+  'seller.settings.payout': {
+    title: 'Payout account badalna',
+    what: 'Woh bank ya wallet jis par store aap ki kamai bhejta hai.',
+    steps: [
+      '"Change account" dabayein (pehli dafa "Add account").',
+      'Bank / wallet chunein, account title aur account number ya IBAN likhein. Pakistan ka IBAN PK se shuru hota hai aur 24 akshar ka hota hai.',
+      '"Next: get a code by e-mail" dabayein. 6 hindson ka code aap ki login wali e-mail par aata hai.',
+      'E-mail mein likha account dekh lein, phir code likhein aur "Change my payout account" dabayein.',
+      'Tabdeeli ke baad e-mail aur message dono aate hain.',
+    ],
+    tips: [
+      'Code 10 minute chalta hai aur sirf usi account ke liye hota hai jo e-mail mein likha hai.',
+      'Code kisi ko na batayein. Store kabhi phone ya WhatsApp par code nahi poochta.',
+      'Aap ne nahi badla magar e-mail aa gayi? "Login & security" → "Sign out on all devices" dabayein, password badlein aur store ko foran batayein.',
+      'Yahan account ke sirf aakhri 4 hindse dikhte hain.',
+    ],
+  },
+
+  'seller.settings.holiday': {
+    title: 'Holiday (dukaan kuch din band karna)',
+    what: 'Eid, safar ya bimari mein dukaan band karein. Dukaan apne waqt par khud khul jati hai.',
+    steps: [
+      '"First day closed" mein pehla band din aur "Open again on" mein khulne ka din chunein (ya "3 days", "1 week", "2 weeks" dabayein).',
+      'Chahein to customers ke liye ek line likhein, jaise "Eid Mubarak! Jald wapas aayenge".',
+      '"Close my shop now" dabayein. Baad ki tareekh ho to button "Plan the break" hota hai.',
+      'Pehle kholna ho to "Open my shop now", din badalne hon to "Change days".',
+    ],
+    tips: [
+      'Products website aur Google par rehte hain. Customer ko khulne ka din nazar aata hai aur tab tak order nahi hota.',
+      'Aap ke stock ke number nahi badalte.',
+      'Customer e-mail maang sakta hai: dukaan khulte hi usay khabar jati hai.',
+      'Chhutti se pehle ke orders phir bhi waqt par bhejne hain.',
+      'Zyada se zyada 60 din, aur 90 din pehle tak plan ho sakti hai.',
+      'Line mein phone number, link ya e-mail likhna mana hai.',
+    ],
+  },
+
+  'seller.settings.login': {
+    title: 'Login & security (password, e-mail, devices)',
+    what: 'Seller Center mein aap ka login: password aur e-mail badlein, ya har phone aur computer se ek saath logout karein.',
+    steps: [
+      'Password: "Change password" → purana, phir naya do dafa → "Save the new password". Phir naye password se login karein.',
+      'Purana yaad nahi: "I forgot the present one: send me a link" dabayein aur e-mail ka link kholein.',
+      'E-mail: "Change e-mail" → nayi e-mail aur password. Nayi e-mail par link aata hai; link kholne ke baad hi e-mail badalti hai.',
+      'Phone gum ho jaye ya kisi aur ke computer par login reh jaye: "Sign out on all devices" → "Yes, sign out everywhere".',
+    ],
+    tips: [
+      'Google se login karte hain to password Google account mein badalta hai. E-mail badalni ho to store ko likhein.',
+      '"Code at every new login" store ki taraf se sab dukaanon ke liye hai.',
+      'Password aisa rakhein jo kahin aur use na kiya ho.',
+    ],
+  },
+
+  'seller.settings.close': {
+    title: 'Dukaan hamesha ke liye band karna',
+    what: 'Store ko darkhwast jati hai. Pehle orders, wapsi aur payout poore hote hain, phir dukaan band hoti hai.',
+    steps: [
+      'Sirf kuch din ki baat ho to "Holiday" use karein.',
+      '"Ask the store to close my shop" dabayein, likha hua parhein, chahein to wajah likhein aur tick lagayein.',
+      '"Send to the store" dabayein. Jawab "Messages" mein aata hai.',
+      'Irada badal jaye to "Keep my shop" dabayein.',
+    ],
+    tips: ['Jab tak store jawab na de, dukaan pehle ki tarah chalti rehti hai.', 'Order aur payment ka record qanoon ke mutabiq store ke paas rehta hai.'],
+  },
+
+  'admin.seller.requests': {
+    title: 'Seller ki darkhwast (business details, chhutti, dukaan band karna)',
+    what: 'Seller apni Account settings se jo maangta hai woh yahan dikhta hai. Seller list mein bhi nishan lagta hai: "New details to check", "Closed until ...", "Asks to close".',
+    steps: [
+      '"The seller asks to change the business details": "Now" aur "New" ka muqabla karein aur neeche naye documents kholein.',
+      'Sab theek ho to "Accept and save". Nayi maloomat save ho jati hai aur seller ko message jata hai.',
+      'Ghalat ho to "Refuse with a reason" aur wajah likhein; seller yahi wajah parhta hai.',
+      '"The seller asked to close this shop": pehle khule orders, wapsi aur payout poore karein, phir dukaan "Suspend" karein aur Seller Messages mein jawab dein.',
+      'Payout ke saath "changed by the seller on ..." likha ho to agla payout bhejne se pehle naya account dekh lein.',
+    ],
+    tips: [
+      'Payout account seller khud badalta hai, magar sirf us code se jo uski login e-mail par jata hai. Purana account bhi likha rehta hai (aakhri 4 hindse).',
+      'Chhutti (Holiday) ke liye manzoori nahi chahiye: dukaan apne din par khud khul jati hai. Band karna ho to Control → "Holiday (close the shop for some days)".',
     ],
   },
 

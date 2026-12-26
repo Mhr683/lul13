@@ -156,6 +156,7 @@ import { MyProfilePanel, useCustomerBook } from './MyProfilePanel';
 import { AccountDeletionRow } from './DeleteAccount';
 import type { SavedAddress } from '../services/customerProfile';
 import type { ShippingAddress } from '../services/intlAddress';
+import { dayText, soldOutText } from '../services/shopBreak';
 
 // Last delivery address used on this device (prefills the next checkout)
 const SAVED_ADDRESS_KEY = 'store_checkout_address_v1';
@@ -2090,7 +2091,7 @@ export const StorefrontView: React.FC = () => {
       if (submitErr?.newTotal) {
         setNewTotal({ of: pageTotal, total: submitErr.newTotal });
         friendlyMsg = `${rawMessage} If you still want it, press the button again: it now shows the new total.`;
-      } else if (submitErr?.codeRefused || submitErr?.codLimit) {
+      } else if (submitErr?.codeRefused || submitErr?.codLimit || rawMessage.includes('its shop is on a break')) {
         friendlyMsg = rawMessage;
       } else if (
         rawMessage.toLowerCase().includes('insufficient stock') ||
@@ -2902,8 +2903,8 @@ export const StorefrontView: React.FC = () => {
                         onClick={() => addToCart(product, 1)}
                         className="w-full h-9 rounded-btn bg-brand-tint text-brand-2 text-xs font-bold hover:bg-brand hover:text-white transition-colors whitespace-nowrap cursor-pointer"
                       >
-                        {product.downloadPending ? (
-                          'Coming soon'
+                        {product.downloadPending || product.shopBackOn ? (
+                          soldOutText(product, 'Coming soon')
                         ) : (
                           <>
                             <span className="lg:hidden">Add</span>
@@ -3453,8 +3454,8 @@ export const StorefrontView: React.FC = () => {
                             onClick={() => addToCart(product, 1)}
                             className="w-full h-9 rounded-btn bg-brand-tint text-brand-2 text-xs font-bold hover:bg-brand hover:text-white transition-colors whitespace-nowrap cursor-pointer"
                           >
-                            {product.downloadPending ? (
-                              'Coming soon'
+                            {product.downloadPending || product.shopBackOn ? (
+                              soldOutText(product, 'Coming soon')
                             ) : (
                               <>
                                 <span className="lg:hidden">Add</span>
@@ -3669,7 +3670,9 @@ export const StorefrontView: React.FC = () => {
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-soft">Availability</span>
                       <span className="font-mono tabular-nums font-medium text-ink">
-                        {detailStock <= 0
+                        {selectedProduct.shopBackOn
+                          ? 'The shop is on a break'
+                          : detailStock <= 0
                           ? 'Out of Stock'
                           : !typeInfo(detailType).countsStock
                           ? 'Available'
@@ -3677,8 +3680,13 @@ export const StorefrontView: React.FC = () => {
                       </span>
                     </div>
 
+                    {selectedProduct.shopBackOn && (
+                      <div role="status" data-shop-break className="p-3 rounded-btn bg-amber-50 border border-amber-300 text-xs text-amber-950">
+                        <strong>{selectedProduct.sellerName || 'This shop'} is on a break and opens again on {dayText(selectedProduct.shopBackOn)}.</strong> You can order this product then.
+                      </div>
+                    )}
                     {selectedProduct.stock <= 0 && (
-                      <BackInStockForm productId={selectedProduct.id} defaultEmail={firebaseUser?.email || ''} />
+                      <BackInStockForm productId={selectedProduct.id} defaultEmail={firebaseUser?.email || ''} shopBackOn={selectedProduct.shopBackOn} />
                     )}
 
                     <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
@@ -3714,7 +3722,7 @@ export const StorefrontView: React.FC = () => {
                         disabled={detailStock <= 0 || !!selectedProduct.downloadPending}
                         className="order-last sm:order-none basis-full sm:basis-0 grow py-3.5 px-4 rounded-btn bg-brand text-white text-sm font-bold hover:bg-brand-2 disabled:opacity-40 transition-colors cursor-pointer"
                       >
-                        {selectedProduct.downloadPending ? 'Coming soon: download being added' : 'Add to Shopping Bag'}
+                        {selectedProduct.downloadPending ? 'Coming soon: download being added' : soldOutText(selectedProduct, 'Add to Shopping Bag')}
                       </button>
 
                       {!wishlistOff && (
@@ -3748,7 +3756,7 @@ export const StorefrontView: React.FC = () => {
                         setCheckoutStep(0);
                         setSubView('CHECKOUT');
                       }}
-                      disabled={!!selectedProduct.downloadPending || storeClosed}
+                      disabled={!!selectedProduct.downloadPending || !!selectedProduct.shopBackOn || storeClosed}
                       className="w-full py-3.5 rounded-btn bg-ink text-white text-sm font-bold hover:bg-ink-2 transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                     >
                       {storeClosed ? ORDERS_CLOSED : 'Buy Now'}

@@ -49,7 +49,7 @@ import { courierInfo } from './src/services/courierCatalog';
 import { offlineSupportReply, offlineProductContent } from './server/offlineAnswers';
 import { createOrderQueue } from './server/orderQueue';
 import { PRICE_CHANGED, checkoutKeyOf, isHigher, orderNames, rupees, totalOf } from './server/checkoutOnce';
-import { adminStepUpRequired, hasLiveSession, hasLiveStepUp, registerStepUpRoutes } from './server/stepUp';
+import { adminStepUpRequired, sellerStepUpRequired, hasLiveSession, hasLiveStepUp, registerStepUpRoutes } from './server/stepUp';
 import { safeFetch } from './server/safeFetch';
 import { createCatalogStore, type PackedAnswer } from './server/catalogStore';
 import { searchProducts, productFacts, plainIntent, speakFemale, transcribeVoice, findWhatsAppNumber, waLink, detectLanguage, closingLines, languageName, INTENT_JSON_FIELDS, intentFromJson, parseJsonReply, type HelplineProduct, type ReplyLanguage, type ProductIntent } from './server/helplineProducts';
@@ -130,6 +130,7 @@ import {
   sendOrderChatMessageEmail,
   sendCheckoutEmailCode,
   sendAccountDeletionEmail,
+  sendSellerAccountEmail,
   sendSignInCodeEmail,
   sendUsePasswordEmail,
   sendLoginCheckEmail,
@@ -142,6 +143,8 @@ import { createSellerOrderMailer } from './server/newOrderMail';
 import { createPushMessages } from './server/pushMessages';
 import { registerSellerCodeRoutes } from './server/sellerCodes';
 import { createShopHelpers } from './server/shopHelpers';
+import { registerSellerAccount } from './server/sellerAccount';
+import { asSeen, breakOf, createShopBreaks, onBreakText } from './server/shopBreak';
 import { createBundles } from './server/bundles';
 import { createShopDesigns } from './server/shopDesign';
 import { textBlocks } from './src/services/shopDesign';
@@ -1731,7 +1734,8 @@ app.post('/api/media/batch-download', requireAdmin, async (req, res) => {
 // (see server/catalogStore.ts): visits cost no Firestore reads and a new server instance loads a
 // saved copy in a few reads instead of reading every product again.
 const catalogStore = createCatalogStore(adminDb, {
-  toPublic: (p) => splitProductPrivate(p).publicData,
+  // (nothing can be bought from a shop on a break: server/shopBreak.ts)
+  toPublic: (p) => asSeen(splitProductPrivate(p).publicData),
   dir: path.join(process.cwd(), '.cache'),
   onListenerError: noteFirestoreError,
 });
@@ -2236,7 +2240,8 @@ const notFoundForBots = (res: express.Response) => {
 type PageHead = { path: string; title: string; description: string; image?: string; type?: string; robots?: string; ld?: any[] };
 const storeNameNow = () => String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
 /** What a product page says about the product: title, description, pictures and structured data */
-const productPage = (p: any, origin: string) => {
+const productPage = (product: any, origin: string) => {
+  const p = asSeen(product);
   const id = String(p.id);
   const store = storeNameNow();
   const price = Number(effectivePrice(p as any)) || Number(p.price) || 0;
@@ -4650,6 +4655,15 @@ app.post('/api/orders/create', async (req, res) => {
       }
     }
 
+    // Nothing is sold while the shop is on a break (an order that waits in the queue was placed before)
+    if (!replay) {
+      for (const it of items) {
+        const p: any = catalogStore.product(String(it.productId));
+        const rest = p ? breakOf(p.sellerId) : null;
+        if (rest) return res.status(409).json({ error: onBreakText(String(p.name || 'This product'), rest), code: 'SHOP_ON_BREAK' });
+      }
+    }
+
     // A download the seller has not attached yet cannot be sold: the customer would pay and get nothing
     if (catalogStore.privateReady) {
       for (const it of items) {
@@ -6779,9 +6793,10 @@ const productExtras = registerProductExtrasRoutes(app, {
   requireSeller: marketplace.requireSeller,
   limitPerIp,
   callerUid: callerUidOf,
-  productById: (id) => (catalogStore.ready ? catalogStore.product(id) : null),
+  productById: (id) => (catalogStore.ready ? asSeen(catalogStore.product(id) as any) : null),
   getSettings: () => catalogStore.settings(),
-  setRestockHook: (fn) => catalogStore.setRestockHook(fn),
+  // ("it is back" is told when the shop opens again, not during its break)
+  setRestockHook: (fn) => catalogStore.setRestockHook((p: any) => (breakOf(p?.sellerId) ? undefined : fn(p))),
   onQuestion: pushMessages.newQuestion,
   HOUSE_SELLER_ID,
 });
@@ -6794,9 +6809,56 @@ const bundles = createBundles({
   requireAdmin,
   requireSeller: marketplace.requireSeller,
   limitPerIp,
-  productOf: (id) => catalogStore.product(id) as any,
+  productOf: (id) => asSeen(catalogStore.product(id) as any),
 });
 bundles.register(app);
+
+// A shop takes a break: customers cannot order from it until the day it opens again (see server/shopBreak.ts)
+const shopBreaks = createShopBreaks({
+  adminDb,
+  dir: path.join(process.cwd(), '.cache'),
+  requireSeller: marketplace.requireSeller,
+  forgetSeller: marketplace.forgetSeller,
+  onChange: () => {
+    catalogStore.remake();
+    bundles.remake();
+  },
+  onOpen: (sellerId) => void productExtras.tellShopOpen(sellerId),
+  notice: (sellerId, shopName, title, body) => sellerInbox.postNotice(sellerId, shopName, title, body, 'INFO'),
+  audit: (uid, name, action, details) => writeAudit(uid, name, action, 'Seller', details),
+  contactReason: listingContactReason,
+  mustWait: jobsMustWait,
+});
+shopBreaks.register(app);
+shopBreaks.start();
+
+// Seller Center → Account settings: payout account, business details, login, closing the shop (see server/sellerAccount.ts)
+registerSellerAccount(app, {
+  adminDb,
+  adminAuth,
+  requireSeller: marketplace.requireSeller,
+  requireFullAdmin: marketplace.requireFullAdmin,
+  limitPerIp,
+  forgetSeller: marketplace.forgetSeller,
+  idHashOf: marketplace.idHashOf,
+  readPrivateFile,
+  sendMail: (to, shopName, mail) => {
+    const s = catalogStore.settings() || {};
+    return sendSellerAccountEmail(adminDb, {
+      to,
+      shopName,
+      mail,
+      pageUrl: STORE_HOST ? `https://seller.${STORE_HOST}` : `${String(process.env.APP_URL || '').replace(/\/+$/, '')}/seller`,
+      storeName: s.storeName,
+      supportEmail: s.supportEmail,
+    });
+  },
+  notice: (sellerId, shopName, title, body, level) => sellerInbox.postNotice(sellerId, shopName, title, body, level),
+  askStore: (sellerId, shopName, subject, text) => sellerInbox.startThread(sellerId, shopName, subject, text, 'ACCOUNT'),
+  codeAtLogin: sellerStepUpRequired,
+  removePush: pushMessages.removeAll,
+  audit: (uid, name, action, details) => writeAudit(uid, name, action, 'Seller', details),
+});
 
 // The look a seller gives the own shop page (see server/shopDesign.ts)
 const shopDesigns = createShopDesigns({
@@ -6875,7 +6937,7 @@ registerGrowthRoutes(app, {
   requireSeller: marketplace.requireSeller,
   limitPerIp,
   getSettings: () => catalogStore.settings(),
-  productById: (id) => (catalogStore.ready ? catalogStore.product(id) : null),
+  productById: (id) => (catalogStore.ready ? asSeen(catalogStore.product(id) as any) : null),
   isQuotaHit: jobsMustWait,
 });
 
@@ -6986,7 +7048,7 @@ registerMarketingInternal(app, {
     return offForMarketing();
   },
   liveProducts,
-  product: (id) => (catalogStore.ready ? catalogStore.product(id) : null),
+  product: (id) => (catalogStore.ready ? asSeen(catalogStore.product(id) as any) : null),
   priceOf,
   picturesOf: sellerAi.picturesOf,
   codFor,

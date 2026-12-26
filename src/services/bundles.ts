@@ -134,6 +134,8 @@ export type BundleProduct = FlashFields & {
   sellerId?: string;
   productType?: string;
   variants?: ProductVariant[];
+  /** its shop is on a break until this day */
+  shopBackOn?: string;
 };
 
 /** Whether customers can buy the bundle now, in words for the shop; `separately` = the parts bought one by one */
@@ -163,6 +165,7 @@ export function bundleState(b: Bundle, productOf: (id: string) => BundleProduct 
         stock = Math.max(...p.variants!.map((v) => Number(v.stock) || 0));
       }
     } else if (part.variant) problem = problem || `"${p.name}" has no options any more`;
+    if (p.shopBackOn) problem = problem || 'The shop is on a break';
     if (stock < part.qty) problem = problem || `"${p.name}" is out of stock`;
     separately += paisa(price) * whole(part.qty);
   }

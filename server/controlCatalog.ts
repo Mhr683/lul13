@@ -73,7 +73,7 @@ export const FUNCTIONS: Fn[] = [
   store('recentlyViewed', '"Recently viewed"', 'The strip with products looked at before is not shown.'),
 
   // ------------------------------------------------------------------ Seller Center
-  { id: 'seller.apply', program: 'seller', name: 'New shops (seller applications)', off: 'Nobody can apply for a new shop. Shops already there are not touched.', say: 'New shops are not accepted at the moment.', routes: [['POST', '/api/seller/apply'], ['POST', '/api/seller/kyc/upload']] },
+  { id: 'seller.apply', program: 'seller', name: 'New shops (seller applications)', off: 'Nobody can apply for a new shop. Shops already there are not touched.', say: 'New shops are not accepted at the moment.', routes: [['POST', '/api/seller/apply']] },
   seller('addProducts', 'Add new products', 'Sellers cannot add products (one by one or from a file). Products already there stay on sale and can be changed.', { say: 'The store has stopped new products for now. You can still change the ones you have.', routes: [['POST', '/api/seller/products/bulk']] }),
   seller('editProducts', 'Change products (price, stock, text)', 'Sellers cannot change prices, stock or texts. They can still take a product off sale.', {
     careful: true,
@@ -112,7 +112,8 @@ export const FUNCTIONS: Fn[] = [
   seller('topSellers', 'Place among the top sellers', 'Sellers do not see their place.', { routes: [['GET', '/api/seller/top-sellers']] }),
   seller('profit', 'Profit and own costs', 'Sellers do not see the profit page and cannot enter costs. Earnings and payouts stay visible.', { routes: [['GET', '/api/seller/profit'], ['POST', '/api/seller/products/costs']] }),
   seller('wallet', 'Pay into the wallet', 'Sellers cannot send a new deposit. The balance stays visible.', { careful: true, routes: [['POST', '/api/seller/wallet/deposits'], ['POST', '/api/seller/wallet/upload']] }),
-  seller('profile', 'Change profile and payout account', 'Sellers cannot change the shop name, contact or the account their money goes to.', { careful: true, routes: [['PUT', '/api/seller/profile']] }),
+  seller('profile', 'Change profile and payout account', 'Sellers cannot change the shop name, contact or the account their money goes to.', { careful: true, routes: [['PUT', '/api/seller/profile'], ['POST', '/api/seller/payout-account'], ['POST', '/api/seller/payout-account/code'], ['POST', '/api/seller/business']] }),
+  seller('shopBreak', 'Holiday (close the shop for some days)', 'Sellers cannot start a new break. A break that runs goes on until its day; the seller can still open the shop again.', { routes: [['POST', '/api/seller/break']] }),
   seller('helpers', 'Helpers (extra logins of a shop)', 'Helpers cannot work in the shop and nobody new can be invited. The owner of the shop can still remove helpers.', {
     say: 'Helpers are switched off for now. Please ask the owner of the shop.',
     routes: [['POST', '/api/seller/helpers'], ['POST', '/api/seller/helpers/:id/areas']],
@@ -183,6 +184,7 @@ export const ALWAYS_ON: { program: Program; name: string; why: string }[] = [
   { program: 'store', name: 'Sitemap, robots.txt and policies', why: 'Google and the payment services need them.' },
   { program: 'seller', name: 'Earnings, payouts and wallet balance (reading)', why: 'Sellers must see their own money.' },
   { program: 'seller', name: 'Take a product off sale', why: 'A seller must be able to stop selling something at once.' },
+  { program: 'seller', name: 'Sign out on all devices', why: 'A seller whose login was stolen must be able to stop it at once.' },
   { program: 'seller', name: 'Seller rules', why: 'Nobody sells without accepting them.' },
   { program: 'auto', name: 'Night backup, database and server watch', why: 'They protect the store’s data.' },
   { program: 'auto', name: 'Orders waiting in the queue, parcel tracking, wallet entries', why: 'Orders and money already on the way depend on them.' },
@@ -222,6 +224,12 @@ export const NOT_SWITCHED: Record<string, string> = {
   'POST /api/me/addresses': 'own data of the customer',
   'DELETE /api/me/addresses/:id': 'own data of the customer',
   'POST /api/me/addresses/:id/default': 'own data of the customer',
+  'POST /api/seller/security/sign-out-all': 'protects the login',
+  'POST /api/seller/break/end': 'opens the shop again',
+  'POST /api/seller/kyc/upload': 'a document alone does nothing: part of seller.apply and seller.profile',
+  'POST /api/seller/business/cancel': 'takes the own request back',
+  'POST /api/seller/close-request': 'only asks the store, which decides',
+  'POST /api/seller/close-request/cancel': 'takes the own request back',
   'POST /api/feedback/check': 'only looks',
   'POST /api/shops/:id/unfollow': 'stopping is always possible',
   'POST /api/carts/save': 'own switch in Marketing & Growth',

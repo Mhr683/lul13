@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Search, Share2, Store } from 'lucide-react';
+import { CalendarDays, ArrowLeft, Search, Share2, Store } from 'lucide-react';
 import { ProductImage } from './ProductImage';
 import { SellerAvatar } from './SellerAvatar';
 import { FollowStoreButton } from './FollowStoreButton';
@@ -14,6 +14,7 @@ import { fetchShop, ProductRatingBadge, SellerRatingBadge, SellerScoreCards, Sta
 import { formatMoney } from '../services/currency';
 import { productPath, spaClick } from '../services/storeLinks';
 import { colourOf, textBlocks, type ShopDesign } from '../services/shopDesign';
+import { dayText, soldOutText } from '../services/shopBreak';
 
 // A seller's shop inside the store (#shop/<sellerId>): the shop's name, picture and city, and every
 // live product it sells, with search, category filter and sorting. Products come from the catalog
@@ -168,7 +169,7 @@ export const SellerShopPage: React.FC<{
           className="px-3 py-1.5 bg-brand text-white text-xs font-bold disabled:opacity-40 cursor-pointer rounded-btn"
           style={paint}
         >
-          {p.downloadPending ? 'Coming soon' : p.stock > 0 ? 'Add to Bag' : 'Sold out'}
+          {p.downloadPending ? 'Coming soon' : p.stock > 0 ? 'Add to Bag' : soldOutText(p)}
         </button>
       </div>
     </article>
@@ -183,7 +184,7 @@ export const SellerShopPage: React.FC<{
       )}
 
       {/* Shop header */}
-      {/* Cover picture (Seller Center → Profile) above the shop header */}
+      {/* Cover picture (Seller Center → Account settings) above the shop header */}
       {shop?.coverUrl && (
         <div className="-mb-6 aspect-[3/1] max-h-72 w-full overflow-hidden bg-mist rounded-t-card">
           <img src={shop.coverUrl} alt={`${name} cover`} className="w-full h-full object-cover" />
@@ -237,7 +238,7 @@ export const SellerShopPage: React.FC<{
               Shop ID: <strong className="font-mono text-ink tracking-wide">{shopId}</strong>
             </button>
           )}
-          {/* The shop's own social media pages (Seller Center → Profile → Shop connect to media) */}
+          {/* The shop's own social media pages (Seller Center → Account settings → Shop connect to media) */}
           {shop?.socialLinks && shop.socialLinks.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="text-2xs text-soft mr-0.5">Follow us:</span>
@@ -272,6 +273,16 @@ export const SellerShopPage: React.FC<{
         </div>
       </div>
 
+      {shop?.onBreak && (
+        <div role="status" data-shop-break className="p-4 sm:p-5 bg-amber-50 border border-amber-300 text-amber-950 rounded-card flex items-start gap-3">
+          <CalendarDays className="w-5 h-5 shrink-0 mt-0.5" />
+          <div className="min-w-0 text-sm">
+            <strong className="block">This shop is on a break and opens again on {dayText(shop.onBreak.backOn)}</strong>
+            {shop.onBreak.note && <span className="block break-words">“{shop.onBreak.note}”</span>}
+            <span className="block text-xs mt-0.5">You can look at the products and ask for an e-mail on the product page. Orders you placed before go on as normal.</span>
+          </div>
+        </div>
+      )}
       {(look?.headline || look?.intro) && (
         <section aria-label={`Welcome to ${name}`} className="p-5 sm:p-6 bg-white border border-line rounded-card">
           {look.headline && (

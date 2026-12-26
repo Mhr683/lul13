@@ -165,7 +165,7 @@ const alertedIds = (): string[] => {
   }
 };
 
-const BackInStockFormOpen: React.FC<{ productId: string; defaultEmail?: string }> = ({ productId, defaultEmail = '' }) => {
+const BackInStockFormOpen: React.FC<{ productId: string; defaultEmail?: string; shopBackOn?: string }> = ({ productId, defaultEmail = '', shopBackOn }) => {
   const [email, setEmail] = useState(defaultEmail);
   const [done, setDone] = useState(() => alertedIds().includes(productId));
   const [sending, setSending] = useState(false);
@@ -182,7 +182,7 @@ const BackInStockFormOpen: React.FC<{ productId: string; defaultEmail?: string }
   if (done) {
     return (
       <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-center gap-2 rounded-btn">
-        <Check className="w-4 h-4 shrink-0" /> We will email you as soon as this product is back in stock.
+        <Check className="w-4 h-4 shrink-0" /> We will email you as soon as {shopBackOn ? 'the shop opens again' : 'this product is back in stock'}.
       </div>
     );
   }
@@ -213,7 +213,7 @@ const BackInStockFormOpen: React.FC<{ productId: string; defaultEmail?: string }
   return (
     <form onSubmit={submit} className="p-3 bg-amber-50 border border-amber-300 space-y-2 rounded-btn">
       <div className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-        <Bell className="w-4 h-4" /> Out of stock: get an email when it is back
+        <Bell className="w-4 h-4" /> {shopBackOn ? 'Get an email when the shop opens again' : 'Out of stock: get an email when it is back'}
       </div>
       <div className="flex gap-2">
         <input

@@ -137,7 +137,7 @@ export const AdminReturnsPanel: React.FC<{ onOpenCount?: (n: number) => void }> 
                 return (
                   <p className={`break-words ${to.complete ? 'text-soft' : 'text-amber-800'}`}>
                     <strong>Send back to{to.sameAsPickup ? ' (pickup address)' : ' (return address)'}:</strong>{' '}
-                    {to.complete ? addressLine(to) : `${addressLine(to) || '—'} — incomplete: ask the seller to fill the return address in Profile`}
+                    {to.complete ? addressLine(to) : `${addressLine(to) || '—'} — incomplete: ask the seller to fill the return address in Account settings`}
                   </p>
                 );
               })()}

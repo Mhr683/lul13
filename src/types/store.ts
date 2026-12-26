@@ -46,6 +46,14 @@ export interface SellerShop {
   /** Given when approved: unique vendor ID ("AV-PK-00001") and the country orders ship from */
   vendorId?: string;
   shipsFromCountry?: string;
+  approvedAt?: string;
+  /** Closed for some days (src/services/shopBreak.ts) */
+  shopBreak?: import('../services/shopBreak').ShopBreak;
+  /** The payout account was changed (server/sellerAccount.ts) */
+  payoutChangedAt?: string;
+  /** The seller asked for other business details / to close the shop; the store decides */
+  changeAskedAt?: string;
+  closeAskedAt?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -71,6 +79,18 @@ export interface SellerPrivate {
   bankName: string;
   accountTitle: string;
   accountNumber: string;
+  payoutChangedAt?: string;
+  /** The accounts before, masked: "Bank · Name · •••• 6702" */
+  payoutHistory?: { until: string; account: string }[];
+  idDocType?: import('../services/sellerOnboarding').IdDocType;
+  kycDocs?: Partial<Record<import('../services/sellerOnboarding').KycKind, string>>;
+  /** New business details that wait for the store */
+  changeRequest?: {
+    fields: { ownerName?: string; sellerType?: 'INDIVIDUAL' | 'BUSINESS'; businessName?: string; idNumber?: string; taxId?: string };
+    kycDocs: Partial<Record<import('../services/sellerOnboarding').KycKind, string>>;
+    idDocType?: string;
+    askedAt: string;
+  };
 }
 
 export interface SellerPayout {
@@ -171,6 +191,8 @@ export interface Product {
   typeDetails?: import('../services/productTypes').ProductTypeDetails;
   /** Set by the server's public catalog: a download / software product whose file is not added yet (cannot be bought) */
   downloadPending?: boolean;
+  /** Set by the server's public catalog: the shop is on a break until this day (cannot be bought; stock reads 0) */
+  shopBackOn?: string;
   createdAt: string;
   updatedAt?: string;
 }

@@ -8,7 +8,7 @@ export const MAILS_A_MONTH = 3000;
 /** Sellers' new-order e-mails: at most this many a day over the whole store (Seller Center rings for every order anyway) */
 export const SELLER_ORDER_MAILS_A_DAY = 30;
 
-const CODES = new Set(['LOGIN_CHECK', 'SIGN_IN_CODE', 'SIGN_IN_USE_PASSWORD', 'CHECKOUT_EMAIL_CODE']);
+const CODES = new Set(['LOGIN_CHECK', 'SIGN_IN_CODE', 'SIGN_IN_USE_PASSWORD', 'CHECKOUT_EMAIL_CODE', 'SELLER_PAYOUT_CODE']);
 const CAN_DO_WITHOUT = new Set(['ABANDONED_CART', 'FOLLOWED_SHOP_NEW_PRODUCTS', 'ORDER_PLACED_SELLER']);
 /** Part of the quota that may be used up before e-mails of this kind stop; codes are never stopped here */
 export const shareOf = (type: string) => (CODES.has(type) ? Infinity : CAN_DO_WITHOUT.has(type) ? 0.6 : 0.85);

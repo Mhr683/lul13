@@ -209,5 +209,10 @@ export function createBundles(d: Deps) {
     });
   };
 
-  return { register, forProducts, sold };
+  /** Something outside the bundles changed what can be bought (a shop on a break) */
+  const remake = () => {
+    publicList = null;
+  };
+
+  return { register, forProducts, sold, remake };
 }

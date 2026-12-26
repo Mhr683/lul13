@@ -4,6 +4,7 @@ import { Resend } from 'resend';
 import { Order, OrderStatus, PaymentStatus } from '../types/store';
 import { isCode, mailBudget } from './mailBudget';
 import type { DeletionMail } from '../../server/accountDeletion';
+import type { SellerAccountMail } from '../../server/sellerAccount';
 
 export interface EmailLogEntry {
   orderId?: string;
@@ -28,6 +29,8 @@ export interface EmailLogEntry {
     | 'FOLLOWED_SHOP_NEW_PRODUCTS'
     | 'LOGIN_CHECK'
     | 'ACCOUNT_DELETION'
+  | 'SELLER_PAYOUT_CODE'
+  | 'SELLER_PAYOUT_CHANGED'
     | 'SELLER_STATUS'
     | 'SELLER_ENGAGEMENT'
     | 'HELPLINE_ALERT';
@@ -450,6 +453,41 @@ export async function sendAccountDeletionEmail(
   });
   const text = [...lines, ...(m.kind === 'CODE' ? [`Code: ${m.code}`, 'If you did not ask for this, change your password. Never share this code with anyone.'] : []), ...(withLink ? [params.pageUrl] : [])].join('\n\n');
   return sendViaResend(adminDb, { to: params.to, subject, html, text, type: 'ACCOUNT_DELETION', metadata: { step: m.kind } });
+}
+
+// ============================================================================
+// THE PAYOUT ACCOUNT OF A SELLER (server/sellerAccount.ts)
+// ============================================================================
+export async function sendSellerAccountEmail(
+  adminDb: FirebaseFirestore.Firestore | null | undefined,
+  params: { to: string; shopName: string; mail: SellerAccountMail; pageUrl: string; storeName?: string; supportEmail?: string }
+): Promise<SendEmailResult> {
+  const storeName = params.storeName || 'Store';
+  const m = params.mail;
+  const isCodeMail = m.kind === 'PAYOUT_CODE';
+  // The subject is saved in email_logs, so it never contains the code or the account
+  const title = isCodeMail ? 'Code to change your payout account' : 'Your payout account was changed';
+  const lines = isCodeMail
+    ? [`Somebody signed in to your shop "${params.shopName}" wants its earnings to be sent to this account:`, m.account, 'If this is you and the account is right, type this code on the page you have open:']
+    : [`The earnings of your shop "${params.shopName}" are now sent to:`, m.account];
+  const warning = isCodeMail
+    ? 'If this was not you, do not give the code to anyone and change your password now. We never ask for this code by phone or WhatsApp.'
+    : 'If this was not you, open Seller Center → Account settings → Login & security, press "Sign out on all devices", change your password and contact the store at once.';
+  const p = (s: string, strong = false) => `<p style="margin: 0 0 14px 0; font-size: 14px;${strong ? ' font-weight: 700; color: #111827;' : ''}">${escapeHtml(s)}</p>`;
+  const html = wrapEmailHtml({
+    storeName,
+    bannerTitle: title,
+    bannerSubtitle: isCodeMail ? 'Works once, for 10 minutes' : params.shopName,
+    bannerColor: isCodeMail ? 'dark' : 'amber',
+    contentHtml: `${lines.map((s, i) => p(s, i === 1)).join('')}${
+      isCodeMail ? `<p style="margin: 0 0 20px 0; font-size: 30px; letter-spacing: 6px; font-family: monospace; font-weight: 700; color: #111827;">${escapeHtml(m.code)}</p>` : ''
+    }<p style="margin: 0 0 14px 0; font-size: 12px; color: #6B7280;">${escapeHtml(warning)}</p>${
+      isCodeMail ? '' : `<p style="margin: 6px 0 0 0;"><a href="${escapeHtml(params.pageUrl)}" style="display: inline-block; background: #111827; color: #FFFFFF; padding: 11px 18px; font-size: 13px; font-weight: 600; text-decoration: none; border-radius: 6px;">Open Seller Center</a></p>`
+    }`,
+    supportEmail: params.supportEmail,
+  });
+  const text = [...lines, ...(isCodeMail ? [`Code: ${m.code}`] : [params.pageUrl]), warning].join('\n\n');
+  return sendViaResend(adminDb, { to: params.to, subject: `${title} | ${storeName}`, html, text, type: isCodeMail ? 'SELLER_PAYOUT_CODE' : 'SELLER_PAYOUT_CHANGED', metadata: {} });
 }
 
 // ============================================================================

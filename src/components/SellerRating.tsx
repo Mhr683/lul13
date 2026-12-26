@@ -20,8 +20,10 @@ export type ShopInfo = {
   shipsFromCountry?: string;
   /** The seller added their own AI key ("AI Powered Shop" badge) */
   aiPowered?: boolean;
-  /** Wide banner on top of the shop page (Seller Center → Profile) */
+  /** Wide banner on top of the shop page (Seller Center → Account settings) */
   coverUrl?: string;
+  /** The shop is on a break now (src/services/shopBreak.ts) */
+  onBreak?: { backOn: string; note: string };
   /** The look the seller gave the shop page (src/services/shopDesign.ts) */
   design?: ShopDesign;
   /** The shop's social media pages (src/services/socialLinks.ts) */

@@ -180,6 +180,7 @@ import { tiktokPixel, startTikTokPixel } from '../services/tiktokPixel';
 import { startClarity } from '../services/clarity';
 import { turnPushOff } from '../services/pushAlerts';
 import { ga4, startGa4, ga4Disabled, type GaItem } from '../services/ga4';
+import { dayText } from '../services/shopBreak';
 
 // A cart line as a GA4 item (product id, name, category, price, quantity; no customer data)
 const gaItem = (i: CartItem): GaItem => ({ id: i.productId, name: i.name, category: i.category, price: i.price, quantity: i.quantity, variant: i.variantLabel });
@@ -1009,6 +1010,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     if (product.downloadPending) {
       showToast(`${product.name} is coming soon: the seller is still adding the download file.`);
+      return false;
+    }
+    if (product.shopBackOn) {
+      showToast(`${product.sellerName || 'This shop'} is on a break and opens again on ${dayText(product.shopBackOn)}.`);
       return false;
     }
     const available = variant ? variant.stock : product.stock;

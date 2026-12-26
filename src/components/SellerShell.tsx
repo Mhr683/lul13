@@ -189,7 +189,7 @@ export const SellerShell: React.FC<{
                   {!p.helper && (
                   <>
                   <button type="button" onClick={() => go('PROFILE')} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-mist cursor-pointer">
-                    <UserCog className="w-4 h-4" /> Profile & payout
+                    <UserCog className="w-4 h-4" /> Account settings
                   </button>
                   <button type="button" onClick={() => go('RULES')} className="w-full flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-mist cursor-pointer">
                     <ShieldCheck className="w-4 h-4" /> Seller rules

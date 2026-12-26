@@ -116,6 +116,10 @@ export function createCatalogStore(
 
   const changed = () => {
     dirty = true;
+    remake();
+  };
+  /** What customers get is made again (the saved copy stays as it is) */
+  const remake = () => {
     publicJson = null;
     publicGzip = null;
     packedList = null;
@@ -579,6 +583,8 @@ export function createCatalogStore(
     lookAgain: async (ids: string[]) => {
       await Promise.all([lookAgain('products', ids), lookAgain('product_private', ids)]);
     },
+    /** Something outside the products changed what customers see (a shop on a break: server/shopBreak.ts) */
+    remake,
     /** Called after the server deletes a product (deletions are not seen by the changes-only sync) */
     removeProduct: (id: string) => {
       const gone = products.get(id);

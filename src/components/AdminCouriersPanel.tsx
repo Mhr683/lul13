@@ -247,7 +247,7 @@ export const AdminCouriersPanel: React.FC = () => {
                       onChange={(e) => saveGeneral({ liveDeliveryRates: e.target.checked })}
                     />
                     Checkout shows every courier’s real rate (by weight and city) + margin; the customer pays the rate of the courier each
-                    seller ships with (the seller chooses it in Seller Center → Profile; otherwise "Courier chosen first")
+                    seller ships with (the seller chooses it in Seller Center → Account settings; otherwise "Courier chosen first")
                   </label>
                   {s.liveDeliveryRates && (
                     <label className="flex items-center gap-2">
