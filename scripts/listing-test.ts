@@ -73,6 +73,20 @@ for (const [name, back] of [['off-white', plain(232, 230, 226)], ['grey', plain(
 }
 check('black background: left alone (black products would go with it)', whitenBackground(picture(plain(8, 8, 10))) === null);
 check('a room or a pattern: left alone', whitenBackground(picture((x, y) => [(x * 37 + y * 11) % 255, (x * 13 + y * 71) % 255, (x * 5 + y * 29) % 255])) === null);
+{
+  // White products: a tube on light grey with soft edges, and one that is only seen by its faint outline
+  const soft = (bg: number, product: number) => picture((x, y) => {
+    const far = Math.max(Math.abs(x - 100), Math.abs(y - 100)) - 40;
+    const v = far > 3 ? bg : far < 0 ? product : product + ((bg - product) * far) / 3;
+    return [v, v, v];
+  }, [0, 0, 0, 0]);
+  const tube = whitenBackground(soft(222, 252));
+  check('a white tube on light grey is not eaten: left alone, or its edge is still seen', !tube || pixel(tube, 100, 62).every((v) => v <= 253), tube && pixel(tube, 100, 62));
+  const pen = whitenBackground(picture((x, y) => { const far = Math.max(Math.abs(x - 100), Math.abs(y - 100)); const v = far > 41 ? 246 : far > 39 ? 230 : 251; return [v, v, v]; }, [0, 0, 0, 0]));
+  check('the faint outline of a white product stays', !pen || pixel(pen, 100, 60).every((v) => v <= 246), pen && pixel(pen, 100, 60));
+  const round = whitenBackground(picture((x, y) => { const v = 245 - Math.hypot(x - 100, y - 100) * 0.42; return [v, v, v]; }));
+  check('light in the middle and dark at the corners: all of it white, or left alone', !round || [[100, 40], [40, 100], [160, 160]].every(([x, y]) => pixel(round, x, y).every((v) => v >= 246)), round && [pixel(round, 100, 40), pixel(round, 40, 100)]);
+}
 check('a white product on grey keeps its white', (() => { const w = whitenBackground(picture(plain(170, 170, 172), [60, 60, 140, 140], [250, 250, 250])); return !!w && pixel(w, 100, 100).join() === '250,250,250'; })());
 check('the colour of the edge is found', edgeColour(picture(plain(176, 170, 160))).colour.join() === '176,170,160', edgeColour(picture(plain(176, 170, 160))));
 

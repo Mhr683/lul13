@@ -88,7 +88,7 @@ import { effectivePrice, isFlashActive, isCampaignLive, withFlashPrices, welcome
 import { heroSlides } from './src/services/heroSlides';
 import { findVariant, hasVariants, variantPrice } from './src/services/productVariants';
 import { cleanLineOptions, linePrice, optionsKey, optionsSummary, productTypeOf, typeInfo, type LineOptions } from './src/services/productTypes';
-import { codForProduct, codMaxOf, codProblem, codRs } from './src/services/codLimit';
+import { codForProduct, codMaxOf, codProblem, codRs, codStoreText, codTextsOf } from './src/services/codLimit';
 import { withKeyPool, aiKeyStatus } from './server/aiFallback';
 import {
   PAYMENT_SECRET_FIELDS,
@@ -1735,7 +1735,7 @@ app.post('/api/media/batch-download', requireAdmin, async (req, res) => {
 // saved copy in a few reads instead of reading every product again.
 const catalogStore = createCatalogStore(adminDb, {
   // (nothing can be bought from a shop on a break: server/shopBreak.ts)
-  toPublic: (p) => asSeen(splitProductPrivate(p).publicData),
+  toPublic: (p) => codSeen(asSeen(splitProductPrivate(p).publicData)),
   dir: path.join(process.cwd(), '.cache'),
   onListenerError: noteFirestoreError,
 });
@@ -1923,7 +1923,7 @@ app.get('/api/catalog/texts/:id', (req, res) => {
   const p = catalogStore.product(String(req.params.id));
   if (!p || p.status !== 'ACTIVE') return res.status(404).json({ error: 'This product is not in the store.' });
   res.setHeader('Cache-Control', 'public, max-age=30');
-  return res.json({ description: String(p.description || '') });
+  return res.json({ description: String(codSeen(p).description || '') });
 });
 
 // Share link of one product (/p/<productId>): WhatsApp, Facebook etc. read the preview (picture, name,
@@ -1960,6 +1960,10 @@ const liveProducts = (): any[] => (catalogStore.ready ? catalogStore.publicProdu
 const priceOf = (p: any) => Number(effectivePrice(p)) || Number(p.price) || 0;
 /** Can this product, bought alone, be paid on delivery? (its kind and the amount set in Admin: src/services/codLimit.ts) */
 const codFor = (p: any) => codForProduct(p, priceOf(p), catalogStore.settings() as any);
+/** The product with a true sentence about Cash on Delivery (the saved text is not changed) */
+function codSeen<T extends Record<string, any>>(p: T): T {
+  return p ? codTextsOf(p, codFor(p)) : p;
+}
 /** How a product is paid and delivered, in one line: one above the Cash on Delivery amount does not promise it */
 const payTextOf = (p: any, cod: string, advance: string) => (codFor(p) ? cod : typeInfo(p?.productType).cod ? advance : typeInfo(p?.productType).customerLine);
 const pkr = (n: number) => `PKR ${n.toLocaleString('en-PK')}`;
@@ -2241,7 +2245,7 @@ type PageHead = { path: string; title: string; description: string; image?: stri
 const storeNameNow = () => String(catalogStore.settings()?.storeName || 'Anokha Shopping Hub');
 /** What a product page says about the product: title, description, pictures and structured data */
 const productPage = (product: any, origin: string) => {
-  const p = asSeen(product);
+  const p = codSeen(asSeen(product));
   const id = String(p.id);
   const store = storeNameNow();
   const price = Number(effectivePrice(p as any)) || Number(p.price) || 0;
@@ -2466,9 +2470,10 @@ const categoryPage = (rawSlug: unknown, origin: string) => {
   const description =
     String(rec.seoDescription || '').trim().slice(0, 170) ||
     `Buy ${name} online in Pakistan: ${items.length} product${items.length === 1 ? '' : 's'} starting at ${pkr(low)}. ${payLineOf(items, 'Cash on Delivery, 7-day returns.')}`;
-  const intro = String(rec.seoIntro || '').trim().slice(0, 1200);
+  const paid = catalogStore.settings() as any;
+  const intro = codStoreText(String(rec.seoIntro || '').trim().slice(0, 1200), paid);
   const faq: { q: string; a: string }[] = (Array.isArray(rec.seoFaq) ? rec.seoFaq : [])
-    .map((f: any) => ({ q: String(f?.q || '').trim().slice(0, 200), a: String(f?.a || '').trim().slice(0, 600) }))
+    .map((f: any) => ({ q: String(f?.q || '').trim().slice(0, 200), a: codStoreText(String(f?.a || '').trim().slice(0, 600), paid) }))
     .filter((f: { q: string; a: string }) => f.q && f.a)
     .slice(0, 8);
   const pageUrl = `${origin}/c/${slug}`;
@@ -2646,7 +2651,7 @@ app.get([...Object.keys(POLICY_PAGES), ...Object.keys(POLICY_ALIASES)].map((k) =
   } else if (key === 'contact') {
     body = `<p>${escAttr(store)} is an online shopping store in Pakistan. For questions about an order, delivery, a return or a refund, or about selling on the store, contact customer support below. Please keep your order number ready.</p>`;
   } else if (page.field) {
-    body = String(s[page.field] || '').trim() ? policyHtml(s[page.field]) : `<p>The full ${escAttr(page.title.toLowerCase())} is shown in the store.</p>`;
+    body = String(s[page.field] || '').trim() ? policyHtml(codStoreText(String(s[page.field]), s)) : `<p>The full ${escAttr(page.title.toLowerCase())} is shown in the store.</p>`;
     if (key === 'privacy-policy') body += `\n<p><strong>${escAttr(PUSH_PRIVACY.title)}</strong> ${escAttr(PUSH_PRIVACY.text)}</p>`;
     if (key === 'privacy-policy') body += '\n<p><strong>Delete your account.</strong> You can delete your account and the personal details saved with it at any time: <a href="/delete-account">how it works and what we must keep</a>.</p>';
   }

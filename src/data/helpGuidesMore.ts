@@ -104,7 +104,7 @@ export const HELP_GUIDES_MORE: Record<string, HelpGuide> = {
     ],
     tips: [
       'Hisab poore bag ki cheezon ka hai, discount ke baad; delivery charge is mein nahi ginte. Theek utni hi raqam par COD chalta hai.',
-      'Checkout, product ka page aur khud banne wali posts isi raqam par chalte hain. Seller ne apni tafseel mein COD khud likha ho to woh khud badlega.',
+      'Checkout, product ka page aur khud banne wali posts isi raqam par chalte hain. Product ki tafseel ki aakhri line, category pages aur Terms mein bhi raqam khud sahi likhi aati hai. Seller ne apne lafzon mein COD likha ho to woh khud badlega.',
       'Pehle dekh lein ke Raast / bank ya NayaPay ke khane bhare hue hain, warna bara order koi de nahi sakega.',
       'Jis number par 3 se zyada orders cancel hon, us par kuch din COD khud band ho jata hai.'],
   },

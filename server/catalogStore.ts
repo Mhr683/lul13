@@ -530,7 +530,7 @@ export function createCatalogStore(
     }
     return packedList;
   };
-  const publicTexts = () => (packedTexts ||= pack({ texts: Object.fromEntries(activeProducts().map((p) => [p.id, String(p.description || '')])) }));
+  const publicTexts = () => (packedTexts ||= pack({ texts: Object.fromEntries(activeProducts().map((p) => [p.id, String(opts.toPublic(p).description || '')])) }));
 
   return {
     start,

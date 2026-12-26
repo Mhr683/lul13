@@ -44,7 +44,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { walletQrReady } from '../services/walletQr';
-import { codForProduct, codMaxOf, codOver, codProblem, codRs } from '../services/codLimit';
+import { codForProduct, codMaxOf, codName, codOver, codProblem, codRs } from '../services/codLimit';
 import { WalletQrPanel } from './WalletQrPayment';
 import { findShops, listShops } from '../services/shopCode';
 import { useStore } from '../context/StoreContext';
@@ -2713,7 +2713,7 @@ export const StorefrontView: React.FC = () => {
                 {/* The home page's main heading (the same words the server page gives search engines),
                     in the same small type as the store promises next to it */}
                 <h1 className="m-0 font-semibold" style={{ fontFamily: 'inherit', fontSize: 'inherit', lineHeight: 'inherit', letterSpacing: 'inherit' }}>{settings.storeName || 'Anokha Shopping Hub'}: Online Shopping in Pakistan</h1>
-                {(settings.heroHighlights || 'Cash on Delivery|Nationwide Delivery|Instant Digital Downloads|Easy Returns')
+                {(settings.heroHighlights || `${codName(settings)}|Nationwide Delivery|Instant Digital Downloads|Easy Returns`)
                   .split('|')
                   .map((h) => h.trim())
                   .filter(Boolean)

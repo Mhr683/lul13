@@ -3,6 +3,7 @@ import { Gift, Users, Zap, CalendarHeart, ShoppingCart, Eye, Store, MessageCircl
 import { useStore } from '../context/StoreContext';
 import { auth } from '../lib/firebase';
 import { formatPKR } from '../services/abstractions';
+import { codProblem } from '../services/codLimit';
 import { HelpDot } from './HelpDot';
 import {
   welcomeOf,
@@ -114,7 +115,7 @@ export const AdminGrowthPanel: React.FC = () => {
     // The store's own address (this page runs on admin.), with the link that puts the items back in the cart
     const storeOrigin = window.location.origin.replace('://admin.', '://');
     const link = /^[a-f0-9]{32}$/.test(String(c.token || '')) ? `${storeOrigin}/?cart=${c.token}` : `${storeOrigin}/`;
-    const msg = `Assalam-o-Alaikum ${c.name || ''}! You left ${items} in your bag at ${settings.storeName || 'our store'}. Your items are still available — complete your order here: ${link}  (Cash on Delivery available)`;
+    const msg = `Assalam-o-Alaikum ${c.name || ''}! You left ${items} in your bag at ${settings.storeName || 'our store'}. Your items are still available — complete your order here: ${link}${codProblem(Number(c.total) || 0, settings) ? '' : '  (Cash on Delivery available)'}`;
     window.open(`https://wa.me/${digits}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     try {
       await api(`/api/admin/carts/${encodeURIComponent(c.id)}/reminded`, { method: 'POST', body: '{}' });

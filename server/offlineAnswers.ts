@@ -60,7 +60,8 @@ export function offlineSupportReply(message: string, store: StoreFacts, orderNum
 
 const clean = (s: unknown, max = 120) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, max);
 
-/** A plain, honest product text from the name and category (no invented specifications) */
+/** A plain, honest product text from the name and category (no invented specifications; no word about Cash on Delivery,
+ * because that depends on the price: the product page says it from src/services/codLimit.ts) */
 export function offlineProductContent(input: { name: string; category?: string; brand?: string; storeName?: string }) {
   const name = clean(input.name);
   const category = clean(input.category, 60) || 'General';
@@ -70,25 +71,25 @@ export function offlineProductContent(input: { name: string; category?: string; 
   const highlights = [
     `${name}${brand && brand.toLowerCase() !== 'no brand' ? ` by ${brand}` : ''}`,
     `Category: ${category}`,
-    'Cash on Delivery available all over Pakistan',
+    'Delivery all over Pakistan',
     'Easy returns within 7 days of delivery',
     'Checked and packed before dispatch',
   ];
   return {
     title: name,
-    shortDescription: `${name} available at ${store} with Cash on Delivery across Pakistan.`,
+    shortDescription: `${name} available at ${store} with delivery across Pakistan.`,
     description: highlights.map((h) => `• ${h}`).join('\n'),
     seoTitle: `${name} | Buy Online in Pakistan`.slice(0, 70),
-    seoDescription: `Buy ${name} online in Pakistan at ${store}. ${category}. Cash on Delivery, fast delivery and easy returns.`.slice(0, 160),
+    seoDescription: `Buy ${name} online in Pakistan at ${store}. ${category}. Delivery across Pakistan and easy returns.`.slice(0, 160),
     seoKeywords: words.join(', '),
     tags: words,
     highlights,
     faq: [
-      { question: 'Is Cash on Delivery available?', answer: 'Yes, you can pay cash when the parcel is delivered, anywhere in Pakistan.' },
+      { question: 'Do you deliver to my city?', answer: 'Yes, by courier anywhere in Pakistan. The ways to pay are shown at checkout.' },
       { question: 'Can I return it?', answer: 'Yes, within 7 days of delivery if there is a problem with the item.' },
     ],
-    socialCaption: `${name} now at ${store}. Order online with Cash on Delivery!`,
-    adCopy: `${name} – order now at ${store}. Cash on Delivery all over Pakistan.`,
+    socialCaption: `${name} now at ${store}. Order online, delivered all over Pakistan!`,
+    adCopy: `${name} – order now at ${store}. Delivery all over Pakistan.`,
     fallback: true,
   };
 }

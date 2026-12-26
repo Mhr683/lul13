@@ -120,7 +120,7 @@ export const SellerSocialLinks: React.FC<{
           productId=""
           productName={shopName}
           shareUrl={shopUrl}
-          shareText={`${shopName} on Anokha Shopping Hub: Cash on Delivery all over Pakistan`}
+          shareText={`${shopName} on Anokha Shopping Hub: delivery all over Pakistan`}
           label="Share my shop"
           className={ui.secondary}
           showToast={showToast}

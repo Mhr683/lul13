@@ -53,7 +53,7 @@ export const pinterest = {
     const list = await call(token, 'boards?page_size=100');
     const found = (list.items || []).find((b: any) => String(b.name).trim().toLowerCase() === name.trim().toLowerCase());
     if (found) return { id: String(found.id), name: String(found.name) };
-    const b = await call(token, 'boards', { method: 'POST', body: { name, description: `${name}: products with Cash on Delivery all over Pakistan.`, privacy: 'PUBLIC' } });
+    const b = await call(token, 'boards', { method: 'POST', body: { name, description: `${name}: products delivered all over Pakistan.`, privacy: 'PUBLIC' } });
     return { id: String(b.id), name: String(b.name) };
   },
 };

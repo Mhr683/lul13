@@ -3,7 +3,7 @@
 // always pick the same picture.
 import type { Campaign } from './promotions';
 import { typeInfo } from './productTypes';
-import { codForProduct } from './codLimit';
+import { codForProduct, codName } from './codLimit';
 
 export type HeroKind = 'CAMPAIGN' | 'FLASH' | 'VIDEO' | 'SALE' | 'NEW' | 'STORE';
 
@@ -171,7 +171,7 @@ export function heroSlides<T extends HeroProduct>(products: T[], campaigns: Camp
   s.push({
     key: 'store',
     kind: 'STORE',
-    badge: settings.heroEyebrow || 'Cash on Delivery · All over Pakistan',
+    badge: settings.heroEyebrow || `${codName(settings)} · All over Pakistan`,
     title: settings.heroTitle || settings.tagline || `Welcome to ${settings.storeName || 'our store'}`,
     subtitle: settings.heroSubtitle || 'Quality products at fair prices, delivered to your door. Order now and pay when your parcel arrives.',
     image: settings.heroImageUrl || undefined,

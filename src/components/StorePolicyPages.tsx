@@ -29,6 +29,7 @@ import { ACCOUNT_DELETION } from '../data/accountDeletion';
 import { PUSH_PRIVACY } from '../data/pushPrivacy';
 import { DeleteAccountPanel } from './DeleteAccount';
 import { useOff } from '../services/functionSwitches';
+import { codName, codStoreText } from '../services/codLimit';
 
 export type PolicyPageType =
   | 'REFUND_POLICY'
@@ -336,7 +337,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
             {/* 2. TERMS & CONDITIONS */}
             {page === 'TERMS' && (
               <div className="space-y-4">
-                {renderFormattedContent(settings.termsAndConditions)}
+                {renderFormattedContent(codStoreText(settings.termsAndConditions || '', settings))}
               </div>
             )}
 
@@ -677,7 +678,7 @@ export const StorePolicyPages: React.FC<StorePolicyPagesProps> = ({
                 <span>Verified Merchant Assurance</span>
               </div>
               <p className="text-soft leading-relaxed text-2xs">
-                Nationwide verified delivery with Cash on Delivery (COD) and real-time shipment monitoring across Pakistan.
+                Nationwide verified delivery with {codName(settings, 'Cash on Delivery (COD)')} and real-time shipment monitoring across Pakistan.
               </p>
             </div>
           </div>
